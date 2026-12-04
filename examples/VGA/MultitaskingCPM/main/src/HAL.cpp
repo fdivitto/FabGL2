@@ -407,7 +407,7 @@ void HAL::writeIO(uint16_t addr, uint8_t value)
   #if MSGDEBUG & DEBUG_HAL
   logf("writeIO(%04x, %02x)\r\n", addr, value);
   #endif
-  if (addr == 0x50) {
+  if ((addr & 0xFF) == 0x50) {   // 8 bit port (Z80 puts A or B on the high byte)
     if (s_DAC)
       dac_oneshot_output_voltage(s_DAC, value);
   }

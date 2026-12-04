@@ -268,6 +268,7 @@ void Machine::writeByte(void * context, int address, int value)
 
 int Machine::readIO(void * context, int address)
 {
+  address &= 0xFF;  // 8 bit ports (Z80 puts A or B on the high byte)
   auto m = (Machine*)context;
   for (Device * d = m->m_devices; d; d = d->next) {
     int value;
@@ -285,6 +286,7 @@ int Machine::readIO(void * context, int address)
 
 void Machine::writeIO(void * context, int address, int value)
 {
+  address &= 0xFF;  // 8 bit ports (Z80 puts A or B on the high byte)
   auto m = (Machine*)context;
   for (Device * d = m->m_devices; d; d = d->next)
     if (d->write(address, value))

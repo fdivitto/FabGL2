@@ -232,6 +232,8 @@ public:
   typedef void (*WriteByteCallback)(void * context, int addr, int value);
   typedef int  (*ReadWordCallback)(void * context, int addr);
   typedef void (*WriteWordCallback)(void * context, int addr, int value);
+  // I/O callbacks: addr is the 16 bit address bus value (low byte = port, high byte = A for "IN A,(n)" / "OUT (n),A",
+  // B for the (C) forms, e.g. ZX Spectrum keyboard rows). Mask with 0xFF for 8 bit port decoding.
   typedef int  (*ReadIOCallback)(void * context, int addr);
   typedef void (*WriteIOCallback)(void * context, int addr, int value);
 

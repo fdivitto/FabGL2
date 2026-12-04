@@ -34,8 +34,11 @@ namespace fabgl {
  * respectively Z80_READ_WORD() and Z80_WRITE_WORD(), except they are only used
  * for interrupt generation.
  *
- * Z80_INPUT_BYTE() and Z80_OUTPUT_BYTE() are for input and output. The upper
- * bits of the port number to read or write are always zero. The input byte x
+ * Z80_INPUT_BYTE() and Z80_OUTPUT_BYTE() are for input and output. The port
+ * address is 16 bit, as on the real address bus: the low byte is the port
+ * number (n or C), the high byte is A for "IN A,(n)" / "OUT (n),A" and B for
+ * the (C) forms (B already decremented for OUTI/OUTD/OTIR/OTDR, not yet for
+ * INI/IND/INIR/INDR). The input byte x
  * must be an unsigned 8-bit value. The value x to write is an unsigned 8-bit
  * with its upper bits zeroed.
  *
@@ -115,14 +118,14 @@ namespace fabgl {
 
 #define Z80_WRITE_WORD_INTERRUPT(address, x)  Z80_WRITE_WORD((address), (x))
 
-#define Z80_INPUT_BYTE(port, x)                                         \
+#define Z80_INPUT_BYTE(portLow, portHigh, x)                            \
 {                                                                       \
-  (x) = m_readIO(m_context, (port));                                    \
+  (x) = m_readIO(m_context, (((portHigh) & 0xff) << 8) | ((portLow) & 0xff)); \
 }
 
-#define Z80_OUTPUT_BYTE(port, x)                                        \
+#define Z80_OUTPUT_BYTE(portLow, portHigh, x)                           \
 {                                                                       \
-  m_writeIO(m_context, (port), (x));                                    \
+  m_writeIO(m_context, (((portHigh) & 0xff) << 8) | ((portLow) & 0xff), (x)); \
 }
 
 
@@ -3830,7 +3833,7 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
         int     n;
 
         READ_N(n);
-        Z80_INPUT_BYTE(n, A);
+        Z80_INPUT_BYTE(n, A, A);
 
         elapsed_cycles += 4;
 
@@ -3841,7 +3844,7 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
       case IN_R_C: {
 
         int     x;
-        Z80_INPUT_BYTE(C, x);
+        Z80_INPUT_BYTE(C, B, x);
         if (Y(opcode) != INDIRECT_HL)
 
           R(Y(opcode)) = x;
@@ -3865,7 +3868,7 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
 
         int     x, f;
 
-        Z80_INPUT_BYTE(C, x);
+        Z80_INPUT_BYTE(C, B, x);
         WRITE_BYTE(HL, x);
 
         f = SZYX_FLAGS_TABLE[--B & 0xff]
@@ -3916,7 +3919,7 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
 
           r += 2;
 
-          Z80_INPUT_BYTE(C, x);
+          Z80_INPUT_BYTE(C, b, x);
           Z80_WRITE_BYTE(hl, x);
 
           hl += d;
@@ -3971,7 +3974,7 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
         int     n;
 
         READ_N(n);
-        Z80_OUTPUT_BYTE(n, A);
+        Z80_OUTPUT_BYTE(n, A, A);
 
         elapsed_cycles += 4;
 
@@ -3986,7 +3989,7 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
         x = Y(opcode) != INDIRECT_HL
         ? R(Y(opcode))
         : 0;
-        Z80_OUTPUT_BYTE(C, x);
+        Z80_OUTPUT_BYTE(C, B, x);
 
         elapsed_cycles += 4;
 
@@ -3999,11 +4002,12 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
         int     x, f;
 
         READ_BYTE(HL, x);
-        Z80_OUTPUT_BYTE(C, x);
+        --B;
+        Z80_OUTPUT_BYTE(C, B, x);
 
         HL += opcode == OPCODE_OUTI ? +1 : -1;
 
-        f = SZYX_FLAGS_TABLE[--B & 0xff]
+        f = SZYX_FLAGS_TABLE[B & 0xff]
         | (x >> (7 - Z80_N_FLAG_SHIFT));
         x += HL & 0xff;
         f |= x & 0x0100 ? HC_FLAGS : 0;
@@ -4031,10 +4035,11 @@ int Z80::intemulate(int opcode, int elapsed_cycles)
           r += 2;
 
           Z80_READ_BYTE(hl, x);
-          Z80_OUTPUT_BYTE(C, x);
+          --b;
+          Z80_OUTPUT_BYTE(C, b, x);
 
           hl += d;
-          if (--b)
+          if (b)
 
             elapsed_cycles += 21;
 
