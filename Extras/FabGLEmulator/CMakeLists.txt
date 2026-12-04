@@ -61,7 +61,7 @@ target_compile_options(emu_settings INTERFACE
 
 # FabGL library (unchanged sources). Replaced by the HAL: PS/2 controller (ULP), SerialPort (UART registers),
 # ULP macros.
-file(GLOB FABGL_SOURCES
+file(GLOB FABGL_SOURCES CONFIGURE_DEPENDS
   "${FABGL_SRC}/*.cpp"
   "${FABGL_SRC}/comdrivers/*.cpp"
   "${FABGL_SRC}/devdrivers/*.cpp"
@@ -100,7 +100,7 @@ foreach(category ${EMU_EXAMPLE_CATEGORIES})
   foreach(dir ${example_dirs})
     if(IS_DIRECTORY "${dir}/main")
       get_filename_component(name "${dir}" NAME)
-      file(GLOB example_sources "${dir}/main/*.cpp" "${dir}/main/*.c" "${dir}/main/src/*.cpp" "${dir}/main/src/*.c")
+      file(GLOB example_sources CONFIGURE_DEPENDS "${dir}/main/*.cpp" "${dir}/main/*.c" "${dir}/main/src/*.cpp" "${dir}/main/src/*.c")
       set(target "example_${name}")
       add_executable(${target} ${example_sources} $<TARGET_OBJECTS:fabgl_hal>)
       target_include_directories(${target} PRIVATE "${dir}/main")

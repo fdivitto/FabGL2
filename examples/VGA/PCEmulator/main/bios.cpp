@@ -54,6 +54,13 @@ void BIOS::init(Machine * machine)
 	// copy bios
   memcpy(m_memory + BIOS_ADDR, biosrom, sizeof(biosrom));
 
+  // VGA: the flag after the "FABGLVGA" marker sends every INT 10h call to VGABIOS
+  if (m_machine->vga()) {
+    auto marker = (uint8_t const *) memmem(biosrom, sizeof(biosrom), "FABGLVGA", 8);
+    if (marker)
+      m_memory[BIOS_ADDR + (marker - biosrom) + 8] = 1;
+  }
+
   // setup bootstrap code (starting from 0xFFFF0)
   // for example: "JMP FC00:0100"
   m_memory[0xffff0] = 0xea;
@@ -798,21 +805,34 @@ void BIOS::pointingDeviceInterface()
       //    AL : 0x01
       // outputs:
       //    BH : Device ID
+      //    BL : 0xAA (self test passed)
+      // the emulated machine sees a standard mouse after a reset (3 bytes packets), even if the physical one has a wheel
       case 0x01:
         m_i8042->enableMouse(false);             // mouse disabled
         m_mouse->setSampleRate(100);             // 100 reports/second
         m_mouse->setResolution(2);               // 4 counts/millimeter
         m_mouse->setScaling(1);                  // 1:1 scaling
-        CPU::setBH(m_mouse->deviceID() & 0xff);
+        m_i8042->setMousePacketSize(3);
+        m_memory[EBDA_ADDR + EBDA_FLAGS1] &= 0xf8;
+        CPU::setBH(0x00);
+        CPU::setBL(0xaa);
         break;
 
       // Set sample rate
       // inputs:
       //    AL : 0x02
-      //    BH : Sample rate
+      //    BH : Sample rate code: 0 = 10, 1 = 20, 2 = 40, 3 = 60, 4 = 80, 5 = 100, 6 = 200 reports/second
       case 0x02:
-        m_mouse->setSampleRate(CPU::BH());
+      {
+        static const uint8_t RATES[7] = { 10, 20, 40, 60, 80, 100, 200 };
+        if (CPU::BH() < 7)
+          m_mouse->setSampleRate(RATES[CPU::BH()]);
+        else {
+          CPU::setAH(0x02);   // invalid input
+          CPU::setFlagCF(1);
+        }
         break;
+      }
 
       // Set resolution
       // inputs:
@@ -826,16 +846,18 @@ void BIOS::pointingDeviceInterface()
       // inputs:
       //    AL : 0x04
       case 0x04:
-        CPU::setBH(m_mouse->deviceID() & 0xff);
+        CPU::setBH(m_i8042->mousePacketSize() > 3 ? 0x03 : 0x00);
         break;
 
       // Initialize pointing device interface
       // inputs:
       //    AL : 0x05
-      //    BH : Data package size (1-8, in bytes)
-      //         note: this value is acqually ignored because we get actual packet size from Mouse object
+      //    BH : Data package size (1-8, in bytes): 3 = standard mouse, 4 = wheel mouse (the bytes after the 4th are not sent)
+      //         The packets of the physical mouse (3 or 4 bytes) are adapted to this size by the i8042.
       case 0x05:
       {
+        const int packetSize = CPU::BH() <= 3 ? 3 : 4;
+        m_i8042->setMousePacketSize(packetSize);
         m_i8042->enableMouse(false);              // mouse disabled
         m_mouse->setSampleRate(100);              // 100 reports/second
         m_mouse->setResolution(2);                // 4 counts/millimeter
@@ -844,7 +866,8 @@ void BIOS::pointingDeviceInterface()
         EBDA[EBDA_DRIVER_OFFSET] = 0x0000;
         EBDA[EBDA_DRIVER_SEG]    = 0x0000;
         EBDA[EBDA_FLAGS1]        = 0x00;
-        EBDA[EBDA_FLAGS2]        = m_mouse->getPacketSize(); // instead of CPU::BH()!!
+        EBDA[EBDA_FLAGS2]        = packetSize;
+        EBDA[EBDA_PACKET + 3]    = 0x00;          // 4th parameter of the handler with 3 bytes packets
         break;
       }
 
@@ -1347,6 +1370,11 @@ void BIOS::diskHandler_HDExit(uint8_t err, bool setErrStat)
 
 void BIOS::videoHandlerEntry()
 {
+  if (m_machine->vga()) {
+    m_machine->vgaBIOS()->int10h();
+    return;
+  }
+
   auto ga = m_machine->graphicsAdapter();
   auto fb = m_machine->frameBuffer();
 

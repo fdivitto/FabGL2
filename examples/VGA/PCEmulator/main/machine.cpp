@@ -103,6 +103,7 @@ Machine::Machine() :
     m_cpu286(false),
     m_CPUReset(false),
     m_port92(0),
+    m_vga(false),
     m_diskFilename(),
     m_diskChanged(),
     m_disk(),
@@ -137,7 +138,16 @@ void Machine::init()
   // core 0 can only work reliably with the lower 2 MB and core 1 only with the higher 2 MB.
   s_memory = (uint8_t*)(SOC_EXTRAM_DATA_LOW + (xPortGetCoreID() == 1 ? 2 * 1024 * 1024 : 0));
 
-  s_videoMemory = (uint8_t*)heap_caps_malloc(VIDEOMEMSIZE, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+  if (m_vga) {
+    // VGA: 256 KB of video memory in the other 2 MB half of the PSRAM, the most used 16 KB pages moved to internal RAM
+    // while there is room (keeping some for WiFi and the SysReq UI)
+    auto vram = (uint8_t*)SOC_EXTRAM_DATA_LOW + ((uint8_t*)SOC_EXTRAM_DATA_LOW == s_memory ? 2 * 1024 * 1024 : 0);
+    m_graphicsAdapter.VGAInit(vram);
+    m_graphicsAdapter.setEmulation(GraphicsAdapter::Emulation::PC_VGA);
+    m_graphicsAdapter.enableVideo(true);
+    printf("VGA: %d of 16 video memory pages in internal RAM\n", m_graphicsAdapter.VGAInternalPages());
+  } else
+    s_videoMemory = (uint8_t*)heap_caps_malloc(VIDEOMEMSIZE, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 
   memset(s_memory, 0, RAM_SIZE + extendedMemorySize());
 
@@ -158,6 +168,8 @@ void Machine::init()
   m_MCP23S17Sel = 0;
 
   m_BIOS.init(this);
+  if (m_vga)
+    m_VGABIOS.init(this);
 
   CPU::is286 = m_cpu286;
   if (m_cpu286) {
@@ -320,6 +332,11 @@ void Machine::reset()
   memset(m_HGC6845, 0, sizeof(m_HGC6845));
 
   m_BIOS.reset();
+
+  if (m_vga) {
+    m_graphicsAdapter.VGAReset();
+    m_VGABIOS.reset();
+  }
 
   setupCMOS();
 
@@ -634,6 +651,11 @@ void Machine::writePort(void * context, int address, uint8_t value)
 {
   auto m = (Machine*)context;
 
+  if (m->m_vga && address >= 0x3b0 && address <= 0x3df) {
+    m->m_graphicsAdapter.VGAWritePort(address, value);
+    return;
+  }
+
   switch (address) {
 
     // PIC8259A
@@ -799,6 +821,9 @@ void Machine::writePort(void * context, int address, uint8_t value)
 uint8_t Machine::readPort(void * context, int address)
 {
   auto m = (Machine*)context;
+
+  if (m->m_vga && address >= 0x3b0 && address <= 0x3df)
+    return m->m_graphicsAdapter.VGAReadPort(address);
 
   switch (address) {
 
@@ -1004,7 +1029,10 @@ bool Machine::COM2Interrupt(PC8250 * source, void * context)
 void Machine::writeVideoMemory8(void * context, int address, uint8_t value)
 {
   //printf("WVMEM %05X <= %02X\n", address, value);
-  if (address >= 0xb0000)
+  auto m = (Machine*)context;
+  if (m->m_vga)
+    m->m_graphicsAdapter.VGAWriteMemory(address, value);
+  else if (address >= 0xb0000)
     s_videoMemory[address - 0xb0000] = value;
 }
 
@@ -1012,14 +1040,21 @@ void Machine::writeVideoMemory8(void * context, int address, uint8_t value)
 void Machine::writeVideoMemory16(void * context, int address, uint16_t value)
 {
   //printf("WVMEM %05X <= %04X\n", address, value);
-  if (address >= 0xb0000)
+  auto m = (Machine*)context;
+  if (m->m_vga) {
+    m->m_graphicsAdapter.VGAWriteMemory(address, value & 0xff);
+    m->m_graphicsAdapter.VGAWriteMemory(address + 1, value >> 8);
+  } else if (address >= 0xb0000)
     *(uint16_t*)(s_videoMemory + address - 0xb0000) = value;
 }
 
 
 uint8_t Machine::readVideoMemory8(void * context, int address)
 {
-  if (address >= 0xb0000)
+  auto m = (Machine*)context;
+  if (m->m_vga)
+    return m->m_graphicsAdapter.VGAReadMemory(address);
+  else if (address >= 0xb0000)
     return s_videoMemory[address - 0xb0000];
   else
     return 0xff;
@@ -1028,7 +1063,10 @@ uint8_t Machine::readVideoMemory8(void * context, int address)
 
 uint16_t Machine::readVideoMemory16(void * context, int address)
 {
-  if (address >= 0xb0000)
+  auto m = (Machine*)context;
+  if (m->m_vga)
+    return m->m_graphicsAdapter.VGAReadMemory(address) | (m->m_graphicsAdapter.VGAReadMemory(address + 1) << 8);
+  else if (address >= 0xb0000)
     return *(uint16_t*)(s_videoMemory + address - 0xb0000);
   else
     return 0xffff;

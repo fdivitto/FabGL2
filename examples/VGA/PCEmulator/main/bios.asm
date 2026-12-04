@@ -159,6 +159,10 @@ main:
 biosstr  db  'Based on 8086tiny plus 2.34!', 0, 0
 mem_top  db  0xea, 0, 0x01, 0, 0xf0, '01/01/91', 0, MODEL, SUBMODEL
 
+; set to 1 by the emulator (BIOS::init) when the machine has a VGA adapter (INT 10h handled by the emulator)
+vga_marker db  'FABGLVGA'
+vga_bios   db  0
+
 
 bios_entry:
 
@@ -445,6 +449,13 @@ init_crtc_loop:
   mov  ah, 0x07
   emu_helper
 
+; VGA: set the initial video mode (BIOS data area and font vectors)
+  cmp  byte [cs:vga_bios], 0
+  je   post_novga
+  mov  ax, 0x0003
+  int  0x10
+post_novga:
+
 ; Enable interrupts
   sti
 
@@ -613,6 +624,8 @@ int9_sysreq:
 ; ************************* INT 10h handler - video services
 
 int10:
+  cmp  byte [cs:vga_bios], 0  ; VGA adapter: every function is handled by the emulator
+  jne  int10_vga
   cmp  ah, 0x00 ; Set video mode
   je   int10_set_vm
   cmp  ah, 0x01 ; Set cursor shape
@@ -652,6 +665,10 @@ int10:
   cmp  ah, 0x1b
   je   int10_get_state_info
 
+  emu_video_handler
+  iret
+
+int10_vga:
   emu_video_handler
   iret
 

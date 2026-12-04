@@ -73,6 +73,12 @@ public:
     // Hercules 720x348 Graphics Black/White
     // Requires 720 / 8 * 348 = 31320 bytes
     PC_Graphics_HGC_720x348,
+
+    // IBM VGA: registers, 256 KB of planar video memory and the display of every standard VGA mode (text, CGA, EGA,
+    // 640x480x16, 320x200x256 and the unchained 256 color modes). Call VGAInit() before selecting it.
+    // The output is always 640x480@60Hz: 400 and 350 line modes are centered, 320 pixel modes are doubled,
+    // 9 dot text is shown with 8 dot characters. Video memory: see VGAInit()
+    PC_VGA,
   };
 
 
@@ -104,6 +110,43 @@ public:
   bool VSync()                                             { return m_VGADCtrl.VSync(); }
 
 
+  // VGA (Emulation::PC_VGA)
+
+  /**
+   * @brief Allocates the VGA video memory (4 planes of 64 KB)
+   *
+   * The video memory is divided into 16 pages of 4096 addresses (16 KB, the four planes interleaved). Pages are
+   * allocated in internal RAM, starting from page 0 (the visible part of the 640x480 and text modes), as long as
+   * reserveInternalRAM bytes remain free. The other pages use externalMemory.
+   *
+   * @param externalMemory 256 KB, usually PSRAM. Each page has its place here, used when it isn't in internal RAM or
+   *                       while the video is disabled (enableVideo(false) moves the internal pages here)
+   * @param reserveInternalRAM Internal RAM to leave free
+   */
+  void VGAInit(void * externalMemory, int reserveInternalRAM = 40000);
+
+  // power on state of the registers (the BIOS sets a video mode later)
+  void VGAReset();
+
+  // I/O ports 0x3B0..0x3DF
+  void VGAWritePort(int port, uint8_t value);
+  uint8_t VGAReadPort(int port);
+
+  // CPU access to the memory window (address in 0xA0000..0xBFFFF), through the VGA read/write logic
+  void VGAWriteMemory(uint32_t address, uint8_t value);
+  uint8_t VGAReadMemory(uint32_t address);
+
+  // direct access to the video memory, bypassing the registers (used by the BIOS).
+  // offset: 0..0xFFFF, the value contains the four planes (plane N in bits 8N..8N+7).
+  // CPU addresses are mapped to offsets as: planar = address, odd/even = address / 2, chain 4 = address / 4.
+  uint32_t VGAReadPlanes(uint32_t offset)                  { return *VGAWordPtr(offset); }
+  void VGAWritePlanes(uint32_t offset, uint32_t value, uint32_t mask = 0xffffffff);
+
+  // number of pages in internal RAM
+  int VGAInternalPages();
+
+
+
 private:
 
   void cleanupFont();
@@ -122,6 +165,18 @@ private:
   static void drawScanline_PC_Graphics_320x200_4Colors(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_PC_Graphics_640x200_2Colors(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_PC_Graphics_HGC_720x348(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_PC_VGA(void * arg, uint8_t * dest, int scanLine);
+
+  // VGA
+  uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
+  void VGASwapPages(bool toInternal);
+  void VGAUpdateAccess();
+  void VGAUpdateDisplay();
+  void VGAUpdateDACEntry(int index);
+  void VGAUpdatePalette();
+  void VGAUpdateTextColors();
+  void VGARenderLine(uint8_t * dest, int y);
+  uint8_t VGARawColor(int dacIndex);
 
 
   VGADirectController m_VGADCtrl;
@@ -150,6 +205,88 @@ private:
   int8_t              m_PCGraphicsPaletteInUse;         // 0 = palette 0 low intensity, 1 = palette 0 high intensity, 2 = palette 1 low intensity, 3 = palette 2 high intensity
 
   bool                m_videoEnabled;
+
+  // VGA registers and state
+  struct VGAState {
+    uint8_t  misc;
+    uint8_t  seqIndex;
+    uint8_t  seq[8];
+    uint8_t  crtcIndex;
+    uint8_t  crtc[32];
+    uint8_t  gcIndex;
+    uint8_t  gc[16];
+    uint8_t  attrIndex;       // bit 5 = palette address source (0 = screen off)
+    bool     attrFlipFlop;    // false = next 3C0 write is the index
+    uint8_t  attr[32];
+    uint8_t  featureCtrl;
+    uint8_t  dacMask;
+    uint8_t  dacReadIndex;
+    uint8_t  dacWriteIndex;
+    uint8_t  dacComponent;
+    uint8_t  dacState;        // 0 = last write to 3C8 (write mode), 3 = last write to 3C7 (read mode)
+    uint8_t  dacTemp[3];
+    uint8_t  dac[256][3];
+    uint32_t latch;
+  };
+
+  // derived from the registers: CPU access to the memory window
+  struct VGAAccess {
+    uint32_t base;            // window start (0xA0000, 0xB0000 or 0xB8000)
+    uint32_t size;            // window size
+    uint8_t  mode;            // 0 = planar, 1 = odd/even, 2 = chain 4
+    uint8_t  writeMode;
+    uint8_t  readMode;
+    uint8_t  readMap;
+    uint8_t  rotate;
+    uint8_t  logicOp;
+    uint8_t  mapMask;
+    uint32_t mapMask32;       // 0xff for each enabled plane
+    uint32_t setReset32;
+    uint32_t enableSR32;
+    uint32_t colorCompare32;
+    uint32_t colorDontCare32;
+    uint32_t bitMask32;
+  };
+
+  // derived from the registers: what the display shows (read by the video interrupt)
+  struct VGADisplay {
+    uint8_t  kind;            // see VGAKind
+    uint8_t  charHeight;      // scanlines per row (max scan line + 1)
+    bool     doubleScan;
+    bool     halfDot;         // pixels doubled horizontally (320 pixel modes, 40 column text)
+    bool     blink;           // text: bit 7 of the attribute is blink
+    int16_t  top;             // first output line
+    int16_t  lines;           // displayed lines
+    int16_t  left;            // first output pixel (multiple of 4)
+    int16_t  units;           // memory units (characters) per line
+    uint16_t start;           // start address
+    uint16_t stride;          // memory units between rows
+    uint16_t lineCompare;
+    uint16_t cmsMask;         // address bit replaced by row scan bit 0 (0 = none)
+    uint16_t hrsMask;         // address bit replaced by row scan bit 1 (0 = none)
+    uint16_t cursorPos;
+    uint8_t  cursorStart;
+    uint8_t  cursorEnd;
+    bool     cursorEnabled;
+    uint16_t fontA;           // plane 2 offsets of the text fonts (attribute bit 3 = 1 / 0)
+    uint16_t fontB;
+    uint32_t planeMask32;     // color plane enable (one nibble for each pixel)
+  };
+
+  VGAState            m_VGA;
+  VGAAccess           m_VGAAcc;
+  VGADisplay          m_VGADisp;
+  uint32_t *          m_VGAPage[16];
+  bool                m_VGAPageInternal[16];
+  uint32_t *          m_VGAExtMem;
+  int                 m_VGAReserveRAM;
+  int64_t             m_VGAStartTime;
+  // lookup tables (internal RAM, used by the video interrupt)
+  uint8_t *           m_VGARaw256;     // DAC entry -> raw pixel
+  uint8_t *           m_VGARaw16;      // 4 bit pixel (through the attribute palette) -> raw pixel
+  uint16_t *          m_VGAPair;       // two 4 bit pixels -> two raw pixels
+  uint16_t *          m_VGADouble;     // DAC entry -> two equal raw pixels
+  uint32_t *          m_VGATextColors; // text attribute -> background (4 raw pixels), foreground XOR background
 
 };
 

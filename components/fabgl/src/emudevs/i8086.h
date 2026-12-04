@@ -90,7 +90,9 @@ public:
   static void setBX(uint16_t value);
   static void setCX(uint16_t value);
   static void setDX(uint16_t value);
+  static void setSI(uint16_t value);
   static void setDI(uint16_t value);
+  static void setBP(uint16_t value);
   static void setCS(uint16_t value);
   static void setDS(uint16_t value);
   static void setSS(uint16_t value);

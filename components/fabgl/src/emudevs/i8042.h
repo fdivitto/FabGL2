@@ -75,6 +75,17 @@ public:
 
   void enableMouse(bool value);
 
+  /**
+   * @brief Size of the mouse packets seen by the emulated machine (3 = standard mouse, 4 = wheel mouse)
+   *
+   * The physical mouse may be a wheel mouse (4 bytes packets) while the emulated software initialized a standard
+   * mouse (3 bytes): packets are cut or extended to this size. It is 3 after reset() and after a mouse reset command
+   * (FFh) sent by the emulated machine, 4 after the IntelliMouse sample rates sequence (200, 100, 80) when the
+   * physical mouse has a wheel. A BIOS can set it (INT 15h AX=C205h).
+   */
+  void setMousePacketSize(int value) { m_mouseGuestPacketSize = value; }
+  int mousePacketSize()              { return m_mouseGuestPacketSize; }
+
 private:
 
   void execCommand();
@@ -84,6 +95,7 @@ private:
   void checkSysReq(int scode2);
   void writeOutputPort(uint8_t value);
   void getMousePacket();
+  void trackMouseCommand(uint8_t value);
 
   PS2Controller     m_PS2Controller;
   Keyboard *        m_keyboard;
@@ -108,6 +120,9 @@ private:
   MousePacket       m_nextMousePacket;    // packet read while merging, not mergeable: sent next
   bool              m_hasNextMousePacket;
   int               m_mouseWait;          // ticks before the next mouse byte can be sent (see MOUSE_BYTE_TICKS)
+  int               m_mouseGuestPacketSize; // packet size seen by the emulated machine (see setMousePacketSize())
+  uint8_t           m_mouseCmd;           // last command sent to the mouse by the emulated machine
+  uint8_t           m_mouseRates[3];      // last sample rates sent to the mouse (IntelliMouse detection sequence)
 
   // used when a command requires a parameter
   uint8_t           m_executingCommand; // 0 = none

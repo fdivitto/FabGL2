@@ -42,6 +42,7 @@ Allowed tags:
 "chs1" : Hard disk 1 geometry (Cylinders,Heads,Sectors)
 "boot" : Boot drive. Values: fd0, fd1, hd0, hd1. Default is fd0
 "cpu"  : Emulated CPU. Values: 8086, 286. Default is 8086. The 80286 adds 1 MB of extended memory (HIMEM.SYS, Windows 3.0 Standard Mode)
+"video": Video adapter. Values: cga (CGA + Hercules), vga. Default is cga
 
 A filename may contain a path, relative to SD_MOUNT_PATH mounting path. For example, if "disks/disk1.img" is specified and SD_MOUNT_PATH="/SD", then it loads "/SD/disks/disk1.img".
 
@@ -56,6 +57,9 @@ First hard disk is "HDD_10M.IMG", having 306 cylinders, 4 heads and 17 sectors. 
 
 Windows 3.0 on an 80286 (Standard Mode needs HIMEM.SYS in CONFIG.SYS):
     desc "Windows 3.0 (286)" hd0 hd20_WINHERC.img boot hd0 cpu 286
+
+Windows 3.1 with the standard VGA driver (640x480, 16 colors) on an 80286 with VGA:
+    desc "Windows 3.1 (VGA)" hd0 windows31.img boot hd0 cpu 286 video vga
 
 First floppy drive is "TESTBOOT.IMG". Boot from first floppy:
     desc "Floppy Only"  fd0 TESTBOOT.IMG boot fd0
@@ -94,6 +98,7 @@ static const char DefaultConfFile[] =
   "desc \"DOS Programming Tools (HDD 20MB)\"           hd0 https://www.fabglib.org/downloads/hd20_DOSDEV.img     boot hd0" NL
   "desc \"Windows 3.0 (HDD 20MB)\"                     hd0 https://www.fabglib.org/downloads/hd20_WINHERC.img    boot hd0" NL
   "desc \"Windows 3.0 Standard Mode (286, HDD 20MB)\"  hd0 https://www.fabglib.org/downloads/hd20_WIN286.img     boot hd0 cpu 286" NL
+  "desc \"Windows 3.1 VGA (286, HDD 33MB)\"            hd0 https://www.fabglib.org/downloads/windows31-vga.img   boot hd0 cpu 286 video vga" NL
   "desc \"GEM 3.13 (HDD 8MB)\"                         hd0 https://www.fabglib.org/downloads/hd8_GEM31.img       boot hd0" NL
   "desc \"GEOS 2.0 (HDD 20MB)\"                        hd0 https://www.fabglib.org/downloads/hd20_GEOS20.img     boot hd0" NL
   "desc \"MS-DOS 5.00 (HDD 8MB)\"                      hd0 https://www.fabglib.org/downloads/hd8_MSDOS500.img    boot hd0" NL
@@ -115,6 +120,7 @@ struct MachineConfItem {
   uint16_t          sectors[DISKCOUNT];
   uint8_t           bootDrive;
   bool              cpu286;                 // false = 8086, true = 80286
+  bool              vga;                    // false = CGA + Hercules, true = VGA
 
   MachineConfItem()
     : next(nullptr),
@@ -124,7 +130,8 @@ struct MachineConfItem {
       heads(),
       sectors(),
       bootDrive(0),
-      cpu286(false)
+      cpu286(false),
+      vga(false)
   {
   }
 
@@ -142,6 +149,8 @@ struct MachineConfItem {
   void setCHS(int index, char const * value)    { sscanf(value, "%hu,%hu,%hu", &cylinders[index], &heads[index], &sectors[index]); }
 
   void setCPU(char const * value)               { cpu286 = strcmp(value, "286") == 0 || strcmp(value, "80286") == 0; }
+
+  void setVideo(char const * value)             { vga = strcasecmp(value, "vga") == 0; }
 
   void setBootDrive(char const * value)         {
     for (int i = 0; i < DISKCOUNT; ++i)

@@ -14,6 +14,8 @@
 #include <thread>
 #include <chrono>
 #include <vector>
+#include <algorithm>
+#include <stdlib.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -585,6 +587,7 @@ void emu_ps2Input(emulink::InputEvent const & ev)
 
 // test helper: types ASCII text (US layout). "\n" = Enter, "\e" = Esc, "\t" = Tab, "\b" = Backspace,
 // "~X" = a special key: ~U ~D ~L ~R arrows, ~1..~9 F1..F9, ~0 F10, ~- F11, ~= F12, ~~ = '~'
+// ~W = wait 1 s, ~Mdx,dy; = mouse movement (right/down positive), ~Bn; = mouse buttons (bit 0 left, 1 right)
 void emu_ps2TypeKeys(char const * keys)
 {
   static char const * const row = "`1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./ ";
@@ -618,6 +621,31 @@ void emu_ps2TypeKeys(char const * keys)
         press(0x0E, true);
       else if (*p == 'W')
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+      else if (*p == 'M' || *p == 'B') {
+        // ~Mdx,dy; moves the mouse (steps of up to 4 counts every 10 ms, like a hand moved mouse)
+        // ~Bn;      sets the mouse buttons (bit 0 left, 1 right, 2 middle)
+        bool move = *p == 'M';
+        int a = 0, b = 0;
+        char * end;
+        a = strtol(p + 1, &end, 10);
+        if (move && *end == ',')
+          b = strtol(end + 1, &end, 10);
+        p = (*end == ';') ? end : end - 1;
+        static uint8_t s_testButtons = 0;
+        if (move) {
+          while (a || b) {
+            int sx = std::clamp(a, -4, 4), sy = std::clamp(b, -4, 4);
+            emu_ps2Input({ emulink::InputType::Mouse, s_testButtons, 0, (int16_t) sx, (int16_t) sy, 0 });
+            a -= sx;
+            b -= sy;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+          }
+        } else {
+          s_testButtons = a;
+          emu_ps2Input({ emulink::InputType::Mouse, s_testButtons, 0, 0, 0, 0 });
+          std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+      }
       continue;
     }
     if (c == '\n') { press(0x5A, false); continue; }

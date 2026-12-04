@@ -26,6 +26,8 @@
 
 #include "graphicsadapter.h"
 
+#include "esp_timer.h"
+
 
 
 
@@ -118,6 +120,9 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     { false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x348_50HzD,  -1,  -1 },
 
+    // Emulation::PC_VGA (VGA, all modes are shown inside 640x480)
+    { false,    nullptr,  0,  0, 2,                      drawScanline_PC_VGA,  VGA_640x480_60Hz, 640, 480 },
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1 },
@@ -156,7 +161,17 @@ GraphicsAdapter::GraphicsAdapter()
     m_PCGraphicsBackgroundColorIndex(0),
     m_PCGraphicsForegroundColorIndex(15),
     m_PCGraphicsPaletteInUse(0),
-    m_videoEnabled(true)
+    m_videoEnabled(true),
+    m_VGAPage(),
+    m_VGAPageInternal(),
+    m_VGAExtMem(nullptr),
+    m_VGAReserveRAM(0),
+    m_VGAStartTime(0),
+    m_VGARaw256(nullptr),
+    m_VGARaw16(nullptr),
+    m_VGAPair(nullptr),
+    m_VGADouble(nullptr),
+    m_VGATextColors(nullptr)
 {
   m_font.data = nullptr;
   m_VGADCtrl.begin();
@@ -170,6 +185,11 @@ GraphicsAdapter::~GraphicsAdapter()
   freeLUT();
   if (m_cursorGlyph)
     heap_caps_free(m_cursorGlyph);
+  heap_caps_free(m_VGARaw256);
+  heap_caps_free(m_VGARaw16);
+  heap_caps_free(m_VGAPair);
+  heap_caps_free(m_VGADouble);
+  heap_caps_free(m_VGATextColors);
 }
 
 
@@ -182,9 +202,16 @@ bool GraphicsAdapter::enableVideo(bool value)
 
   if (m_videoEnabled) {
     setupEmulation(m_emulation);
+    if (m_emulation == Emulation::PC_VGA) {
+      // the raw pixels depend on the sync polarities of the video mode
+      VGAUpdatePalette();
+      VGASwapPages(true);
+    }
     m_VGADCtrl.run();
   } else {
     m_VGADCtrl.end();
+    if (m_emulation == Emulation::PC_VGA)
+      VGASwapPages(false);   // free internal RAM (ie for the user interface)
   }
 
   return !m_videoEnabled;
@@ -221,6 +248,7 @@ void GraphicsAdapter::setupLUT()
   switch (m_emulation) {
 
     case Emulation::None:
+    case Emulation::PC_VGA:
       break;
 
     case Emulation::PC_Text_80x25_16Colors:
@@ -625,6 +653,828 @@ void IRAM_ATTR GraphicsAdapter::drawScanline_PC_Graphics_HGC_720x348(void * arg,
 }
 
 
+
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// VGA
+//
+// Video memory: 64K addresses, each one holds a byte of the four planes (a 32 bit word, plane N in bits 8N..8N+7).
+// The CPU address (inside the memory window) is mapped to an address as the CRTC scans it, so the display reads
+// "address = CRTC counter" in every mode:
+//   - planar (EGA/VGA 16 colors, 640x200x2)   : address = CPU address
+//   - odd/even (text, 320x200x4)               : address = CPU address / 2, plane = bit 0 of the CPU address
+//   - chain 4 (320x200x256)                    : address = CPU address / 4, plane = bits 0-1 of the CPU address
+// The unchained 256 color modes ("mode X") use the planar mapping: pixel x of a row is plane x & 3, address x / 4,
+// the same place where chain 4 puts it.
+
+
+enum VGAKind {
+  VGAKind_Off,
+  VGAKind_Text,
+  VGAKind_Planar,     // 16 colors (or less, see color plane enable)
+  VGAKind_CGA4,       // 2 bits per pixel, plane 0 and 1 interleaved (320x200x4)
+  VGAKind_256,        // 8 bits per pixel
+};
+
+
+// plane byte -> the 8 pixels as nibbles (bit 0 of each nibble), in output order: pixel j goes to nibble j ^ 2
+static uint32_t s_VGASpread[256];
+
+// glyph row -> 8 pixels mask (0xff = foreground), in output order (two words)
+static uint32_t s_VGAGlyphMask[256][2];
+
+// glyph row -> 16 bits, each bit doubled (40 columns text)
+static uint16_t s_VGAGlyphDouble[256];
+
+
+static uint32_t VGAExpandPlanes(int mask)
+{
+  return (mask & 1 ? 0x000000ff : 0) | (mask & 2 ? 0x0000ff00 : 0) | (mask & 4 ? 0x00ff0000 : 0) | (mask & 8 ? 0xff000000 : 0);
+}
+
+
+void GraphicsAdapter::VGAInit(void * externalMemory, int reserveInternalRAM)
+{
+  m_VGAExtMem     = (uint32_t *) externalMemory;
+  m_VGAReserveRAM = reserveInternalRAM;
+  for (int i = 0; i < 16; ++i) {
+    m_VGAPage[i]         = m_VGAExtMem + i * 4096;
+    m_VGAPageInternal[i] = false;
+  }
+
+  if (!m_VGARaw256) {
+    m_VGARaw256 = (uint8_t *)  heap_caps_malloc(256, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    m_VGARaw16  = (uint8_t *)  heap_caps_malloc(16, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    m_VGAPair   = (uint16_t *) heap_caps_malloc(256 * sizeof(uint16_t), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    m_VGADouble = (uint16_t *) heap_caps_malloc(256 * sizeof(uint16_t), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    m_VGATextColors = (uint32_t *) heap_caps_malloc(512 * sizeof(uint32_t), MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
+  }
+
+  for (int b = 0; b < 256; ++b) {
+    uint32_t spread = 0;
+    uint32_t mask[2] = { 0, 0 };
+    uint16_t dbl = 0;
+    for (int j = 0; j < 8; ++j) {
+      if (b & (0x80 >> j)) {
+        int pos = j ^ 2;
+        spread |= 1 << (4 * pos);
+        mask[pos >> 2] |= 0xff << (8 * (pos & 3));
+        dbl |= 0xc000 >> (2 * j);
+      }
+    }
+    s_VGASpread[b]       = spread;
+    s_VGAGlyphMask[b][0] = mask[0];
+    s_VGAGlyphMask[b][1] = mask[1];
+    s_VGAGlyphDouble[b]  = dbl;
+  }
+
+  memset(m_VGAExtMem, 0, 4 * 65536);
+  m_VGAStartTime = esp_timer_get_time();
+
+  VGAReset();
+}
+
+
+int GraphicsAdapter::VGAInternalPages()
+{
+  int count = 0;
+  for (int i = 0; i < 16; ++i)
+    count += m_VGAPageInternal[i];
+  return count;
+}
+
+
+// toInternal = true : moves pages (starting from page 0) to internal RAM, as long as there is enough RAM
+// toInternal = false: moves all pages to the external memory, freeing internal RAM
+// Must be called with the display stopped
+void GraphicsAdapter::VGASwapPages(bool toInternal)
+{
+  if (!m_VGAExtMem)
+    return;
+  constexpr int PAGESIZE = 4096 * sizeof(uint32_t);
+  for (int i = 0; i < 16; ++i) {
+    uint32_t * extPage = m_VGAExtMem + i * 4096;
+    if (toInternal && !m_VGAPageInternal[i]) {
+      if ((int)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < m_VGAReserveRAM + PAGESIZE ||
+          heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < PAGESIZE)
+        break;
+      auto page = (uint32_t *) heap_caps_malloc(PAGESIZE, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      if (!page)
+        break;
+      memcpy(page, extPage, PAGESIZE);
+      m_VGAPage[i]         = page;
+      m_VGAPageInternal[i] = true;
+    } else if (!toInternal && m_VGAPageInternal[i]) {
+      memcpy(extPage, m_VGAPage[i], PAGESIZE);
+      heap_caps_free(m_VGAPage[i]);
+      m_VGAPage[i]         = extPage;
+      m_VGAPageInternal[i] = false;
+    }
+  }
+}
+
+
+void GraphicsAdapter::VGAReset()
+{
+  memset(&m_VGA, 0, sizeof(m_VGA));
+  m_VGA.misc    = 0x67;       // color, 28 MHz (720 dots)
+  m_VGA.dacMask = 0xff;
+  m_VGA.attrIndex = 0x20;
+  VGAUpdateAccess();
+  VGAUpdateDisplay();
+  VGAUpdatePalette();
+}
+
+
+void GraphicsAdapter::VGAWritePlanes(uint32_t offset, uint32_t value, uint32_t mask)
+{
+  uint32_t * p = VGAWordPtr(offset);
+  *p = (*p & ~mask) | (value & mask);
+  ASM_MEMW
+}
+
+
+void GraphicsAdapter::VGAUpdateAccess()
+{
+  auto & a = m_VGAAcc;
+  auto & r = m_VGA;
+  switch ((r.gc[6] >> 2) & 3) {
+    case 0:  a.base = 0xa0000; a.size = 0x20000; break;
+    case 1:  a.base = 0xa0000; a.size = 0x10000; break;
+    case 2:  a.base = 0xb0000; a.size = 0x08000; break;
+    default: a.base = 0xb8000; a.size = 0x08000; break;
+  }
+  if (r.seq[4] & 0x08)
+    a.mode = 2;                         // chain 4
+  else if ((r.seq[4] & 0x04) == 0)
+    a.mode = 1;                         // odd/even
+  else
+    a.mode = 0;                         // planar
+  a.writeMode       = r.gc[5] & 3;
+  a.readMode        = (r.gc[5] >> 3) & 1;
+  a.readMap         = r.gc[4] & 3;
+  a.rotate          = r.gc[3] & 7;
+  a.logicOp         = (r.gc[3] >> 3) & 3;
+  a.mapMask         = r.seq[2] & 0x0f;
+  a.mapMask32       = VGAExpandPlanes(a.mapMask);
+  a.setReset32      = VGAExpandPlanes(r.gc[0]);
+  a.enableSR32      = VGAExpandPlanes(r.gc[1]);
+  a.colorCompare32  = VGAExpandPlanes(r.gc[2]);
+  a.colorDontCare32 = VGAExpandPlanes(r.gc[7]);
+  a.bitMask32       = r.gc[8] * 0x01010101;
+}
+
+
+void GraphicsAdapter::VGAUpdateDisplay()
+{
+  auto & r = m_VGA;
+  VGADisplay d = m_VGADisp;
+
+  if ((r.attr[0x10] & 0x01) == 0)
+    d.kind = VGAKind_Text;
+  else if (r.gc[5] & 0x40)
+    d.kind = VGAKind_256;
+  else if (r.gc[5] & 0x20)
+    d.kind = VGAKind_CGA4;
+  else
+    d.kind = VGAKind_Planar;
+  // screen off (sequencer) or palette being programmed (attribute controller, palette address source = 0)
+  if ((r.seq[1] & 0x20) || (r.attrIndex & 0x20) == 0)
+    d.kind = VGAKind_Off;
+
+  d.halfDot    = r.seq[1] & 0x08;
+  d.blink      = r.attr[0x10] & 0x08;
+  d.charHeight = (r.crtc[9] & 0x1f) + 1;
+  d.doubleScan = r.crtc[9] & 0x80;
+
+  int pxPerUnit = d.halfDot ? 16 : 8;
+  int units = r.crtc[1] + 1;
+  if (units * pxPerUnit > 640)
+    units = 640 / pxPerUnit;
+  d.units = units;
+  d.left  = ((640 - units * pxPerUnit) / 2) & ~3;
+
+  int lines = (r.crtc[0x12] | ((r.crtc[7] & 0x02) << 7) | ((r.crtc[7] & 0x40) << 3)) + 1;
+  if (lines > 480)
+    lines = 480;
+  d.lines = lines;
+  d.top   = (480 - lines) / 2;
+
+  d.lineCompare = r.crtc[0x18] | ((r.crtc[7] & 0x10) << 4) | ((r.crtc[9] & 0x40) << 3);
+  d.start       = (r.crtc[0x0c] << 8) | r.crtc[0x0d];
+  d.stride      = r.crtc[0x13] * 2;
+
+  // the memory address is the counter shifted by 0 (byte mode), 1 (word mode) or 2 (double word mode), and the
+  // memory mapping above already divides by the same amount: CMS and HRS replace the counter bits 13 and 14 - shift
+  int shift = (r.crtc[0x14] & 0x40) ? 2 : ((r.crtc[0x17] & 0x40) ? 0 : 1);
+  d.cmsMask = (r.crtc[0x17] & 0x01) ? 0 : (1 << (13 - shift));
+  d.hrsMask = (r.crtc[0x17] & 0x02) ? 0 : (1 << (14 - shift));
+
+  d.cursorPos     = (r.crtc[0x0e] << 8) | r.crtc[0x0f];
+  d.cursorStart   = r.crtc[0x0a] & 0x1f;
+  d.cursorEnd     = r.crtc[0x0b] & 0x1f;
+  d.cursorEnabled = (r.crtc[0x0a] & 0x20) == 0;
+
+  int mapA = ((r.seq[3] >> 2) & 3) | ((r.seq[3] >> 3) & 4);
+  int mapB = (r.seq[3] & 3) | ((r.seq[3] >> 2) & 4);
+  d.fontA = ((mapA & 3) << 14) | ((mapA & 4) << 11);
+  d.fontB = ((mapB & 3) << 14) | ((mapB & 4) << 11);
+
+  d.planeMask32 = (r.attr[0x12] & 0x0f) * 0x11111111;
+
+  m_VGADisp = d;
+}
+
+
+uint8_t GraphicsAdapter::VGARawColor(int dacIndex)
+{
+  auto c = m_VGA.dac[dacIndex & m_VGA.dacMask];
+  // 6 bits to 2 bits, rounded
+  return m_VGADCtrl.createRawPixel(RGB222((c[0] * 3 + 31) / 63, (c[1] * 3 + 31) / 63, (c[2] * 3 + 31) / 63));
+}
+
+
+// attribute palette and DAC -> lookup tables
+void GraphicsAdapter::VGAUpdatePalette()
+{
+  if (!m_VGARaw256)
+    return;
+  auto & r = m_VGA;
+  for (int i = 0; i < 256; ++i) {
+    m_VGARaw256[i] = VGARawColor(i);
+    m_VGADouble[i] = m_VGARaw256[i] * 0x0101;
+  }
+  for (int i = 0; i < 16; ++i) {
+    int idx = r.attr[i] & 0x3f;
+    if (r.attr[0x10] & 0x80)
+      idx = (idx & 0x0f) | ((r.attr[0x14] & 0x03) << 4);
+    idx |= (r.attr[0x14] & 0x0c) << 4;
+    m_VGARaw16[i] = m_VGARaw256[idx];
+  }
+  for (int i = 0; i < 256; ++i)
+    m_VGAPair[i] = m_VGARaw16[i & 0x0f] | (m_VGARaw16[i >> 4] << 8);
+  VGAUpdateTextColors();
+}
+
+
+// text attribute -> colors (background, foreground XOR background, four raw pixels each), depends on the palette and
+// on the blink bit (attribute bit 7 = blink or background intensity)
+void GraphicsAdapter::VGAUpdateTextColors()
+{
+  if (!m_VGATextColors)
+    return;
+  const bool blink = m_VGA.attr[0x10] & 0x08;
+  for (int at = 0; at < 256; ++at) {
+    int bgi = blink ? ((at >> 4) & 7) : (at >> 4);
+    uint32_t bg = m_VGARaw16[bgi] * 0x01010101;
+    uint32_t fg = m_VGARaw16[at & 0x0f] * 0x01010101;
+    m_VGATextColors[at * 2]     = bg;
+    m_VGATextColors[at * 2 + 1] = fg ^ bg;
+  }
+}
+
+
+// a DAC entry changed: update only what depends on it
+void GraphicsAdapter::VGAUpdateDACEntry(int index)
+{
+  if (!m_VGARaw256)
+    return;
+  if (m_VGA.dacMask != 0xff) {
+    VGAUpdatePalette();
+    return;
+  }
+  m_VGARaw256[index] = VGARawColor(index);
+  m_VGADouble[index] = m_VGARaw256[index] * 0x0101;
+  auto & r = m_VGA;
+  bool changed = false;
+  for (int i = 0; i < 16; ++i) {
+    int idx = r.attr[i] & 0x3f;
+    if (r.attr[0x10] & 0x80)
+      idx = (idx & 0x0f) | ((r.attr[0x14] & 0x03) << 4);
+    idx |= (r.attr[0x14] & 0x0c) << 4;
+    if (idx == index) {
+      m_VGARaw16[i] = m_VGARaw256[idx];
+      changed = true;
+    }
+  }
+  if (changed) {
+    for (int i = 0; i < 256; ++i)
+      m_VGAPair[i] = m_VGARaw16[i & 0x0f] | (m_VGARaw16[i >> 4] << 8);
+    VGAUpdateTextColors();
+  }
+}
+
+
+void GraphicsAdapter::VGAWritePort(int port, uint8_t value)
+{
+  auto & r = m_VGA;
+
+  // CRTC and status are at 3Bx (monochrome) or 3Dx (color), selected by the misc output register
+  if ((port & 0xfff0) == 0x3b0 && (r.misc & 1))
+    return;
+  if ((port & 0xfff0) == 0x3d0 && !(r.misc & 1))
+    return;
+
+  switch (port) {
+
+    // attribute controller, index or data
+    case 0x3c0:
+      if (!r.attrFlipFlop) {
+        r.attrIndex = value & 0x3f;
+        VGAUpdateDisplay();   // bit 5: palette address source (screen on/off)
+      } else {
+        int idx = r.attrIndex & 0x1f;
+        if (idx < 0x15) {
+          r.attr[idx] = value;
+          if (idx < 0x10 || idx == 0x10 || idx == 0x14)
+            VGAUpdatePalette();
+          if (idx >= 0x10)
+            VGAUpdateDisplay();
+        }
+      }
+      r.attrFlipFlop = !r.attrFlipFlop;
+      break;
+
+    // misc output
+    case 0x3c2:
+      r.misc = value;
+      break;
+
+    // sequencer
+    case 0x3c4:
+      r.seqIndex = value;
+      break;
+    case 0x3c5:
+      if (r.seqIndex < 5) {
+        r.seq[r.seqIndex] = value;
+        VGAUpdateAccess();
+        VGAUpdateDisplay();
+      }
+      break;
+
+    // DAC
+    case 0x3c6:
+      r.dacMask = value;
+      VGAUpdatePalette();
+      break;
+    case 0x3c7:
+      r.dacReadIndex = value;
+      r.dacComponent = 0;
+      r.dacState     = 3;
+      break;
+    case 0x3c8:
+      r.dacWriteIndex = value;
+      r.dacComponent  = 0;
+      r.dacState      = 0;
+      break;
+    case 0x3c9:
+      r.dacTemp[r.dacComponent++] = value & 0x3f;
+      if (r.dacComponent == 3) {
+        r.dacComponent = 0;
+        memcpy(r.dac[r.dacWriteIndex], r.dacTemp, 3);
+        VGAUpdateDACEntry(r.dacWriteIndex);
+        ++r.dacWriteIndex;
+      }
+      break;
+
+    // graphics controller
+    case 0x3ce:
+      r.gcIndex = value;
+      break;
+    case 0x3cf:
+      if (r.gcIndex < 9) {
+        r.gc[r.gcIndex] = value;
+        VGAUpdateAccess();
+        if (r.gcIndex == 5 || r.gcIndex == 6)
+          VGAUpdateDisplay();
+      }
+      break;
+
+    // CRTC
+    case 0x3b4:
+    case 0x3d4:
+      r.crtcIndex = value;
+      break;
+    case 0x3b5:
+    case 0x3d5:
+    {
+      int idx = r.crtcIndex & 0x1f;
+      if (idx > 0x18)
+        break;
+      // registers 0..7 are protected by bit 7 of register 0x11 (except the line compare bit of register 7)
+      if (idx <= 7 && (r.crtc[0x11] & 0x80)) {
+        if (idx == 7)
+          r.crtc[7] = (r.crtc[7] & ~0x10) | (value & 0x10);
+      } else
+        r.crtc[idx] = value;
+      VGAUpdateDisplay();
+      break;
+    }
+
+    // feature control
+    case 0x3ba:
+    case 0x3da:
+      r.featureCtrl = value;
+      break;
+
+    default:
+      break;
+  }
+}
+
+
+uint8_t GraphicsAdapter::VGAReadPort(int port)
+{
+  auto & r = m_VGA;
+
+  if ((port & 0xfff0) == 0x3b0 && (r.misc & 1))
+    return 0xff;
+  if ((port & 0xfff0) == 0x3d0 && !(r.misc & 1))
+    return 0xff;
+
+  switch (port) {
+
+    case 0x3c0:
+      return r.attrIndex;
+
+    case 0x3c1:
+      return r.attr[r.attrIndex & 0x1f];
+
+    // input status 0
+    case 0x3c2:
+      return 0x00;
+
+    // VGA enable
+    case 0x3c3:
+      return 0x01;
+
+    case 0x3c4:
+      return r.seqIndex;
+    case 0x3c5:
+      return r.seqIndex < 5 ? r.seq[r.seqIndex] : 0xff;
+
+    case 0x3c6:
+      return r.dacMask;
+    case 0x3c7:
+      return r.dacState;
+    case 0x3c8:
+      return r.dacWriteIndex;
+    case 0x3c9:
+    {
+      uint8_t v = r.dac[r.dacReadIndex][r.dacComponent++];
+      if (r.dacComponent == 3) {
+        r.dacComponent = 0;
+        ++r.dacReadIndex;
+      }
+      return v;
+    }
+
+    case 0x3ca:
+      return r.featureCtrl;
+
+    case 0x3cc:
+      return r.misc;
+
+    case 0x3ce:
+      return r.gcIndex;
+    case 0x3cf:
+      return r.gcIndex < 9 ? r.gc[r.gcIndex] : 0xff;
+
+    case 0x3b4:
+    case 0x3d4:
+      return r.crtcIndex;
+    case 0x3b5:
+    case 0x3d5:
+      return (r.crtcIndex & 0x1f) <= 0x18 ? r.crtc[r.crtcIndex & 0x1f] : 0xff;
+
+    // input status 1: bit 3 = vertical retrace, bit 0 = display disabled (horizontal or vertical blanking).
+    // Simulated from the time, with the line timing of a real VGA (31.78 us per line, 525 lines at 60 Hz for the
+    // 480 line modes, 449 lines at 70 Hz for the others)
+    case 0x3ba:
+    case 0x3da:
+    {
+      r.attrFlipFlop = false;
+      int totalLines = m_VGADisp.lines > 400 ? 525 : 449;
+      int64_t t = (esp_timer_get_time() - m_VGAStartTime) * 100;   // 1/100 us
+      int line  = (int)((t / 3178) % totalLines);
+      int inLine = (int)(t % 3178);
+      bool vblank = line >= m_VGADisp.lines;
+      bool hblank = inLine >= 2543;     // 640 of 800 dots
+      return (vblank ? 0x08 : 0x00) | (vblank || hblank ? 0x01 : 0x00);
+    }
+
+    default:
+      return 0xff;
+  }
+}
+
+
+void GraphicsAdapter::VGAWriteMemory(uint32_t address, uint8_t value)
+{
+  auto & a = m_VGAAcc;
+  uint32_t addr = address - a.base;
+  if (addr >= a.size)
+    return;
+
+  switch (a.mode) {
+
+    // chain 4
+    case 2:
+    {
+      int plane = addr & 3;
+      if (a.mapMask & (1 << plane)) {
+        auto p = (uint8_t *) VGAWordPtr(addr >> 2);
+        p[plane] = value;
+        ASM_MEMW
+      }
+      return;
+    }
+
+    // odd/even
+    case 1:
+    {
+      uint32_t mask = a.mapMask32 & ((addr & 1) ? 0xff00ff00 : 0x00ff00ff);
+      if (mask) {
+        uint32_t * p = VGAWordPtr(addr >> 1);
+        *p = (*p & ~mask) | ((value * 0x01010101) & mask);
+        ASM_MEMW
+      }
+      return;
+    }
+
+    // planar
+    default:
+    {
+      uint32_t * p = VGAWordPtr(addr);
+      uint32_t latch = m_VGA.latch;
+      uint32_t v;
+      uint32_t bitMask = a.bitMask32;
+      switch (a.writeMode) {
+        case 0:
+        {
+          uint8_t rv = a.rotate ? (uint8_t)((value >> a.rotate) | (value << (8 - a.rotate))) : value;
+          v = rv * 0x01010101;
+          v = (v & ~a.enableSR32) | (a.setReset32 & a.enableSR32);
+          break;
+        }
+        case 1:
+          *p = (*p & ~a.mapMask32) | (latch & a.mapMask32);
+          ASM_MEMW
+          return;
+        case 2:
+          v = VGAExpandPlanes(value);
+          break;
+        default:  // 3
+        {
+          uint8_t rv = a.rotate ? (uint8_t)((value >> a.rotate) | (value << (8 - a.rotate))) : value;
+          bitMask &= rv * 0x01010101;
+          v = a.setReset32;
+          break;
+        }
+      }
+      switch (a.logicOp) {
+        case 1: v &= latch; break;
+        case 2: v |= latch; break;
+        case 3: v ^= latch; break;
+      }
+      v = (v & bitMask) | (latch & ~bitMask);
+      *p = (*p & ~a.mapMask32) | (v & a.mapMask32);
+      ASM_MEMW
+      return;
+    }
+
+  }
+}
+
+
+uint8_t GraphicsAdapter::VGAReadMemory(uint32_t address)
+{
+  auto & a = m_VGAAcc;
+  uint32_t addr = address - a.base;
+  if (addr >= a.size)
+    return 0xff;
+
+  switch (a.mode) {
+
+    // chain 4
+    case 2:
+      m_VGA.latch = *VGAWordPtr(addr >> 2);
+      return m_VGA.latch >> ((addr & 3) * 8);
+
+    // odd/even
+    case 1:
+      m_VGA.latch = *VGAWordPtr(addr >> 1);
+      return m_VGA.latch >> (((addr & 1) | (a.readMap & 2)) * 8);
+
+    // planar
+    default:
+    {
+      uint32_t latch = *VGAWordPtr(addr);
+      m_VGA.latch = latch;
+      if (a.readMode == 0)
+        return latch >> (a.readMap * 8);
+      // color compare
+      uint32_t x = (latch ^ a.colorCompare32) & a.colorDontCare32;
+      x |= x >> 16;
+      x |= x >> 8;
+      return ~x;
+    }
+
+  }
+}
+
+
+// renders output line y (0..479), 640 raw pixels
+void IRAM_ATTR GraphicsAdapter::VGARenderLine(uint8_t * dest, int y)
+{
+  VGADisplay const & d = m_VGADisp;
+  auto dest32 = (uint32_t *) dest;
+
+  // black, with the sync bits of the video mode
+  uint32_t blank = m_VGADCtrl.createBlankRawPixel() * 0x01010101;
+
+  int ly = y - d.top;
+  if (d.kind == VGAKind_Off || ly < 0 || ly >= d.lines) {
+    for (int i = 0; i < 160; ++i)
+      dest32[i] = blank;
+    return;
+  }
+
+  // borders
+  int leftWords = d.left >> 2;
+  for (int i = 0; i < leftWords; ++i) {
+    dest32[i] = blank;
+    dest32[159 - i] = blank;
+  }
+  dest32 += leftWords;
+
+  uint32_t addr = d.start;
+  if (ly > d.lineCompare) {
+    ly  -= d.lineCompare + 1;
+    addr = 0;
+  }
+  if (d.doubleScan)
+    ly >>= 1;
+  int row = ly / d.charHeight;
+  int rs  = ly - row * d.charHeight;
+  addr += row * d.stride;
+  if (d.cmsMask)
+    addr = (rs & 1) ? (addr | d.cmsMask) : (addr & ~d.cmsMask);
+  if (d.hrsMask)
+    addr = (rs & 2) ? (addr | d.hrsMask) : (addr & ~d.hrsMask);
+
+  const int units = d.units;
+
+  switch (d.kind) {
+
+    case VGAKind_Planar:
+    {
+      auto pair = m_VGAPair;
+      const uint32_t planeMask = d.planeMask32;
+      const bool halfDot = d.halfDot;
+      auto raw16 = m_VGARaw16;
+      // the units of a line are contiguous: walk them one page at a time
+      for (int n = units; n > 0; ) {
+        const int off = addr & 0xfff;
+        int cnt = 4096 - off;
+        if (cnt > n)
+          cnt = n;
+        uint32_t const * src = m_VGAPage[(addr >> 12) & 15] + off;
+        addr += cnt;
+        n    -= cnt;
+        if (!halfDot) {
+          for (uint32_t const * srcEnd = src + cnt; src != srcEnd; ++src, dest32 += 2) {
+            const uint32_t w = *src;
+            const uint32_t idx = (s_VGASpread[w & 0xff] | (s_VGASpread[(w >> 8) & 0xff] << 1) | (s_VGASpread[(w >> 16) & 0xff] << 2) | (s_VGASpread[w >> 24] << 3)) & planeMask;
+            dest32[0] = pair[idx & 0xff] | (pair[(idx >> 8) & 0xff] << 16);
+            dest32[1] = pair[(idx >> 16) & 0xff] | (pair[idx >> 24] << 16);
+          }
+        } else {
+          for (uint32_t const * srcEnd = src + cnt; src != srcEnd; ++src, dest32 += 4) {
+            const uint32_t w = *src;
+            const uint32_t idx = (s_VGASpread[w & 0xff] | (s_VGASpread[(w >> 8) & 0xff] << 1) | (s_VGASpread[(w >> 16) & 0xff] << 2) | (s_VGASpread[w >> 24] << 3)) & planeMask;
+            // nibble at position (j ^ 2) = pixel j: output pixels 2j, 2j + 1 go to bytes (2j) ^ 2, (2j + 1) ^ 2
+            auto d8 = (uint8_t *) dest32;
+            for (int j = 0; j < 8; ++j) {
+              const uint8_t px = raw16[(idx >> (4 * (j ^ 2))) & 0x0f];
+              d8[(2 * j) ^ 2]     = px;
+              d8[(2 * j + 1) ^ 2] = px;
+            }
+          }
+        }
+      }
+      break;
+    }
+
+    case VGAKind_256:
+    {
+      auto dbl = m_VGADouble;
+      for (int u = 0; u < units; ++u, ++addr) {
+        uint32_t w = *VGAWordPtr(addr & 0xffff);
+        dest32[0] = dbl[(w >> 8) & 0xff] | (dbl[w & 0xff] << 16);
+        dest32[1] = dbl[w >> 24] | (dbl[(w >> 16) & 0xff] << 16);
+        dest32 += 2;
+      }
+      break;
+    }
+
+    case VGAKind_CGA4:
+    {
+      auto raw16 = m_VGARaw16;
+      auto d8 = (uint8_t *) dest32;
+      const int rep = d.halfDot ? 2 : 1;
+      int x = 0;
+      for (int u = 0; u < units; ++u, ++addr) {
+        uint32_t w = *VGAWordPtr(addr & 0xffff);
+        for (int k = 0; k < 8; ++k) {
+          int b = (k < 4 ? w : (w >> 8)) & 0xff;
+          uint8_t px = raw16[(b >> (6 - 2 * (k & 3))) & 3];
+          for (int i = 0; i < rep; ++i, ++x)
+            d8[x ^ 2] = px;
+        }
+      }
+      break;
+    }
+
+    case VGAKind_Text:
+    {
+      auto colors = m_VGATextColors;
+      const uint32_t frame = m_frameCounter;
+      // bit 7 of the attribute: blinking characters are drawn with the background color when the blink is on
+      const int blinkMask = (d.blink && (frame & 0x20)) ? 0x80 : 0x00;
+      // font row: plane 2 of word fontX + ch * 32 + rs (a font block is 8192 words, aligned: two pages)
+      uint32_t const * fontA[2] = { m_VGAPage[(d.fontA >> 12) & 15] + rs, m_VGAPage[((d.fontA >> 12) + 1) & 15] + rs };
+      uint32_t const * fontB[2] = { m_VGAPage[(d.fontB >> 12) & 15] + rs, m_VGAPage[((d.fontB >> 12) + 1) & 15] + rs };
+      const bool twoFonts = d.fontA != d.fontB;
+      const bool halfDot  = d.halfDot;
+      // cursor on this line? (index of its character)
+      int cursorIdx = -1;
+      if (d.cursorEnabled && (frame & 0x10) && rs >= d.cursorStart && rs <= d.cursorEnd) {
+        int i = (d.cursorPos - addr) & 0xffff;
+        if (i < units)
+          cursorIdx = i;
+      }
+      auto lineStart = dest32;
+      for (int n = units; n > 0; ) {
+        const int off = addr & 0xfff;
+        int cnt = 4096 - off;
+        if (cnt > n)
+          cnt = n;
+        uint32_t const * src = m_VGAPage[(addr >> 12) & 15] + off;
+        addr += cnt;
+        n    -= cnt;
+        for (uint32_t const * srcEnd = src + cnt; src != srcEnd; ++src) {
+          const uint32_t w  = *src;
+          const uint32_t ch = w & 0xff;
+          const uint32_t at = (w >> 8) & 0xff;
+          uint32_t const * const * font = (twoFonts && !(at & 0x08)) ? fontB : fontA;
+          const uint32_t glyph = (font[ch >> 7][(ch & 0x7f) * 32] >> 16) & 0xff;
+          const uint32_t bg = colors[at * 2];
+          const uint32_t fb = (at & blinkMask) ? 0 : colors[at * 2 + 1];
+          if (!halfDot) {
+            dest32[0] = bg ^ (fb & s_VGAGlyphMask[glyph][0]);
+            dest32[1] = bg ^ (fb & s_VGAGlyphMask[glyph][1]);
+            dest32 += 2;
+          } else {
+            const uint32_t g2 = s_VGAGlyphDouble[glyph];
+            dest32[0] = bg ^ (fb & s_VGAGlyphMask[g2 >> 8][0]);
+            dest32[1] = bg ^ (fb & s_VGAGlyphMask[g2 >> 8][1]);
+            dest32[2] = bg ^ (fb & s_VGAGlyphMask[g2 & 0xff][0]);
+            dest32[3] = bg ^ (fb & s_VGAGlyphMask[g2 & 0xff][1]);
+            dest32 += 4;
+          }
+        }
+      }
+      // cursor: the whole character cell row in the foreground color
+      if (cursorIdx >= 0) {
+        const uint32_t at = (*VGAWordPtr((d.cursorPos) & 0xffff) >> 8) & 0xff;
+        const uint32_t fg = colors[at * 2] ^ colors[at * 2 + 1];
+        const int w = halfDot ? 4 : 2;
+        for (int i = 0; i < w; ++i)
+          lineStart[cursorIdx * w + i] = fg;
+      }
+      break;
+    }
+
+  }
+}
+
+
+void IRAM_ATTR GraphicsAdapter::drawScanline_PC_VGA(void * arg, uint8_t * dest, int scanLine)
+{
+  auto ga = (GraphicsAdapter*) arg;
+
+  if (scanLine == 0)
+    ++ga->m_frameCounter;
+
+  // two lines for each call: double scanned modes show the same line twice
+  ga->VGARenderLine(dest, scanLine);
+  if (ga->m_VGADisp.doubleScan && ((scanLine - ga->m_VGADisp.top) & 1) == 0 && scanLine >= ga->m_VGADisp.top)
+    memcpy(dest + 640, dest, 640);
+  else
+    ga->VGARenderLine(dest + 640, scanLine + 1);
+}
 
 
 

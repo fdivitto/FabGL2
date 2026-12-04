@@ -124,6 +124,9 @@ void i8042::reset()
   m_mousePacketIdx   = -1;
   m_hasNextMousePacket = false;
   m_mouseWait        = 0;
+  m_mouseGuestPacketSize = 3;
+  m_mouseCmd         = 0;
+  memset(m_mouseRates, 0, sizeof(m_mouseRates));
 
   m_mouseIntTrigs = 0;
   m_keybIntTrigs  = 0;
@@ -218,8 +221,10 @@ void i8042::tick()
   if (m_mouseWait == 0 && (m_STATUS & STATUS_OBF) == 0 && (m_mousePacketIdx > -1 || m_hasNextMousePacket || m_mouse->packetAvailable()) && (m_commandByte & CMDBYTE_DISABLE_MOUSE) == 0) {
     if (m_mousePacketIdx == -1)
       getMousePacket();
-    m_DBBOUT = m_mousePacket.data[++m_mousePacketIdx];
-    if (m_mousePacketIdx == m_mouse->getPacketSize() - 1) {
+    // the packet has the size expected by the emulated machine: the wheel byte is dropped or added (0)
+    ++m_mousePacketIdx;
+    m_DBBOUT = m_mousePacketIdx < m_mouse->getPacketSize() ? m_mousePacket.data[m_mousePacketIdx] : 0;
+    if (m_mousePacketIdx == m_mouseGuestPacketSize - 1) {
       m_mousePacketIdx = -1;
       m_mouseWait      = MOUSE_PACKET_TICKS;
     } else
@@ -243,8 +248,10 @@ void i8042::tick()
   // something to send?
   if (m_STATUS & STATUS_IBF) {
     m_STATUS &= ~(STATUS_IBF | STATUS_PARITY_ERR);
-    if (m_writeToMouse)
+    if (m_writeToMouse) {
+      trackMouseCommand(m_DBBIN);
       m_mouse->sendCommand(m_DBBIN);
+    }
     else
       m_keyboard->sendCommand(m_DBBIN);
     m_writeToMouse = false;
@@ -256,6 +263,30 @@ void i8042::tick()
     --m_keybIntTrigs;
   if (m_mouseIntTrigs && trigMouseInterrupt())
     --m_mouseIntTrigs;
+}
+
+
+// Follows the commands sent to the mouse by the emulated machine, to know the packet size it expects
+void i8042::trackMouseCommand(uint8_t value)
+{
+  if (m_mouseCmd == 0xf3) {
+    // parameter of "set sample rate"
+    m_mouseRates[0] = m_mouseRates[1];
+    m_mouseRates[1] = m_mouseRates[2];
+    m_mouseRates[2] = value;
+    if (m_mouseRates[0] == 200 && m_mouseRates[1] == 100 && m_mouseRates[2] == 80 && m_mouse->getPacketSize() > 3)
+      m_mouseGuestPacketSize = 4;
+    m_mouseCmd = 0;
+    return;
+  }
+  if (m_mouseCmd == 0xe8) {
+    // parameter of "set resolution"
+    m_mouseCmd = 0;
+    return;
+  }
+  m_mouseCmd = value;
+  if (value == 0xff)
+    m_mouseGuestPacketSize = 3;   // reset: standard mouse
 }
 
 
@@ -424,28 +455,13 @@ void i8042::enableMouse(bool value)
 }
 
 
+// The disable bits only stop the delivery to the emulated machine (see tick()): the data waits in the device queues.
+// The physical ports are not suspended: while a port is disabled the PS/2 ULP program wakes the CPU about 22 times
+// per second, and its high priority interrupt on core 1 delays the video interrupt (Windows 3.x disables the mouse
+// while a DOS application runs: the screen flickered).
 void i8042::updateCommandByte(uint8_t newValue)
 {
-  // disable keyboard bit changed?
-  if ((newValue ^ m_commandByte) & CMDBYTE_DISABLE_KEYBOARD) {
-    if (newValue & CMDBYTE_DISABLE_KEYBOARD) {
-      m_keyboard->suspendPort();
-    } else {
-      m_keyboard->resumePort();
-    }
-  }
-
-  // disable mouse bit changed?
-  if ((newValue ^ m_commandByte) & CMDBYTE_DISABLE_MOUSE) {
-    if (newValue & CMDBYTE_DISABLE_MOUSE) {
-      m_mouse->suspendPort();
-    } else {
-      m_mouse->resumePort();
-    }
-  }
-
   m_commandByte = newValue;
-
 }
 
 

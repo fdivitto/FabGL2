@@ -762,6 +762,7 @@ void setup()
 
   machine->setBootDrive(conf->bootDrive);
   machine->setCPU286(conf->cpu286);
+  machine->setVGA(conf->vga);
   
   auto serial1 = new SerialPort;
   serial1->setSignals(UART_URX, UART_UTX);

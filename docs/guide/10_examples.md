@@ -76,7 +76,7 @@ The "default pins" mentioned in the example pages are the ones of this table.
 | @subpage example_MouseOnScreen "MouseOnScreen" | Mouse pointer, cursor shapes and drawing with the mouse |
 | @subpage example_MultitaskingCPM "MultitaskingCPM" | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
 | @subpage example_NetworkTerminal "NetworkTerminal" | WiFi command shell with telnet client, ping and network scan |
-| @subpage example_PCEmulator "PCEmulator" | IBM PC/XT emulator (8086 or 80286, CGA/Hercules) running DOS, Windows 3.0 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
+| @subpage example_PCEmulator "PCEmulator" | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
 | @subpage example_SimpleTerminalOut "SimpleTerminalOut" | Terminal output showcase: colors, styles, graphics, animations |
 | @subpage example_SimpleTextTerminalOut "SimpleTextTerminalOut" | The same showcase with the text-only VGA controller |
 | @subpage example_Songs "Songs" | Songs written as text strings, played with a software ADSR sound chip |

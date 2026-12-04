@@ -39,6 +39,7 @@
 #include "devdrivers/MCP23S17.h"
 
 #include "bios.h"
+#include "vgabios.h"
 #include "cpu.h"
 
 
@@ -90,6 +91,10 @@ public:
   void setCPU286(bool value)                   { m_cpu286 = value; }
   bool cpu286()                                { return m_cpu286; }
 
+  // video adapter: false = CGA + Hercules, true = VGA (emulated VGA BIOS at C000). Before run()
+  void setVGA(bool value)                      { m_vga = value; }
+  bool vga()                                   { return m_vga; }
+
   // extended memory size in bytes (0 on 8086)
   uint32_t extendedMemorySize()                { return m_cpu286 ? EXT_RAM_SIZE : 0; }
 
@@ -116,6 +121,8 @@ public:
   uint8_t * frameBuffer()              { return m_frameBuffer; }
 
   GraphicsAdapter * graphicsAdapter()  { return &m_graphicsAdapter; }
+
+  VGABIOS * vgaBIOS()                  { return &m_VGABIOS; }
 
   FILE * disk(int index)               { return m_disk[index]; }
 
@@ -193,6 +200,10 @@ private:
   GraphicsAdapter          m_graphicsAdapter;
 
   BIOS                     m_BIOS;
+
+  // VGA
+  bool                     m_vga;
+  VGABIOS                  m_VGABIOS;
 
   // 0, 1 = floppy
   // >= 2 = hard disk

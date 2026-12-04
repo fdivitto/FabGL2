@@ -187,6 +187,8 @@ void MachineConf::loadFromFile(FILE * file)
       item->setBootDrive(value);
     else if (strcmp("cpu", tag) == 0)
       item->setCPU(value);
+    else if (strcmp("video", tag) == 0)
+      item->setVideo(value);
   }
   addItem(item);
 }
@@ -212,6 +214,8 @@ void MachineConf::saveToFile(FILE * file)
       fprintf(file, "boot %s ", MachineConfItem::driveIndexToStr(item->bootDrive));
     if (item->cpu286)
       fputs("cpu 286 ", file);
+    if (item->vga)
+      fputs("video vga ", file);
     fputs("\r\n", file);
   }
 }
@@ -247,6 +251,7 @@ struct ConfigDialog : public uiApp {
   uiButton        * browseHD1Button;
   uiComboBox      * bootDriveComboBox;
   uiComboBox      * CPUComboBox;
+  uiComboBox      * videoComboBox;
 
 
   void init() {
@@ -340,10 +345,17 @@ struct ConfigDialog : public uiApp {
 
     // CPU selection
     new uiStaticLabel(mainFrame, "CPU", Point(ex + 146, y + oy));
-    CPUComboBox = new uiComboBox(mainFrame, Point(ex + 180, y), Size(100, hh), 48);
+    CPUComboBox = new uiComboBox(mainFrame, Point(ex + 180, y), Size(80, hh), 48);
     CPUComboBox->items().append("8086");
     CPUComboBox->items().append("80286");
     CPUComboBox->selectItem(item->cpu286 ? 1 : 0);
+
+    // video adapter selection
+    new uiStaticLabel(mainFrame, "Video", Point(ex + 274, y + oy));
+    videoComboBox = new uiComboBox(mainFrame, Point(ex + 316, y), Size(right - ex - 316, hh), 48);
+    videoComboBox->items().append("CGA");
+    videoComboBox->items().append("VGA");
+    videoComboBox->selectItem(item->vga ? 1 : 0);
 
     // bottom buttons, in the dialog footer
     constexpr int footerH = 44;
@@ -413,6 +425,7 @@ struct ConfigDialog : public uiApp {
     item->sectors[3]   = atoi(HD1SecEdit->text());
     item->bootDrive    = bootDriveComboBox->selectedItem();
     item->cpu286       = CPUComboBox->selectedItem() == 1;
+    item->vga          = videoComboBox->selectedItem() == 1;
 
     // save to file
     saveMachineConfiguration(mconf);

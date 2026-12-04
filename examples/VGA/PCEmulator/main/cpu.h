@@ -87,7 +87,10 @@ struct CPU {
   CPU_SET(uint16_t, setBX)
   CPU_SET(uint16_t, setCX)
   CPU_SET(uint16_t, setDX)
+  CPU_SET(uint16_t, setSI)
   CPU_SET(uint16_t, setDI)
+  CPU_SET(uint16_t, setBP)
+  CPU_SET(uint16_t, setDS)
   CPU_SET(uint16_t, setES)
 
   CPU_SET(bool, setFlagCF)

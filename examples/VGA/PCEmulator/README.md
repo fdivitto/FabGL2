@@ -2,8 +2,8 @@
 
 **IBM PC/XT emulator**: Intel 8086/8088 CPU (or, as an option, an IBM PC/AT class 80286 with 1 MB of extended
 memory), 1 MB of RAM, CGA (text, 320x200 and 640x200 graphics) and Hercules
-(720x348) video, PC speaker, PS/2 keyboard and mouse, two floppy drives, two hard disks and a serial port.
-It runs MS-DOS, FreeDOS, CP/M-86, Linux ELKS, Windows 3.0, GEM, GEOS and many DOS programs and games.
+(720x348) video or, as an option, a VGA (up to 640x480 16 colors and 320x200 256 colors), PC speaker, PS/2 keyboard and mouse, two floppy drives, two hard disks and a serial port.
+It runs MS-DOS, FreeDOS, CP/M-86, Linux ELKS, Windows 3.0, Windows 3.1 (VGA), GEM, GEOS and many DOS programs and games.
 
 ## Screenshots
 
@@ -90,6 +90,7 @@ The configuration editor has these fields:
 | Hard Disk C / Hard Disk D | Image of the first / second hard disk, with its geometry (Cylinders, Heads, Sectors; leave 0 to compute it from the file size) |
 | Boot from | Floppy A, Floppy B, Hard Disk C or Hard Disk D |
 | CPU | 8086 (PC/XT) or 80286 (PC/AT with extended memory, see *80286 mode* below) |
+| Video | CGA (CGA + Hercules) or VGA (see *VGA mode* below) |
 | **...** | Selects an image file from the SD card |
 | **Create Disk Image** | Creates a new empty disk image: formatted floppy (320K, 360K, 720K, 1.2M, 1.44M, 2.88M, FAT12) or unformatted hard disk of the given size in MB (partition and format it from DOS with `FDISK` and `FORMAT`) |
 
@@ -104,10 +105,11 @@ desc "FreeDOS (A:) + DOS Programming Tools (C:)"  fd0 https://www.fabglib.org/do
 desc "My Own MSDOS" hd0 HDD_10M.IMG chs0 306,4,17 boot hd0
 desc "Machine1" fd0 msdos3/disk1.img
 desc "Windows 3.0 (286)" hd0 hd20_WINHERC.img boot hd0 cpu 286
+desc "Windows 3.1 (VGA)" hd0 windows31-vga.img boot hd0 cpu 286 video vga
 ```
 
 Tags: `desc` (description), `fd0` / `fd1` (floppy A / B), `hd0` / `hd1` (hard disks), `chs0` / `chs1` (hard disk
-geometry: cylinders,heads,sectors), `boot` (`fd0`, `fd1`, `hd0`, `hd1`; default `fd0`), `cpu` (`8086` or `286`; default `8086`). File names are relative to
+geometry: cylinders,heads,sectors), `boot` (`fd0`, `fd1`, `hd0`, `hd1`; default `fd0`), `cpu` (`8086` or `286`; default `8086`), `video` (`cga` or `vga`; default `cga`). File names are relative to
 the SD card root. Delete `mconfs.txt` to restore the predefined list.
 
 ## 80286 mode
@@ -123,6 +125,29 @@ It runs programs that need a 286: XMS drivers (`HIMEM.SYS`, `DOS=HIGH`), extende
 (`HIMEM.SYS` 2.77 and `DOS=HIGH`, Windows started with `WIN /S`). Programs written for the 8086 run as on a real
 286 (for example `PUSH SP` and the shift counts follow the 286). The emulation is instruction accurate, not cycle accurate. The 386 instructions are not available:
 programs that need a 386 (Windows 3.0 Enhanced Mode, EMM386) don't run.
+
+## VGA mode
+
+With video **VGA** the machine has an IBM VGA instead of the CGA + Hercules pair (`GraphicsAdapter::Emulation::PC_VGA`):
+256 KB of video memory in four planes, sequencer, CRT controller, graphics controller (write modes 0-3, read modes
+0-1, latches, logical operations, bit mask), attribute controller and 256 color DAC, with its own BIOS (`INT 10h`,
+video ROM at `C000:0000`, written in C++ in `vgabios.cpp`). Supported:
+
+- text modes 40x25 and 80x25 (also mode 7), with fonts loaded in plane 2: code page fonts (`DISPLAY.SYS`,
+  `MODE CON CODEPAGE`), 8, 14 and 16 line fonts
+- CGA graphics (modes 4, 5, 6), EGA graphics (modes `0Dh`, `0Eh`, `0Fh`, `10h`), VGA modes `11h` and `12h`
+  (640x480, 2 and 16 colors), `13h` (320x200, 256 colors) and the unchained 256 color modes ("mode X")
+- `INT 10h` functions `00h`-`13h`, `1Ah`, `1Bh`, `1Ch` (palette, DAC, fonts, alternate select, state save/restore)
+
+The ESP32 always outputs 640x480 at 60 Hz: 200 and 350 line modes are centered (200 line modes double scanned),
+the 9 dot text characters are shown 8 dots wide. The video memory lives in PSRAM; at start up the most of it is
+moved to internal RAM (16 KB pages) while it doesn't take the memory needed by WiFi and the SysReq menu.
+
+SVGA cards and VESA modes are not emulated: a Windows 3.1 installed for an SVGA card (for example a Tseng ET4000
+1024x768 256 color driver) must use the standard **VGA** driver. Select it with Windows Setup, or change the
+`[boot]` line of `WINDOWS\SYSTEM.INI` to `display.drv=vga.drv` (`VGA.DRV` is in `WINDOWS\SYSTEM`; the fonts
+`vgasys.fon`, `vgafix.fon`, `vgaoem.fon` and the grabber `VGACOLOR.2GR` fit it). Windows 3.1 needs the 80286 too
+(`cpu 286`, Standard Mode).
 
 ## Using images
 
@@ -163,7 +188,7 @@ The PS/2 mouse is seen by the PC as a PS/2 mouse: load a DOS mouse driver that s
 ## What it demonstrates
 
 - The `fabgl::i8086` and `fabgl::i80286` CPU cores and the emulated chips of the library: `PIC8259`, `PIT8253`, `i8042` (keyboard and
-  mouse controller), `PC8250` (UART), `MC146818` (RTC), and the CGA/Hercules `GraphicsAdapter` rendered with
+  mouse controller), `PC8250` (UART), `MC146818` (RTC), and the CGA/Hercules/VGA `GraphicsAdapter` rendered with
   `VGADirectController`
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
 - `fabgl::InputBox` for the setup UI, `fabgl::HTTPRequest` for HTTPS downloads with resume (HTTP Range),

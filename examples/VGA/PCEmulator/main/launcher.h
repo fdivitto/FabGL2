@@ -480,6 +480,11 @@ struct LauncherApp : public uiApp {
     cv->drawText(smallFont, cpuX, y, "CPU");
     cv->setPenColor(theme.ink(Ink::Accent));
     cv->drawText(smallFont, cpuX + cv->textExtent(smallFont, "CPU") + 6, y, conf->cpu286 ? "80286" : "8086");
+    y += smallFont->height + 4;
+    cv->setPenColor(theme.ink(Ink::TextDim));
+    cv->drawText(smallFont, 10, y, "Video");
+    cv->setPenColor(theme.ink(Ink::Accent));
+    cv->drawText(smallFont, 70, y, conf->vga ? "VGA" : "CGA / Hercules");
     y += smallFont->height + 8;
 
     cv->setPenColor(theme.ink(Ink::Border));

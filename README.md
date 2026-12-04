@@ -226,7 +226,7 @@ how to use it (commands, keys, disk images...):
 | [MouseOnScreen](examples/VGA/MouseOnScreen) | Mouse pointer, cursor shapes and drawing with the mouse |
 | [MultitaskingCPM](examples/VGA/MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
 | [NetworkTerminal](examples/VGA/NetworkTerminal) | WiFi command shell with telnet client, ping and network scan |
-| [PCEmulator](examples/VGA/PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules) running DOS, Windows 3.0 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
+| [PCEmulator](examples/VGA/PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
 | [SimpleTerminalOut](examples/VGA/SimpleTerminalOut) | Terminal output showcase: colors, styles, graphics, animations |
 | [SimpleTextTerminalOut](examples/VGA/SimpleTextTerminalOut) | The same showcase with the text-only VGA controller |
 | [Songs](examples/VGA/Songs) | Songs written as text strings, played with a software ADSR sound chip |

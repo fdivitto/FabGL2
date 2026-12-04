@@ -35,7 +35,7 @@ Every picture comes from one of the examples included in the repository, capture
 </div>
 <div class="fabgl-shot">
 @image html pcemulator_4.webp
-<b>@ref example_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA and Hercules graphics: MS-DOS, Windows 3.0, GEM, GEOS, ELKS
+<b>@ref example_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
 </div>
 <div class="fabgl-shot">
 @image html vic20_1.webp
