@@ -79,6 +79,10 @@ public:
     // The output is always 640x480@60Hz: 400 and 350 line modes are centered, 320 pixel modes are doubled,
     // 9 dot text is shown with 8 dot characters. Video memory: see VGAInit()
     PC_VGA,
+
+    // Apple Macintosh 128K/512K/Plus, 512x342 monochrome (1 bit per pixel, bit 7 = left pixel, 1 = black).
+    // 64 bytes per line, 21888 bytes. Shown centered in 512x384 (the rest is black)
+    Mac_512x342,
   };
 
 
@@ -166,6 +170,7 @@ private:
   static void drawScanline_PC_Graphics_640x200_2Colors(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_PC_Graphics_HGC_720x348(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_PC_VGA(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_Mac_512x342(void * arg, uint8_t * dest, int scanLine);
 
   // VGA
   uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
@@ -181,7 +186,7 @@ private:
 
   VGADirectController m_VGADCtrl;
   Emulation           m_emulation;
-  uint8_t const *     m_videoBuffer;
+  uint8_t const * volatile m_videoBuffer;
 
   uint8_t *           m_rawLUT;
 

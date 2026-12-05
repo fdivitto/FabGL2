@@ -105,9 +105,9 @@ escape sequences for graphics, sound and GPIOs.<br>
 </div>
 <div class="fabgl-feature">
 <b>Emulation</b><br>
-Intel 8080, Zilog Z80, MOS 6502 and Intel 8086 CPU cores and peripheral chips (VIA 6522, 8250 UART, 8253 PIT,
-8259 PIC, MC146818 RTC...).<br>
-@ref example_PCEmulator "PC" &middot; @ref example_VIC20 "VIC-20" &middot; @ref example_Altair8800 "Altair"
+Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
+8250 UART, 8253 PIT, 8259 PIC, MC146818 RTC...).<br>
+@ref example_PCEmulator "PC" &middot; @ref example_MacEmulator "Macintosh" &middot; @ref example_VIC20 "VIC-20" &middot; @ref example_Altair8800 "Altair"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>
@@ -186,7 +186,7 @@ everything on board; otherwise the circuits are simple:
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiDarkTheme, fabgl::InputBox |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
 | Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI |
-| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::i8086, fabgl::i80286, fabgl::VIA6522 |
+| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::i8086, fabgl::i80286, fabgl::MC68000, fabgl::VIA6522 |
 | System | fabgl::FileBrowser, fabgl::Preferences, fabgl::SerialPort, fabgl::UARTStream, fabgl::I2C, fabgl::DS3231, fabgl::MCP23S17 |
 | Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |
 

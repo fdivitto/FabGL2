@@ -1,0 +1,5 @@
+# The 68000 core runs from IRAM: from flash the cache misses of its big switch statements slow it down
+[mapping:mac68000]
+archive: libfabgl.a
+entries:
+  MC68000 (noflash)

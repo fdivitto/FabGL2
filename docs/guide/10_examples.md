@@ -72,6 +72,7 @@ The "default pins" mentioned in the example pages are the ones of this table.
 | @subpage example_HardwareTest "HardwareTest" | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi |
 | @subpage example_InputBox "InputBox" | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard |
 | @subpage example_LoopbackTerminal "LoopbackTerminal" | Terminal connected to itself, to try the escape sequences from the keyboard |
+| @subpage example_MacEmulator "MacEmulator" | Apple Macintosh 128K/512K/Plus emulator (68000, IWM floppy drives with disk swap, sound, mouse) running the original System software (requires PSRAM, SD card and a Macintosh ROM image) |
 | @subpage example_ModelineStudio "ModelineStudio" | Find and tune VGA modelines from the serial console |
 | @subpage example_MouseOnScreen "MouseOnScreen" | Mouse pointer, cursor shapes and drawing with the mouse |
 | @subpage example_MultitaskingCPM "MultitaskingCPM" | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |

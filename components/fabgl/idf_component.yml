@@ -44,6 +44,7 @@ examples:
   - path: ../../examples/VGA/HardwareTest
   - path: ../../examples/VGA/InputBox
   - path: ../../examples/VGA/LoopbackTerminal
+  - path: ../../examples/VGA/MacEmulator
   - path: ../../examples/VGA/ModelineStudio
   - path: ../../examples/VGA/MouseOnScreen
   - path: ../../examples/VGA/MultitaskingCPM

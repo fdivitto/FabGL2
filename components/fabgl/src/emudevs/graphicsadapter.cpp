@@ -123,6 +123,9 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // Emulation::PC_VGA (VGA, all modes are shown inside 640x480)
     { false,    nullptr,  0,  0, 2,                      drawScanline_PC_VGA,  VGA_640x480_60Hz, 640, 480 },
 
+    // Emulation::Mac_512x342 (Macintosh, 512x342x2 centered in 512x384)
+    { false,    nullptr,  0,  0, 2,         drawScanline_Mac_512x342,  VGA_512x384_60Hz, 512, 384 },
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1 },
@@ -295,6 +298,18 @@ void GraphicsAdapter::setupLUT()
           bool pixel = (i >> (7 - j)) & 1;
           uint8_t rawPixel = m_VGADCtrl.createRawPixel(RGB222(pixel * 3, pixel * 3, pixel * 3));
           m_rawLUT[(i * 8) + (j ^ 2)] = rawPixel;
+        }
+      }
+      break;
+
+    case Emulation::Mac_512x342:
+      // each LUT item contains eight pixels (decodes as eight raw bytes). Pixel bit 1 = black
+      if (!m_rawLUT)
+        m_rawLUT = (uint8_t*) heap_caps_malloc(256 * 8, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      for (int i = 0; i < 256; ++i) {
+        for (int j = 0; j < 8; ++j) {
+          int white = ((i >> (7 - j)) & 1) ? 0 : 3;
+          m_rawLUT[(i * 8) + (j ^ 2)] = m_VGADCtrl.createRawPixel(RGB222(white, white, white));
         }
       }
       break;
@@ -654,6 +669,32 @@ void IRAM_ATTR GraphicsAdapter::drawScanline_PC_Graphics_HGC_720x348(void * arg,
 
 
 
+
+
+// Macintosh: 512x342 frame buffer, 64 bytes per line, shown from line 21 to 362 of 384 (two lines per call)
+void IRAM_ATTR GraphicsAdapter::drawScanline_Mac_512x342(void * arg, uint8_t * dest, int scanLine)
+{
+  constexpr int WIDTHINBYTES = 512 / 8;
+  constexpr int TOP          = (384 - 342) / 2;
+
+  auto ga     = (GraphicsAdapter*) arg;
+  auto LUT64  = (uint64_t*) ga->m_rawLUT;
+  auto dest64 = (uint64_t*) dest;
+  auto buffer = ga->m_videoBuffer;
+
+  for (int i = 0; i < 2; ++i, ++scanLine) {
+    int y = scanLine - TOP;
+    if (y < 0 || y >= 342 || !buffer) {
+      uint64_t black = LUT64[0xff];
+      for (int col = 0; col < WIDTHINBYTES; ++col)
+        *dest64++ = black;
+    } else {
+      auto src = buffer + y * WIDTHINBYTES;
+      for (int col = 0; col < WIDTHINBYTES; ++col)
+        *dest64++ = LUT64[*src++];
+    }
+  }
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

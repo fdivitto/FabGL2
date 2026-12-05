@@ -10,7 +10,7 @@
 
 **[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Examples](#examples)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
 
-FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video output, PS/2 keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine, a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators (8080, Z80, 6502, 8086).
+FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video output, PS/2 keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine, a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000).
 
 FabGL2 is the successor of FabGL 1.x. It is a pure [ESP-IDF](https://github.com/espressif/esp-idf) component, requires **ESP-IDF v6.1 or newer** and no longer depends on Arduino.
 
@@ -52,7 +52,7 @@ All the pictures are taken from the examples included in this repository, runnin
 - **Audio**: multi-channel sound engine with sine, square, triangle, sawtooth and noise generators and sampled sounds, mixed to a mono output through the DAC or sigma-delta modulation, plus a polyphonic synthesizer (ADSR envelope and resonant low-pass filter per voice)
 - **Graphical user interface**: overlapping windows, mouse support and a rich set of controls (buttons, text edits, check boxes, combo boxes, list boxes, sliders, progress bars, knobs, toggle switches, level and led bars, graphs, an on-screen piano keyboard, etc.), plus ready-made InputBox dialogs and a dark theme (`uiDarkTheme`)
 - **Terminal**: ANSI/VT100 compatible terminal with VT52, ADM-3A, ADM-31, Hazeltine 1500, Osborne I and Kaypro emulations, plus FabGL-specific sequences for graphics, sound and GPIO
-- **Emulation**: Intel 8080, Zilog Z80, MOS 6502 and Intel 8086 CPU cores and several peripheral chips, used by the Altair 8800, VIC-20 and IBM PC examples
+- **Emulation**: Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, VIC-20, IBM PC and Macintosh examples
 - **Utilities**: serial port, UART stream, I2C, DS3231 real-time clock, MCP23S17 GPIO expander, file browser (SPIFFS and SD card), NVS preferences, WiFi, HTTP, TCP and ICMP helpers
 
 Drawing primitives are queued and executed during the vertical retrace, so no flickering is visible (except when double buffering is used or background drawing is explicitly disabled). If the queue cannot be emptied within one retrace, processing continues at the next one.
@@ -222,6 +222,7 @@ how to use it (commands, keys, disk images...):
 | [HardwareTest](examples/VGA/HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi |
 | [InputBox](examples/VGA/InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard |
 | [LoopbackTerminal](examples/VGA/LoopbackTerminal) | Terminal connected to itself, to try the escape sequences from the keyboard |
+| [MacEmulator](examples/VGA/MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, IWM floppy drives with disk swap, sound, mouse) running the original System software (requires PSRAM, SD card and a Macintosh ROM image) |
 | [ModelineStudio](examples/VGA/ModelineStudio) | Find and tune VGA modelines from the serial console |
 | [MouseOnScreen](examples/VGA/MouseOnScreen) | Mouse pointer, cursor shapes and drawing with the mouse |
 | [MultitaskingCPM](examples/VGA/MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |

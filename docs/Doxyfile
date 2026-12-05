@@ -810,6 +810,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../examples/VGA/HardwareTest/README.md \
                          ../examples/VGA/InputBox/README.md \
                          ../examples/VGA/LoopbackTerminal/README.md \
+                         ../examples/VGA/MacEmulator/README.md \
                          ../examples/VGA/ModelineStudio/README.md \
                          ../examples/VGA/MouseOnScreen/README.md \
                          ../examples/VGA/MultitaskingCPM/README.md \
