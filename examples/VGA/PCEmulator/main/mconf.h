@@ -88,6 +88,44 @@ Boot from disk1.img located inside "msdos3" folder:
 #define NL                    "\r\n"
 
 
+// Default machine configurations.
+//
+// This text is written to SD_MOUNT_PATH "/" MACHINE_CONF_FILENAME (i.e. "/SD/mconfs.txt") only when that
+// file does not exist yet. After that the file on the SD card is the one actually used: edit it (or use the
+// "Machine Configuration" dialog) to change the list; changing this string has no effect on an existing file.
+//
+// Format (parsed by MachineConf::loadFromFile()):
+//
+//   - one configuration per line; lines are terminated by NL ("\r\n", only the '\n' matters)
+//   - each line is a sequence of space separated "tag value" pairs, in any order
+//   - a value containing spaces must be enclosed in double quotes (here escaped as \"...\")
+//   - tags are case sensitive; unknown tags are ignored; a line without "desc" is discarded
+//   - max tag length is 6 characters, max value length is 256 characters (longer ones are truncated)
+//   - extra spaces are ignored, so columns can be aligned freely
+//
+// Tags:
+//
+//   desc  "text"            description shown in the selection menu (required)
+//   fd0   path|URL          floppy A image          (alias: dska)
+//   fd1   path|URL          floppy B image          (alias: dskb)
+//   hd0   path|URL          hard disk C image       (alias: dskc)
+//   hd1   path|URL          hard disk D image       (alias: dskd)
+//   chs0  C,H,S             hard disk C geometry: cylinders,heads,sectors (e.g. 306,4,17). If omitted it is detected
+//   chs1  C,H,S             hard disk D geometry
+//   boot  fd0|fd1|hd0|hd1   boot drive. Default: fd0
+//   cpu   8086|286|80286    emulated CPU. Default: 8086. 286 adds 1 MB of extended memory (HIMEM.SYS, Win 3.x Standard Mode)
+//   video cga|vga           video adapter (case insensitive). cga = CGA + Hercules. Default: cga
+//
+// Paths:
+//
+//   - "http://..." or "https://..." : the image is downloaded once to the SD card, then used locally
+//   - anything else is a path relative to SD_MOUNT_PATH, e.g. "disks/disk1.img" -> "/SD/disks/disk1.img"
+//
+// Example of a line:
+//
+//   desc "My MS-DOS" hd0 HDD_10M.IMG chs0 306,4,17 boot hd0 cpu 286 video vga
+//
+// See also the format description at the top of this file.
 static const char DefaultConfFile[] =
   "desc \"FreeDOS (floppy 1.44MB)\"                    fd0 https://www.fabglib.org/downloads/floppy_FREEDOS.img"           NL
   "desc \"MS-DOS 3.31 (floppy 1.44MB)\"                fd0 https://www.fabglib.org/downloads/floppy_MSDOS331.img"          NL
@@ -103,7 +141,7 @@ static const char DefaultConfFile[] =
   "desc \"GEOS 2.0 (HDD 20MB)\"                        hd0 https://www.fabglib.org/downloads/hd20_GEOS20.img     boot hd0" NL
   "desc \"MS-DOS 5.00 (HDD 8MB)\"                      hd0 https://www.fabglib.org/downloads/hd8_MSDOS500.img    boot hd0" NL
   "desc \"MS-DOS 6.22 (HDD 8MB)\"                      hd0 https://www.fabglib.org/downloads/hd8_MSDOS622.img    boot hd0" NL
-  "desc \"SvarDOS (HDD (hDD 10MB)\"                    hd0 https://www.fabglib.org/downloads/hd10_SVARDOS.img    boot hd0" NL;
+  "desc \"SvarDOS (HDD 10MB)\"                          hd0 https://www.fabglib.org/downloads/hd10_SVARDOS.img    boot hd0" NL;
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////

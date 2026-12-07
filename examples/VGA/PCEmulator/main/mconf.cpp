@@ -510,7 +510,7 @@ void loadMachineConfiguration(MachineConf * mconf)
   // saves a default configuration file if necessary
   if (!fb.exists(MACHINE_CONF_FILENAME, false)) {
     auto confFile = fb.openFile(MACHINE_CONF_FILENAME, "wb");
-    fwrite(DefaultConfFile, 1, sizeof(DefaultConfFile), confFile);
+    fwrite(DefaultConfFile, 1, sizeof(DefaultConfFile) - 1, confFile);  // without the terminating NUL
     fclose(confFile);
   }
 
