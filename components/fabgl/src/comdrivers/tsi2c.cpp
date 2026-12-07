@@ -54,6 +54,27 @@ I2C::~I2C()
 }
 
 
+I2C * I2C::shared(int bus, gpio_num_t SDAGPIO, gpio_num_t SCLGPIO)
+{
+  static I2C * s_shared[2] = { nullptr, nullptr };
+  static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+  if (bus < 0 || bus > 1)
+    return nullptr;
+  portENTER_CRITICAL(&s_lock);
+  auto i2c = s_shared[bus];
+  if (!i2c)
+    i2c = s_shared[bus] = new I2C(bus);
+  portEXIT_CRITICAL(&s_lock);
+  // initialized once (begin() outside of the critical section: it allocates)
+  static SemaphoreHandle_t s_initMutex = xSemaphoreCreateMutex();
+  xSemaphoreTake(s_initMutex, portMAX_DELAY);
+  if (!i2c->m_bus)
+    i2c->begin(SDAGPIO, SCLGPIO);
+  xSemaphoreGive(s_initMutex);
+  return i2c->m_bus ? i2c : nullptr;
+}
+
+
 bool I2C::begin(gpio_num_t SDAGPIO, gpio_num_t SCLGPIO)
 {
   end();

@@ -144,6 +144,8 @@ public:
    *
    * Requires NimBLE (CONFIG_BT_NIMBLE_ENABLED) configured as central: see components/fabgl/sdkconfig.bluetooth.
    *
+   * On ESP32-S3 there are no PS/2 ports (FABGL_HAS_PS2_PORTS = 0): Bluetooth input is always used.
+   *
    * @param value True to use Bluetooth LE devices, false to use the PS/2 ports.
    */
   static void setBluetoothInput(bool value)   { s_bluetoothInput = value; }

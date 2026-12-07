@@ -34,11 +34,14 @@
 #include <ctype.h>
 #include <math.h>
 
-#include "soc/i2s_reg.h"
+#include "fabglconf.h"
 #include "esp_private/periph_ctrl.h"
 #include "soc/rtc.h"
-#include <soc/sens_reg.h>
 #include "esp_log.h"
+#if FABGL_HAS_DAC
+  #include "soc/i2s_reg.h"
+  #include <soc/sens_reg.h>
+#endif
 #include "driver/sdm.h"
 
 
@@ -451,6 +454,11 @@ int SamplesGenerator::getSample() {
 // SoundGenerator
 
 
+#if FABGL_HAS_I2S_CODEC
+SoundI2SConfig SoundGenerator::s_I2SConfig = SoundI2SConfig::FreenoveFNK0104();
+#endif
+
+
 SoundGenerator::SoundGenerator(int sampleRate, gpio_num_t gpio, SoundGenMethod genMethod)
   : m_channels(nullptr),
     m_sampleBuffer{0},
@@ -472,6 +480,7 @@ SoundGenerator::~SoundGenerator()
 {
   clear();
     
+  #if FABGL_HAS_DAC
   if (m_isr_handle) {
     // cleanup DAC mode
     I2S_moduleDisable(0);
@@ -480,6 +489,7 @@ SoundGenerator::~SoundGenerator()
       heap_caps_free(m_sampleBuffer[i]);
     heap_caps_free((void*)m_DMAChain);
   }
+  #endif
   
   if (m_timerHandle) {
     // cleanup sigmadelta mode
@@ -493,6 +503,10 @@ SoundGenerator::~SoundGenerator()
     sdm_del_channel(m_sdmChannel);
     m_sdmChannel = nullptr;
   }
+
+  #if FABGL_HAS_I2S_CODEC
+  i2s_end();
+  #endif
 }
 
 
@@ -502,6 +516,8 @@ void SoundGenerator::clear()
   m_channels = nullptr;
 }
 
+
+#if FABGL_HAS_DAC
 
 void SoundGenerator::setDMANode(int index, volatile uint16_t * buf, int len)
 {
@@ -586,6 +602,8 @@ void SoundGenerator::dac_init()
   DAC_outputEnable(m_gpio == GPIO_NUM_25 ? GPIO_NUM_25 : GPIO_NUM_26);
 }
 
+#endif  // FABGL_HAS_DAC
+
 
 void SoundGenerator::sigmadelta_init()
 {
@@ -616,17 +634,37 @@ void SoundGenerator::sigmadelta_init()
 void SoundGenerator::init()
 {
   if (!m_initDone) {
+    #if FABGL_HAS_DAC
     // handle automatic parameters
     if (m_genMethod == SoundGenMethod::Auto)
       m_genMethod = CurrentVideoMode::get() == VideoMode::CVBS ? SoundGenMethod::SigmaDelta : SoundGenMethod::DAC;
     if (m_gpio == GPIO_AUTO)
       m_gpio = m_genMethod == SoundGenMethod::DAC ? GPIO_NUM_25 : GPIO_NUM_23;
-    
+
     // actual init
     if (m_genMethod == SoundGenMethod::DAC)
       dac_init();
     else
       sigmadelta_init();
+    #else
+    // no DAC on this target: I2S codec (SoundI2SConfig) or sigma-delta on a GPIO chosen by the application
+    #if FABGL_HAS_I2S_CODEC
+    if (m_genMethod == SoundGenMethod::Auto)
+      m_genMethod = (m_gpio == GPIO_AUTO && s_I2SConfig.DOUT >= 0) ? SoundGenMethod::I2S : SoundGenMethod::SigmaDelta;
+    if (m_genMethod == SoundGenMethod::I2S) {
+      if (!i2s_init())
+        ESP_LOGE("FabGL", "SoundGenerator: unable to start the I2S output");
+    } else
+    #endif
+    {
+      m_genMethod = SoundGenMethod::SigmaDelta;
+      if (m_gpio == GPIO_AUTO) {
+        ESP_LOGE("FabGL", "SoundGenerator: no default GPIO on this target, pass one to the constructor");
+        m_gpio = GPIO_NUM_NC;
+      }
+      sigmadelta_init();
+    }
+    #endif
 
     m_initDone = true;
   }
@@ -639,7 +677,21 @@ bool SoundGenerator::play(bool value)
     init();
     
     if (m_genMethod == SoundGenMethod::DAC) {
+      #if FABGL_HAS_DAC
       I2S0.conf.tx_start = value;
+      #endif
+    } else if (m_genMethod == SoundGenMethod::I2S) {
+      #if FABGL_HAS_I2S_CODEC
+      m_play = value;
+      if (value) {
+        if (m_i2sTask)
+          xTaskNotifyGive(m_i2sTask);
+      } else if (m_mixMutex) {
+        // wait for the block being mixed: the caller may change the generators after play(false)
+        xSemaphoreTake(m_mixMutex, portMAX_DELAY);
+        xSemaphoreGive(m_mixMutex);
+      }
+      #endif
     } else {
       if (value)
         esp_timer_start_periodic(m_timerHandle, 1000000 / m_sampleRate);
@@ -769,6 +821,8 @@ void SoundGenerator::setOversampling(int factor)
 }
 
 
+#if FABGL_HAS_DAC
+
 // used by DAC generator
 void IRAM_ATTR SoundGenerator::ISRHandler(void * arg)
 {
@@ -837,6 +891,126 @@ void IRAM_ATTR SoundGenerator::ISRHandlerOversampled(void * arg)
   }
   I2S0.int_clr.val = I2S0.int_st.val;
 }
+
+#endif  // FABGL_HAS_DAC
+
+
+#if FABGL_HAS_I2S_CODEC
+
+// I2S output: 16 bit stereo, MCLK = 256 x sample rate. The mix runs in a task (not in an interrupt)
+bool SoundGenerator::i2s_init()
+{
+  auto const & cfg = s_I2SConfig;
+
+  i2s_chan_config_t chanConfig = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
+  chanConfig.dma_desc_num  = 4;
+  chanConfig.dma_frame_num = 256;
+  chanConfig.auto_clear    = true;     // silence when the task doesn't write (not playing)
+  if (i2s_new_channel(&chanConfig, &m_i2sChan, nullptr) != ESP_OK) {
+    m_i2sChan = nullptr;
+    return false;
+  }
+
+  i2s_std_config_t stdConfig = { };
+  stdConfig.clk_cfg  = I2S_STD_CLK_DEFAULT_CONFIG(m_sampleRate);
+  stdConfig.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
+  stdConfig.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+  stdConfig.gpio_cfg.mclk = (gpio_num_t) cfg.MCLK;
+  stdConfig.gpio_cfg.bclk = (gpio_num_t) cfg.BCLK;
+  stdConfig.gpio_cfg.ws   = (gpio_num_t) cfg.WS;
+  stdConfig.gpio_cfg.dout = (gpio_num_t) cfg.DOUT;
+  stdConfig.gpio_cfg.din  = GPIO_NUM_NC;
+  if (i2s_channel_init_std_mode(m_i2sChan, &stdConfig) != ESP_OK || i2s_channel_enable(m_i2sChan) != ESP_OK) {
+    i2s_del_channel(m_i2sChan);
+    m_i2sChan = nullptr;
+    return false;
+  }
+
+  // codec (needs MCLK running)
+  if (cfg.codec == SoundCodec::ES8311) {
+    // bus shared with the other devices of the board (touch screen)
+    m_i2c = I2C::shared(0, (gpio_num_t) cfg.I2CSDA, (gpio_num_t) cfg.I2CSCL);
+    if (m_i2c) {
+      m_codec = new ES8311;
+      if (m_codec->begin(m_i2c, cfg.codecAddress))
+        m_codec->setVolume(cfg.codecVolume);
+    }
+  }
+
+  // amplifier
+  if (cfg.ampEnable >= 0) {
+    gpio_reset_pin((gpio_num_t) cfg.ampEnable);
+    gpio_set_direction((gpio_num_t) cfg.ampEnable, GPIO_MODE_OUTPUT);
+    gpio_set_level((gpio_num_t) cfg.ampEnable, cfg.ampActiveHigh ? 1 : 0);
+  }
+
+  m_mixMutex = xSemaphoreCreateMutex();
+  xTaskCreatePinnedToCore(i2sTask, "soundgen", 3072, this, configMAX_PRIORITIES - 2, &m_i2sTask, CoreUsage::quietCore());
+  return true;
+}
+
+
+void SoundGenerator::i2s_end()
+{
+  if (m_i2sTask) {
+    play(false);
+    vTaskDelete(m_i2sTask);
+    m_i2sTask = nullptr;
+  }
+  if (m_mixMutex) {
+    vSemaphoreDelete(m_mixMutex);
+    m_mixMutex = nullptr;
+  }
+  if (m_i2sChan) {
+    i2s_channel_disable(m_i2sChan);
+    i2s_del_channel(m_i2sChan);
+    m_i2sChan = nullptr;
+  }
+  if (s_I2SConfig.ampEnable >= 0)
+    gpio_set_level((gpio_num_t) s_I2SConfig.ampEnable, s_I2SConfig.ampActiveHigh ? 0 : 1);
+  if (m_codec) {
+    m_codec->end();
+    delete m_codec;
+    m_codec = nullptr;
+  }
+  m_i2c = nullptr;    // shared bus, not owned
+}
+
+
+void SoundGenerator::setCodecVolume(int value)
+{
+  s_I2SConfig.codecVolume = value;
+  if (m_codec)
+    m_codec->setVolume(value);
+}
+
+
+void SoundGenerator::i2sTask(void * arg)
+{
+  auto sg = (SoundGenerator *) arg;
+  constexpr int FRAMES = 128;
+  int16_t buf[FRAMES * 2];
+  while (true) {
+    if (!sg->m_play) {
+      ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+      continue;
+    }
+    xSemaphoreTake(sg->m_mixMutex, portMAX_DELAY);
+    if (sg->m_play) {
+      for (int i = 0; i < FRAMES; ++i) {
+        int16_t s = sg->getSample16();
+        buf[2 * i]     = s;
+        buf[2 * i + 1] = s;
+      }
+    } else
+      memset(buf, 0, sizeof(buf));
+    xSemaphoreGive(sg->m_mixMutex);
+    size_t written;
+    i2s_channel_write(sg->m_i2sChan, buf, sizeof(buf), &written, portMAX_DELAY);
+  }
+}
+
+#endif  // FABGL_HAS_I2S_CODEC
 
 
 // used by sigma-delta generator

@@ -1,0 +1,19 @@
+# FabGL2 app - ESP-IDF configuration defaults for ESP32-S3 (applied after sdkconfig.defaults)
+# Board: Freenove ESP32-S3 Display (FNK0104): 4" ST7796 TFT 480x320 with FT6336U touch screen, ES8311 codec and
+# amplifier, ESP32-S3R8, 16 MB flash, native USB. Input: touch screen and BLE-MIDI (the Bluetooth keyboard host needs
+# the central role, which BLE-MIDI doesn't use: no Bluetooth keyboard here)
+
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# console on the USB-Serial/JTAG port (the USB-C connector of the board)
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# no PS/2 ports on ESP32-S3: the ULP coprocessor is not needed
+CONFIG_ULP_COPROC_ENABLED=n
+
+# 8 MB octal PSRAM of the ESP32-S3R8 (the TFT frame buffer goes there when internal RAM is short)
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_USE_MALLOC=y

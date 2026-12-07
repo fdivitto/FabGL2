@@ -1,0 +1,67 @@
+# FabGL2 app - ESP-IDF configuration defaults
+# Board: Freenove ESP32-S3 Display (FNK0104): ESP32-S3R8, 16 MB flash, native USB (no USB-UART chip)
+CONFIG_IDF_TARGET="esp32s3"
+
+# Flash / partitions
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Performance
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_FREERTOS_HZ=1000
+
+# Run app_main() on CPU1 with a larger stack (FabGL video tasks are pinned to the core not used by WiFi)
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+
+# console on the USB-Serial/JTAG port (the USB-C connector of the board): printf() and fabgl::UARTStream port 0
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# no PS/2 ports on ESP32-S3 (Bluetooth input only): the ULP coprocessor is not needed
+CONFIG_ULP_COPROC_ENABLED=n
+
+# 8 MB octal PSRAM of the ESP32-S3R8
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+
+# Bluetooth LE keyboard and mouse (same settings of components/fabgl/sdkconfig.bluetooth)
+CONFIG_FABGL_BLUETOOTH_INPUT=y
+
+# NimBLE host on core 0
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_PINNED_TO_CORE_0=y
+
+# central: scans and connects keyboards and mice (two at the same time: a keyboard and a mouse)
+# the peripheral role enables the GATT server: HID devices read the GAP/GATT services of the host and disconnect
+# when their request isn't answered
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2
+CONFIG_BT_NIMBLE_GATT_MAX_PROCS=4
+CONFIG_BT_NIMBLE_MAX_CCCDS=16
+
+# pairing and bonding (keys saved in NVS), resolution of the random private addresses of bonded devices
+CONFIG_BT_NIMBLE_SECURITY_ENABLE=y
+CONFIG_BT_NIMBLE_SM_LEGACY=y
+CONFIG_BT_NIMBLE_SM_SC=y
+CONFIG_BT_NIMBLE_NVS_PERSIST=y
+CONFIG_BT_NIMBLE_MAX_BONDS=4
+CONFIG_BT_NIMBLE_HOST_BASED_PRIVACY=y
+
+# NimBLE logs only warnings and errors (INFO prints every GATT procedure)
+CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
+
+# memory: smaller pools and buffers (keyboard and mouse reports are small), leaves more internal RAM to the frame buffer
+CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=3584
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=8
+CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=8
+CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=8
+CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=10
+CONFIG_BT_NIMBLE_TRANSPORT_EVT_DISCARD_COUNT=4

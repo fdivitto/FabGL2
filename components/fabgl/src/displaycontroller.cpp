@@ -467,6 +467,7 @@ void BitmappedDisplayController::addPrimitive(Primitive & primitive)
     Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
     execPrimitive(primitive, updateRect, false);
     showSprites(updateRect);
+    rectUpdated(updateRect);
   }
 }
 
@@ -539,6 +540,14 @@ void BitmappedDisplayController::waitForPrimitives()
 {
   Primitive p;
   xQueuePeek(m_execQueue, &p, portMAX_DELAY);
+}
+
+
+// cannot be called inside an ISR
+bool BitmappedDisplayController::waitForPrimitives(int timeOutMS)
+{
+  Primitive p;
+  return xQueuePeek(m_execQueue, &p, msToTicks(timeOutMS)) == pdTRUE;
 }
 
 

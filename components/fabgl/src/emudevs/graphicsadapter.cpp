@@ -24,6 +24,9 @@
  */
 
 
+#include "fabglconf.h"
+#if FABGL_HAS_VGA   // classic ESP32 only: I2S LCD mode, APLL, DAC (see fabglconf.h)
+
 #include "graphicsadapter.h"
 
 #include "esp_timer.h"
@@ -1520,3 +1523,6 @@ void IRAM_ATTR GraphicsAdapter::drawScanline_PC_VGA(void * arg, uint8_t * dest, 
 
 
 };  // fabgl namespace
+
+
+#endif  // FABGL_HAS_VGA

@@ -349,54 +349,7 @@ void Mouse::mouseUpdateTask(void * arg)
       if (mouse->decodeMousePacket(&mousePacket, &delta)) {
         mouse->updateAbsolutePosition(&delta);
 
-        // VGA Controller
-        if (mouse->m_updateDisplayController)
-          mouse->m_updateDisplayController->setMouseCursorPos(mouse->m_status.X, mouse->m_status.Y);
-
-        // queue (if you need availableStatus() or getNextStatus())
-        if (mouse->m_absoluteQueue) {
-          xQueueSendToBack(mouse->m_absoluteQueue, &mouse->m_status, 0);
-        }
-
-        if (mouse->m_uiApp) {
-          // generate uiApp events
-          if (mouse->m_prevStatus.X != mouse->m_status.X || mouse->m_prevStatus.Y != mouse->m_status.Y) {
-            // X and Y movement: UIEVT_MOUSEMOVE
-            uiEvent evt = uiEvent(nullptr, UIEVT_MOUSEMOVE);
-            evt.params.mouse.status = mouse->m_status;
-            evt.params.mouse.changedButton = 0;
-            mouse->m_uiApp->postEvent(&evt);
-          }
-          if (mouse->m_status.wheelDelta != 0) {
-            // wheel movement: UIEVT_MOUSEWHEEL
-            uiEvent evt = uiEvent(nullptr, UIEVT_MOUSEWHEEL);
-            evt.params.mouse.status = mouse->m_status;
-            evt.params.mouse.changedButton = 0;
-            mouse->m_uiApp->postEvent(&evt);
-          }
-          if (mouse->m_prevStatus.buttons.left != mouse->m_status.buttons.left) {
-            // left button: UIEVT_MOUSEBUTTONDOWN, UIEVT_MOUSEBUTTONUP
-            uiEvent evt = uiEvent(nullptr, mouse->m_status.buttons.left ? UIEVT_MOUSEBUTTONDOWN : UIEVT_MOUSEBUTTONUP);
-            evt.params.mouse.status = mouse->m_status;
-            evt.params.mouse.changedButton = 1;
-            mouse->m_uiApp->postEvent(&evt);
-          }
-          if (mouse->m_prevStatus.buttons.middle != mouse->m_status.buttons.middle) {
-            // middle button: UIEVT_MOUSEBUTTONDOWN, UIEVT_MOUSEBUTTONUP
-            uiEvent evt = uiEvent(nullptr, mouse->m_status.buttons.middle ? UIEVT_MOUSEBUTTONDOWN : UIEVT_MOUSEBUTTONUP);
-            evt.params.mouse.status = mouse->m_status;
-            evt.params.mouse.changedButton = 2;
-            mouse->m_uiApp->postEvent(&evt);
-          }
-          if (mouse->m_prevStatus.buttons.right != mouse->m_status.buttons.right) {
-            // right button: UIEVT_MOUSEBUTTONDOWN, UIEVT_MOUSEBUTTONUP
-            uiEvent evt = uiEvent(nullptr, mouse->m_status.buttons.right ? UIEVT_MOUSEBUTTONDOWN : UIEVT_MOUSEBUTTONUP);
-            evt.params.mouse.status = mouse->m_status;
-            evt.params.mouse.changedButton = 3;
-            mouse->m_uiApp->postEvent(&evt);
-          }
-        }
-
+        mouse->publishStatus();
       }
 
     } else {
@@ -406,6 +359,71 @@ void Mouse::mouseUpdateTask(void * arg)
     }
 
   }
+}
+
+
+// sends the current status to the display (pointer), to the status queue and to the uiApp
+void Mouse::publishStatus()
+{
+  // VGA Controller
+  if (m_updateDisplayController)
+    m_updateDisplayController->setMouseCursorPos(m_status.X, m_status.Y);
+
+  // queue (if you need availableStatus() or getNextStatus())
+  if (m_absoluteQueue) {
+    xQueueSendToBack(m_absoluteQueue, &m_status, 0);
+  }
+
+  if (m_uiApp) {
+    // generate uiApp events
+    if (m_prevStatus.X != m_status.X || m_prevStatus.Y != m_status.Y) {
+      // X and Y movement: UIEVT_MOUSEMOVE
+      uiEvent evt = uiEvent(nullptr, UIEVT_MOUSEMOVE);
+      evt.params.mouse.status = m_status;
+      evt.params.mouse.changedButton = 0;
+      m_uiApp->postEvent(&evt);
+    }
+    if (m_status.wheelDelta != 0) {
+      // wheel movement: UIEVT_MOUSEWHEEL
+      uiEvent evt = uiEvent(nullptr, UIEVT_MOUSEWHEEL);
+      evt.params.mouse.status = m_status;
+      evt.params.mouse.changedButton = 0;
+      m_uiApp->postEvent(&evt);
+    }
+    if (m_prevStatus.buttons.left != m_status.buttons.left) {
+      // left button: UIEVT_MOUSEBUTTONDOWN, UIEVT_MOUSEBUTTONUP
+      uiEvent evt = uiEvent(nullptr, m_status.buttons.left ? UIEVT_MOUSEBUTTONDOWN : UIEVT_MOUSEBUTTONUP);
+      evt.params.mouse.status = m_status;
+      evt.params.mouse.changedButton = 1;
+      m_uiApp->postEvent(&evt);
+    }
+    if (m_prevStatus.buttons.middle != m_status.buttons.middle) {
+      // middle button: UIEVT_MOUSEBUTTONDOWN, UIEVT_MOUSEBUTTONUP
+      uiEvent evt = uiEvent(nullptr, m_status.buttons.middle ? UIEVT_MOUSEBUTTONDOWN : UIEVT_MOUSEBUTTONUP);
+      evt.params.mouse.status = m_status;
+      evt.params.mouse.changedButton = 2;
+      m_uiApp->postEvent(&evt);
+    }
+    if (m_prevStatus.buttons.right != m_status.buttons.right) {
+      // right button: UIEVT_MOUSEBUTTONDOWN, UIEVT_MOUSEBUTTONUP
+      uiEvent evt = uiEvent(nullptr, m_status.buttons.right ? UIEVT_MOUSEBUTTONDOWN : UIEVT_MOUSEBUTTONUP);
+      evt.params.mouse.status = m_status;
+      evt.params.mouse.changedButton = 3;
+      m_uiApp->postEvent(&evt);
+    }
+  }
+}
+
+
+void Mouse::setAbsoluteStatus(int x, int y, MouseButtons buttons)
+{
+  m_prevStatus        = m_status;
+  m_status.X          = m_area.width  > 0 ? tclamp(x, 0, (int) m_area.width  - 1) : x;
+  m_status.Y          = m_area.height > 0 ? tclamp(y, 0, (int) m_area.height - 1) : y;
+  m_status.wheelDelta = 0;
+  m_status.buttons    = buttons;
+  if (m_absoluteUpdate)
+    publishStatus();
 }
 
 

@@ -26,13 +26,14 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [SimpleTextTerminalOut](SimpleTextTerminalOut) | The same showcase with the text-only VGA controller | - |
 | [Sprites](Sprites) | The simplest sprite example, with the supported bitmap formats | - |
 | [TerminalCharSet](TerminalCharSet) | Shows the terminal character set with codes | - |
+| [TFTTest](TFTTest) | Freenove ESP32-S3 Display test: TFT controller speed, colors, orientation, touch screen and BLE mouse pointer | ESP32-S3 board with TFT, Bluetooth |
 
 Small programs, each focused on one part of the library: they are the best starting point for your own code.
 Copy the one closest to what you need.
 
 | Area | Apps |
 |---|---|
-| Display controllers and graphics | DirectVGA, DoubleBuffer, ModelineStudio, CompositeBaseExample |
+| Display controllers and graphics | DirectVGA, DoubleBuffer, ModelineStudio, CompositeBaseExample, TFTTest |
 | Sprites | Sprites, CollisionDetection, MouseOnScreen |
 | Graphical user interface | GraphicalUserInterface, InputBox |
 | Terminal | SimpleTerminalOut, SimpleTextTerminalOut, LoopbackTerminal, TerminalCharSet |
@@ -43,5 +44,6 @@ Copy the one closest to what you need.
 
 The keyboard and mouse diagnostics print on the serial console: open a serial monitor (`idf.py -p PORT monitor`).
 CompositeBaseExample needs a PAL/NTSC composite monitor on GPIO 25 instead of a VGA monitor.
+TFTTest runs on an ESP32-S3 board with a TFT display (Freenove ESP32-S3 Display FNK0104).
 
 See [the list of all the apps](../README.md) and [Building the apps](../../README.md#building-the-apps) in the main README.

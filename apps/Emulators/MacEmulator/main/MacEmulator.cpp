@@ -44,6 +44,11 @@
 
   The emulation task runs on core 0 (the VGA interrupt is on core 1). PSRAM is mapped in the address space
   (CONFIG_SPIRAM_USE_MEMMAP=y) and the Macintosh RAM is in its lower 2 MB.
+
+  ESP32-S3 (Freenove ESP32-S3 Display FNK0104): 480x320 TFT, Bluetooth LE keyboard and mouse, SD card on SDMMC,
+  sound through the ES8311 codec. The 512x342 screen is shown scaled to 480x320 with 16 gray levels ("Fit") or 1:1
+  with a window that follows the mouse pointer ("1:1"): F11 or the F12 menu switch between them. The emulation task
+  runs on core 1, the screen conversion and the TFT updates on core 0.
 */
 
 
@@ -64,7 +69,9 @@
 #include <dirent.h>
 
 #include "fabgl.h"
+#if FABGL_HAS_VGA
 #include "emudevs/graphicsadapter.h"
+#endif
 
 #include "machine.h"
 #include "mconf.h"
@@ -73,7 +80,9 @@
 using fabgl::InputBox;
 using fabgl::InputResult;
 using fabgl::FileBrowser;
+#if FABGL_HAS_VGA
 using fabgl::GraphicsAdapter;
+#endif
 using fabgl::SoundGenerator;
 using fabgl::VirtualKeyItem;
 using fabgl::MouseDelta;
@@ -103,14 +112,18 @@ using fabgl::Preferences;
 Preferences      preferences;
 InputBox         ibox;
 mac::Machine   * machine;
+#if FABGL_HAS_VGA
 GraphicsAdapter  graphicsAdapter;
+#endif
 SoundGenerator * soundGenerator;
 fabgl::uiDarkTheme theme(fabgl::uiThemeAccent::Orange);
 
 static char      romFile[MAXPATH];
 static char      diskFile[mac::DRIVES][MAXPATH];
 static int       RAMSize      = 1024 * 1024;
+#if FABGL_HAS_VGA
 static uint8_t * frameCopy;              // frame buffer shown by the VGA interrupt (internal RAM)
+#endif
 static volatile bool menuRequest = false;
 static bool      capsLock     = false;
 
@@ -175,6 +188,288 @@ static void soundCallback(void * context, uint8_t const * samples, int count, in
   if (soundGen.queued() < MacSoundGenerator::RINGSIZE / 2)
     soundGen.push(buf, count);
 }
+
+
+
+static void playSound(bool value)
+{
+  if (soundGenerator)
+    soundGenerator->play(value);
+}
+
+
+
+#if !FABGL_HAS_VGA
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// TFT display (ESP32-S3): the display task converts the changed lines of the Macintosh screen into the 16 color
+// frame buffer of the TFT controller, which sends the changed rows to the panel
+
+
+fabgl::TFT16Controller tft;
+
+enum class DisplayMode { Fit, OneToOne };
+
+static constexpr int TFT_W = 480;
+static constexpr int TFT_H = 320;
+static constexpr int MAC_W = 512;
+static constexpr int MAC_H = mac::VISIBLE_LINES;   // 342
+static constexpr int MAC_ROWBYTES = MAC_W / 8;
+
+static DisplayMode     displayMode    = DisplayMode::Fit;
+static volatile bool   displayEnabled = false;
+static volatile bool   displayReset   = true;      // convert all lines at the next update
+static TaskHandle_t    displayTaskHandle;
+static SemaphoreHandle_t displayMutex;             // held while the display task converts a frame
+
+static uint8_t   shownFrame[MAC_ROWBYTES * MAC_H]; // copy of the Macintosh screen as converted the last time
+static bool      changedLine[MAC_H];
+
+// Fit: horizontal filter, output pixel x covers source pixels fitSrcX[x] (weight fitW0[x] / 16) and fitSrcX[x] + 1
+static uint16_t  fitSrcX[TFT_W];
+static uint8_t   fitW0[TFT_W];
+// Fit: vertical filter, output row y covers up to 3 source rows from fitSrcY[y] (weights in 1/342)
+static uint16_t  fitSrcY[TFT_H];
+static uint16_t  fitWY[TFT_H][3];
+// Fit: cache of horizontally filtered source rows (black coverage 0..16 of each output column)
+static constexpr int HCACHE = 4;
+static uint8_t   hRows[HCACHE][TFT_W];
+static int       hRowTag[HCACHE];
+
+// 1:1: window position (pan X in bytes, pan Y in lines) and source byte -> 8 pixels (4 frame buffer bytes)
+static int       panX, panY;
+static uint32_t  byteToPixels[256];
+
+
+static void setGrayPalette()
+{
+  for (int i = 0; i < 16; ++i)
+    tft.setPaletteItem(i, RGB888(i * 17, i * 17, i * 17));
+}
+
+
+static void initDisplayTables()
+{
+  // horizontal: source pixel = 15 units, output pixel = 16 units (512 -> 480)
+  for (int x = 0; x < TFT_W; ++x) {
+    int a  = x * 16;
+    int s0 = a / 15;
+    fitSrcX[x] = s0;
+    fitW0[x]   = fabgl::imin(15 * (s0 + 1), a + 16) - a;
+  }
+  // vertical: source row = 320 units, output row = 342 units (342 -> 320)
+  for (int y = 0; y < TFT_H; ++y) {
+    int a  = y * MAC_H;
+    int b  = a + MAC_H;
+    int r0 = a / TFT_H;
+    fitSrcY[y] = r0;
+    for (int i = 0; i < 3; ++i) {
+      int r  = r0 + i;
+      int w  = fabgl::imin(b, (r + 1) * TFT_H) - fabgl::imax(a, r * TFT_H);
+      fitWY[y][i] = (r < MAC_H && w > 0) ? w : 0;
+    }
+  }
+  // 1:1: Macintosh bit 1 = black = palette index 0, white = 15. Left pixel in the high nibble
+  for (int v = 0; v < 256; ++v) {
+    uint8_t b[4];
+    for (int k = 0; k < 4; ++k) {
+      int p0 = (v & (0x80 >> (2 * k))) ? 0 : 15;
+      int p1 = (v & (0x40 >> (2 * k))) ? 0 : 15;
+      b[k] = (p0 << 4) | p1;
+    }
+    memcpy(&byteToPixels[v], b, 4);
+  }
+}
+
+
+// black coverage (0..16) of each output column for the source row r
+static uint8_t const * hFilteredRow(int r)
+{
+  int slot = r % HCACHE;
+  uint8_t * dst = hRows[slot];
+  if (hRowTag[slot] != r) {
+    hRowTag[slot] = r;
+    uint8_t const * src = shownFrame + r * MAC_ROWBYTES;
+    for (int x = 0; x < TFT_W; ++x) {
+      int s  = fitSrcX[x];
+      int w0 = fitW0[x];
+      int b0 = (src[s >> 3] >> (7 - (s & 7))) & 1;
+      int s1 = s + 1;
+      int b1 = s1 < MAC_W ? (src[s1 >> 3] >> (7 - (s1 & 7))) & 1 : 0;
+      dst[x] = b0 * w0 + b1 * (16 - w0);
+    }
+  }
+  return dst;
+}
+
+
+static void convertFitRow(int y)
+{
+  constexpr int SCALE = 16 * MAC_H;
+  uint8_t const * h[3];
+  int w[3];
+  int n = 0;
+  for (int i = 0; i < 3; ++i)
+    if (fitWY[y][i]) {
+      h[n] = hFilteredRow(fitSrcY[y] + i);
+      w[n] = fitWY[y][i];
+      ++n;
+    }
+  uint8_t * dst = tft.getScanline(y);
+  for (int x = 0; x < TFT_W; x += 2) {
+    int c0 = 0, c1 = 0;
+    for (int i = 0; i < n; ++i) {
+      c0 += h[i][x] * w[i];
+      c1 += h[i][x + 1] * w[i];
+    }
+    int g0 = 15 - (c0 * 15 + SCALE / 2) / SCALE;
+    int g1 = 15 - (c1 * 15 + SCALE / 2) / SCALE;
+    dst[x >> 1] = (g0 << 4) | g1;
+  }
+}
+
+
+static void convertOneToOneRow(int y)
+{
+  uint8_t const * src = shownFrame + (y + panY) * MAC_ROWBYTES + panX;
+  uint8_t * dst = tft.getScanline(y);
+  for (int i = 0; i < TFT_W / 8; ++i, dst += 4)
+    memcpy(dst, &byteToPixels[src[i]], 4);
+}
+
+
+// moves the 1:1 window when the pointer gets near its borders. Returns true when it moved
+static bool updatePan()
+{
+  constexpr int MARGIN = 32;
+  // low memory global Mouse (0x830): current pointer position, big endian v, h
+  uint8_t const * m = machine->RAM() + 0x830;
+  int v = fabgl::tclamp((m[0] << 8) | m[1], 0, MAC_H - 1);
+  int h = fabgl::tclamp((m[2] << 8) | m[3], 0, MAC_W - 1);
+  int px = panX, py = panY;
+  if (h < panX * 8 + MARGIN)
+    px = (h - MARGIN) / 8;
+  else if (h >= panX * 8 + TFT_W - MARGIN)
+    px = (h - (TFT_W - MARGIN) + 8) / 8;
+  if (v < panY + MARGIN)
+    py = v - MARGIN;
+  else if (v >= panY + TFT_H - MARGIN)
+    py = v - (TFT_H - MARGIN) + 1;
+  px = fabgl::tclamp(px, 0, (MAC_W - TFT_W) / 8);
+  py = fabgl::tclamp(py, 0, MAC_H - TFT_H);
+  bool moved = px != panX || py != panY;
+  panX = px;
+  panY = py;
+  return moved;
+}
+
+
+static void markRows(int y1, int y2)
+{
+  if (y1 <= y2)
+    tft.markDirty(fabgl::Rect(0, y1, TFT_W - 1, y2));
+}
+
+
+static void updateDisplay()
+{
+  bool all = displayReset;
+  displayReset = false;
+
+  // compare and copy the changed lines (the emulation may write the screen meanwhile: compare a copy)
+  uint8_t const * frame = machine->frameBuffer();
+  bool any = all;
+  for (int r = 0; r < MAC_H; ++r) {
+    uint32_t line[MAC_ROWBYTES / 4];
+    memcpy(line, frame + r * MAC_ROWBYTES, MAC_ROWBYTES);
+    uint8_t * shown = shownFrame + r * MAC_ROWBYTES;
+    changedLine[r] = all || memcmp(line, shown, MAC_ROWBYTES) != 0;
+    if (changedLine[r]) {
+      memcpy(shown, line, MAC_ROWBYTES);
+      any = true;
+    }
+  }
+
+  if (displayMode == DisplayMode::OneToOne) {
+    if (updatePan())
+      all = any = true;
+    if (!any)
+      return;
+    int runStart = -1;
+    for (int y = 0; y < TFT_H; ++y) {
+      if (all || changedLine[y + panY]) {
+        convertOneToOneRow(y);
+        if (runStart < 0)
+          runStart = y;
+      } else if (runStart >= 0) {
+        markRows(runStart, y - 1);
+        runStart = -1;
+      }
+    }
+    if (runStart >= 0)
+      markRows(runStart, TFT_H - 1);
+  } else {
+    if (!any)
+      return;
+    for (int i = 0; i < HCACHE; ++i)
+      hRowTag[i] = -1;
+    int runStart = -1;
+    for (int y = 0; y < TFT_H; ++y) {
+      int r = fitSrcY[y];
+      bool changed = changedLine[r] || (fitWY[y][1] && changedLine[r + 1]) || (fitWY[y][2] && changedLine[r + 2]);
+      if (changed) {
+        convertFitRow(y);
+        if (runStart < 0)
+          runStart = y;
+      } else if (runStart >= 0) {
+        markRows(runStart, y - 1);
+        runStart = -1;
+      }
+    }
+    if (runStart >= 0)
+      markRows(runStart, TFT_H - 1);
+  }
+}
+
+
+static void displayTask(void * arg)
+{
+  while (true) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    xSemaphoreTake(displayMutex, portMAX_DELAY);
+    if (displayEnabled)
+      updateDisplay();
+    xSemaphoreGive(displayMutex);
+  }
+}
+
+
+// starts showing the Macintosh screen (after the UI)
+static void enableDisplay()
+{
+  setGrayPalette();
+  displayReset   = true;
+  displayEnabled = true;
+}
+
+
+// stops the conversion of the Macintosh screen (waits for the current one) before the UI uses the display
+static void disableDisplay()
+{
+  xSemaphoreTake(displayMutex, portMAX_DELAY);
+  displayEnabled = false;
+  xSemaphoreGive(displayMutex);
+}
+
+
+static void setDisplayMode(DisplayMode mode)
+{
+  displayMode  = mode;
+  displayReset = true;
+  preferences.putInt("display", (int) mode);
+}
+
+#endif  // !FABGL_HAS_VGA
 
 
 
@@ -255,6 +550,13 @@ static void processKeyboard()
         menuRequest = true;
       continue;
     }
+#if !FABGL_HAS_VGA
+    if (item.vk == fabgl::VK_F11) {
+      if (!item.down)
+        setDisplayMode(displayMode == DisplayMode::Fit ? DisplayMode::OneToOne : DisplayMode::Fit);
+      continue;
+    }
+#endif
     if (item.vk == fabgl::VK_CAPSLOCK) {
       // Macintosh Caps Lock is a locking key: down while locked
       if (item.down) {
@@ -317,11 +619,17 @@ static bool selectFile(char const * title, char * path)
 
 static void beginUI(int width, int height, int colors)
 {
+#if FABGL_HAS_VGA
   ibox.begin(VGA_640x480_60Hz, width, height, colors);
   if (colors == 16)
     theme.setupPalette(static_cast<fabgl::VGA16Controller *>(ibox.getDisplayController()));
   else
     theme.setupPalette(static_cast<fabgl::VGA4Controller *>(ibox.getDisplayController()));
+#else
+  // the TFT controller is shared by the UI and the Macintosh screen (480x320, 16 colors)
+  ibox.begin(&tft);
+  theme.setupPalette(&tft);
+#endif
   ibox.setBackgroundColor(theme.ink(fabgl::uiThemeInk::Desktop));
 }
 
@@ -383,20 +691,30 @@ static void selectMachine()
 // emulator menu (F12)
 
 
+#if FABGL_HAS_VGA
 static void releaseInternalMemory();
 static void restoreInternalMemory();
+#endif
 
 
 static void emulatorMenu()
 {
-  soundGenerator->play(false);
+  playSound(false);
+#if FABGL_HAS_VGA
   graphicsAdapter.enableVideo(false);
   releaseInternalMemory();
+#else
+  disableDisplay();
+#endif
   beginUI(MENU_WIDTH, MENU_HEIGHT, MENU_COLORS);
 
   char items[4 * MAXPATH];
   snprintf(items, sizeof(items), "Continue;Insert Disk (Internal);Insert Disk (External);Eject Disk (Internal);Eject Disk (External);"
-                                 "Interrupt Switch;Restart Macintosh;Restart Emulator");
+                                 "Interrupt Switch;Restart Macintosh;Restart Emulator"
+#if !FABGL_HAS_VGA
+                                 ";Display: %s (F11)", displayMode == DisplayMode::Fit ? "1:1, follow the pointer" : "fit to screen"
+#endif
+                                 );
   int s = ibox.menu("", "Macintosh Emulator", items);
   switch (s) {
     case 1:
@@ -433,16 +751,25 @@ static void emulatorMenu()
     case 7:
       esp_restart();
       break;
+#if !FABGL_HAS_VGA
+    case 8:
+      setDisplayMode(displayMode == DisplayMode::Fit ? DisplayMode::OneToOne : DisplayMode::Fit);
+      break;
+#endif
     default:
       break;
   }
   ibox.end();
-  restoreInternalMemory();
   fabgl::PS2Controller::keyboard()->enableVirtualKeys(true, true);
+#if FABGL_HAS_VGA
+  restoreInternalMemory();
   graphicsAdapter.setEmulation(GraphicsAdapter::Emulation::Mac_512x342);
   graphicsAdapter.setVideoBuffer(frameCopy);
   graphicsAdapter.enableVideo(true);
-  soundGenerator->play(true);
+#else
+  enableDisplay();
+#endif
+  playSound(true);
 
   // release the interrupt switch after a few frames
   if (s == 5) {
@@ -550,6 +877,8 @@ static bool loadROM(uint8_t * PSRAMArea)
 }
 
 
+#if FABGL_HAS_VGA
+
 // the menu needs a 48 KB frame buffer plus the 40 KB the display driver keeps free in the largest block: while it is
 // open the ROM pages go to PSRAM and the frame copy is released (the Macintosh screen is not shown)
 static void releaseInternalMemory()
@@ -581,11 +910,22 @@ static void restoreInternalMemory()
   machine->relocateROM(romPage[0], romPage[1]);
 }
 
+#endif  // FABGL_HAS_VGA
+
 
 static void emulationTask(void * arg)
 {
+#if FABGL_HAS_VGA
   // core 0 works reliably only with the lower 2 MB of PSRAM, without the compiler workaround (see PCEmulator)
   auto PSRAM = (uint8_t *) SOC_EXTRAM_DATA_LOW;
+#else
+  // ESP32-S3: PSRAM in the heap. RAM, then ROM (128 KB) and disk buffers when they don't fit in internal RAM
+  auto PSRAM = (uint8_t *) heap_caps_malloc(RAMSize + 131072 + DISK_BUFFERS_SIZE + 64, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!PSRAM) {
+    printf("Not enough PSRAM\n");
+    vTaskDelete(nullptr);
+  }
+#endif
 
   machine = new mac::Machine;
   machine->setRAM(PSRAM, RAMSize);
@@ -593,7 +933,11 @@ static void emulationTask(void * arg)
 
   // PSRAM after the RAM (the upper 2 MB with a 2 MB machine): ROM (128 KB) and disk buffers (55 KB), when they
   // don't fit in internal RAM
+#if FABGL_HAS_VGA
   uint8_t * extra = RAMSize >= 2048 * 1024 ? PSRAM + 2048 * 1024 : PSRAM + RAMSize;
+#else
+  uint8_t * extra = PSRAM + RAMSize;
+#endif
 
   // ROM in internal RAM if possible (first: it needs 64 KB blocks)
   loadROM(extra);
@@ -614,13 +958,19 @@ static void emulationTask(void * arg)
   printf("Macintosh %s, RAM %d KB. Free internal RAM %d bytes (largest block %d)\n", machine->isPlus() ? "Plus" : "128K/512K",
          machine->RAMSize() / 1024, heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
 
+#if FABGL_HAS_VGA
   graphicsAdapter.setEmulation(GraphicsAdapter::Emulation::Mac_512x342);
   graphicsAdapter.setVideoBuffer(frameCopy);
   graphicsAdapter.enableVideo(true);
+#else
+  enableDisplay();
+#endif
 
-  soundGenerator->attach(&soundGen);
-  soundGen.enable(true);
-  soundGenerator->play(true);
+  if (soundGenerator) {
+    soundGenerator->attach(&soundGen);
+    soundGen.enable(true);
+    soundGenerator->play(true);
+  }
 
 
   constexpr int64_t FRAME_US = 1000000LL * mac::CYCLES_PER_FRAME / mac::CPU_CLOCK;   // 16626 us
@@ -634,7 +984,11 @@ static void emulationTask(void * arg)
     processMouse();
 
     machine->runFrame();
+#if FABGL_HAS_VGA
     memcpy(frameCopy, machine->frameBuffer(), 64 * mac::VISIBLE_LINES);
+#else
+    xTaskNotifyGive(displayTaskHandle);
+#endif
     ++frames;
 
     // real time: wait when faster than a real Macintosh, don't accumulate the delay when slower
@@ -674,6 +1028,14 @@ extern "C" void app_main()
 
   fabgl::PS2Controller::begin(fabgl::PS2Preset::KeyboardPort0_MousePort1, fabgl::KbdMode::CreateVirtualKeysQueue);
 
+#if !FABGL_HAS_VGA
+  tft.begin();
+  tft.setResolution(TFT_480x320);
+  displayMode  = (DisplayMode) preferences.getInt("display", (int) DisplayMode::Fit);
+  displayMutex = xSemaphoreCreateMutex();
+  initDisplayTables();
+#endif
+
   beginUI(UI_WIDTH, UI_HEIGHT, UI_COLORS);
   ibox.onInitApp = [&](fabgl::uiApp * app) { theme.apply(app); };
 
@@ -690,12 +1052,21 @@ extern "C" void app_main()
 
   fabgl::PS2Controller::keyboard()->enableVirtualKeys(true, true);
 
+#if FABGL_HAS_VGA
   frameCopy = (uint8_t *) heap_caps_malloc(64 * mac::VISIBLE_LINES, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
   memset(frameCopy, 0, 64 * mac::VISIBLE_LINES);
+#endif
 
+  // DAC on ESP32, the ES8311 codec of the board on ESP32-S3 (SoundI2SConfig)
   soundGenerator = new SoundGenerator(mac::CPU_CLOCK / mac::CYCLES_PER_LINE);   // 22254 Hz
 
+#if FABGL_HAS_VGA
   // the emulation runs on the core without the VGA interrupt
   xTaskCreatePinnedToCore(emulationTask, "mac", 8192, nullptr, 5, nullptr, fabgl::CoreUsage::quietCore());
+#else
+  // TFT: the screen conversion runs with the TFT updates (core 0), the emulation alone on core 1
+  xTaskCreatePinnedToCore(displayTask, "macdisp", 4096, nullptr, 5, &displayTaskHandle, fabgl::CoreUsage::quietCore());
+  xTaskCreatePinnedToCore(emulationTask, "mac", 8192, nullptr, 5, nullptr, fabgl::CoreUsage::quietCore() ^ 1);
+#endif
   vTaskDelete(nullptr);
 }

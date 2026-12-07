@@ -60,6 +60,8 @@ def fixLink(m):
   full = os.path.normpath(os.path.join(appDir, dest.replace("%20", " ")))
   if full == os.path.join(repoRoot, "README.md") and anchor == "building-the-apps":
     return "[%s](@ref apps_build)" % label
+  if full == os.path.join(repoRoot, "README.md") and anchor == "esp32-or-esp32-s3":
+    return "[%s](@ref apps_build_s3)" % label
   # another app (its folder or its README)
   folder = os.path.dirname(full) if os.path.basename(full) == "README.md" else full
   if isApp(folder):

@@ -1,0 +1,14 @@
+# FabGL2 example - ESP-IDF configuration defaults for ESP32-S3 (applied after sdkconfig.defaults)
+# Tested board: Freenove ESP32-S3 Display (FNK0104S): ESP32-S3R8, native USB (no USB-UART chip)
+
+# console on the USB-Serial/JTAG port (the USB-C connector of the board): printf() and fabgl::UARTStream port 0
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# no PS/2 ports on ESP32-S3 (Bluetooth input only): the ULP coprocessor is not needed
+CONFIG_ULP_COPROC_ENABLED=n
+
+# 8 MB octal PSRAM of the ESP32-S3R8 (not used by this app: the boot log shows whether it is detected)
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y

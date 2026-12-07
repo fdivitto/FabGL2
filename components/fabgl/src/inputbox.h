@@ -41,7 +41,9 @@
 #include "fabglconf.h"
 #include "fabui.h"
 #include "fabutils.h"
-#include "dispdrivers/vgabasecontroller.h"
+#if FABGL_HAS_VGA
+  #include "dispdrivers/vgabasecontroller.h"
+#endif
 #include "comdrivers/ps2controller.h"
 
 
@@ -338,6 +340,7 @@ public:
 
   ~InputBox();
 
+#if FABGL_HAS_VGA
   /**
    * @brief Initializes InputBox from a VGA modeline, creating a VGA display controller
    *
@@ -347,6 +350,7 @@ public:
    * @param displayColors Number of display colors (2, 4, 8 or 16)
    */
   void begin(char const * modeline = nullptr, int viewPortWidth = -1, int viewPortHeight = -1, int displayColors = 16);
+#endif
 
   /**
    * @brief Initializes InputBox using an already initialized display controller
@@ -705,7 +709,9 @@ private:
   void resetButtons();
 
   BitmappedDisplayController *        m_dispCtrl;
-  VGABaseController *                 m_vgaCtrl;
+#if FABGL_HAS_VGA
+  VGABaseController *                 m_vgaCtrl;                                   // created by begin(modeline...)
+#endif
   RGB888                              m_backgroundColor;
   uiApp *                             m_existingApp;                               // uiApp in case of running on existing app
   uint16_t                            m_autoOK;                                    // auto ok in seconds

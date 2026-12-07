@@ -42,6 +42,7 @@
  *    LEFT / RIGHT      : steps 1-16 / 17-32
  *    + / -             : tempo
  *    BACKSPACE + pad   : while recording, erases the instrument while the playhead passes
+ *    F5 / F6 / F7      : ESP32-S3 TFT only: PADS / GRID / EDIT page
  *
  * Mouse: faders, pads, knobs; grid: click = hit on/off (drag to paint), right click or wheel = velocity,
  * click on the instrument name = select, right click = mute.
@@ -71,10 +72,30 @@ using fabgl::iclamp;
 using fabgl::imax;
 
 
+#if FABGL_HAS_VGA
 fabgl::VGA16Controller DisplayController;
+#else
+fabgl::TFT16Controller DisplayController;   // ESP32-S3 (Freenove FNK0104): 480x320 TFT
+fabgl::FT6336          Touch;               // touch screen, drives the mouse pointer
+#endif
 fabgl::PS2Controller   PS2Controller;
+#if FABGL_HAS_DAC
 SoundGenerator         soundGenerator(KIT_SAMPLE_RATE, GPIO_AUTO, SoundGenMethod::DAC);
+#else
+SoundGenerator         soundGenerator(KIT_SAMPLE_RATE);   // ESP32-S3: I2S codec (ES8311 on the FNK0104)
+#endif
 DrumMachine            drums;
+
+
+// 640x480 on VGA; on the 480x320 TFT the mixer, the step grid and the edit controls are on separate pages
+#if FABGL_HAS_VGA
+static constexpr int  SCREEN_W        = 640;
+static constexpr int  SCREEN_H        = 480;
+#else
+static constexpr int  SCREEN_W        = 480;
+static constexpr int  SCREEN_H        = 320;
+#endif
+static constexpr bool PAGED           = SCREEN_W < 640;
 
 
 static constexpr int  INSTRUMENTS     = DrumMachine::INSTRUMENTS;
@@ -574,9 +595,24 @@ public:
     onPaint = [&]() { paintBackground(); };
 
     createHeader();
-    createMixer();
-    createGrid();
-    createBottom();
+    if (PAGED) {
+      // page selector in the header, then the windows of each page
+      createScreenTabs();
+      beginPage();
+      createMixer();
+      endPage(SCREEN_PADS);
+      beginPage();
+      createGrid();
+      endPage(SCREEN_GRID);
+      beginPage();
+      createBottom();
+      endPage(SCREEN_EDIT);
+      showScreen(SCREEN_PADS);
+    } else {
+      createMixer();
+      createGrid();
+      createBottom();
+    }
 
     onTimer   = [&](uiTimerHandle) { update(); };
     onKeyDown = [&](uiKeyEventInfo const & key) { keyDown(key); };
@@ -662,58 +698,107 @@ private:
 
   //// layout ////
 
-  static constexpr int WOOD_W   = 10;
-  static constexpr int LEFT     = 16;
-  static constexpr int STRIP_W  = 38;
-  static constexpr int HEADER_Y = 0;
-  static constexpr int MIXER_Y  = 74;
-  static constexpr int GRID_Y   = 184;
-  static constexpr int GRID_H   = 220;
-  static constexpr int BOTTOM_Y = 412;
+  // VGA: everything on one screen. TFT (PAGED): header + one page (PADS, GRID or EDIT) below it
+  static constexpr int WOOD_W      = PAGED ? 6 : 10;
+  static constexpr int LEFT        = 16;
+  static constexpr int STRIP_W     = PAGED ? 56 : 38;    // mixer strip (fader + pad)
+  static constexpr int STRIPS_ROW  = PAGED ? 8 : 16;     // strips per row (TFT: two rows)
+  static constexpr int STRIP_ROW_H = 126;
+  static constexpr int PAD_H       = PAGED ? 40 : 28;
+  static constexpr int HEADER_H    = 58;                 // TFT header
+  static constexpr int MIXER_Y     = PAGED ? HEADER_H + 4 : 74;
+  static constexpr int GRID_Y      = PAGED ? HEADER_H + 2 : 184;
+  static constexpr int GRID_H      = PAGED ? SCREEN_H - 4 - GRID_Y : 220;
+  static constexpr int BOTTOM_Y    = 412;
+  static constexpr int COL2_X      = 248;                // TFT edit page: voice column
+
+  enum { SCREEN_PADS, SCREEN_GRID, SCREEN_EDIT, SCREENS };
 
 
   //// header: logo, displays, tempo/swing/volume, transport ////
 
   void createHeader()
   {
+    if (PAGED) {
+      m_patternDisplay = new uiSegmentDisplay(this, Point(150, 10), Size(38, 22), 2, true, STYLE_DISPLAY);
+      m_tempoDisplay   = new uiSegmentDisplay(this, Point(192, 10), Size(52, 22), 3, true, STYLE_DISPLAY);
+      m_stepDisplay    = new uiSegmentDisplay(this, Point(248, 10), Size(38, 22), 2, true, STYLE_DISPLAY);
+      m_status         = new uiLabel(this, "", Point(12, 26), Size(132, 9), true, STYLE_INFO);
+      createStepsTiles(Point(296, 10), Size(70, 22));
+      // pattern selector: visible on every page
+      m_patternStepper = new uiStepper(this, Point(150, 36), Size(216, 20), true, STYLE_STEPPER);
+      m_patternStepper->onStep = [&](int delta) { selectPattern(m_patternIndex + delta, true); };
+      createTransport(374, 4, 30, 52);
+      return;
+    }
+
     m_patternDisplay = new uiSegmentDisplay(this, Point(190, 18), Size(46, 32), 2, true, STYLE_DISPLAY);
     m_tempoDisplay   = new uiSegmentDisplay(this, Point(242, 18), Size(64, 32), 3, true, STYLE_DISPLAY);
     m_stepDisplay    = new uiSegmentDisplay(this, Point(312, 18), Size(46, 32), 2, true, STYLE_DISPLAY);
     m_status         = new uiLabel(this, "", Point(190, 55), Size(170, 12), true, STYLE_INFO);
 
-    // factory kit
-    m_kitStepper = new uiStepper(this, Point(20, 50), Size(162, 20), true, STYLE_STEPPER);
-    m_kitStepper->onStep = [&](int delta) { selectKit((m_kit + delta + FACTORY_KITS) % FACTORY_KITS); };
+    createKitStepper(Point(20, 50), Size(162, 20));
+    createPatternKnobs(368, 2, 54, 52, 66);
+    createTransport(534, 10, 28, 46);
+  }
 
+  // factory kit
+  void createKitStepper(Point pos, Size size)
+  {
+    m_kitStepper = new uiStepper(this, pos, size, true, STYLE_STEPPER);
+    m_kitStepper->onStep = [&](int delta) { selectKit((m_kit + delta + FACTORY_KITS) % FACTORY_KITS); };
+  }
+
+  // tempo, swing, volume
+  void createPatternKnobs(int x, int y, int spacing, int width, int height)
+  {
     // tempo and swing belong to the selected pattern
-    m_tempoKnob = addKnob(368, 2, "TEMPO", DrumMachine::MIN_TEMPO, DrumMachine::MAX_TEMPO, 120, [&](uiKnob * k) {
+    m_tempoKnob = addKnob(x, y, "TEMPO", DrumMachine::MIN_TEMPO, DrumMachine::MAX_TEMPO, 120, [&](uiKnob * k) {
       currentPattern().tempo = k->position();
       if (drums.pattern() == &currentPattern())
         drums.setTempo(k->position());
       m_tempoDisplay->setNumber(k->position());
       k->setValueTextFmt("%d", k->position());
-    });
+    }, width, height);
     m_tempoKnob->knobProps().dragPixels = 240;
-    m_swingKnob = addKnob(422, 2, "SWING", 50, 75, 50, [&](uiKnob * k) {
+    m_swingKnob = addKnob(x + spacing, y, "SWING", 50, 75, 50, [&](uiKnob * k) {
       currentPattern().swing = k->position();
       if (drums.pattern() == &currentPattern())
         drums.setSwing(k->position());
       k->setValueTextFmt("%d%%", k->position());
-    });
-    m_volumeKnob = addKnob(476, 2, "VOLUME", 0, 100, 80, [&](uiKnob * k) {
+    }, width, height);
+    m_volumeKnob = addKnob(x + 2 * spacing, y, "VOLUME", 0, 100, 80, [&](uiKnob * k) {
       drums.channel().setVolume(k->position() * 127 / 100);
       k->setValueTextFmt("%d", k->position());
-    });
+    }, width, height);
+  }
 
-    m_playPad = new uiPad(this, "PLAY", Point(534, 10), Size(28, 46), true, STYLE_TRANSPORT);
+  // play, stop, record
+  void createTransport(int x, int y, int width, int height)
+  {
+    int step = width + 2;
+    m_playPad = new uiPad(this, "PLAY", Point(x, y), Size(width, height), true, STYLE_TRANSPORT);
     m_playPad->onPress = [&]() { play(); };
     m_playPad->setKeyLabel("SPC");
-    m_stopPad = new uiPad(this, "STOP", Point(564, 10), Size(28, 46), true, STYLE_TRANSPORT);
+    m_stopPad = new uiPad(this, "STOP", Point(x + step, y), Size(width, height), true, STYLE_TRANSPORT);
     m_stopPad->onPress = [&]() { stop(); };
     m_stopPad->setKeyLabel("SPC");
-    m_recPad  = new uiPad(this, "REC", Point(594, 10), Size(28, 46), true, STYLE_TRANSPORT);
+    m_recPad  = new uiPad(this, "REC", Point(x + 2 * step, y), Size(width, height), true, STYLE_TRANSPORT);
     m_recPad->onPress  = [&]() { setRecord(!m_record); };
     m_recPad->setKeyLabel("F1");
+  }
+
+  // steps page selector (1-16, 17-32)
+  void createStepsTiles(Point pos, Size size)
+  {
+    m_pageTiles = new uiTileSelector(this, pos, size, true, STYLE_TILES);
+    m_pageTiles->items().append("");
+    m_pageTiles->items().append("");
+    m_pageTiles->onPaintTile = [&](int index, Rect const & r, bool selected) {
+      drawText(m_pageTiles->canvas(), TinyFont, selected ? Ink::Orange : Ink::Edge, (r.X1 + r.X2 + 1) / 2, r.Y1 + (r.height() - 8) / 2, index ? "17+" : "1+", Align::Center);
+    };
+    m_pageTiles->onChange = [&]() { selectPage(m_pageTiles->selectedItem()); };
+    m_pageTiles->selectItem(0);
   }
 
   // "apply" is called when the value changes
@@ -732,13 +817,14 @@ private:
   void createMixer()
   {
     for (int i = 0; i < INSTRUMENTS; ++i) {
-      int x = LEFT + i * STRIP_W;
-      auto fader = new uiFader(this, Point(x + 7, MIXER_Y + 2), Size(24, 72), true, STYLE_FADER);
+      int x = LEFT + (i % STRIPS_ROW) * STRIP_W;
+      int y = MIXER_Y + (i / STRIPS_ROW) * STRIP_ROW_H;
+      auto fader = new uiFader(this, Point(x + (STRIP_W - 24) / 2, y + 2), Size(24, 72), true, STYLE_FADER);
       fader->onChange = [=]() { drums.setLevel(i, fader->position()); };
       fader->setup(0, 100, Instruments[i].level);
       m_faders[i] = fader;
 
-      auto pad = new uiPad(this, Instruments[i].padText, Point(x + 1, MIXER_Y + 76), Size(36, 28), true, STYLE_PAD);
+      auto pad = new uiPad(this, Instruments[i].padText, Point(x + 1, y + 76), Size(STRIP_W - 2, PAD_H), true, STYLE_PAD);
       pad->onPress = [=, this]() {
         selectInstrument(i);
         hit(i, 2);
@@ -754,7 +840,7 @@ private:
 
   void createGrid()
   {
-    m_grid = new uiStepGrid(this, Point(LEFT, GRID_Y), Size(INSTRUMENTS * STRIP_W, GRID_H), INSTRUMENTS, PAGE_STEPS, true, STYLE_GRID);
+    m_grid = new uiStepGrid(this, Point(LEFT, GRID_Y), Size(SCREEN_W - 2 * LEFT, GRID_H), INSTRUMENTS, PAGE_STEPS, true, STYLE_GRID);
     for (int i = 0; i < INSTRUMENTS; ++i)
       m_grid->setRowLabel(i, Instruments[i].name);
     m_grid->onCellChange = [&](int row, int column) {
@@ -776,6 +862,11 @@ private:
 
   void createBottom()
   {
+    if (PAGED) {
+      createEditPage();
+      return;
+    }
+
     int y = BOTTOM_Y + 14;
 
     // pattern selector and buttons
@@ -791,14 +882,7 @@ private:
     m_lengthStepper->onStep = [&](int delta) { setLength(currentPattern().length + delta); };
 
     // steps page
-    m_pageTiles = new uiTileSelector(this, Point(282, y), Size(64, 22), true, STYLE_TILES);
-    m_pageTiles->items().append("");
-    m_pageTiles->items().append("");
-    m_pageTiles->onPaintTile = [&](int index, Rect const & r, bool selected) {
-      drawText(m_pageTiles->canvas(), TinyFont, selected ? Ink::Orange : Ink::Edge, (r.X1 + r.X2 + 1) / 2, r.Y1 + (r.height() - 8) / 2, index ? "17+" : "1+", Align::Center);
-    };
-    m_pageTiles->onChange = [&]() { selectPage(m_pageTiles->selectedItem()); };
-    m_pageTiles->selectItem(0);
+    createStepsTiles(Point(282, y), Size(64, 22));
 
     // modes
     m_metroPad = new uiPad(this, "METRO", Point(214, y + 28), Size(62, 20), true, STYLE_MODE);
@@ -827,10 +911,96 @@ private:
     }, 66, 66);
   }
 
-  template <typename Action>
-  uiButton * addButton(int x, int y, int width, char const * text, Action action)
+  // TFT: pattern, kit, tempo/swing/volume (left column), selected voice (right column)
+  void createEditPage()
   {
-    auto button = new uiButton(this, text, Point(x, y), Size(width, 18), uiButtonKind::Button, true, STYLE_BUTTON);
+    int const top = HEADER_H + 14;
+
+    // the pattern selector is in the header
+    addButton(LEFT,       top, 51, "SAVE",  [&]() { savePatternDialog(); }, 22);
+    addButton(LEFT + 55,  top, 51, "CLEAR", [&]() { clearPattern(); }, 22);
+    addButton(LEFT + 110, top, 51, "SONG",  [&]() { songDialog(); }, 22);
+    addButton(LEFT + 165, top, 51, "INIT",  [&]() { initDialog(); }, 22);
+
+    m_lengthStepper = new uiStepper(this, Point(LEFT, top + 42), Size(62, 22), true, STYLE_STEPPER);
+    m_lengthStepper->onStep = [&](int delta) { setLength(currentPattern().length + delta); };
+    createKitStepper(Point(LEFT + 68, top + 42), Size(148, 22));
+
+    m_metroPad = new uiPad(this, "METRO", Point(LEFT, top + 74), Size(62, 22), true, STYLE_MODE);
+    m_metroPad->onPress = [&]() { setMetronome(!drums.metronome()); };
+    m_metroPad->setKeyLabel("F3");
+    m_songPad  = new uiPad(this, "SONG", Point(LEFT + 68, top + 74), Size(72, 22), true, STYLE_MODE);
+    m_songPad->onPress  = [&]() { setSongMode(!m_songMode); };
+    m_songPad->setKeyLabel("F2");
+
+    createPatternKnobs(LEFT, top + 110, 78, 60, 74);
+
+    // voice (selected instrument)
+    int const vx = COL2_X;
+    m_voiceName  = new uiLabel(this, "", Point(vx, top), Size(216, 20), true, STYLE_VOICE_NAME);
+    m_sampleInfo = new uiLabel(this, "", Point(vx, top + 22), Size(216, 10), true, STYLE_INFO);
+    addButton(vx,       top + 36, 104, "LOAD WAV", [&]() { loadDialog(); }, 22);
+    addButton(vx + 112, top + 36, 104, "KIT SND",  [&]() { restoreFactorySound(m_selected); }, 22);
+    // mute: on VGA a right click on the grid label, not available with the touch screen
+    m_mutePad = new uiPad(this, "MUTE", Point(vx, top + 64), Size(104, 22), true, STYLE_MODE);
+    m_mutePad->onPress = [&]() { setMute(m_selected, !drums.mute(m_selected)); };
+    m_tuneKnob = addKnob(vx + 8, top + 100, "TUNE", -12, 12, 0, [&](uiKnob * k) {
+      drums.setTune(m_selected, k->position() * 100);
+      k->setValueTextFmt("%+d ST", k->position());
+    }, 76, 86);
+    m_decayKnob = addKnob(vx + 128, top + 100, "DECAY", 0, 100, 100, [&](uiKnob * k) {
+      drums.setDecay(m_selected, k->position());
+      if (k->position() >= 100)
+        k->setValueText("FULL");
+      else
+        k->setValueTextFmt("%d", k->position());
+    }, 76, 86);
+  }
+
+  // TFT: PADS, GRID, EDIT
+  void createScreenTabs()
+  {
+    m_screenTiles = new uiTileSelector(this, Point(12, 36), Size(132, 20), true, STYLE_TILES);
+    // empty items, names painted in the tiles (item texts would be shown as a caption below the tiles)
+    for (int i = 0; i < SCREENS; ++i)
+      m_screenTiles->items().append("");
+    m_screenTiles->onPaintTile = [&](int index, Rect const & r, bool selected) {
+      static char const * const names[SCREENS] = { "PADS", "GRID", "EDIT" };
+      drawText(m_screenTiles->canvas(), TinyFont, selected ? Ink::Orange : Ink::Edge, (r.X1 + r.X2 + 1) / 2, r.Y1 + (r.height() - 8) / 2, names[index], Align::Center);
+    };
+    m_screenTiles->onChange = [&]() { showScreen(m_screenTiles->selectedItem()); };
+  }
+
+  // the windows created between beginPage() and endPage() belong to the page
+  void beginPage()
+  {
+    m_pageStart = lastChild();
+  }
+
+  void endPage(int screen)
+  {
+    m_screenCount[screen] = 0;
+    for (auto w = m_pageStart ? m_pageStart->next() : firstChild(); w && m_screenCount[screen] < SCREEN_MAX_WINDOWS; w = w->next())
+      m_screenWindows[screen][m_screenCount[screen]++] = w;
+  }
+
+  void showScreen(int screen)
+  {
+    m_screen = screen;
+    m_screenTiles->selectItem(screen);
+    for (int p = 0; p < SCREENS; ++p)
+      if (p != screen)
+        for (int i = 0; i < m_screenCount[p]; ++i)
+          app()->showWindow(m_screenWindows[p][i], false);
+    for (int i = 0; i < m_screenCount[screen]; ++i)
+      app()->showWindow(m_screenWindows[screen][i], true);
+    repaint();
+  }
+
+  template <typename Action>
+  uiButton * addButton(int x, int y, int width, char const * text, Action action, int height = 18)
+  {
+    auto button = new uiButton(this, text, Point(x, y), Size(width, height), uiButtonKind::Button, true, STYLE_BUTTON);
     button->onClick = action;
     return button;
   }
@@ -841,10 +1011,15 @@ private:
   void paintBackground()
   {
     auto cv = canvas();
-    int  W  = 640, H = 480;
+    int  W  = SCREEN_W, H = SCREEN_H;
 
     drawWood(cv, 0, WOOD_W - 1, 0, H - 1);
     drawWood(cv, W - WOOD_W, W - 1, 0, H - 1);
+
+    if (PAGED) {
+      paintPagedBackground(cv);
+      return;
+    }
 
     // logo
     int x = 20;
@@ -874,6 +1049,53 @@ private:
     drawText(cv, TinyFont, Ink::Cream, 214, BOTTOM_Y + 2, "LENGTH");
     drawText(cv, TinyFont, Ink::Cream, 282, BOTTOM_Y + 2, "STEPS");
     drawLine(cv, Ink::Edge, 355, BOTTOM_Y + 2, 355, H - 6);
+  }
+
+  void paintPagedBackground(Canvas * cv)
+  {
+    int W = SCREEN_W, H = SCREEN_H;
+
+    // logo
+    int x = 12;
+    drawText(cv, MediumFont, Ink::Cream, x, 4, "FabGL", Align::Left, true);
+    x += cv->textExtent(MediumFont, "FabGL") + 6;
+    drawText(cv, MediumFont, Ink::Orange, x, 4, "DRUM", Align::Left, true);
+    int logoEnd = x + cv->textExtent(MediumFont, "DRUM") + 3;
+    fillRect(cv, Ink::Orange, Rect(12, 23, logoEnd, 24));
+
+    // display legends
+    drawText(cv, TinyFont, Ink::Cream, 169, 2, "PATTERN", Align::Center);
+    drawText(cv, TinyFont, Ink::Cream, 218, 2, "TEMPO",   Align::Center);
+    drawText(cv, TinyFont, Ink::Cream, 267, 2, "STEP",    Align::Center);
+    drawText(cv, TinyFont, Ink::Cream, 331, 2, "STEPS",   Align::Center);
+    drawLine(cv, Ink::Edge, LEFT, HEADER_H - 1, W - LEFT - 1, HEADER_H - 1);
+
+    switch (m_screen) {
+      case SCREEN_PADS:
+        for (int row = 0; row < INSTRUMENTS / STRIPS_ROW; ++row) {
+          int y = MIXER_Y + row * STRIP_ROW_H;
+          for (int i = 1; i < STRIPS_ROW; ++i) {
+            int sx = LEFT + i * STRIP_W - 1;
+            drawLine(cv, Ink::Maroon, sx, y + 2, sx, y + 72);
+          }
+          if (row > 0)
+            drawLine(cv, Ink::Edge, LEFT, y - 5, W - LEFT - 1, y - 5);
+        }
+        break;
+      case SCREEN_EDIT:
+      {
+        int const top = HEADER_H + 14;
+        drawText(cv, TinyFont, Ink::Cream, LEFT, top - 10, "PATTERN");
+        drawText(cv, TinyFont, Ink::Cream, LEFT, top + 32, "LENGTH");
+        drawText(cv, TinyFont, Ink::Cream, LEFT + 68, top + 32, "KIT");
+        drawText(cv, TinyFont, Ink::Edge,  LEFT + 216, top + 32, "F4", Align::Right);
+        drawLine(cv, Ink::Edge, COL2_X - 8, top - 10, COL2_X - 8, H - 6);
+        drawText(cv, TinyFont, Ink::Cream, COL2_X, top - 10, "VOICE");
+        break;
+      }
+      default:
+        break;
+    }
   }
 
 
@@ -1008,7 +1230,7 @@ private:
   void savePatternDialog()
   {
     static constexpr int W = 300, H = 160;
-    auto dialog = new uiFrame(app()->rootWindow(), "SAVE PATTERN AND KIT", Point((640 - W) / 2, 140), Size(W, H), false, STYLE_DIALOG);
+    auto dialog = new uiFrame(app()->rootWindow(), "SAVE PATTERN AND KIT", Point((SCREEN_W - W) / 2, PAGED ? (SCREEN_H - H) / 2 : 140), Size(W, H), false, STYLE_DIALOG);
     dialog->frameProps().resizeable        = false;
     dialog->frameProps().hasMaximizeButton = false;
     dialog->frameProps().hasMinimizeButton = false;
@@ -1175,6 +1397,8 @@ private:
     m_selected = index;
     m_grid->selectRow(index);
     m_voiceName->setText(Instruments[index].name);
+    if (m_mutePad)
+      m_mutePad->setLed(drums.mute(index));
     m_tuneKnob->setPosition(drums.tune(index) / 100);
     m_decayKnob->setPosition(drums.decay(index));
     // the knobs don't call onChange when the position doesn't change: refresh the texts
@@ -1205,6 +1429,8 @@ private:
   {
     drums.setMute(instrument, value);
     m_grid->setRowMuted(instrument, value);
+    if (m_mutePad && instrument == m_selected)
+      m_mutePad->setLed(value);
   }
 
   void restoreFactorySound(int instrument, bool saveSettings = true)
@@ -1299,7 +1525,7 @@ private:
     static constexpr int W = 400, H = 300;
     char title[40];
     snprintf(title, sizeof(title), "LOAD SOUND: %s", Instruments[m_selected].name);
-    auto dialog = new uiFrame(app()->rootWindow(), title, Point((640 - W) / 2, 90), Size(W, H), false, STYLE_DIALOG);
+    auto dialog = new uiFrame(app()->rootWindow(), title, Point((SCREEN_W - W) / 2, PAGED ? (SCREEN_H - H) / 2 : 90), Size(W, H), false, STYLE_DIALOG);
     dialog->frameProps().resizeable        = false;
     dialog->frameProps().hasMaximizeButton = false;
     dialog->frameProps().hasMinimizeButton = false;
@@ -1384,8 +1610,8 @@ private:
 
   void songDialog()
   {
-    static constexpr int W = 340, H = 320;
-    auto dialog = new uiFrame(app()->rootWindow(), "SONG", Point((640 - W) / 2, 80), Size(W, H), false, STYLE_DIALOG);
+    static constexpr int W = 340, H = PAGED ? SCREEN_H - 8 : 320;
+    auto dialog = new uiFrame(app()->rootWindow(), "SONG", Point((SCREEN_W - W) / 2, PAGED ? 4 : 80), Size(W, H), false, STYLE_DIALOG);
     dialog->frameProps().resizeable        = false;
     dialog->frameProps().hasMaximizeButton = false;
     dialog->frameProps().hasMinimizeButton = false;
@@ -1636,6 +1862,12 @@ private:
       case fabgl::VK_BACKSPACE:
         m_eraseKey = true;
         break;
+      case fabgl::VK_F5:
+      case fabgl::VK_F6:
+      case fabgl::VK_F7:
+        if (PAGED)
+          showScreen(key.VK == fabgl::VK_F5 ? SCREEN_PADS : (key.VK == fabgl::VK_F6 ? SCREEN_GRID : SCREEN_EDIT));
+        break;
       default:
         break;
     }
@@ -1778,6 +2010,15 @@ private:
   uint32_t           m_padKeys      = 0;    // pad keys held down
   bool               m_eraseKey     = false;
   uint32_t           m_eraseMask    = 0;
+
+  // TFT pages
+  static constexpr int SCREEN_MAX_WINDOWS = 40;
+  uiPad *            m_mutePad      = nullptr;
+  uiTileSelector *   m_screenTiles  = nullptr;
+  uiWindow *         m_pageStart    = nullptr;
+  uiWindow *         m_screenWindows[SCREENS][SCREEN_MAX_WINDOWS];
+  int                m_screenCount[SCREENS] = { };
+  int                m_screen       = SCREEN_PADS;
 };
 
 
@@ -1791,7 +2032,9 @@ class DrumApp : public uiApp {
   void init()
   {
     soundGenerator.setVolume(127);       // full scale
+    #if FABGL_HAS_DAC
     soundGenerator.setOversampling(16);  // DAC at 352.8 kHz with noise shaping: 16 bit resolution on the 8 bit DAC
+    #endif
     drums.begin(&soundGenerator);
 
     setStyle(&drumStyle);
@@ -1818,8 +2061,20 @@ extern "C" void app_main()
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
   DisplayController.begin();
+  #if FABGL_HAS_VGA
   DisplayController.setResolution(VGA_640x480_60Hz);
+  #else
+  DisplayController.setResolution(TFT_480x320);
+  #endif
   setupPalette();
+
+  #if !FABGL_HAS_VGA
+  // the touch screen moves the mouse pointer and presses the left button
+  if (Touch.begin()) {
+    Touch.setTransform(&DisplayController);
+    Touch.attachMouse(PS2Controller.mouse());
+  }
+  #endif
 
   // adjust this to center screen in your monitor
   //DisplayController.moveScreen(20, -2);

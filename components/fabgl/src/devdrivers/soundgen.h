@@ -41,11 +41,19 @@
 
 #include "freertos/FreeRTOS.h"
 
-#include "esp32/rom/lldesc.h"
-#include "soc/i2s_struct.h"
-#include "soc/sens_struct.h"
+#include "fabglconf.h"
+#if FABGL_HAS_DAC
+  #include "soc/i2s_struct.h"
+  #include "soc/sens_struct.h"
+#endif
 #include "esp_timer.h"
 #include "driver/sdm.h"
+#if FABGL_HAS_I2S_CODEC
+  #include "freertos/task.h"
+  #include "freertos/semphr.h"
+  #include "driver/i2s_std.h"
+  #include "devdrivers/es8311.h"
+#endif
 
 #include "fabglconf.h"
 #include "fabutils.h"
@@ -365,14 +373,53 @@ private:
 enum class SoundGenMethod {
   DAC,             /**< Use the DAC. Available on GPIO 25 or 26. Very low resource usage. */
   SigmaDelta,      /**< Use sigma-delta modulation. Available on almost all GPIOs. Requires a lot of CPU time at high sample rates. */
-  Auto,            /**< Use the DAC when the video output is VGA, sigma-delta when the video output is composite. */
+  Auto,            /**< Use the DAC when the video output is VGA, sigma-delta when the video output is composite. On targets without DAC (ESP32-S3): the I2S codec of SoundI2SConfig (see SoundGenerator::setI2SConfig()). */
+  I2S,             /**< External I2S DAC or codec, 16 bit stereo (ESP32-S3, see SoundGenerator::setI2SConfig()). */
+};
+
+
+/** \ingroup Enumerations
+ * @brief Audio codecs configured by SoundGenerator through I2C
+ */
+enum class SoundCodec {
+  None,            /**< Plain I2S DAC, no configuration needed */
+  ES8311,          /**< Everest ES8311 (see ES8311 class) */
+};
+
+
+/**
+ * @brief I2S output of SoundGenerator (pins, codec, amplifier), used with SoundGenMethod::I2S
+ *
+ * @ingroup audio
+ */
+struct SoundI2SConfig {
+  int        MCLK          = -1;    /**< Master clock GPIO (256 x sample rate), -1 = not used */
+  int        BCLK          = -1;    /**< Bit clock GPIO */
+  int        WS            = -1;    /**< Word select (LRCK) GPIO */
+  int        DOUT          = -1;    /**< Data output GPIO, -1 = no I2S output */
+  int        ampEnable     = -1;    /**< Amplifier enable GPIO, -1 = none */
+  bool       ampActiveHigh = true;  /**< Amplifier enable polarity */
+  SoundCodec codec         = SoundCodec::None;  /**< Codec to configure through I2C */
+  int        I2CSDA        = -1;    /**< I2C data GPIO of the codec */
+  int        I2CSCL        = -1;    /**< I2C clock GPIO of the codec */
+  int        codecAddress  = 0x18;  /**< I2C address of the codec */
+  int        codecVolume   = 100;   /**< Codec volume, 0..100 (see ES8311::setVolume()) */
+
+  /** @brief Freenove ESP32-S3 Display (FNK0104): ES8311 (MCLK 4, BCLK 5, WS 7, DOUT 8, I2C SDA 16, SCL 15), amplifier enable on GPIO 1 (active low) */
+  static SoundI2SConfig FreenoveFNK0104() {
+    SoundI2SConfig c;
+    c.MCLK = 4; c.BCLK = 5; c.WS = 7; c.DOUT = 8;
+    c.ampEnable = 1; c.ampActiveHigh = false;
+    c.codec = SoundCodec::ES8311; c.I2CSDA = 16; c.I2CSCL = 15;
+    return c;
+  }
 };
 
 
 /**
  * @brief SoundGenerator handles audio output
  *
- * SoundGenerator generates audio using the DAC or sigma-delta modulation. The GPIO and the generation method are specified in the constructor.
+ * SoundGenerator generates audio using the DAC, sigma-delta modulation or an external I2S codec (ESP32-S3). The GPIO and the generation method are specified in the constructor.
  * Applications attach waveform generators (such as SineWaveformGenerator, SquareWaveformGenerator, etc.) and call SoundGenerator::play() to start audio generation.
  *
  * The available generators are:
@@ -552,6 +599,29 @@ public:
   /** @brief Gets the oversampling factor (see setOversampling()) */
   int oversampling() { return 1 << m_oversamplingShift; }
 
+#if FABGL_HAS_I2S_CODEC
+  /**
+   * @brief Sets the I2S output used by SoundGenMethod::I2S and SoundGenMethod::Auto (targets without DAC)
+   *
+   * Call before the first play(). The default on ESP32-S3 is SoundI2SConfig::FreenoveFNK0104().
+   * The samples are mixed with 16 bit resolution (WaveformGenerator::getSample16()) by a task on
+   * CoreUsage::quietCore() and sent as 16 bit stereo; setOversampling() is ignored.
+   *
+   * @param config Pins, codec and amplifier
+   */
+  static void setI2SConfig(SoundI2SConfig const & config) { s_I2SConfig = config; }
+
+  /** @brief Gets the I2S output configuration (see setI2SConfig()) */
+  static SoundI2SConfig const & I2SConfig() { return s_I2SConfig; }
+
+  /**
+   * @brief Sets the volume of the codec (SoundGenMethod::I2S with a codec)
+   *
+   * @param value Volume, 0 (mute) to 100 (0 dB)
+   */
+  void setCodecVolume(int value);
+#endif
+
 
 private:
 
@@ -561,6 +631,11 @@ private:
 
   void dac_init();
   void sigmadelta_init();
+#if FABGL_HAS_I2S_CODEC
+  bool i2s_init();
+  void i2s_end();
+  static void i2sTask(void * arg);
+#endif
   void detachNoSuspend(WaveformGenerator * value);
   void setDMANode(int index, volatile uint16_t * buf, int len);
   void init();
@@ -598,6 +673,16 @@ private:
   int32_t             m_nsPrev = 0;             // previous 16 bit sample (interpolation)
   int32_t             m_nsE1   = 0;             // noise shaper errors
   int32_t             m_nsE2   = 0;
+
+#if FABGL_HAS_I2S_CODEC
+  // I2S output
+  static SoundI2SConfig s_I2SConfig;
+  i2s_chan_handle_t   m_i2sChan   = nullptr;
+  TaskHandle_t        m_i2sTask   = nullptr;
+  SemaphoreHandle_t   m_mixMutex  = nullptr;   // held while the task mixes a block
+  I2C *               m_i2c       = nullptr;
+  ES8311 *            m_codec     = nullptr;
+#endif
 
 };
 

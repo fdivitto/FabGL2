@@ -40,6 +40,10 @@ extern "C" {
 #include "esp_vfs_fat.h"
 #include "esp_task_wdt.h"
 #include "driver/sdspi_host.h"
+#include "fabglconf.h"
+#if FABGL_HAS_SDMMC
+  #include "driver/sdmmc_host.h"
+#endif
 #include "sdmmc_cmd.h"
 #include "esp_spiffs.h"
 #include "esp_ipc.h"
@@ -48,14 +52,17 @@ extern "C" {
 #include "esp_adc/adc_oneshot.h"
 #include "esp_efuse.h"
 #include "esp_private/periph_ctrl.h"
-#include "soc/dport_reg.h"
-#include "soc/dport_access.h"
 #include "soc/rtc.h"
 #include "driver/rtc_io.h"
-#include "hal/dac_ll.h"
 
 #include "fabutils.h"
 #include "fabglconf.h"
+
+#if FABGL_HAS_VGA
+  #include "soc/dport_reg.h"
+  #include "soc/dport_access.h"
+  #include "hal/dac_ll.h"
+#endif
 
 
 
@@ -194,6 +201,9 @@ uint32_t msToTicks(int ms)
 
 ChipPackage getChipPackage()
 {
+#if !CONFIG_IDF_TARGET_ESP32
+  return ChipPackage::Unknown;   // ESP32 packages only
+#else
   switch (esp_efuse_get_pkg_ver()) {
     case 0:
       return ChipPackage::ESP32D0WDQ6;  // WROOOM-32
@@ -206,6 +216,7 @@ ChipPackage getChipPackage()
     default:
       return ChipPackage::Unknown;
   }
+#endif
 }
 
 
@@ -308,6 +319,8 @@ void esp_intr_alloc_pinnedToCore(int source, int flags, intr_handler_t handler, 
 ////////////////////////////////////////////////////////////////////////////////////////////
 // I2S peripheral clock/reset and APLL helpers
 
+#if FABGL_HAS_VGA
+
 
 void I2S_moduleEnable(int i2sNum)
 {
@@ -379,6 +392,8 @@ void DAC_outputDisable(gpio_num_t gpio)
   dac_ll_pad_power_down(chan);
   rtc_gpio_deinit(gpio);
 }
+
+#endif  // FABGL_HAS_VGA
 
 
 
@@ -766,6 +781,11 @@ static bool s_SDCardSPIBusOwned = false;
 // slow down SD card. Using ESP32 core 2.0.0 may crash SD subsystem, having VGA output and WiFi enabled
 // @TODO: check again next versions
 int            FileBrowser::s_SDCardMaxFreqKHz = 19000;
+#if FABGL_HAS_SDMMC
+FileBrowser::SDMMCPins FileBrowser::s_SDMMCPins = FileBrowser::SDMMCPins::FreenoveFNK0104();
+#else
+FileBrowser::SDMMCPins FileBrowser::s_SDMMCPins = { };
+#endif
 
 
 
@@ -1365,6 +1385,37 @@ bool FileBrowser::mountSDCard(bool formatOnFail, char const * mountPath, size_t 
   s_SDCardMOSI               = MOSI;
   s_SDCardCLK                = CLK;
   s_SDCardCS                 = CS;
+
+  #if FABGL_HAS_SDMMC
+  if (s_SDMMCPins.width > 0) {
+    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    host.max_freq_khz = SDMMC_FREQ_HIGHSPEED;   // 40 MHz
+    sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
+    slot.width = s_SDMMCPins.width;
+    slot.clk   = int2gpio(s_SDMMCPins.CLK);
+    slot.cmd   = int2gpio(s_SDMMCPins.CMD);
+    slot.d0    = int2gpio(s_SDMMCPins.D0);
+    if (s_SDMMCPins.width == 4) {
+      slot.d1  = int2gpio(s_SDMMCPins.D1);
+      slot.d2  = int2gpio(s_SDMMCPins.D2);
+      slot.d3  = int2gpio(s_SDMMCPins.D3);
+    }
+    slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;   // the boards usually have external pull-ups too
+
+    esp_vfs_fat_sdmmc_mount_config_t mount_config = { };
+    mount_config.format_if_mount_failed = formatOnFail;
+    mount_config.max_files              = maxFiles;
+    mount_config.allocation_unit_size   = allocationUnitSize;
+
+    s_SDCardMounted = (esp_vfs_fat_sdmmc_mount(mountPath, &host, &slot, &mount_config, &s_SDCard) == ESP_OK);
+    if (!s_SDCardMounted) {
+      // some cards don't work at 40 MHz on long traces: retry at 20 MHz
+      host.max_freq_khz = SDMMC_FREQ_DEFAULT;
+      s_SDCardMounted = (esp_vfs_fat_sdmmc_mount(mountPath, &host, &slot, &mount_config, &s_SDCard) == ESP_OK);
+    }
+    return s_SDCardMounted;
+  }
+  #endif
 
   sdmmc_host_t host = SDSPI_HOST_DEFAULT();
   host.slot = SPI2_HOST;

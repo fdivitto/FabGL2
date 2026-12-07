@@ -7,7 +7,8 @@ Sound {#guide_sound}
 
 fabgl::SoundGenerator produces a mono audio signal, either with the internal DAC (GPIO 25 or 26) or with
 sigma-delta modulation (almost any GPIO). By default it chooses the DAC on GPIO 25 when the video output is
-VGA, and sigma-delta on GPIO 23 when it is composite (which uses the DAC for video). Only one SoundGenerator can exist.
+VGA, and sigma-delta on GPIO 23 when it is composite (which uses the DAC for video). On ESP32-S3 (no DAC) it plays
+through an external I2S codec (@ref sound_i2s). Only one SoundGenerator can exist.
 
 The generator mixes any number of *waveform generators* (channels), all derived from fabgl::WaveformGenerator:
 
@@ -89,6 +90,30 @@ It is off by default (factor 1: the output is the same as without it). It works 
 in the sound interrupt (about 20 cycles per output sample) and DMA memory (2 * 128 * factor bytes). Only the
 generators that override getSample16() gain resolution (fabgl::DrumMachine and fabgl::PolySynth do it); the others are interpolated
 from their 8 bit samples, which still removes the steps of the 8 bit output at the sample rate.
+
+
+# I2S codec output (ESP32-S3) {#sound_i2s}
+
+On ESP32-S3 `SoundGenMethod::Auto` (and `SoundGenMethod::I2S`) send the mix to an external I2S DAC or codec as 16 bit
+stereo with MCLK = 256 x sample rate. fabgl::SoundI2SConfig gives the pins, the codec to configure through I2C and the
+amplifier enable pin; the default is SoundI2SConfig::FreenoveFNK0104() (ES8311 codec, see fabgl::ES8311). Applications
+don't change: the same SoundGenerator code plays on both targets.
+
+```cpp
+// other boards: before the first play()
+fabgl::SoundI2SConfig cfg;
+cfg.MCLK = 4; cfg.BCLK = 5; cfg.WS = 7; cfg.DOUT = 8;
+cfg.codec = fabgl::SoundCodec::ES8311; cfg.I2CSDA = 16; cfg.I2CSCL = 15;
+cfg.ampEnable = 1; cfg.ampActiveHigh = false;
+fabgl::SoundGenerator::setI2SConfig(cfg);
+
+fabgl::SoundGenerator soundGenerator(22050);
+soundGenerator.setCodecVolume(80);     // ES8311 volume, 0..100 (100 = 0 dB)
+```
+
+The samples are mixed with 16 bit resolution (WaveformGenerator::getSample16()) by a task on
+CoreUsage::quietCore() instead of an interrupt, so the 8 bit quantization of the DAC doesn't exist and
+setOversampling() is ignored. `FABGL_HAS_I2S_CODEC` (`fabglconf.h`) tells whether this output is available.
 
 
 # Polyphonic synthesizer {#sound_synth}

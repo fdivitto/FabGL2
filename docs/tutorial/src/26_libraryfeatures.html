@@ -109,4 +109,13 @@ ASCII code and scancodes of every key event (the quickest way to check a layout)
 packets on the serial console and lets you change sample rate, resolution and scaling. <b>BTKeyboardScanCodes</b> and <b>BTMouseStudio</b> do the same
 with Bluetooth LE keyboards, mice and touchpads (seen by the library as PS/2 devices).</p>
 
+<h2>TFTTest</h2>
+
+<p><b>TFTTest</b> runs on an ESP32-S3 board with a TFT display, the Freenove ESP32-S3 Display (FNK0104, 4" ST7796
+320x480 panel). It uses <code>TFT16Controller</code>, a 16 color controller that keeps the frame buffer in memory like
+<code>VGA16Controller</code> and sends only the changed areas to the panel over SPI. The test screen names each corner
+and shows the palette colors and pure red, green and blue squares; serial commands measure the update speed (full
+screen, rectangles, text, animation, scrolling), rotate the screen and dim the backlight. A Bluetooth LE mouse moves
+the pointer.</p>
+
 </section>

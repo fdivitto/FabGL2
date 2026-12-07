@@ -67,6 +67,7 @@ value. Faders: drag the cap or click the slot, mouse wheel; double click restore
 | `LEFT` / `RIGHT` | Steps 1-16 / 17-32 |
 | `+` / `-` | Tempo |
 | `BACKSPACE` + pad key | While recording: erases the instrument while the playhead passes (keep both keys pressed) |
+| `F5` / `F6` / `F7` | ESP32-S3 TFT only: PADS / GRID / EDIT page |
 
 ## Playing and recording
 
@@ -204,6 +205,31 @@ restores the sound of the selected kit.
   MOSI = GPIO17 (12 on PICO-D4), CLK = GPIO14, CS = GPIO13
 - PSRAM (optional, for user sounds longer than a few hundred milliseconds)
 
+### ESP32-S3
+
+The app also runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT with touch screen, sound through the
+ES8311 codec and the board amplifier, micro SD card on SDMMC, optional Bluetooth LE keyboard (`sdkconfig.defaults.esp32s3`).
+The screen is too small for the whole panel, so it is split in pages:
+
+- Header (always visible): logo, PADS / GRID / EDIT page selector, PATTERN / TEMPO / STEP displays, status line,
+  steps 1-16 / 17-32, pattern selector, PLAY / STOP / REC
+- PADS: the 16 channel strips (level fader and pad) in two rows of 8
+- GRID: the step grid
+- EDIT: SAVE / CLEAR / SONG / INIT, length, factory kit, METRO / SONG, TEMPO / SWING / VOLUME; selected voice with
+  LOAD WAV, KIT SND, MUTE, TUNE and DECAY
+
+The touch screen works like a mouse with the left button only: a tap on an empty grid cell sets a normal hit, a tap
+on a full cell clears it (velocities need a mouse or the keyboard), the MUTE pad replaces the right click on the
+grid labels. The 16x oversampling is used only with the ESP32 DAC (the codec is 16 bit).
+
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)), select the target in the build command; `sdkconfig.defaults.esp32s3` is then applied automatically:
+
+```bash
+idf.py set-target esp32s3 build flash
+```
+
+`idf.py set-target esp32 build flash` goes back to the classic ESP32 (VGA, PS/2).

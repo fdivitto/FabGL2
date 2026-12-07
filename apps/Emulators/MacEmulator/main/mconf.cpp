@@ -452,9 +452,10 @@ struct ConfigDialog : public uiApp {
 
     rootWindow()->onPaint = [&]() { drawInfo(canvas()); };
 
-    // below the header
+    // below the header (over it on short displays, like the 320 lines TFT of the ESP32-S3)
     const int W = rootWindow()->clientSize().width;
-    mainFrame = new uiFrame(rootWindow(), "Machine Configuration", Point(8, 58), Size(W - 16, 300), true, Style::Dialog);
+    const int H = rootWindow()->clientSize().height;
+    mainFrame = new uiFrame(rootWindow(), "Machine Configuration", Point(8, fabgl::imin(58, H - 300 - 4)), Size(W - 16, 300), true, Style::Dialog);
     mainFrame->frameProps().resizeable        = false;
     mainFrame->frameProps().moveable          = false;
     mainFrame->frameProps().hasMaximizeButton = false;

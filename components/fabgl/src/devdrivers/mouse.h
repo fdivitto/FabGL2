@@ -314,6 +314,18 @@ public:
   void updateAbsolutePosition(MouseDelta * delta);
 
   /**
+   * @brief Sets the absolute position and the buttons, for absolute pointing devices (touch screens, see FT6336)
+   *
+   * Like a mouse movement handled by updateAbsolutePosition(): the pointer, the status queue and the uiApp events
+   * follow the new status. No acceleration is applied.
+   *
+   * @param x Horizontal position (clamped to the area of setupAbsolutePositioner())
+   * @param y Vertical position
+   * @param buttons State of the buttons
+   */
+  void setAbsoluteStatus(int x, int y, MouseButtons buttons);
+
+  /**
    * @brief Gets or sets the current mouse status.
    */
   MouseStatus & status() { return m_status; }
@@ -386,6 +398,7 @@ private:
 
   static void mouseUpdateTask(void * arg);
   bool decodeMousePacket(MousePacket * mousePacket, MouseDelta * delta);
+  void publishStatus();
 
   static bool     s_quickCheckHardware;
 

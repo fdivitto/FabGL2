@@ -19,6 +19,7 @@ buffer and in the CPU time needed to generate the signal.
 | fabgl::VGATextController | VGA | 16, text only | character map | less than 50 KB in total | up to 30% of one core |
 | fabgl::VGADirectController | VGA | 64 | none: you draw each scanline | a few scanline buffers | depends on your callback |
 | fabgl::CVBS16Controller | PAL/NTSC composite | 16 from a palette | 4 bits per pixel | depends on the mode | depends on the mode |
+| fabgl::TFT16Controller | SPI TFT panel | 16 from a 65536-color palette | 4 bits per pixel | 75 KB at 480x320 | only for the changed areas (see @ref display_tft) |
 
 How to choose:
 - **Many colors at low resolution** (games, 320x200, 400x300): fabgl::VGAController.
@@ -27,6 +28,7 @@ How to choose:
 - **Text only, maximum free memory**: fabgl::VGATextController (no Canvas, fixed 640x480, 80 columns).
 - **Effects generated on the fly** (racing games, demos): fabgl::VGADirectController.
 - **TV output**: fabgl::CVBS16Controller.
+- **TFT panel** (ESP32-S3 boards): fabgl::TFT16Controller.
 
 Only one display controller can be active at a time.
 
@@ -101,3 +103,31 @@ DisplayController.setPaletteItem(0, RGB888(0, 0, 64));   // dark blue background
 ```
 
 Changing a palette entry immediately changes all the pixels that use it.
+
+
+# TFT displays {#display_tft}
+
+fabgl::TFT16Controller drives SPI TFT panels with a MIPI DCS command set (currently the ST7796, 320x480, of the
+Freenove ESP32-S3 Display FNK0104). The frame buffer is in the ESP32 memory, 4 bits per pixel like
+fabgl::VGA16Controller, and drawing works the same way (Canvas, Terminal, uiApp, sprites, mouse pointer).
+A background task draws the queued primitives and then sends to the panel only the changed rows (and only the
+changed columns of each row), converted to 16 bit RGB565 with DMA.
+
+```cpp
+fabgl::TFT16Controller DisplayController;
+
+DisplayController.begin();                       // Freenove FNK0104: ST7796, MOSI 11, SCLK 12, CS 10, DC 46
+DisplayController.setResolution(TFT_480x320);    // landscape (TFT_320x480 = portrait)
+```
+
+Other boards: `begin(fabgl::TFTPanel_ST7796, bus)` with a fabgl::TFTBusConfig (SPI host, pins, clock, backlight).
+Differences from the VGA controllers:
+- there is no vertical retrace: fast animations can show some tearing. TFTBaseController::waitUpdate() waits
+  until the changes are on the panel;
+- the palette items can have any RGB color (65536 colors), but drawing colors keep selecting the items of the
+  default palette, like VGA16Controller (Color::Red draws with item 1, whatever its color);
+- the speed depends on the SPI clock: at 80 MHz a full 480x320 screen takes 32 ms (31 fps), small changes much less;
+- TFTBaseController::setUpsideDown() rotates by 180 degrees, TFTBaseController::setBacklight() dims the backlight;
+- code that writes the frame buffer directly (getScanline()) must call TFTBaseController::markDirty().
+
+See @ref app_TFTTest.

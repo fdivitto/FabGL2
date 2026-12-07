@@ -74,17 +74,31 @@ using fabgl::uiWindow;
 using fabgl::uiEvent;
 
 
+#if FABGL_HAS_VGA
 fabgl::VGA16Controller DisplayController;
+#else
+fabgl::TFT16Controller DisplayController;   // ESP32-S3: Freenove ESP32-S3 Display (FNK0104), 480x320
+fabgl::FT6336          Touch;               // its touch screen plays the piano and moves the controls
+#endif
 fabgl::PS2Controller   PS2Controller;
 SoundGenerator         soundGenerator;
 PolySynth              synth;
 fabgl::BLEMIDI         midi;
 
 
+#if FABGL_HAS_VGA
 // Bluetooth needs about 80 KB of internal RAM: the frame buffer has 400 lines (128 KB) instead of 480. The video mode
 // stays 640x480 (square pixels), the screen is centered with black bands at the top and at the bottom
 static constexpr int SCREEN_W = 640;
 static constexpr int SCREEN_H = 400;
+#else
+// TFT 480x320: the panels are shown two at a time (pages selected in the header), the piano is always visible
+static constexpr int SCREEN_W = 480;
+static constexpr int SCREEN_H = 320;
+#endif
+
+// true when the panels are split into pages (small displays)
+static constexpr bool PAGED = SCREEN_W < 640;
 
 
 
@@ -518,11 +532,11 @@ public:
     onPaint = [&]() { paintBackground(); };
 
     // voices activity
-    int ledsW = synth.voicesCount() * 16 - 4;
-    m_voiceLeds = new uiLedBar(this, Point(624 - ledsW, HEADER_LEDS_Y), Size(ledsW, 8), synth.voicesCount(), true, STYLE_LEDBAR);
+    int ledsW = synth.voicesCount() * (PAGED ? 12 : 16) - 4;
+    m_voiceLeds = new uiLedBar(this, Point(SCREEN_W - 16 - ledsW, HEADER_LEDS_Y), Size(ledsW, 8), synth.voicesCount(), true, STYLE_LEDBAR);
 
-    // MIDI connection, left of "VOICES"
-    int voicesLabelX = m_voiceLeds->pos().X - 8 - boldTextExtent(SmallFont, "VOICES");
+    // MIDI connection, left of "VOICES" (no "VOICES" label on small displays)
+    int voicesLabelX = PAGED ? m_voiceLeds->pos().X + 10 : m_voiceLeds->pos().X - 8 - boldTextExtent(SmallFont, "VOICES");
     m_midiLed = new uiLedBar(this, Point(voicesLabelX - 20 - 12, HEADER_LEDS_Y), Size(12, 8), 1, true, STYLE_LEDBAR);
 
     onTimer = [&](uiTimerHandle) {
@@ -536,15 +550,44 @@ public:
     };
 
 
+#if !FABGL_HAS_VGA
+    {
+      // page selector in the header, then the windows of each page
+      m_pageTiles = new uiTileSelector(this, Point(PAGE_TILES_X, 4), Size(PAGE_TILES_W, 18), true, STYLE_TILES);
+      m_pageTiles->tileSelectorStyle().backgroundColor = ink(Ink::Background);
+      // empty items, names painted in the tiles (item texts would be shown as a caption below the tiles)
+      for (int i = 0; i < PAGES; ++i)
+        m_pageTiles->items().append("");
+      m_pageTiles->onPaintTile = [&](int index, Rect const & r, bool selected) {
+        drawText(m_pageTiles->canvas(), SmallFont, selected ? Ink::Amber : Ink::Dim, (r.X1 + r.X2) / 2, r.Y1 + (r.height() - SmallFont->height) / 2, PageNames[index], Align::Center, true);
+      };
+      m_pageTiles->onChange = [&]() { showPage(m_pageTiles->selectedItem()); };
+      beginPage();
+      createOscillatorPanel(panelRect(0));
+      createEnvelopePanel(panelRect(1));
+      endPage(0);
+      beginPage();
+      createFilterPanel(panelRect(2));
+      createStrip(stripRect());
+      endPage(1);
+      beginPage();
+      createArpeggiator(arpRect());
+      endPage(2);
+    }
+#else
     createOscillatorPanel(panelRect(0));
     createEnvelopePanel(panelRect(1));
     createFilterPanel(panelRect(2));
     createStrip(stripRect());
     createArpeggiator(arpRect());
+#endif
 
     // on screen keyboard
-    m_piano = new uiPianoKeyboard(this, Point(12, PIANO_Y), Size(616, SCREEN_H - 8 - PIANO_Y), PIANO_KEYS, true, STYLE_PIANO);
+    m_piano = new uiPianoKeyboard(this, Point(12, PIANO_Y), Size(SCREEN_W - 24, SCREEN_H - (PAGED ? 4 : 8) - PIANO_Y), PIANO_KEYS, true, STYLE_PIANO);
     m_piano->setKeyLabels(KeyLabels);
+#if !FABGL_HAS_VGA
+    showPage(0);
+#endif
     // MIDI notes are played by processMIDI(): the keys it presses only show them. A key released by the piano
     // itself (octave change) doesn't stop a note still held on the MIDI keyboard
     m_piano->onNoteOn  = [&](int note) { if (!m_midiInput) synth.noteOn(note); };
@@ -665,7 +708,8 @@ private:
   }
 
 
-  // layout (400 lines): header, panels, strip, arpeggiator, piano
+#if FABGL_HAS_VGA
+  // layout (640x400): header, panels, strip, arpeggiator, piano
   static constexpr int HEADER_LINE_Y = 36;                        // line below the logo
   static constexpr int HEADER_LEDS_Y = 15;
   static constexpr int PANEL_Y = 42;
@@ -680,10 +724,37 @@ private:
   static constexpr int ARP_Y   = STRIP_Y + STRIP_H + 5;
   static constexpr int ARP_H   = 58;
   static constexpr int PIANO_Y = ARP_Y + ARP_H + 6;
+  static constexpr int ARP_CTRL_H  = 20;
+  static constexpr int ARP_ROW_GAP = 6;
 
   static Rect panelRect(int index)          { return Rect(PanelCols[index], PANEL_Y, PanelCols[index] + PANEL_W - 1, PANEL_Y + PANEL_H - 1); }
   static Rect stripRect()                   { return Rect(8, STRIP_Y, 631, STRIP_Y + STRIP_H - 1); }
   static Rect arpRect()                     { return Rect(8, ARP_Y, 631, ARP_Y + ARP_H - 1); }
+  static int  arpFirstRowY()                { return ARP_Y + 6; }
+#else
+  // layout (480x320): header with the page selector, one page (two panels or the arpeggiator), piano.
+  //   page 0: oscillator/LFO + envelope, page 1: filter + presets/octave/volume, page 2: arpeggiator
+  static constexpr int HEADER_LINE_Y = 26;
+  static constexpr int HEADER_LEDS_Y = 9;
+  static constexpr int PANEL_Y = 32;
+  static constexpr int PANEL_W = 228;
+  static constexpr int PANEL_H = 166;
+  static constexpr int GRAPH_H = 52;
+  static constexpr int PanelCols[3] = { 8, 244, 8 };
+  static constexpr int STRIP_CTRL_H = 26;
+  static constexpr int PIANO_Y = PANEL_Y + PANEL_H + 6;
+  static constexpr int ARP_CTRL_H  = 24;
+  static constexpr int ARP_ROW_GAP = 10;
+  static constexpr int PAGE_TILES_X = 130;
+  static constexpr int PAGE_TILES_W = 186;
+  static constexpr int PAGES = 3;
+  static constexpr char const * PageNames[PAGES] = { "OSC/ENV", "FILTER", "ARP" };
+
+  static Rect panelRect(int index)          { return Rect(PanelCols[index], PANEL_Y, PanelCols[index] + PANEL_W - 1, PANEL_Y + PANEL_H - 1); }
+  static Rect stripRect()                   { return Rect(244, PANEL_Y, 244 + PANEL_W - 1, PANEL_Y + PANEL_H - 1); }   // presets panel
+  static Rect arpRect()                     { return Rect(8, PANEL_Y, SCREEN_W - 9, PANEL_Y + PANEL_H - 1); }
+  static int  arpFirstRowY()                { return PANEL_Y + 26; }
+#endif
   static int  controlsY()                   { return PANEL_Y + 24 + GRAPH_H + 6; }
 
   // width of a text drawn by drawText() in bold
@@ -1059,6 +1130,27 @@ private:
 
   void createStrip(Rect const & strip)
   {
+#if !FABGL_HAS_VGA
+    // presets panel (page 1): preset, SAVE / RESET, octave, master volume
+    int x = strip.X1 + 8, w = PANEL_W - 16;
+
+    m_presetStepper = new uiStepper(this, Point(x, strip.Y1 + 22), Size(w, STRIP_CTRL_H), true, STYLE_PRESET);
+    m_presetStepper->onStep = [&](int delta) { selectPreset(m_presetIndex + delta); };
+
+    auto save = new uiButton(this, "SAVE", Point(x, strip.Y1 + 54), Size((w - 6) / 2, 24), uiButtonKind::Button, true, STYLE_BUTTON);
+    save->onClick = [&]() { savePresetDialog(); };
+
+    auto reset = new uiButton(this, "RESET", Point(x + (w + 6) / 2, strip.Y1 + 54), Size((w - 6) / 2, 24), uiButtonKind::Button, true, STYLE_BUTTON);
+    reset->onClick = [&]() { applyPreset(FactoryPresets[m_presetIndex]); };
+
+    m_octave = new uiStepper(this, Point(x + 80, strip.Y1 + 88), Size(w - 80, 24), true, STYLE_STEPPER);
+    m_octave->onStep = [&](int delta) { changeOctave(delta); };
+
+    auto volume = new uiLevelBar(this, Point(x, strip.Y1 + 138), Size(w, 20), true, STYLE_LEVELBAR);
+    volume->setRange(0, 127);
+    volume->onChange = [=]() { soundGenerator.setVolume(volume->position()); };
+    volume->setPosition(100);
+#else
     int y = strip.Y1 + 17;
 
     m_presetStepper = new uiStepper(this, Point(StripCols[0], y), Size(PRESET_W, STRIP_CTRL_H), true, STYLE_PRESET);
@@ -1077,6 +1169,7 @@ private:
     volume->setRange(0, 127);
     volume->onChange = [=]() { soundGenerator.setVolume(volume->position()); };
     volume->setPosition(100);
+#endif
   }
 
 
@@ -1096,9 +1189,8 @@ private:
   static constexpr int ARP_LABELS    = 7;
   static constexpr int ARP_LABEL_GAP = 6;    // between a label and its control
   static constexpr int ARP_GROUP_GAP = 14;   // between a control and the next label
-  static constexpr int ARP_CTRL_H    = 20;
 
-  int arpRowY(int row)                      { return arpRect().Y1 + 6 + row * (ARP_CTRL_H + 6); }
+  int arpRowY(int row)                      { return arpFirstRowY() + row * (ARP_CTRL_H + ARP_ROW_GAP); }
 
   // adds the label of a group, returns the left side of its control
   int arpLabel(int & x, int row, char const * text)
@@ -1142,45 +1234,59 @@ private:
 
     auto & arp = synth.arpeggiator();
 
+    // rows (VGA): 0 = ARP LATCH MODE OCT, 1 = TEMPO RATE GATE
+    // rows (TFT): 0 = ARP LATCH, 1 = MODE OCT, 2 = TEMPO GATE, 3 = RATE
+    const int modeRow  = PAGED ? 1 : 0;
+    const int tempoRow = 1 + (PAGED ? 1 : 0);
+    const int rateRow  = PAGED ? 3 : 1;
+
     // first row
     int x = r.X1 + 10;
 
-    m_arpSwitch = new uiToggleSwitch(this, Point(arpLabel(x, 0, "ARP"), arpRowY(0) + 2), Size(48, 16), arp.enabled(), true, STYLE_SWITCH);
+    m_arpSwitch = new uiToggleSwitch(this, Point(arpLabel(x, 0, "ARP"), arpRowY(0) + (ARP_CTRL_H - 16) / 2), Size(48, 16), arp.enabled(), true, STYLE_SWITCH);
     m_arpSwitch->onChange = [&]() { enableArpeggiator(m_arpSwitch->checked()); };
     x += 48 + ARP_GROUP_GAP;
 
-    m_latchSwitch = new uiToggleSwitch(this, Point(arpLabel(x, 0, "LATCH"), arpRowY(0) + 2), Size(48, 16), arp.latch(), true, STYLE_SWITCH);
+    m_latchSwitch = new uiToggleSwitch(this, Point(arpLabel(x, 0, "LATCH"), arpRowY(0) + (ARP_CTRL_H - 16) / 2), Size(48, 16), arp.latch(), true, STYLE_SWITCH);
     m_latchSwitch->onChange = [&]() { setArpLatch(m_latchSwitch->checked()); };
     x += 48 + ARP_GROUP_GAP;
 
-    m_arpModeTiles = addArpTiles(arpLabel(x, 0, "MODE"), 0, 5, 42);
+    if (PAGED)
+      x = r.X1 + 10;
+    m_arpModeTiles = addArpTiles(arpLabel(x, modeRow, "MODE"), modeRow, 5, 42);
     m_arpModeTiles->onPaintTile = [&](int index, Rect const & r, bool selected) { paintTextTile(m_arpModeTiles, r, selected, modeNames[index]); };
     m_arpModeTiles->onChange    = [&]() { synth.arpeggiator().setMode((ArpMode) m_arpModeTiles->selectedItem()); };
     x += m_arpModeTiles->size().width + ARP_GROUP_GAP;
 
-    m_arpOctTiles = addArpTiles(arpLabel(x, 0, "OCT"), 0, SynthArpeggiator::MAX_OCTAVES, 20);
+    m_arpOctTiles = addArpTiles(arpLabel(x, modeRow, "OCT"), modeRow, SynthArpeggiator::MAX_OCTAVES, PAGED ? 26 : 20);
     m_arpOctTiles->onPaintTile = [&](int index, Rect const & r, bool selected) { paintTextTile(m_arpOctTiles, r, selected, octNames[index]); };
     m_arpOctTiles->onChange    = [&]() { synth.arpeggiator().setOctaves(m_arpOctTiles->selectedItem() + 1); };
 
     // second row
     x = r.X1 + 10;
 
-    arpLabel(x, 1, "TEMPO");
-    m_arpTempo = addArpBar(x, 1, 90, 50, SynthArpeggiator::MIN_TEMPO, SynthArpeggiator::MAX_TEMPO, m_arpTempoValue);
+    arpLabel(x, tempoRow, "TEMPO");
+    m_arpTempo = addArpBar(x, tempoRow, PAGED ? 120 : 90, 50, SynthArpeggiator::MIN_TEMPO, SynthArpeggiator::MAX_TEMPO, m_arpTempoValue);
     m_arpTempo->onChange = [&]() {
       synth.arpeggiator().setTempo(m_arpTempo->position());
       m_arpTempoValue->setTextFmt("%d BPM", synth.arpeggiator().tempo());
     };
 
-    m_arpRateTiles = addArpTiles(arpLabel(x, 1, "RATE"), 1, 6, 34);
+    // RATE: after TEMPO on VGA, on its own row on TFT (GATE goes after TEMPO)
+    int gateX = x;
+    if (PAGED)
+      x = r.X1 + 10;
+    m_arpRateTiles = addArpTiles(arpLabel(x, rateRow, "RATE"), rateRow, 6, PAGED ? 44 : 34);
     m_arpRateTiles->onPaintTile = [&](int index, Rect const & r, bool selected) {
       paintTextTile(m_arpRateTiles, r, selected, SynthArpeggiator::divisionName((ArpDivision) index));
     };
     m_arpRateTiles->onChange = [&]() { synth.arpeggiator().setDivision((ArpDivision) m_arpRateTiles->selectedItem()); };
     x += m_arpRateTiles->size().width + ARP_GROUP_GAP;
 
-    arpLabel(x, 1, "GATE");
-    m_arpGate = addArpBar(x, 1, 56, 34, SynthArpeggiator::MIN_GATE, 100, m_arpGateValue);
+    if (PAGED)
+      x = gateX;
+    arpLabel(x, tempoRow, "GATE");
+    m_arpGate = addArpBar(x, tempoRow, PAGED ? 90 : 56, 34, SynthArpeggiator::MIN_GATE, 100, m_arpGateValue);
     m_arpGate->onChange = [&]() {
       synth.arpeggiator().setGate(m_arpGate->position());
       m_arpGateValue->setTextFmt("%d %%", synth.arpeggiator().gate());
@@ -1470,22 +1576,43 @@ private:
     auto cv = canvas();
 
     // header: logo, tagline, MIDI connection, voices
-    int x = 16;
-    drawText(cv, BigFont, Ink::Text, x, 6, "FabGL", Align::Left, true);
-    x += cv->textExtent(BigFont, "FabGL") + 14;
-    drawText(cv, BigFont, Ink::Amber, x, 6, "SYNTH", Align::Left, true);
-    int logoEnd = x + cv->textExtent(BigFont, "SYNTH") + 5;
+    auto logoFont = PAGED ? MediumFont : BigFont;
+    int x = 16, logoY = PAGED ? 3 : 6;
+    drawText(cv, logoFont, Ink::Text, x, logoY, "FabGL", Align::Left, true);
+    x += cv->textExtent(logoFont, "FabGL") + (PAGED ? 8 : 14);
+    drawText(cv, logoFont, Ink::Amber, x, logoY, "SYNTH", Align::Left, true);
+    int logoEnd = x + cv->textExtent(logoFont, "SYNTH") + 5;
     int textY   = HEADER_LEDS_Y - 2;
     int midiX   = m_midiLed->pos().X - 6;
     drawText(cv, SmallFont, Ink::Dim, midiX, textY, "MIDI", Align::Right, true);
-    drawText(cv, SmallFont, Ink::Dim, m_voiceLeds->pos().X - 8, textY, "VOICES", Align::Right, true);
-    char const * tagline = "8-VOICE POLYPHONIC SYNTHESIZER";
-    if (logoEnd + 14 + cv->textExtent(SmallFont, tagline) > midiX - boldTextExtent(SmallFont, "MIDI") - 16)
-      tagline = "POLYPHONIC SYNTHESIZER";
-    drawText(cv, SmallFont, Ink::Dim, logoEnd + 14, textY + 2, tagline);
-    drawLine(cv, Ink::Edge, 8, HEADER_LINE_Y, 631, HEADER_LINE_Y);
+    if (!PAGED) {
+      drawText(cv, SmallFont, Ink::Dim, m_voiceLeds->pos().X - 8, textY, "VOICES", Align::Right, true);
+      char const * tagline = "8-VOICE POLYPHONIC SYNTHESIZER";
+      if (logoEnd + 14 + cv->textExtent(SmallFont, tagline) > midiX - boldTextExtent(SmallFont, "MIDI") - 16)
+        tagline = "POLYPHONIC SYNTHESIZER";
+      drawText(cv, SmallFont, Ink::Dim, logoEnd + 14, textY + 2, tagline);
+    }
+    drawLine(cv, Ink::Edge, 8, HEADER_LINE_Y, SCREEN_W - 9, HEADER_LINE_Y);
     fillRect(cv, Ink::Amber, Rect(16, HEADER_LINE_Y - 1, logoEnd, HEADER_LINE_Y + 1));
 
+#if !FABGL_HAS_VGA
+    // the panels of the current page
+    if (m_page == 0) {
+      drawPanel(cv, panelRect(0), "OSCILLATOR");
+      drawPanel(cv, panelRect(1), "ENVELOPE");
+    } else if (m_page == 1) {
+      drawPanel(cv, panelRect(2), "LOW-PASS");
+      Rect r = stripRect();
+      drawPanel(cv, r, "PRESET", "PGUP/PGDN");
+      drawText(cv, SmallFont, Ink::Text, r.X1 + 8, r.Y1 + 94, "OCTAVE", Align::Left, true);
+      drawText(cv, SmallFont, Ink::Dim,  r.X1 + 8, r.Y1 + 108 - 2, "Z / X", Align::Left);
+      drawText(cv, SmallFont, Ink::Text, r.X1 + 8, r.Y1 + 122, "MASTER VOLUME", Align::Left, true);
+    } else {
+      drawPanel(cv, arpRect(), "ARPEGGIATOR", "F1 ARP  F2 LATCH");
+      for (int i = 0; i < m_arpLabelsCount; ++i)
+        drawText(cv, SmallFont, Ink::Text, m_arpLabels[i].x, m_arpLabels[i].y, m_arpLabels[i].text, Align::Left, true);
+    }
+#else
     // panels
     drawPanel(cv, panelRect(0), "OSCILLATOR");
     drawPanel(cv, panelRect(1), "ENVELOPE");
@@ -1506,7 +1633,48 @@ private:
     drawPanel(cv, arpRect(), nullptr);
     for (int i = 0; i < m_arpLabelsCount; ++i)
       drawText(cv, SmallFont, Ink::Text, m_arpLabels[i].x, m_arpLabels[i].y, m_arpLabels[i].text, Align::Left, true);
+#endif
   }
+
+#if !FABGL_HAS_VGA
+  //// pages (small displays) ////
+
+  static constexpr int PAGE_MAX_WINDOWS = 32;
+
+  // the windows created between beginPage() and endPage() belong to the page
+  void beginPage()
+  {
+    m_pageStart = lastChild();
+  }
+
+  void endPage(int page)
+  {
+    m_pageCount[page] = 0;
+    for (auto w = m_pageStart ? m_pageStart->next() : firstChild(); w && m_pageCount[page] < PAGE_MAX_WINDOWS; w = w->next())
+      m_pageWindows[page][m_pageCount[page]++] = w;
+  }
+
+  void showPage(int page)
+  {
+    m_page = page;
+    m_pageTiles->selectItem(page);
+    for (int p = 0; p < PAGES; ++p)
+      if (p != page)
+        for (int i = 0; i < m_pageCount[p]; ++i)
+          app()->showWindow(m_pageWindows[p][i], false);
+    for (int i = 0; i < m_pageCount[page]; ++i)
+      app()->showWindow(m_pageWindows[page][i], true);
+    if (page == 0)
+      selectOscillatorPage(m_oscSelector->selectedItem());   // OSC or LFO controls
+    repaint();
+  }
+
+  uiTileSelector *  m_pageTiles;
+  uiWindow *        m_pageStart = nullptr;
+  uiWindow *        m_pageWindows[PAGES][PAGE_MAX_WINDOWS];
+  int               m_pageCount[PAGES] = { };
+  int               m_page = 0;
+#endif
 
   void updateVoiceLeds()
   {
@@ -1630,8 +1798,10 @@ class SynthApp : public uiApp {
 
 extern "C" void app_main()
 {
+#if FABGL_HAS_VGA
   // the internal RAM reserved for classic Bluetooth (BLE-MIDI doesn't use it) goes to the frame buffer
   fabgl::BLEMIDI::releaseClassicBTMemory();
+#endif
 
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
@@ -1639,7 +1809,16 @@ extern "C" void app_main()
   fabgl::BitmappedDisplayController::queueSize = 1024;
 
   DisplayController.begin();
+#if FABGL_HAS_VGA
   DisplayController.setResolution(VGA_640x480_60Hz, SCREEN_W, SCREEN_H);
+#else
+  DisplayController.setResolution(TFT_480x320);
+  // touch screen: the first touch point drives the mouse (uiApp events)
+  if (Touch.begin()) {
+    Touch.setTransform(&DisplayController);
+    Touch.attachMouse(PS2Controller.mouse());
+  }
+#endif
   if (DisplayController.getViewPortHeight() < SCREEN_H)
     ESP_LOGW("Synth", "not enough memory: the frame buffer has %d of %d lines", DisplayController.getViewPortHeight(), SCREEN_H);
   setupPalette();

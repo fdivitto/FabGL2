@@ -164,6 +164,20 @@ public:
    */
   i2c_master_bus_handle_t busHandle() { return m_bus; }
 
+  /**
+   * @brief Gets a bus shared by the library drivers (SoundGenerator codec, touch screen) and the application
+   *
+   * The first call creates and initializes the bus with the given pins; next calls for the same bus number return the
+   * same object (the pins are ignored). The object is never deleted. Transactions are serialized by the I2C mutex.
+   *
+   * @param bus I2C bus number (0 or 1)
+   * @param SDAGPIO Data pin
+   * @param SCLGPIO Clock pin
+   *
+   * @return The shared bus, or nullptr if it can't be initialized
+   */
+  static I2C * shared(int bus, gpio_num_t SDAGPIO, gpio_num_t SCLGPIO);
+
 
 private:
 

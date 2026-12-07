@@ -43,8 +43,11 @@ static int chipRevision()
 }
 
 
+#if FABGL_HAS_VGA
+// the output goes also to a VGA text screen (ESP32-S3 has no VGA: serial console only)
 fabgl::VGATextController DisplayController;
 fabgl::Terminal          Terminal;
+#endif
 fabgl::PS2Controller     PS2Controller;
 
 
@@ -59,7 +62,9 @@ void xprintf(const char * format, ...)
     char buf[size + 1];
     vsnprintf(buf, size, format, ap);
     printf("%s", buf);
+    #if FABGL_HAS_VGA
     Terminal.write(buf);
+    #endif
   }
   va_end(ap);
 }
@@ -130,11 +135,13 @@ void setup()
   vTaskDelay(pdMS_TO_TICKS(500));  // avoid garbage into the UART
   printf("%s", "\r\n\nReset\r\n");
 
+  #if FABGL_HAS_VGA
   DisplayController.begin();
   DisplayController.setResolution();
 
   Terminal.begin(&DisplayController);
   Terminal.enableCursor(true);
+  #endif
 
   PS2Controller.begin(PS2Preset::KeyboardPort0, KbdMode::NoVirtualKeys);
 

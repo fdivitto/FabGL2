@@ -22,7 +22,11 @@ idf_component_register(
                esp_driver_i2c
                esp_driver_uart
                esp_driver_sdspi
+               esp_driver_sdmmc
                esp_driver_sdm
+               esp_driver_i2s
+               esp_driver_ledc
+               esp_lcd
                esp_driver_dac
                esp_adc
                esp_timer
@@ -41,7 +45,7 @@ idf_component_register(
                ulp
                soc
                hal
-  PRIV_REQUIRES esp_mm esp_psram esp_hw_support esp_rom efuse bt
+  PRIV_REQUIRES esp_mm esp_psram esp_hw_support esp_rom efuse bt esp_driver_usb_serial_jtag
 )
 
 # -fno-strict-aliasing: the library reinterprets pixel and buffer data through pointers of different types

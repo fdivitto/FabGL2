@@ -26,6 +26,11 @@
 
 #include "uartstream.h"
 
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  #include "driver/usb_serial_jtag.h"
+  #include "driver/usb_serial_jtag_vfs.h"
+#endif
+
 
 namespace fabgl {
 
@@ -33,7 +38,8 @@ namespace fabgl {
 UARTStream::UARTStream()
   : m_port(UART_NUM_0),
     m_installed(false),
-    m_peek(-1)
+    m_peek(-1),
+    m_usb(false)
 {
 }
 
@@ -48,6 +54,25 @@ bool UARTStream::begin(int port, int baud, int rxPin, int txPin, int rxBufferSiz
 {
   end();
   m_port = (uart_port_t) port;
+  m_peek = -1;
+
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  // the console is the USB-Serial/JTAG port: port 0 without pins is the console (baud ignored)
+  if (port == 0 && rxPin < 0 && txPin < 0) {
+    m_usb = true;
+    if (!usb_serial_jtag_is_driver_installed()) {
+      usb_serial_jtag_driver_config_t config = { };
+      config.rx_buffer_size = tmax(rxBufferSize, 256);
+      config.tx_buffer_size = tmax(txBufferSize, 256);
+      if (usb_serial_jtag_driver_install(&config) != ESP_OK)
+        return false;
+      usb_serial_jtag_vfs_use_driver();   // printf() through the driver too (output and input don't mix)
+      m_installed = true;
+    }
+    return true;
+  }
+#endif
+  m_usb = false;
 
   if (baud > 0 || port != 0) {
     uart_config_t config = { };
@@ -76,14 +101,34 @@ bool UARTStream::begin(int port, int baud, int rxPin, int txPin, int rxBufferSiz
 void UARTStream::end()
 {
   if (m_installed) {
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    if (m_usb) {
+      usb_serial_jtag_vfs_use_nonblocking();
+      usb_serial_jtag_driver_uninstall();
+    } else
+#endif
     uart_driver_delete(m_port);
     m_installed = false;
   }
 }
 
 
+// reads one byte without waiting (-1 = none)
+int UARTStream::readByte()
+{
+  uint8_t c;
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  if (m_usb)
+    return usb_serial_jtag_read_bytes(&c, 1, 0) == 1 ? c : -1;
+#endif
+  return uart_read_bytes(m_port, &c, 1, 0) == 1 ? c : -1;
+}
+
+
 int UARTStream::available()
 {
+  if (m_usb)
+    return peek() >= 0 ? 1 : 0;   // no buffered length in the USB-Serial/JTAG driver: at least one byte
   size_t len = 0;
   uart_get_buffered_data_len(m_port, &len);
   return len + (m_peek >= 0 ? 1 : 0);
@@ -97,18 +142,14 @@ int UARTStream::read()
     m_peek = -1;
     return c;
   }
-  uint8_t c;
-  return uart_read_bytes(m_port, &c, 1, 0) == 1 ? c : -1;
+  return readByte();
 }
 
 
 int UARTStream::peek()
 {
-  if (m_peek < 0) {
-    uint8_t c;
-    if (uart_read_bytes(m_port, &c, 1, 0) == 1)
-      m_peek = c;
-  }
+  if (m_peek < 0)
+    m_peek = readByte();
   return m_peek;
 }
 
@@ -121,6 +162,12 @@ size_t UARTStream::write(uint8_t c)
 
 size_t UARTStream::write(const uint8_t * buffer, size_t size)
 {
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  if (m_usb) {
+    int r = usb_serial_jtag_write_bytes(buffer, size, portMAX_DELAY);
+    return r > 0 ? r : 0;
+  }
+#endif
   int r = uart_write_bytes(m_port, buffer, size);
   return r > 0 ? r : 0;
 }
@@ -128,6 +175,12 @@ size_t UARTStream::write(const uint8_t * buffer, size_t size)
 
 void UARTStream::flush()
 {
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  if (m_usb) {
+    usb_serial_jtag_wait_tx_done(portMAX_DELAY);
+    return;
+  }
+#endif
   uart_wait_tx_done(m_port, portMAX_DELAY);
 }
 

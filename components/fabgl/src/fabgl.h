@@ -112,6 +112,7 @@
 #include "fabfonts.h"
 #include "terminal.h"
 #include "displaycontroller.h"
+#if FABGL_HAS_VGA
 #include "dispdrivers/vgacontroller.h"
 #include "dispdrivers/vgatextcontroller.h"
 #include "dispdrivers/vga2controller.h"
@@ -120,6 +121,11 @@
 #include "dispdrivers/vga16controller.h"
 #include "dispdrivers/vgadirectcontroller.h"
 #include "dispdrivers/cvbs16controller.h"
+#endif
+#if FABGL_HAS_TFT
+#include "dispdrivers/tft16controller.h"
+#include "devdrivers/ft6336.h"
+#endif
 #include "fabui.h"
 #include "uitheme.h"
 #include "inputbox.h"
@@ -128,7 +134,7 @@
 #include "devdrivers/keyboard.h"
 #include "devdrivers/mouse.h"
 #include "devdrivers/DS3231.h"
-#include "comdrivers/serialport.h"
+#include "comdrivers/serialport.h"   // implemented only when FABGL_HAS_SERIALPORT
 #include "comdrivers/uartstream.h"
 #include "comdrivers/blemidi.h"
 #include "comdrivers/blehidhost.h"
@@ -141,7 +147,9 @@
 
 
 using fabgl::Color;
+#if FABGL_HAS_VGA
 using fabgl::VGAScanStart;
+#endif
 using fabgl::GlyphOptions;
 using fabgl::Scene;
 using fabgl::Bitmap;

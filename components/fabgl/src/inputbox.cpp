@@ -27,11 +27,14 @@
 #include <string.h>
 #include <memory>
 
-#include "dispdrivers/vgacontroller.h"
-#include "dispdrivers/vga2controller.h"
-#include "dispdrivers/vga4controller.h"
-#include "dispdrivers/vga8controller.h"
-#include "dispdrivers/vga16controller.h"
+#include "fabglconf.h"
+#if FABGL_HAS_VGA
+  #include "dispdrivers/vgacontroller.h"
+  #include "dispdrivers/vga2controller.h"
+  #include "dispdrivers/vga4controller.h"
+  #include "dispdrivers/vga8controller.h"
+  #include "dispdrivers/vga16controller.h"
+#endif
 
 #include "devdrivers/keyboard.h"
 #include "inputbox.h"
@@ -56,7 +59,10 @@ namespace fabgl {
 // InputBox
 
 InputBox::InputBox(uiApp * app)
-  : m_vgaCtrl(nullptr),
+  :
+#if FABGL_HAS_VGA
+    m_vgaCtrl(nullptr),
+#endif
     m_backgroundColor(RGB888(64, 64, 64)),
     m_existingApp(app),
     m_autoOK(0),
@@ -71,6 +77,7 @@ InputBox::~InputBox()
 }
 
 
+#if FABGL_HAS_VGA
 void InputBox::begin(char const * modeline, int viewPortWidth, int viewPortHeight, int displayColors)
 {
   // setup display controller
@@ -94,6 +101,7 @@ void InputBox::begin(char const * modeline, int viewPortWidth, int viewPortHeigh
   else
     PS2Controller::keyboard()->enableVirtualKeys(true, true);
 }
+#endif
 
 
 void InputApp::init()
@@ -112,11 +120,13 @@ void InputBox::begin(BitmappedDisplayController * displayController)
 
 void InputBox::end()
 {
+#if FABGL_HAS_VGA
   if (m_vgaCtrl) {
     m_vgaCtrl->end();
     delete m_vgaCtrl;
     m_vgaCtrl = nullptr;
   }
+#endif
 }
 
 

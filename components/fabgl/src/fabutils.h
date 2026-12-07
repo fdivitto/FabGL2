@@ -50,8 +50,13 @@
 #include "driver/gpio.h"
 #include "sdmmc_cmd.h"
 #include "soc/soc.h"
-#include "soc/frc_timer_reg.h"
-#include "esp32/rom/lldesc.h"
+#include "fabglconf.h"
+#if CONFIG_IDF_TARGET_ESP32
+  #include "soc/frc_timer_reg.h"
+  #include "esp32/rom/lldesc.h"
+#elif CONFIG_IDF_TARGET_ESP32S3
+  #include "esp32s3/rom/lldesc.h"
+#endif
 #include "esp_rom_gpio.h"
 #include "esp_rom_sys.h"
 #include "soc/gpio_sig_map.h"
@@ -937,6 +942,32 @@ public:
   static void setSDCardMaxFreqKHz(int value) { s_SDCardMaxFreqKHz = value; }
 
   /**
+   * @brief Pins of an SD card connected to the SDMMC peripheral (ESP32-S3)
+   */
+  struct SDMMCPins {
+    int8_t width;   /**< Bus width: 1 or 4 (0 = SDMMC not used: SPI) */
+    int8_t CLK;     /**< Clock */
+    int8_t CMD;     /**< Command */
+    int8_t D0;      /**< Data 0 */
+    int8_t D1;      /**< Data 1 (4 bit bus) */
+    int8_t D2;      /**< Data 2 (4 bit bus) */
+    int8_t D3;      /**< Data 3 (4 bit bus) */
+
+    /** @brief Freenove ESP32-S3 Display (FNK0104): 4 bit, CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47 */
+    static SDMMCPins FreenoveFNK0104() { return { 4, 38, 40, 39, 41, 48, 47 }; }
+  };
+
+  /**
+   * @brief Selects the SDMMC peripheral for the SD card (only when FABGL_HAS_SDMMC is 1)
+   *
+   * Call it before mountSDCard(): mountSDCard() then ignores its SPI pin parameters. On ESP32-S3 the default is
+   * SDMMCPins::FreenoveFNK0104() (the SPI bus is used by the TFT display); pass a width of 0 to use SPI.
+   *
+   * @param pins SD card pins
+   */
+  static void setSDMMCPins(SDMMCPins const & pins) { s_SDMMCPins = pins; }
+
+  /**
    * @brief Mounts the filesystem of the SD Card
    *
    * @param formatOnFail If true, the SD Card is formatted when it cannot be mounted.
@@ -947,6 +978,9 @@ public:
    * @param MOSI Pin for MOSI signal (default 17 for WROOM-32, 12 for PICO-D4).
    * @param CLK Pin for CLK signal (default 14).
    * @param CS Pin for CS signal (default 13).
+   *
+   * The SD card is connected to SPI2. On ESP32-S3 (FABGL_HAS_SDMMC) it uses the SDMMC peripheral with the pins given by
+   * setSDMMCPins() (default: Freenove ESP32-S3 Display) and the SPI pin parameters are ignored.
    *
    * @return True on success.
    *
@@ -1043,6 +1077,7 @@ private:
   static int8_t         s_SDCardCLK;
   static int8_t         s_SDCardCS;
   static sdmmc_card_t * s_SDCard;
+  static SDMMCPins      s_SDMMCPins;
   static int            s_SDCardMaxFreqKHz;
 
   char *    m_dir;
@@ -1184,6 +1219,8 @@ int ADC1_read(gpio_num_t gpio);
 void esp_intr_alloc_pinnedToCore(int source, int flags, intr_handler_t handler, void * arg, intr_handle_t * ret_handle, int core);
 
 
+#if FABGL_HAS_VGA
+
 /**
  * @brief Enables the clock and releases the reset of an I2S peripheral (replaces legacy periph_module_enable())
  *
@@ -1241,6 +1278,8 @@ void DAC_outputEnable(gpio_num_t gpio);
  */
 void DAC_outputDisable(gpio_num_t gpio);
 
+#endif  // FABGL_HAS_VGA
+
 
 // mode: GPIO_MODE_DISABLE,
 //       GPIO_MODE_INPUT,
@@ -1265,7 +1304,9 @@ uint32_t getCPUFrequencyMHz();
 constexpr int FRC1TimerMax = 8388607;
 
 
-#ifdef FABGL_EMULATED
+// The classic ESP32 reads the FRC1 hardware timer. The host emulator and the other targets (no FRC timers) derive it
+// from esp_timer (same 80 MHz / prescaler rate).
+#if defined(FABGL_EMULATED) || !CONFIG_IDF_TARGET_ESP32
 
 #define FRC_TIMER_PRESCALER_1           1
 #define FRC_TIMER_PRESCALER_16          16

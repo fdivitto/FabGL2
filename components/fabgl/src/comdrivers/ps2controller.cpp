@@ -29,16 +29,20 @@
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 
-#include "esp32/ulp.h"
-#include "driver/rtc_io.h"
-#include "soc/sens_reg.h"
-#include "soc/rtc_io_reg.h"
-#include "hal/rtc_io_periph.h"
 #include "esp_log.h"
 
+#include "fabglconf.h"
 #include "ps2controller.h"
 #include "fabutils.h"
-#include "ulp_macro_ex.h"
+
+#if FABGL_HAS_PS2_PORTS
+  #include "esp32/ulp.h"
+  #include "driver/rtc_io.h"
+  #include "soc/sens_reg.h"
+  #include "soc/rtc_io_reg.h"
+  #include "hal/rtc_io_periph.h"
+  #include "ulp_macro_ex.h"
+#endif
 #include "devdrivers/keyboard.h"
 #include "devdrivers/mouse.h"
 #include "blehidhost.h"
@@ -53,6 +57,8 @@ namespace fabgl {
 
 
 
+// Physical PS/2 ports: ULP FSM program (classic ESP32 only). Without them both ports are always virtual (Bluetooth).
+#if FABGL_HAS_PS2_PORTS
 
 ////////////////////////////////////////////////////////////////////////////
 // placeholders
@@ -1071,6 +1077,9 @@ static void replace_placeholders(uint32_t prg_start, int size, bool port0Enabled
 }
 
 
+#endif  // FABGL_HAS_PS2_PORTS
+
+
 PS2Controller *    PS2Controller::s_instance = nullptr;
 Keyboard *         PS2Controller::s_keyboard = nullptr;
 Mouse *            PS2Controller::s_mouse    = nullptr;
@@ -1084,7 +1093,7 @@ QueueHandle_t      PS2Controller::s_dataIn[2];
 SemaphoreHandle_t  PS2Controller::s_portLock[2];
 intr_handle_t      PS2Controller::s_ULPWakeISRHandle;
 bool               PS2Controller::s_initDone = false;
-#if CONFIG_FABGL_BLUETOOTH_INPUT
+#if CONFIG_FABGL_BLUETOOTH_INPUT || !FABGL_HAS_PS2_PORTS
 bool               PS2Controller::s_bluetoothInput = true;
 #else
 bool               PS2Controller::s_bluetoothInput = false;
@@ -1115,11 +1124,12 @@ PS2Controller::~PS2Controller()
 // Note: GPIO_UNUSED is a placeholder used to disable PS/2 port 1.
 void PS2Controller::begin(gpio_num_t port0_clkGPIO, gpio_num_t port0_datGPIO, gpio_num_t port1_clkGPIO, gpio_num_t port1_datGPIO)
 {
-  if (s_bluetoothInput || s_portVirtual[0]) {
+  if (!FABGL_HAS_PS2_PORTS || s_bluetoothInput || s_portVirtual[0]) {
     beginVirtual();
     return;
   }
 
+#if FABGL_HAS_PS2_PORTS
   // ULP stuff is always active, even when end() is called
   if (!s_initDone) {
 
@@ -1206,6 +1216,7 @@ void PS2Controller::begin(gpio_num_t port0_clkGPIO, gpio_num_t port0_datGPIO, gp
       }
     }
   }
+#endif  // FABGL_HAS_PS2_PORTS
 }
 
 
@@ -1369,18 +1380,22 @@ void PS2Controller::end()
 
 void PS2Controller::disableRX(int PS2Port)
 {
+#if FABGL_HAS_PS2_PORTS
   if (s_portEnabled[PS2Port] && !s_portVirtual[PS2Port])
     RTC_SLOW_MEM[RTCMEM_PORT0_RX_DISABLE + PS2Port] = 1;
+#endif
 }
 
 
 void PS2Controller::enableRX(int PS2Port)
 {
+#if FABGL_HAS_PS2_PORTS
   if (s_portEnabled[PS2Port] && !s_portVirtual[PS2Port]) {
     // enable RX only if there is not data waiting
     if (!dataAvailable(PS2Port))
       RTC_SLOW_MEM[RTCMEM_PORT0_RX_ENABLE + PS2Port] = 1;
   }
+#endif
 }
 
 
@@ -1412,8 +1427,10 @@ int PS2Controller::getData(int PS2Port, int timeOutMS)
     }
 
     // ULP leaves RX disables whenever receives data or CLK timeout, so we need to enable it here
+    #if FABGL_HAS_PS2_PORTS
     if (!s_portVirtual[PS2Port])
       RTC_SLOW_MEM[RTCMEM_PORT0_RX_ENABLE + PS2Port] = 1;
+    #endif
 
   }
 
@@ -1426,10 +1443,13 @@ void PS2Controller::sendData(uint8_t data, int PS2Port)
   if (s_portVirtual[PS2Port]) {
     if (s_virtualDevice[PS2Port])
       s_virtualDevice[PS2Port]->hostToDevice(data);
-  } else if (s_portEnabled[PS2Port]) {
+  }
+  #if FABGL_HAS_PS2_PORTS
+  else if (s_portEnabled[PS2Port]) {
     RTC_SLOW_MEM[RTCMEM_PORT0_DATAOUT + PS2Port] = 0x200 | ((!calcParity(data) & 1) << 8) | data;  // 0x200 = stop bit. Start bit is not specified here.
     RTC_SLOW_MEM[RTCMEM_PORT0_TX + PS2Port]      = 1;
   }
+  #endif
 }
 
 
@@ -1446,6 +1466,8 @@ void PS2Controller::unlock(int PS2Port)
 }
 
 
+
+#if FABGL_HAS_PS2_PORTS
 
 // arg = nullptr: called by ESP-IDF RTC interrupt dispatcher (core 0)
 // arg = 1:       called by FabGL dedicated handler (core 1)
@@ -1480,6 +1502,8 @@ void IRAM_ATTR PS2Controller::ULPWakeISR(void * arg)
 
   portEXIT_CRITICAL_ISR(&s_ISRLock);
 }
+
+#endif  // FABGL_HAS_PS2_PORTS
 
 
 } // end of namespace

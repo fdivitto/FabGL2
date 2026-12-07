@@ -9,6 +9,7 @@ issues: "https://github.com/fdivitto/FabGL2/issues"
 license: "GPL-3.0-or-later"
 targets:
   - esp32
+  - esp32s3
 tags:
   - vga
   - graphics
@@ -67,3 +68,4 @@ examples:
   - path: ../../apps/LibraryFeatures/SimpleTextTerminalOut
   - path: ../../apps/LibraryFeatures/Sprites
   - path: ../../apps/LibraryFeatures/TerminalCharSet
+  - path: ../../apps/LibraryFeatures/TFTTest

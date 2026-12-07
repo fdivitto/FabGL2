@@ -24,6 +24,9 @@
  */
  
  
+#include "fabglconf.h"
+#if FABGL_HAS_SERIALPORT   // classic ESP32 only: UART registers (see fabglconf.h)
+
 #include "esp32/rom/uart.h"
 #include "driver/uart.h"
 #include "soc/uart_reg.h"
@@ -472,3 +475,4 @@ bool SerialPortTerminalConnector::rxReadyCallback(void * args, bool fromISR)
 } // end of namespace
 
 
+#endif  // FABGL_HAS_SERIALPORT

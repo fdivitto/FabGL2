@@ -12,7 +12,7 @@ use it (commands, keys, disk images...). The page of each app ends with its sour
 | @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_SpaceInvaders "SpaceInvaders" |
 | @ref apps_music "Music" | `apps/Music` | @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
-| @ref apps_libraryfeatures "Library features" | `apps/LibraryFeatures` | @ref app_Audio "Audio", @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes", @ref app_BTMouseStudio "BTMouseStudio", @ref app_CollisionDetection "CollisionDetection", @ref app_CompositeBaseExample "CompositeBaseExample", @ref app_DirectVGA "DirectVGA", @ref app_DoubleBuffer "DoubleBuffer", @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_HardwareTest "HardwareTest", @ref app_InputBox "InputBox", @ref app_KeyboardScanCodes "KeyboardScanCodes", @ref app_KeyboardVirtualKeys "KeyboardVirtualKeys", @ref app_LoopbackTerminal "LoopbackTerminal", @ref app_ModelineStudio "ModelineStudio", @ref app_MouseOnScreen "MouseOnScreen", @ref app_MouseStudio "MouseStudio", @ref app_SimpleTerminalOut "SimpleTerminalOut", @ref app_SimpleTextTerminalOut "SimpleTextTerminalOut", @ref app_Sprites "Sprites", @ref app_TerminalCharSet "TerminalCharSet" |
+| @ref apps_libraryfeatures "Library features" | `apps/LibraryFeatures` | @ref app_Audio "Audio", @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes", @ref app_BTMouseStudio "BTMouseStudio", @ref app_CollisionDetection "CollisionDetection", @ref app_CompositeBaseExample "CompositeBaseExample", @ref app_DirectVGA "DirectVGA", @ref app_DoubleBuffer "DoubleBuffer", @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_HardwareTest "HardwareTest", @ref app_InputBox "InputBox", @ref app_KeyboardScanCodes "KeyboardScanCodes", @ref app_KeyboardVirtualKeys "KeyboardVirtualKeys", @ref app_LoopbackTerminal "LoopbackTerminal", @ref app_ModelineStudio "ModelineStudio", @ref app_MouseOnScreen "MouseOnScreen", @ref app_MouseStudio "MouseStudio", @ref app_SimpleTerminalOut "SimpleTerminalOut", @ref app_SimpleTextTerminalOut "SimpleTextTerminalOut", @ref app_Sprites "Sprites", @ref app_TerminalCharSet "TerminalCharSet", @ref app_TFTTest "TFTTest" |
 
 
 # Building the apps {#apps_build}
@@ -43,6 +43,27 @@ tools/build_apps.sh                # all apps
 tools/build_apps.sh Emulators/     # the apps of one category
 tools/clean_apps.sh                # remove the build output of all apps
 ```
+
+## ESP32 or ESP32-S3 {#apps_build_s3}
+
+The chip an app is built for is the ESP-IDF *target*; display, input and sound follow from it (see
+@ref start_esp32s3). The `sdkconfig.defaults` of every app sets `CONFIG_IDF_TARGET="esp32"`, so a plain
+`idf.py build flash` builds for the classic ESP32 (VGA, PS/2, DAC: TTGO VGA32, Olimex ESP32-SBC-FabGL...).
+
+The apps with a `sdkconfig.defaults.esp32s3` file also run on the Freenove ESP32-S3 Display (FNK0104: 480x320 TFT,
+touch screen, ES8311 codec, SDMMC card, Bluetooth LE keyboard and mouse): @ref app_TFTTest (ESP32-S3 only),
+@ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator,
+@ref app_Synth and @ref app_DrumMachine. With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then
+`sdkconfig.defaults.esp32s3`. Select the target in the same command that builds and flashes, inside the app folder:
+
+```
+idf.py set-target esp32s3 build flash      # ESP32-S3 (TFT)
+idf.py set-target esp32 build flash        # classic ESP32 (VGA, PS/2)
+```
+
+Changing the target recreates `build/` and `sdkconfig` from the defaults of the new target; after that a plain
+`idf.py build flash` keeps the selected target. The other apps build only for the classic ESP32;
+`tools/build_apps.sh` builds each app for the target of its `sdkconfig.defaults`.
 
 Some apps ship a `partitions.csv` file (larger application partition, SPIFFS partition for files): it is used
 automatically by `idf.py`.
@@ -133,3 +154,4 @@ Small programs focused on one part of the library (display controllers, graphics
 | @subpage app_SimpleTextTerminalOut "SimpleTextTerminalOut" | The same showcase with the text-only VGA controller |
 | @subpage app_Sprites "Sprites" | The simplest sprite example, with the supported bitmap formats |
 | @subpage app_TerminalCharSet "TerminalCharSet" | Shows the terminal character set with codes |
+| @subpage app_TFTTest "TFTTest" | Freenove ESP32-S3 Display test: TFT controller speed, colors, orientation, touch screen and BLE mouse pointer |

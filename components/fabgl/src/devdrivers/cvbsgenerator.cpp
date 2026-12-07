@@ -24,6 +24,9 @@
  */
 
 
+#include "fabglconf.h"
+#if FABGL_HAS_VGA   // classic ESP32 only: I2S LCD mode, APLL, DAC (see fabglconf.h)
+
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
@@ -1027,3 +1030,6 @@ void IRAM_ATTR CVBSGenerator::ISRHandler(void * arg)
 
 
 } // namespace fabgl
+
+
+#endif  // FABGL_HAS_VGA

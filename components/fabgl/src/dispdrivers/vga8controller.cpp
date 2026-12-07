@@ -25,6 +25,9 @@
 
 
 
+#include "fabglconf.h"
+#if FABGL_HAS_VGA   // classic ESP32 only: I2S LCD mode, APLL, DAC (see fabglconf.h)
+
 #include <alloca.h>
 #include <stdarg.h>
 #include <math.h>
@@ -500,3 +503,6 @@ void IRAM_ATTR VGA8Controller::ISRHandler(void * arg)
 
 
 } // end of namespace
+
+
+#endif  // FABGL_HAS_VGA

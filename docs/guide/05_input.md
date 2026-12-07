@@ -133,3 +133,39 @@ Notes:
   VGA frame buffers live in internal RAM too: with Bluetooth a 640x480 16 colors screen gets only about half of its
   lines (check `getViewPortHeight()`), use a smaller resolution such as 512x384.
 - fabgl::BLEMIDI and Bluetooth input can't run together (both own the NimBLE host).
+
+
+# Touch screen {#input_touch}
+
+fabgl::FT6336 reads the FT6336U capacitive touch controller (I2C, up to two touch points), used by the Freenove
+ESP32-S3 Display (FNK0104) next to its TFT. A task polls the controller every 16 ms while the INT line says the
+screen is touched. FT6336::setTransform() maps the native panel coordinates to the display orientation: with a
+TFT controller the calibrated mapping of the board is used.
+
+The touch screen can drive the mouse: FT6336::attachMouse() moves the pointer to the touched point and presses the
+left button while the finger is down (Mouse::setAbsoluteStatus()), so the GUI controls work without changes. On
+ESP32-S3 the mouse is the virtual one of PS2Controller (see @ref input_bluetooth): it exists even when no Bluetooth
+device is used.
+
+```cpp
+fabgl::TFT16Controller DisplayController;
+fabgl::PS2Controller   PS2Controller;
+fabgl::FT6336          Touch;
+
+void app_main()
+{
+  PS2Controller.begin();
+  DisplayController.begin();
+  DisplayController.setResolution(TFT_480x320);
+  if (Touch.begin()) {                            // FT6336Config::FreenoveFNK0104() pins
+    Touch.setTransform(&DisplayController);
+    Touch.attachMouse(PS2Controller.mouse());
+  }
+  ...
+}
+```
+
+Without a mouse, FT6336::touched() and FT6336::touches() return the current touch points. The controller shares
+I2C bus 0 with the ES8311 codec of the board: both get it from fabgl::I2C::shared(). A touch screen has no right
+button and no wheel: apps for both VGA and TFT offer another way for those actions (see @ref app_DrumMachine).
+Apps with touch: @ref app_TFTTest (command `o`), @ref app_Synth, @ref app_DrumMachine.

@@ -78,6 +78,34 @@ The ULP settings are required by the PS/2 controller (at least 2112 bytes of ULP
 Include the single header `fabgl.h` to access the whole library. All classes are in the `fabgl` namespace.
 
 
+# ESP32-S3 {#start_esp32s3}
+
+The library is made for the classic ESP32. It also builds for ESP32-S3 (work in progress, for boards with a TFT
+display), with these differences:
+
+- no VGA and composite display controllers (the ESP32-S3 I2S has no LCD mode, there is no APLL): use a TFT
+  display with fabgl::TFT16Controller (@ref display_tft);
+- no PS/2 ports (the PS/2 controller runs on the ESP32 ULP): keyboard and mouse are always Bluetooth LE
+  devices (@ref input_bluetooth), with the same `fabgl::Keyboard` / `fabgl::Mouse` API;
+- no internal DAC: `fabgl::SoundGenerator` plays through an external I2S codec (default: the ES8311 of the
+  Freenove ESP32-S3 Display, see @ref sound_i2s), or with sigma-delta modulation on a GPIO given by the application;
+- the SD card uses the SDMMC peripheral (4 bit bus, any pins: see `FileBrowser::setSDMMCPins()`, default
+  Freenove ESP32-S3 Display) instead of SPI, which is taken by the TFT display;
+- no `fabgl::SerialPort` (`fabgl::UARTStream` works; with `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG` its port 0 is
+  the USB-Serial/JTAG console).
+
+The macros `FABGL_HAS_VGA`, `FABGL_HAS_PS2_PORTS`, `FABGL_HAS_DAC`, `FABGL_HAS_I2S_CODEC` and `FABGL_HAS_SERIALPORT` (`fabglconf.h`)
+tell what is available. Graphics, GUI, terminal, emulated CPUs and network work on both targets. The ESP32-S3
+settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.defaults` when the target is
+`esp32s3` (see @ref app_BTKeyboardScanCodes). Apps that run on the Freenove ESP32-S3 Display (FNK0104):
+@ref app_TFTTest, @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes,
+@ref app_MacEmulator (scaled or 1:1 Macintosh screen on the 480x320 TFT, sound through the ES8311), and
+@ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, touch screen, see @ref input_touch).
+
+To build for ESP32-S3, run `idf.py set-target esp32s3 build flash` inside the project folder;
+`idf.py set-target esp32 build flash` goes back to the classic ESP32 (see @ref apps_build_s3).
+
+
 # The first program {#start_first}
 
 This program initializes a 16-color VGA output at 640x480 and draws some text:

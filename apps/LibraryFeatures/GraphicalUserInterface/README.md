@@ -57,6 +57,20 @@ directly, and the free memory on the right.
 - VGA output (default pins)
 - PS/2 keyboard on port 0 and PS/2 mouse on port 1
 
+### ESP32-S3
+
+On ESP32-S3 the app uses the TFT display of the Freenove ESP32-S3 Display (FNK0104) at 480x320
+(`fabgl::TFT16Controller`) and a Bluetooth LE keyboard and mouse (settings in `sdkconfig.defaults.esp32s3`). The
+windows are sized for 640x480: some of them don't fit the smaller screen. To build it see the Build section below.
+
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)), select the target in the build command; `sdkconfig.defaults.esp32s3` is then applied automatically:
+
+```bash
+idf.py set-target esp32s3 build flash
+```
+
+`idf.py set-target esp32 build flash` goes back to the classic ESP32 (VGA, PS/2).

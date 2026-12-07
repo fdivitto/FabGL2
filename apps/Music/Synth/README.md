@@ -162,6 +162,27 @@ sounds use the filter resonance instead of noise.
 - PS/2 keyboard on port 0 and PS/2 mouse on port 1
 - Optional: a BLE-MIDI central (the ESP32 Bluetooth is used, no extra hardware on the board)
 
+### ESP32-S3
+
+The app also runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT with touch screen, sound through the
+ES8311 codec and the board amplifier (`sdkconfig.defaults.esp32s3`). The panels are split in three pages, chosen
+by the OSC/ENV, FILTER and ARP tabs in the header; the piano stays at the bottom:
+
+- OSC/ENV: oscillator (and LFO) and envelope panels
+- FILTER: filter panel, presets (selector, SAVE / RESET), octave and master volume
+- ARP: the arpeggiator
+
+The touch screen works like a mouse with the left button. Input is the touch screen and BLE-MIDI: the Bluetooth
+keyboard host can't run together with BLE-MIDI, so there is no keyboard on this board.
+
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)), select the target in the build command; `sdkconfig.defaults.esp32s3` is then applied automatically:
+
+```bash
+idf.py set-target esp32s3 build flash
+```
+
+`idf.py set-target esp32 build flash` goes back to the classic ESP32 (VGA, PS/2).

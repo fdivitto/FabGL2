@@ -24,6 +24,8 @@
  */
 
 
+#include <math.h>
+
 #include "esp_random.h"
 #include "fabgl.h"
 
@@ -40,7 +42,11 @@ static inline int randomInt(int min, int max) { return max > min ? min + (int) (
 
 
 
+#if FABGL_HAS_VGA
 fabgl::VGA16Controller DisplayController;
+#else
+fabgl::TFT16Controller DisplayController;   // ESP32-S3: Freenove ESP32-S3 Display (FNK0104), 480x320
+#endif
 fabgl::PS2Controller   PS2Controller;
 
 
@@ -50,7 +56,11 @@ void setup()
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
   DisplayController.begin();
+  #if FABGL_HAS_VGA
   DisplayController.setResolution(VGA_640x480_60Hz);
+  #else
+  DisplayController.setResolution(TFT_480x320);
+  #endif
   theme.setupPalette(&DisplayController);   // theme colors (see Theme.h)
 }
 

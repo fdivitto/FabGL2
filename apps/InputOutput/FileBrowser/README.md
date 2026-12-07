@@ -47,7 +47,23 @@ Both drives are formatted automatically if they cannot be mounted.
 - Optional SD card. Default connections (TTGO VGA32 slot): MISO = GPIO16 (2 on PICO-D4 boards),
   MOSI = GPIO17 (12 on PICO-D4), CLK = GPIO14, CS = GPIO13
 
+### ESP32-S3
+
+On ESP32-S3 the app runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT display
+(`fabgl::TFT16Controller`), Bluetooth LE keyboard and mouse, SD card on the SDMMC peripheral with a 4 bit bus
+(CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47: the default of `FileBrowser::setSDMMCPins()` on ESP32-S3). The SD card
+is not formatted when it can't be mounted (use the Format button). TLS and WiFi buffers go to PSRAM
+(`sdkconfig.defaults.esp32s3`). To build it see the Build section below.
+
 ## Build
 
 The app ships a `partitions.csv` (2 MB application + SPIFFS).
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)), select the target in the build command; `sdkconfig.defaults.esp32s3` is then applied automatically:
+
+```bash
+idf.py set-target esp32s3 build flash
+```
+
+`idf.py set-target esp32 build flash` goes back to the classic ESP32 (VGA, PS/2).

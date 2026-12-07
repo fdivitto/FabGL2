@@ -15,6 +15,9 @@
 // This file is identical to IDF ulp_macro.c, except for redefinition of CONFIG_ULP_COPROC_RESERVE_MEM to allow
 // larger ULP programs
 
+#include "fabglconf.h"
+#if FABGL_HAS_PS2_PORTS   // classic ESP32 only: ULP FSM of the PS/2 ports (see fabglconf.h)
+
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -274,3 +277,6 @@ esp_err_t ulp_process_macros_and_load_ex(uint32_t load_addr, const ulp_insn_t* p
     *psize = real_program_size;
     return ESP_OK;
 }
+
+
+#endif  // FABGL_HAS_PS2_PORTS

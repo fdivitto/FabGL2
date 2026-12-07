@@ -38,6 +38,50 @@
 
 
 #include <esp_wifi.h>
+#include "sdkconfig.h"
+
+
+
+// Target capabilities. The classic ESP32 has everything. On the other targets (ESP32-S3) the drivers built on
+// ESP32-only peripherals are not compiled: VGA and composite video (I2S LCD mode + APLL), the internal DAC, the PS/2
+// ports (ULP FSM program with ESP32 RTC registers: Bluetooth input is used instead) and SerialPort (UART registers).
+
+#if CONFIG_IDF_TARGET_ESP32
+  /** 1 when the VGA and composite (CVBS) display controllers are available (classic ESP32 only). */
+  #define FABGL_HAS_VGA           1
+  /** 1 when the physical PS/2 ports are available (ULP FSM program, classic ESP32 only). */
+  #define FABGL_HAS_PS2_PORTS     1
+  /** 1 when SerialPort is available (classic ESP32 only). */
+  #define FABGL_HAS_SERIALPORT    1
+  /** 1 when the SoundGenerator can use the internal DAC (classic ESP32 only). */
+  #define FABGL_HAS_DAC           1
+#else
+  #define FABGL_HAS_VGA           0
+  #define FABGL_HAS_PS2_PORTS     0
+  #define FABGL_HAS_SERIALPORT    0
+  #define FABGL_HAS_DAC           0
+#endif
+
+/** 1 when the SD card can use the SDMMC peripheral with any pins (ESP32-S3, not in the FabGL Emulator). */
+#if CONFIG_IDF_TARGET_ESP32S3 && !defined(FABGL_EMULATED)
+  #define FABGL_HAS_SDMMC         1
+#else
+  #define FABGL_HAS_SDMMC         0
+#endif
+
+/** 1 when SoundGenerator can play through an external I2S codec (ESP32-S3, not in the FabGL Emulator). */
+#if CONFIG_IDF_TARGET_ESP32S3 && !defined(FABGL_EMULATED)
+  #define FABGL_HAS_I2S_CODEC     1
+#else
+  #define FABGL_HAS_I2S_CODEC     0
+#endif
+
+/** 1 when the TFT display controllers (SPI panels, esp_lcd) are available (not in the FabGL Emulator). */
+#if defined(FABGL_EMULATED)
+  #define FABGL_HAS_TFT           0
+#else
+  #define FABGL_HAS_TFT           1
+#endif
 
 
 

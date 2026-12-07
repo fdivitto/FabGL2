@@ -32,6 +32,9 @@
  *   CS   => GPIO 13
  *
  * To change above assignment fill other paramaters of FileBrowser::mountSDCard().
+ *
+ * ESP32-S3 (Freenove ESP32-S3 Display FNK0104): 480x320 TFT display, Bluetooth LE keyboard and mouse, SD card on the
+ * SDMMC peripheral (4 bit: CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47, see FileBrowser::setSDMMCPins()).
  */
 
 
@@ -55,7 +58,11 @@
 Preferences preferences;
 fabgl::WiFiConnection wifi;
 
+#if FABGL_HAS_VGA
 fabgl::VGA16Controller DisplayController;   // 16 colors: half the memory of VGAController, palette for the theme
+#else
+fabgl::TFT16Controller DisplayController;   // ESP32-S3: Freenove ESP32-S3 Display (FNK0104), 480x320
+#endif
 fabgl::PS2Controller   PS2Controller;
 
 // dark theme of the library: palette, windows and controls (uitheme.h)
@@ -72,7 +79,9 @@ class MyApp : public uiApp {
     // the theme styles every window and control, message boxes and input boxes included
     theme.apply(this);
 
-    auto frame = new uiFrame(rootWindow(), "FileBrowser Example", Point(4, 12), Size(392, 276));
+    // centered (at 400x300: x = 4, y = 12)
+    auto rootSize = rootWindow()->size();
+    auto frame = new uiFrame(rootWindow(), "FileBrowser Example", Point((rootSize.width - 392) / 2, (rootSize.height - 276) / 2), Size(392, 276));
     frame->frameProps().hasCloseButton = false;
 
     int cx = frame->clientPos().X;
@@ -284,8 +293,12 @@ void setup()
 
   DisplayController.begin();
 
+  #if FABGL_HAS_VGA
   // keep LOW!!! otherwise there isn't enough memory for WiFi!!!
   DisplayController.setResolution(VGA_400x300_60Hz);
+  #else
+  DisplayController.setResolution(TFT_480x320);
+  #endif
   theme.setupPalette(&DisplayController);
 
   // adjust this to center screen in your monitor
@@ -296,7 +309,12 @@ void setup()
   cv.drawText(50, 170, "Initializing...");
   cv.waitCompletion();
 
+  #if FABGL_HAS_SDMMC
+  // SDMMC (default pins: Freenove ESP32-S3 Display). Not formatted on failure: use the Format button
+  FileBrowser::mountSDCard(false, SDCARD_MOUNT_PATH);
+  #else
   FileBrowser::mountSDCard(FORMAT_ON_FAIL, SDCARD_MOUNT_PATH);
+  #endif
   FileBrowser::mountSPIFFS(FORMAT_ON_FAIL, SPIFFS_MOUNT_PATH);
 }
 

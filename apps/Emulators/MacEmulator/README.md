@@ -95,6 +95,7 @@ The PS/2 keyboard is mapped by position on the Macintosh Plus keyboard (US layou
 | `Esc`, `` ` `` | `` ` `` |
 | Arrows, numeric keypad | Arrows and keypad of the Macintosh Plus (`Num Lock` = Clear) |
 | `F12` | Emulator menu |
+| `F11` | ESP32-S3 TFT only: switches between the "fit" and "1:1" display modes |
 
 Both mouse buttons are the Macintosh mouse button.
 
@@ -108,6 +109,7 @@ Both mouse buttons are the Macintosh mouse button.
 | Interrupt Switch | Presses the interrupt switch of the programmer's key (a debugger must be installed) |
 | Restart Macintosh | Resets the Macintosh (like the reset switch) |
 | Restart Emulator | Restarts the board and shows the launcher again |
+| Display | ESP32-S3 TFT only: switches between the "fit" and "1:1" display modes (like `F11`) |
 
 Disks inserted or ejected from this menu or by the Macintosh change only the running machine, not its
 configuration.
@@ -124,6 +126,23 @@ configuration.
   (the speed is printed on the serial console every 5 seconds). On a TTGO VGA32 the desktop runs at full speed;
   while booting from a floppy it is slower (60-75%).
 
+### ESP32-S3
+
+On ESP32-S3 the app runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT display
+(`fabgl::TFT16Controller`), Bluetooth LE keyboard and mouse, SD card on the SDMMC peripheral (4 bit bus, the default
+of `FileBrowser::setSDMMCPins()` on ESP32-S3), 8 MB octal PSRAM. Sound goes to the ES8311 codec and the amplifier of the board
+(the default I2S output of `fabgl::SoundGenerator` on ESP32-S3). The 512x342 Macintosh screen is shown in one of two modes, selected with `F11` or from
+the emulator menu and saved in NVS:
+
+- **fit**: the whole screen scaled to 480x320 with 16 gray levels (each display pixel is the average of the
+  Macintosh pixels it covers): everything is visible, small text is a bit blurred
+- **1:1**: sharp pixels in a 480x320 window that follows the mouse pointer when it gets near the window borders
+
+The emulation task runs alone on core 1; the conversion of the changed lines and the TFT updates run on core 0.
+The Macintosh RAM is allocated from the PSRAM heap (`CONFIG_SPIRAM_USE_MALLOC`, `sdkconfig.defaults.esp32s3`).
+Measured on the FNK0104 (Plus, 1 MB, System 3.2): 80-100% of a real Macintosh while booting from the floppy.
+To build it see the Build section below.
+
 ## What it demonstrates
 
 - The `fabgl::MC68000` CPU core and a complete machine built around it (`main/machine.h`, independent of the display
@@ -135,8 +154,18 @@ configuration.
 - A launcher and a configuration editor built with `fabgl::InputBox`, `uiApp` and the `uiDarkTheme`, and the
   emulator menu
 - Running the emulation on the core not used by the VGA interrupt (`CoreUsage::quietCore()`)
+- ESP32-S3: writing a `TFT16Controller` frame buffer directly (`getScanline()` + `markDirty()`), with a scaled
+  grayscale view and a panned 1:1 view
 
 ## Build
 
 The app ships a `partitions.csv` with a 3 MB application partition, and an `sdkconfig.defaults` that enables
 PSRAM and runs flash (QIO) and PSRAM at 80 MHz. `main/linker.lf` puts the 68000 core in IRAM: from flash it is about 30% slower. See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)), select the target in the build command; `sdkconfig.defaults.esp32s3` is then applied automatically:
+
+```bash
+idf.py set-target esp32s3 build flash
+```
+
+`idf.py set-target esp32 build flash` goes back to the classic ESP32 (VGA, PS/2).

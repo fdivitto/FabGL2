@@ -37,6 +37,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#include "sdkconfig.h"
 #include "driver/uart.h"
 
 #include "fabutils.h"
@@ -50,6 +51,9 @@ namespace fabgl {
  *
  * It can be used wherever FabGL requires a Stream object (e.g. Terminal::setLogStream()). On UART 0 it
  * shares the ESP-IDF console (the one used by printf() and "idf.py monitor").
+ *
+ * When the console is the USB-Serial/JTAG port (CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG, ESP32-S3 boards without a
+ * USB-UART chip), port 0 without pins is that console: begin() installs the USB-Serial/JTAG driver.
  *
  * Example:
  *
@@ -108,11 +112,19 @@ public:
 
   uart_port_t port() { return m_port; }
 
+  /**
+   * @brief Determines whether the stream is the USB-Serial/JTAG console instead of a UART
+   */
+  bool isUSBSerialJTAG() { return m_usb; }
+
 private:
 
   uart_port_t m_port;
   bool        m_installed;
   int         m_peek;
+  bool        m_usb;          // USB-Serial/JTAG console instead of a UART
+
+  int readByte();
 };
 
 

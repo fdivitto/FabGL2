@@ -2,10 +2,11 @@ menu "FabGL"
 
     config FABGL_ENABLE_ULP
         bool
-        default y
+        default y if IDF_TARGET_ESP32
         select ULP_COPROC_ENABLED
         help
-            The PS/2 controller of FabGL runs on the ULP FSM coprocessor.
+            The PS/2 controller of FabGL runs on the ULP FSM coprocessor (classic ESP32 only: the other targets
+            have no PS/2 ports and use Bluetooth LE keyboards and mice).
             CONFIG_ULP_COPROC_RESERVE_MEM must be at least 2112 bytes.
 
     config FABGL_BLUETOOTH_INPUT
@@ -18,5 +19,6 @@ menu "FabGL"
             Needs NimBLE as central with security and persistent bonds: add
             components/fabgl/sdkconfig.bluetooth to SDKCONFIG_DEFAULTS.
             Can be changed at runtime with PS2Controller::setBluetoothInput() before PS2Controller::begin().
+            Always used on ESP32-S3 (no PS/2 ports).
 
 endmenu

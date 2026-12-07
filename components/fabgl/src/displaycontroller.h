@@ -1068,6 +1068,13 @@ protected:
 
   void waitForPrimitives();
 
+  // waits until the queue contains a primitive (doesn't remove it). Returns false on timeout
+  bool waitForPrimitives(int timeOutMS);
+
+  // called after primitives have been drawn outside of the background drawing (enableBackgroundPrimitiveExecution(false)),
+  // with the updated area. Controllers that send the frame buffer to the display (TFT) use it to know what changed
+  virtual void rectUpdated(Rect const & updateRect) { }
+
   Sprite * mouseCursor() { return &m_mouseCursor; }
 
   void resetPaintState();
