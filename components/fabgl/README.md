@@ -72,6 +72,9 @@ CONFIG_ULP_COPROC_RESERVE_MEM=4096
 The PS/2 controller runs a program on the ULP FSM coprocessor, so `CONFIG_ULP_COPROC_RESERVE_MEM` must be at least
 2112 bytes. The build stops with an explicit error message if it is smaller.
 
+Bluetooth LE keyboards and mice can replace the PS/2 devices with the same API: add the `sdkconfig.bluetooth` file of
+this component to `SDKCONFIG_DEFAULTS` (NimBLE central with bonding, `CONFIG_FABGL_BLUETOOTH_INPUT=y`).
+
 
 ## License
 

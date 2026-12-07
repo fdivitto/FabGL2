@@ -11,7 +11,7 @@ A FabGL application is built from a few independent blocks:
 |---|---|---|
 | Display | fabgl::VGAController, fabgl::VGA16Controller, fabgl::VGATextController, fabgl::CVBS16Controller, ... | Generate the video signal and own the frame buffer |
 | Drawing | fabgl::Canvas | Queue drawing primitives (lines, text, bitmaps...) to a display controller |
-| Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse | Read PS/2 devices through the ULP coprocessor |
+| Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse | Read PS/2 devices through the ULP coprocessor, or Bluetooth LE keyboards and mice (fabgl::BLEHIDHost) |
 | User interface | fabgl::uiApp and the ui* controls, fabgl::InputBox | Windows, controls, dialogs and an event loop |
 | Text | fabgl::Terminal | ANSI/VT terminal on top of a display controller |
 | Audio | fabgl::SoundGenerator and the waveform generators | Mix several channels into a mono output |

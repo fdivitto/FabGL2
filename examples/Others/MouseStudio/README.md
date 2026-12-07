@@ -39,3 +39,5 @@ Commands (single characters typed in the serial monitor):
 ## Build
 
 See [Building the examples](../../../README.md#building-the-examples) in the main README.
+
+For a Bluetooth LE mouse or touchpad see [BTMouseStudio](../BTMouseStudio/README.md) (same code, Bluetooth enabled in sdkconfig.defaults).

@@ -793,6 +793,8 @@ WARN_LOGFILE           = doxygen_warnings.log
 
 INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src ../components/fabgl/src/comdrivers ../components/fabgl/src/devdrivers ../components/fabgl/src/dispdrivers ../components/fabgl/src/emudevs ../components/fabgl/src/network \
                          ../examples/Composite/BaseExample/README.md \
+                         ../examples/Others/BTKeyboardScanCodes/README.md \
+                         ../examples/Others/BTMouseStudio/README.md \
                          ../examples/Others/KeyboardScanCodes/README.md \
                          ../examples/Others/KeyboardVirtualKeys/README.md \
                          ../examples/Others/MouseStudio/README.md \

@@ -331,6 +331,11 @@ SemaphoreHandle_t  PS2Controller::s_portLock[2];
 intr_handle_t      PS2Controller::s_ULPWakeISRHandle;
 bool               PS2Controller::s_initDone = false;
 
+// virtual ports (Bluetooth input) are not emulated: the Mac keyboard and mouse are the PS/2 devices
+bool               PS2Controller::s_bluetoothInput   = false;
+bool               PS2Controller::s_portVirtual[2]   = { false, false };
+PS2VirtualDevice * PS2Controller::s_virtualDevice[2] = { nullptr, nullptr };
+
 
 // moves the device bytes to the controller, one at a time (a PS/2 byte takes about 1 ms)
 static void pumpThread()
@@ -551,6 +556,39 @@ void PS2Controller::unlock(int PS2Port)
 
 void IRAM_ATTR PS2Controller::ULPWakeISR(void * arg)
 {
+}
+
+
+void PS2Controller::beginVirtual()
+{
+}
+
+
+void PS2Controller::attachVirtualDevice(int PS2Port, PS2VirtualDeviceKind kind)
+{
+}
+
+
+bool PS2Controller::virtualPortWrite(int PS2Port, uint8_t const * data, int count, bool front)
+{
+  return false;
+}
+
+
+void PS2Controller::virtualPortClear(int PS2Port)
+{
+}
+
+
+PS2VirtualKeyboard * PS2Controller::virtualKeyboard()
+{
+  return nullptr;
+}
+
+
+PS2VirtualMouse * PS2Controller::virtualMouse()
+{
+  return nullptr;
 }
 
 

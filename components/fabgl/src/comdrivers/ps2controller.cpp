@@ -26,6 +26,7 @@
 
 #include <strings.h>
 
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 
 #include "esp32/ulp.h"
@@ -40,6 +41,7 @@
 #include "ulp_macro_ex.h"
 #include "devdrivers/keyboard.h"
 #include "devdrivers/mouse.h"
+#include "blehidhost.h"
 
 
 
@@ -1082,6 +1084,17 @@ QueueHandle_t      PS2Controller::s_dataIn[2];
 SemaphoreHandle_t  PS2Controller::s_portLock[2];
 intr_handle_t      PS2Controller::s_ULPWakeISRHandle;
 bool               PS2Controller::s_initDone = false;
+#if CONFIG_FABGL_BLUETOOTH_INPUT
+bool               PS2Controller::s_bluetoothInput = true;
+#else
+bool               PS2Controller::s_bluetoothInput = false;
+#endif
+bool               PS2Controller::s_portVirtual[2]   = { false, false };
+PS2VirtualDevice * PS2Controller::s_virtualDevice[2] = { nullptr, nullptr };
+
+
+// bytes queued on a virtual port (a few keyboard sequences or mouse packets)
+#define VIRTUALPORT_QUEUE_SIZE 64
 
 
 PS2Controller::PS2Controller()
@@ -1102,6 +1115,11 @@ PS2Controller::~PS2Controller()
 // Note: GPIO_UNUSED is a placeholder used to disable PS/2 port 1.
 void PS2Controller::begin(gpio_num_t port0_clkGPIO, gpio_num_t port0_datGPIO, gpio_num_t port1_clkGPIO, gpio_num_t port1_datGPIO)
 {
+  if (s_bluetoothInput || s_portVirtual[0]) {
+    beginVirtual();
+    return;
+  }
+
   // ULP stuff is always active, even when end() is called
   if (!s_initDone) {
 
@@ -1191,6 +1209,94 @@ void PS2Controller::begin(gpio_num_t port0_clkGPIO, gpio_num_t port0_datGPIO, gp
 }
 
 
+// Both ports become virtual ports: the data comes from the device emulators (PS2VirtualKeyboard, PS2VirtualMouse) attached
+// by Keyboard::begin() and Mouse::begin(), fed by the Bluetooth LE HID host.
+void PS2Controller::beginVirtual()
+{
+  if (!s_initDone) {
+    for (int p = 0; p < 2; ++p) {
+      s_portEnabled[p] = true;
+      s_portVirtual[p] = true;
+      s_parityError[p] = s_syncError[p] = s_CLKTimeOutError[p] = false;
+      s_dataIn[p]   = xQueueCreate(VIRTUALPORT_QUEUE_SIZE, sizeof(uint16_t));
+      s_portLock[p] = xSemaphoreCreateRecursiveMutex();
+    }
+    s_initDone = true;
+    BLEHIDHost::begin();
+  } else {
+    for (int p = 0; p < 2; ++p)
+      xQueueReset(s_dataIn[p]);
+  }
+}
+
+
+void PS2Controller::attachVirtualDevice(int PS2Port, PS2VirtualDeviceKind kind)
+{
+  if (!s_portVirtual[PS2Port])
+    return;
+  if (s_virtualDevice[PS2Port] && s_virtualDevice[PS2Port]->kind() == kind)
+    return;
+  PS2VirtualDevice * device = nullptr;
+  if (kind == PS2VirtualDeviceKind::Keyboard) {
+    auto keyboard = new PS2VirtualKeyboard(PS2Port);
+    keyboard->onLEDs = BLEHIDHost::setKeyboardLEDs;
+    device = keyboard;
+  } else
+    device = new PS2VirtualMouse(PS2Port);
+  auto old = s_virtualDevice[PS2Port];
+  s_virtualDevice[PS2Port] = device;
+  if (old) {
+    // the BLE host task may be using it
+    BLEHIDHost::lock();
+    BLEHIDHost::unlock();
+    delete old;
+  }
+}
+
+
+PS2VirtualKeyboard * PS2Controller::virtualKeyboard()
+{
+  for (int p = 0; p < 2; ++p)
+    if (s_virtualDevice[p] && s_virtualDevice[p]->kind() == PS2VirtualDeviceKind::Keyboard)
+      return (PS2VirtualKeyboard *) s_virtualDevice[p];
+  return nullptr;
+}
+
+
+PS2VirtualMouse * PS2Controller::virtualMouse()
+{
+  for (int p = 0; p < 2; ++p)
+    if (s_virtualDevice[p] && s_virtualDevice[p]->kind() == PS2VirtualDeviceKind::Mouse)
+      return (PS2VirtualMouse *) s_virtualDevice[p];
+  return nullptr;
+}
+
+
+// bytes are queued as PS/2 frames (start bit 0, data, odd parity, stop bit 1), decoded by getData() like the ULP ones
+bool PS2Controller::virtualPortWrite(int PS2Port, uint8_t const * data, int count, bool front)
+{
+  if (!s_portVirtual[PS2Port] || (int) uxQueueSpacesAvailable(s_dataIn[PS2Port]) < count)
+    return false;
+  for (int i = 0; i < count; ++i) {
+    // in front: queued in reverse order
+    uint8_t b = data[front ? count - 1 - i : i];
+    uint16_t w = 0x400 | ((!calcParity(b) & 1) << 9) | (b << 1);
+    if (front)
+      xQueueSendToFront(s_dataIn[PS2Port], &w, 0);
+    else
+      xQueueSendToBack(s_dataIn[PS2Port], &w, 0);
+  }
+  return true;
+}
+
+
+void PS2Controller::virtualPortClear(int PS2Port)
+{
+  if (s_portVirtual[PS2Port])
+    xQueueReset(s_dataIn[PS2Port]);
+}
+
+
 void PS2Controller::begin(PS2Preset preset, KbdMode keyboardMode)
 {
   end();
@@ -1263,14 +1369,14 @@ void PS2Controller::end()
 
 void PS2Controller::disableRX(int PS2Port)
 {
-  if (s_portEnabled[PS2Port])
+  if (s_portEnabled[PS2Port] && !s_portVirtual[PS2Port])
     RTC_SLOW_MEM[RTCMEM_PORT0_RX_DISABLE + PS2Port] = 1;
 }
 
 
 void PS2Controller::enableRX(int PS2Port)
 {
-  if (s_portEnabled[PS2Port]) {
+  if (s_portEnabled[PS2Port] && !s_portVirtual[PS2Port]) {
     // enable RX only if there is not data waiting
     if (!dataAvailable(PS2Port))
       RTC_SLOW_MEM[RTCMEM_PORT0_RX_ENABLE + PS2Port] = 1;
@@ -1306,7 +1412,8 @@ int PS2Controller::getData(int PS2Port, int timeOutMS)
     }
 
     // ULP leaves RX disables whenever receives data or CLK timeout, so we need to enable it here
-    RTC_SLOW_MEM[RTCMEM_PORT0_RX_ENABLE + PS2Port] = 1;
+    if (!s_portVirtual[PS2Port])
+      RTC_SLOW_MEM[RTCMEM_PORT0_RX_ENABLE + PS2Port] = 1;
 
   }
 
@@ -1316,7 +1423,10 @@ int PS2Controller::getData(int PS2Port, int timeOutMS)
 
 void PS2Controller::sendData(uint8_t data, int PS2Port)
 {
-  if (s_portEnabled[PS2Port]) {
+  if (s_portVirtual[PS2Port]) {
+    if (s_virtualDevice[PS2Port])
+      s_virtualDevice[PS2Port]->hostToDevice(data);
+  } else if (s_portEnabled[PS2Port]) {
     RTC_SLOW_MEM[RTCMEM_PORT0_DATAOUT + PS2Port] = 0x200 | ((!calcParity(data) & 1) << 8) | data;  // 0x200 = stop bit. Start bit is not specified here.
     RTC_SLOW_MEM[RTCMEM_PORT0_TX + PS2Port]      = 1;
   }

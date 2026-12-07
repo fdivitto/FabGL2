@@ -92,3 +92,44 @@ When the `createAbsolutePositionsQueue` parameter is true, each change of positi
 and can be read with Mouse::getNextStatus().
 
 uiApp sets up the absolute positioner by itself: GUI applications do not need any of the code above.
+
+
+# Bluetooth keyboard and mouse {#input_bluetooth}
+
+Bluetooth LE (HID over GATT) keyboards, mice and keyboards with touchpad can replace the PS/2 devices. The
+application code does not change: PS2Controller::begin() turns the two ports into *virtual ports*, and
+fabgl::Keyboard and fabgl::Mouse receive the same data they get from PS/2 devices (scancode set 2, IntelliMouse
+packets, replies to their commands). fabgl::BLEHIDHost converts the HID reports of the Bluetooth devices, and the
+emulators fabgl::PS2VirtualKeyboard and fabgl::PS2VirtualMouse add what PS/2 devices do by themselves, such as the
+typematic repeat. PS/2 and Bluetooth devices can't be used at the same time.
+
+Bluetooth input is a build option. Add `components/fabgl/sdkconfig.bluetooth` (NimBLE as central with bonding, and
+the Kconfig option `CONFIG_FABGL_BLUETOOTH_INPUT`) after the project defaults, starting from a new sdkconfig:
+
+```sh
+rm sdkconfig
+idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;<path to components/fabgl>/sdkconfig.bluetooth" build flash
+```
+
+The examples @ref example_BTKeyboardScanCodes "BTKeyboardScanCodes" and @ref example_BTMouseStudio "BTMouseStudio"
+have Bluetooth input enabled in their `sdkconfig.defaults` (the settings of `sdkconfig.bluetooth` copied there).
+
+PS2Controller::setBluetoothInput() selects the input at runtime, before PS2Controller::begin() (NimBLE must be
+configured anyway).
+
+Pairing: put the keyboard or mouse in pairing mode. FabGL scans, connects the first HID device that advertises
+in pairing mode, pairs it (Just Works, no passkey) and saves the keys in NVS. Bonded devices reconnect by
+themselves when they are turned on or a key is pressed. A keyboard and a separate mouse can be connected at the
+same time; a keyboard with touchpad is a single device. BLEHIDHost::forgetDevices() removes the bonds.
+
+Notes:
+- Keyboard::isKeyboardAvailable() and Mouse::isMouseAvailable() are true even before a device connects: the
+  emulators always answer.
+- Movements are converted to the PS/2 resolution set with Mouse::setResolution() (default 4 counts/mm), assuming
+  16 counts/mm for the Bluetooth device: PS2VirtualMouse::setHIDResolution() adjusts it (PS2Controller::virtualMouse()).
+- Keyboard LEDs are sent to the keyboard as HID output reports (many compact keyboards don't have status LEDs).
+- Bluetooth needs about 86 KB of internal RAM (measured: 53 KB reserved at boot by the controller and the stack,
+  33 KB allocated by NimBLE with a device connected), and the largest free block drops from 176 KB to 107 KB. The
+  VGA frame buffers live in internal RAM too: with Bluetooth a 640x480 16 colors screen gets only about half of its
+  lines (check `getViewPortHeight()`), use a smaller resolution such as 512x384.
+- fabgl::BLEMIDI and Bluetooth input can't run together (both own the NimBLE host).

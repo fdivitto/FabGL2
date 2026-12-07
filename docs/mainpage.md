@@ -82,7 +82,7 @@ flicker), double buffering and unlimited sprites with collision detection.<br>
 <div class="fabgl-feature">
 <b>Keyboard and mouse</b><br>
 PS/2 keyboard with international layouts and PS/2 mouse, handled by the ULP coprocessor: both CPU cores stay
-free for the application.<br>
+free for the application. Bluetooth LE keyboards, mice and touchpads work through the same API.<br>
 @ref guide_input "Keyboard and mouse"
 </div>
 <div class="fabgl-feature">

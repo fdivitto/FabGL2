@@ -8,4 +8,15 @@ menu "FabGL"
             The PS/2 controller of FabGL runs on the ULP FSM coprocessor.
             CONFIG_ULP_COPROC_RESERVE_MEM must be at least 2112 bytes.
 
+    config FABGL_BLUETOOTH_INPUT
+        bool "Bluetooth LE keyboard and mouse instead of PS/2"
+        depends on BT_NIMBLE_ENABLED
+        default n
+        help
+            PS2Controller uses Bluetooth LE (HID over GATT) keyboards and mice instead of the PS/2 ports.
+            Applications don't change: Keyboard and Mouse receive the same scancodes and packets.
+            Needs NimBLE as central with security and persistent bonds: add
+            components/fabgl/sdkconfig.bluetooth to SDKCONFIG_DEFAULTS.
+            Can be changed at runtime with PS2Controller::setBluetoothInput() before PS2Controller::begin().
+
 endmenu

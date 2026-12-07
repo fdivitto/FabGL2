@@ -73,6 +73,7 @@ void Mouse::begin(int PS2Port)
   if (s_quickCheckHardware)
     PS2Device::quickCheckHardware();
   PS2Device::begin(PS2Port);
+  PS2Controller::attachVirtualDevice(PS2Port, PS2VirtualDeviceKind::Mouse);  // Bluetooth input
   reset();
   m_receivedPacket = xQueueCreate(1, sizeof(MousePacket));
   xTaskCreate(&mouseUpdateTask, "", 1600, this, 5, &m_mouseUpdateTask);

@@ -38,3 +38,5 @@ pressing and releasing `A` in set 2 prints `1C` and `F0 1C`.
 ## Build
 
 See [Building the examples](../../../README.md#building-the-examples) in the main README.
+
+For a Bluetooth LE keyboard see [BTKeyboardScanCodes](../BTKeyboardScanCodes/README.md) (same code, Bluetooth enabled in sdkconfig.defaults).

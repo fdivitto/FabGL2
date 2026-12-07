@@ -27,6 +27,8 @@ files:
 # (idf.py create-project-from-example "fdivitto/fabgl:<Name>")
 examples:
   - path: ../../examples/Composite/BaseExample
+  - path: ../../examples/Others/BTKeyboardScanCodes
+  - path: ../../examples/Others/BTMouseStudio
   - path: ../../examples/Others/KeyboardScanCodes
   - path: ../../examples/Others/KeyboardVirtualKeys
   - path: ../../examples/Others/MouseStudio

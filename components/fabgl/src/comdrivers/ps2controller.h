@@ -41,6 +41,7 @@
 
 #include "fabutils.h"
 #include "fabglconf.h"
+#include "ps2virtual.h"
 
 
 namespace fabgl {
@@ -106,6 +107,9 @@ public:
   * @param port0_datGPIO GPIO of the data line of PS/2 port 0.
   * @param port1_clkGPIO GPIO of the clock line of PS/2 port 1 (GPIO_UNUSED to disable).
   * @param port1_datGPIO GPIO of the data line of PS/2 port 1 (GPIO_UNUSED to disable).
+  *
+  * When Bluetooth input is selected (see setBluetoothInput()) the GPIOs are ignored: both ports become virtual ports
+  * fed by Bluetooth LE keyboards and mice.
   */
   static void begin(gpio_num_t port0_clkGPIO, gpio_num_t port0_datGPIO, gpio_num_t port1_clkGPIO = GPIO_UNUSED, gpio_num_t port1_datGPIO = GPIO_UNUSED);
 
@@ -129,6 +133,73 @@ public:
   static void end();
 
   static bool initialized() { return s_initDone; }
+
+  /**
+   * @brief Selects Bluetooth LE keyboard and mouse instead of the PS/2 ports
+   *
+   * Must be called before begin(). The default is the value of the Kconfig option CONFIG_FABGL_BLUETOOTH_INPUT
+   * ("FabGL" menu), so applications don't need to call it. With Bluetooth input the two ports are virtual: fabgl::Keyboard
+   * and fabgl::Mouse work as with PS/2 devices (same scancodes, packets and commands), the data comes from Bluetooth LE
+   * HID devices (see fabgl::BLEHIDHost). PS/2 and Bluetooth devices can't be used at the same time.
+   *
+   * Requires NimBLE (CONFIG_BT_NIMBLE_ENABLED) configured as central: see components/fabgl/sdkconfig.bluetooth.
+   *
+   * @param value True to use Bluetooth LE devices, false to use the PS/2 ports.
+   */
+  static void setBluetoothInput(bool value)   { s_bluetoothInput = value; }
+
+  /**
+   * @brief Determines whether Bluetooth LE keyboard and mouse are used instead of the PS/2 ports
+   *
+   * @return True when Bluetooth input is selected
+   */
+  static bool bluetoothInput()                { return s_bluetoothInput; }
+
+  /**
+   * @brief Determines whether a port is virtual (fed by a device emulator) or physical
+   *
+   * @param PS2Port PS/2 port number (0 or 1).
+   *
+   * @return True if the port is virtual
+   */
+  static bool isVirtualPort(int PS2Port)      { return s_portVirtual[PS2Port]; }
+
+  /**
+   * @brief Attaches a device emulator to a virtual port (called by Keyboard and Mouse, nothing done on physical ports)
+   *
+   * @param PS2Port PS/2 port number (0 or 1).
+   * @param kind Kind of emulated device.
+   */
+  static void attachVirtualDevice(int PS2Port, PS2VirtualDeviceKind kind);
+
+  /**
+   * @brief Sends bytes from a virtual device to the host (all or none)
+   *
+   * @param PS2Port PS/2 port number (0 or 1).
+   * @param data Bytes to send.
+   * @param count Number of bytes.
+   * @param front If true the bytes are queued before the pending ones (replies to commands).
+   *
+   * @return False if the port queue has not room for all the bytes
+   */
+  static bool virtualPortWrite(int PS2Port, uint8_t const * data, int count, bool front = false);
+
+  /**
+   * @brief Discards the bytes queued on a virtual port and not yet read
+   *
+   * @param PS2Port PS/2 port number (0 or 1).
+   */
+  static void virtualPortClear(int PS2Port);
+
+  /**
+   * @brief Returns the keyboard emulator attached to a virtual port, nullptr if none
+   */
+  static PS2VirtualKeyboard * virtualKeyboard();
+
+  /**
+   * @brief Returns the mouse emulator attached to a virtual port, nullptr if none
+   */
+  static PS2VirtualMouse * virtualMouse();
 
   /**
    * @brief Determines whether a byte has been received from the specified port
@@ -229,6 +300,8 @@ private:
 
   static void IRAM_ATTR ULPWakeISR(void * arg);
 
+  static void beginVirtual();
+
   static PS2Controller *    s_instance;
 
   // Keyboard and Mouse instances can be created by PS2Controller in one of the begin() calls, or can be
@@ -254,6 +327,11 @@ private:
 
   static intr_handle_t      s_ULPWakeISRHandle;
   static bool               s_initDone;
+
+  // virtual ports (Bluetooth input)
+  static bool               s_bluetoothInput;
+  static bool               s_portVirtual[2];
+  static PS2VirtualDevice * s_virtualDevice[2];
 
 };
 

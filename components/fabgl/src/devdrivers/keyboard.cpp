@@ -67,6 +67,7 @@ Keyboard::~Keyboard()
 void Keyboard::begin(bool generateVirtualKeys, bool createVKQueue, int PS2Port)
 {
   PS2Device::begin(PS2Port);
+  PS2Controller::attachVirtualDevice(PS2Port, PS2VirtualDeviceKind::Keyboard);  // Bluetooth input
 
   m_CTRL       = false;
   m_LALT       = false;
