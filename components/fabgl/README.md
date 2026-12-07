@@ -3,9 +3,9 @@
 **Graphics, audio, GUI and retro-computing library for the ESP32, as a native ESP-IDF component**
 
 FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video
-output, PS/2 keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine,
+output, PS/2 and Bluetooth (BLE) keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine,
 a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators
-(8080, Z80, 6502, 8086).
+(8080, Z80, 6502, 8086, 80286, 68000).
 
 - Documentation and user guide: https://www.fabglib.org
 - Source code, apps and screenshots: https://github.com/fdivitto/FabGL2

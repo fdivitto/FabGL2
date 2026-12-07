@@ -10,7 +10,7 @@
 
 **[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Apps](#apps)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
 
-FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video output, PS/2 keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine, a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000).
+FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video output, PS/2 and Bluetooth (BLE) keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine, a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000).
 
 FabGL2 is the successor of FabGL 1.x. It is a pure [ESP-IDF](https://github.com/espressif/esp-idf) component, requires **ESP-IDF v6.1 or newer** and no longer depends on Arduino.
 

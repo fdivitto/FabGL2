@@ -4,7 +4,7 @@ FabGL2 {#mainpage}
 <div class="fabgl-hero">
 <div class="fabgl-tagline">Graphics, audio, GUI and retro-computing library for the ESP32</div>
 <div class="fabgl-lead">
-Turn a few dollars of hardware into a complete computer: VGA or composite video, PS/2 keyboard and mouse,
+Turn a few dollars of hardware into a complete computer: VGA or composite video, PS/2 or Bluetooth keyboard and mouse,
 multi-channel sound, windows and controls, an ANSI terminal and emulators of classic CPUs.
 FabGL2 is a native <b>ESP-IDF</b> component (ESP-IDF 6.1 or newer), with no Arduino dependency.
 </div>

@@ -1,5 +1,5 @@
-version: "2.0.0"
-description: "FabGL2 - ESP32 Display Controller (VGA, PAL/NTSC Composite), PS/2 keyboard and mouse, Graphics Library, Sound Engine, GUI, Game/Emulation Engine and ANSI/VT Terminal"
+version: "2.1.0"
+description: "FabGL2 - ESP32 Display Controller (VGA, PAL/NTSC Composite), PS/2 and Bluetooth keyboard and mouse, Graphics Library, Sound Engine, GUI, Game/Emulation Engine and ANSI/VT Terminal"
 url: "https://www.fabglib.org"
 repository: "https://github.com/fdivitto/FabGL2.git"
 repository_info:
@@ -14,6 +14,7 @@ tags:
   - graphics
   - composite
   - ps2
+  - bluetooth
   - terminal
   - gui
   - sound
