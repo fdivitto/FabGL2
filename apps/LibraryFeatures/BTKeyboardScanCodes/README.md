@@ -53,7 +53,7 @@ Bluetooth takes about 86 KB of internal RAM: see "Bluetooth keyboard and mouse" 
 
 ### ESP32-S3
 
-The app also builds for ESP32-S3 (tested board: Freenove ESP32-S3 Display FNK0104S). There is no VGA output on
+The app also builds for ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S). There is no VGA output on
 ESP32-S3: the scancodes are printed only on the serial console. `sdkconfig.defaults.esp32s3` (applied
 automatically for this target) moves the console to the USB-Serial/JTAG port of the USB-C connector and enables the
 octal PSRAM. Select the target in the build command (see

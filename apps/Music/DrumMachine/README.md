@@ -207,7 +207,7 @@ restores the sound of the selected kit.
 
 ### ESP32-S3
 
-The app also runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT with touch screen, sound through the
+The app also runs on ESP32-S3 boards (tested on the Freenove ESP32-S3 Display FNK0104S): 480x320 TFT with touch screen, sound through the
 ES8311 codec and the board amplifier, micro SD card on SDMMC, optional Bluetooth LE keyboard (`sdkconfig.defaults.esp32s3`).
 The screen is too small for the whole panel, so it is split in pages:
 

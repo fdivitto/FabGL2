@@ -49,7 +49,7 @@ Both drives are formatted automatically if they cannot be mounted.
 
 ### ESP32-S3
 
-On ESP32-S3 the app runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT display
+On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S) the app uses a 480x320 TFT display
 (`fabgl::TFT16Controller`), Bluetooth LE keyboard and mouse, SD card on the SDMMC peripheral with a 4 bit bus
 (CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47: the default of `FileBrowser::setSDMMCPins()` on ESP32-S3). The SD card
 is not formatted when it can't be mounted (use the Format button). TLS and WiFi buffers go to PSRAM

@@ -107,8 +107,8 @@ Changing a palette entry immediately changes all the pixels that use it.
 
 # TFT displays {#display_tft}
 
-fabgl::TFT16Controller drives SPI TFT panels with a MIPI DCS command set (currently the ST7796, 320x480, of the
-Freenove ESP32-S3 Display FNK0104). The frame buffer is in the ESP32 memory, 4 bits per pixel like
+fabgl::TFT16Controller drives SPI TFT panels with a MIPI DCS command set (currently the ST7796, 320x480; tested on
+the Freenove ESP32-S3 Display FNK0104S, whose pins are the defaults). The frame buffer is in the ESP32 memory, 4 bits per pixel like
 fabgl::VGA16Controller, and drawing works the same way (Canvas, Terminal, uiApp, sprites, mouse pointer).
 A background task draws the queued primitives and then sends to the panel only the changed rows (and only the
 changed columns of each row), converted to 16 bit RGB565 with DMA.
@@ -116,7 +116,7 @@ changed columns of each row), converted to 16 bit RGB565 with DMA.
 ```cpp
 fabgl::TFT16Controller DisplayController;
 
-DisplayController.begin();                       // Freenove FNK0104: ST7796, MOSI 11, SCLK 12, CS 10, DC 46
+DisplayController.begin();                       // default pins (FNK0104S): ST7796, MOSI 11, SCLK 12, CS 10, DC 46
 DisplayController.setResolution(TFT_480x320);    // landscape (TFT_320x480 = portrait)
 ```
 

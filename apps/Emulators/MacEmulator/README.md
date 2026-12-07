@@ -128,7 +128,7 @@ configuration.
 
 ### ESP32-S3
 
-On ESP32-S3 the app runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT display
+On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S) the app uses a 480x320 TFT display
 (`fabgl::TFT16Controller`), Bluetooth LE keyboard and mouse, SD card on the SDMMC peripheral (4 bit bus, the default
 of `FileBrowser::setSDMMCPins()` on ESP32-S3), 8 MB octal PSRAM. Sound goes to the ES8311 codec and the amplifier of the board
 (the default I2S output of `fabgl::SoundGenerator` on ESP32-S3). The 512x342 Macintosh screen is shown in one of two modes, selected with `F11` or from
@@ -140,7 +140,7 @@ the emulator menu and saved in NVS:
 
 The emulation task runs alone on core 1; the conversion of the changed lines and the TFT updates run on core 0.
 The Macintosh RAM is allocated from the PSRAM heap (`CONFIG_SPIRAM_USE_MALLOC`, `sdkconfig.defaults.esp32s3`).
-Measured on the FNK0104 (Plus, 1 MB, System 3.2): 80-100% of a real Macintosh while booting from the floppy.
+Measured on the FNK0104S (Plus, 1 MB, System 3.2): 80-100% of a real Macintosh while booting from the floppy.
 To build it see the Build section below.
 
 ## What it demonstrates

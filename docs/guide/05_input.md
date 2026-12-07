@@ -137,8 +137,8 @@ Notes:
 
 # Touch screen {#input_touch}
 
-fabgl::FT6336 reads the FT6336U capacitive touch controller (I2C, up to two touch points), used by the Freenove
-ESP32-S3 Display (FNK0104) next to its TFT. A task polls the controller every 16 ms while the INT line says the
+fabgl::FT6336 reads the FT6336U capacitive touch controller (I2C, up to two touch points), found next to
+many TFT panels (tested on the Freenove ESP32-S3 Display FNK0104S, whose pins are the defaults). A task polls the controller every 16 ms while the INT line says the
 screen is touched. FT6336::setTransform() maps the native panel coordinates to the display orientation: with a
 TFT controller the calibrated mapping of the board is used.
 

@@ -1,7 +1,8 @@
 # TFTTest
 
-Test of the **TFT display controller** (`fabgl::TFT16Controller`) on the **Freenove ESP32-S3 Display (FNK0104)**,
-a board with an ESP32-S3 and a 4" 320x480 ST7796 SPI panel. It draws a test screen, measures the display update
+Test of the **TFT display controller** (`fabgl::TFT16Controller`) on an ESP32-S3 board with an SPI TFT display.
+It is tested on the **Freenove ESP32-S3 Display FNK0104S** (built-in 4" 320x480 ST7796 panel), whose pins are the
+defaults. It draws a test screen, measures the display update
 speed and moves a mouse pointer with a Bluetooth LE mouse. Commands come from the serial console (USB).
 
 This app builds only for ESP32-S3 (`CONFIG_IDF_TARGET="esp32s3"` in `sdkconfig.defaults`).
@@ -17,9 +18,9 @@ This app builds only for ESP32-S3 (`CONFIG_IDF_TARGET="esp32s3"` in `sdkconfig.d
 
 ## Hardware
 
-- Freenove ESP32-S3 Display FNK0104 (ST7796 panel: MOSI 11, SCLK 12, CS 10, DC 46, backlight 45). Other panels
+- An ESP32-S3 board with an ST7796 SPI panel; tested on the Freenove ESP32-S3 Display FNK0104S (default pins: MOSI 11, SCLK 12, CS 10, DC 46, backlight 45). Other panels
   and pins: change `begin()` (see `fabgl::TFTBusConfig` and `fabgl::TFTPanelInfo`).
-- FT6336U touch controller of the FNK0104 (I2C SDA 16, SCL 15, RST 18, INT 17)
+- FT6336U touch controller (FNK0104S pins: I2C SDA 16, SCL 15, RST 18, INT 17)
 - Optional: a Bluetooth LE mouse, or a Bluetooth LE keyboard with touchpad (put it in pairing mode)
 - USB connection to the USB-C port of the board (USB-Serial/JTAG console)
 
@@ -46,7 +47,7 @@ Open a serial monitor on the board port (for example `idf.py -p PORT monitor`) a
 | `b` | Backlight 255, 128, 32, 0 (cyclic) |
 | `o` | Touch test for 30 seconds: draws a dot where the screen is touched, prints raw and screen coordinates |
 
-Measured on the FNK0104 (SPI at 80 MHz): full screen 31 fps, 8 bouncing balls 71 fps, text 23800 characters/s.
+Measured on the FNK0104S (SPI at 80 MHz): full screen 31 fps, 8 bouncing balls 71 fps, text 23800 characters/s.
 
 ## Build
 

@@ -164,7 +164,7 @@ sounds use the filter resonance instead of noise.
 
 ### ESP32-S3
 
-The app also runs on the Freenove ESP32-S3 Display (FNK0104): 480x320 TFT with touch screen, sound through the
+The app also runs on ESP32-S3 boards (tested on the Freenove ESP32-S3 Display FNK0104S): 480x320 TFT with touch screen, sound through the
 ES8311 codec and the board amplifier (`sdkconfig.defaults.esp32s3`). The panels are split in three pages, chosen
 by the OSC/ENV, FILTER and ARP tabs in the header; the piano stays at the bottom:
 
