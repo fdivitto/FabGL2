@@ -70,7 +70,7 @@ SerialPortTerminalConnector.connect(&SerialPort, &Terminal);
 ```
 
 From now on the characters received from the serial port are displayed, and the keys typed on the keyboard
-are sent to the serial port. The `VGA/AnsiTerminal` example is a complete, configurable serial terminal.
+are sent to the serial port. The `AnsiTerminal` app is a complete, configurable serial terminal.
 
 
 # Emulations and FabGL sequences {#terminal_emulation}

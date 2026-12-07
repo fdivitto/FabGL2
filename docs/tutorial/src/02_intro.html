@@ -24,7 +24,7 @@ tools to applications that use every part of the library.</p>
   <li><b>Terminal</b>: an ANSI/VT100 compatible terminal with several emulations (VT52, ADM-3A, ADM-31, Hazeltine 1500,
     Osborne I, Kaypro) and FabGL-specific escape sequences for graphics, sound and GPIOs.</li>
   <li><b>Emulation</b>: Intel 8080, Zilog Z80, MOS 6502 and Intel 8086 CPU cores and peripheral chips, the building
-    blocks of the IBM PC, Commodore VIC-20 and Altair 8800 emulators included as examples.</li>
+    blocks of the IBM PC, Commodore VIC-20 and Altair 8800 emulators included as apps.</li>
   <li><b>Utilities</b>: SD card and SPIFFS file system helpers, settings stored in flash (NVS), WiFi, HTTP/HTTPS,
     TCP and ping, serial ports, I2C, a real-time clock driver and a GPIO expander driver.</li>
 </ul>
@@ -34,20 +34,20 @@ VGA needs only a handful of resistors, composite video and audio need none.</p>
 
 <h2>What you can build</h2>
 
-<p>The examples included in the repository are not small demos: they are complete applications. A polyphonic
+<p>The apps included in the repository are not small demos: they are complete applications. A polyphonic
 synthesizer and a drum machine you can play from the keyboard, emulators of the IBM PC that boot MS-DOS and Windows 3.0,
 a Commodore VIC-20 that downloads its games from the Internet, a multitasking CP/M system with twelve
 sessions, terminals for retro computers, games. Every screenshot in this tutorial comes from one of them, running on
 a TTGO VGA32 board.</p>
 
 <div class="shots2">
-  <figure class="shot"><img src="examples/VGA/PCEmulator/screenshots/pcemulator_6.webp"><figcaption>GEOS 2.0 on the IBM PC/XT emulator</figcaption></figure>
-  <figure class="shot"><img src="examples/VGA/Synth/screenshots/synth_1.webp"><figcaption>FabGL Synth, an 8-voice polyphonic synthesizer</figcaption></figure>
-  <figure class="shot"><img src="examples/VGA/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp"><figcaption>The graphical user interface with the dark theme</figcaption></figure>
-  <figure class="shot"><img src="examples/VGA/VIC20/screenshots/vic20_2.webp"><figcaption>A game on the Commodore VIC-20 emulator</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/PCEmulator/screenshots/pcemulator_6.webp"><figcaption>GEOS 2.0 on the IBM PC/XT emulator</figcaption></figure>
+  <figure class="shot"><img src="apps/Music/Synth/screenshots/synth_1.webp"><figcaption>FabGL Synth, an 8-voice polyphonic synthesizer</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp"><figcaption>The graphical user interface with the dark theme</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/VIC20/screenshots/vic20_2.webp"><figcaption>A game on the Commodore VIC-20 emulator</figcaption></figure>
 </div>
 
-<p>Typical uses of the library go well beyond the examples: control panels and instruments with a real monitor,
+<p>Typical uses of the library go well beyond the apps: control panels and instruments with a real monitor,
 kiosks and information displays, educational computers, test equipment with a user interface, terminals for
 industrial or vintage machines, game consoles, synthesizers and sequencers, or simply the joy of building your own
 computer from scratch.</p>
@@ -90,7 +90,7 @@ repository) lists every change. Most of the drawing, GUI and terminal code compi
 <tr><td><b>I &mdash; Getting ready</b></td><td>Hardware, installation of ESP-IDF and FabGL2, the first application.</td></tr>
 <tr><td><b>II &mdash; FabGL2 at a glance</b></td><td>How the library works inside (video, drawing queue, input, sound,
 tasks and memory) and a tour of its modules.</td></tr>
-<tr><td><b>III &mdash; The examples</b></td><td>The applications included in the repository: what they do, how to use
+<tr><td><b>III &mdash; The apps</b></td><td>The applications included in the repository: what they do, how to use
 them, what they teach.</td></tr>
 <tr><td><b>IV &mdash; Using the library</b></td><td>Every subsystem in depth, with step-by-step code: video, drawing,
 sprites and games, input, user interfaces, terminal, sound and music, files, network, emulation, performance.</td></tr>
@@ -111,7 +111,7 @@ generated from the same sources as the library.</p>
     available without it (<code>Canvas</code>, <code>Color</code>, <code>RGB888</code>, <code>Point</code>,
     <code>PS2Preset</code>, <code>uiApp</code>, <code>uiButton</code>...). The code of this tutorial writes
     <code>fabgl::</code> for the objects declared by the application (display controllers, <code>PS2Controller</code>,
-    <code>Terminal</code>...) and uses the short names for the rest, like the examples do.</li>
+    <code>Terminal</code>...) and uses the short names for the rest, like the apps do.</li>
   <li>Keys are written like <kbd>F12</kbd> or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd>.</li>
 </ul>
 

@@ -1,0 +1,22 @@
+# Games
+
+Complete games: sprites and collision detection, sampled sounds, joystick and mouse input, and a game drawn line by line without a frame buffer.
+
+Every folder here is a standalone ESP-IDF project with its own README (usage, keys, required hardware).
+
+| App | Description | Uses |
+|---|---|---|
+| [ClassicRacer](ClassicRacer) | Two-player retro racing game (keyboard, mouse or joystick) | - |
+| [ElMuro](ElMuro) | Brick-breaker game rendered line by line with `VGADirectController` | - |
+| [SpaceInvaders](SpaceInvaders) | Arcade shoot-'em-up game with sprites and sampled sounds | - |
+
+The games show the tools of a game programmer: sprites over a frame buffer, pixel-precise collision detection
+with `Scene` and `CollisionDetector`, sampled sounds and waveforms with `SoundGenerator`, input from the PS/2
+keyboard and mouse or from a joystick wired to the GPIOs.
+
+- SpaceInvaders is the reference: a complete game built on `Scene`, a good model for your own.
+- ClassicRacer adds reusable controller classes (keyboard, mouse, GPIO joystick) and a hall of fame stored in a
+  SPIFFS partition (`partitions.csv`).
+- ElMuro draws the whole screen line by line with `VGADirectController`, without a frame buffer.
+
+See [the list of all the apps](../README.md) and [Building the apps](../../README.md#building-the-apps) in the main README.

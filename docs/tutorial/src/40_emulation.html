@@ -1,7 +1,7 @@
 <section class="chapter">
 <h1>Emulation and hardware interfaces</h1>
 
-<p class="lead">The CPU cores that run the PC, VIC-20 and CP/M examples are part of the library and can be used to
+<p class="lead">The CPU cores that run the PC, VIC-20 and CP/M apps are part of the library and can be used to
 build your own machines. This chapter shows how a CPU core is connected to memory and I/O, then covers the classes
 that talk to external hardware: serial ports, the I2C bus, a real-time clock and a GPIO expander.</p>
 
@@ -82,7 +82,7 @@ extern "C" void app_main()
 
 <p>From here a real machine grows naturally: a ROM loaded from a file, a keyboard input port that reads
 <code>Terminal.read()</code>, a disk controller that reads sectors from an image on the SD card, a timer interrupt,
-a speed limiter that compares the emulated cycles with <code>esp_timer_get_time()</code>. The Altair8800 example is a
+a speed limiter that compares the emulated cycles with <code>esp_timer_get_time()</code>. The Altair8800 app is a
 complete machine built exactly like this; MultitaskingCPM runs several Z80 cores, one per FreeRTOS task.</p>
 
 <h3>The other cores and the emulated chips</h3>

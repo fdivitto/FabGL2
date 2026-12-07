@@ -1,0 +1,142 @@
+# MacEmulator
+
+**Apple Macintosh emulator**: Motorola 68000 CPU at 7.83 MHz, 512 KB, 1 MB or 2 MB of RAM, the 512x342
+black and white display, sound, keyboard, mouse, real-time clock with parameter RAM, and two 3.5" floppy drives
+(internal and external). Depending on the ROM image it behaves as a Macintosh 128K/512K (64 KB ROM, 400K disks) or as
+a Macintosh 512Ke/Plus (128 KB ROM, 400K and 800K disks).
+Disks can be inserted, ejected and swapped while the system runs.
+
+The hardware is emulated at chip level, like on the real machine: the system software talks to the emulated chips
+and nothing in the ROM or in the System is patched.
+
+| Chip | Emulation |
+|---|---|
+| MC68000 | `fabgl::MC68000`: complete instruction set, supervisor/user modes, exceptions, autovectored interrupts |
+| VIA 6522 | timers, interrupts (vertical blanking, one second), shift register (keyboard), ports (RTC, sound, video page, mouse) |
+| SCC 8530 | mouse quadrature inputs (DCD) and their interrupts; serial ports appear without devices |
+| IWM + Sony drives | GCR encoded tracks, 5 speed zones, 2:1 interleave, read and write, eject, disk change |
+| RTC | seconds counter, 20 or 256 bytes of parameter RAM, write protect |
+| Keyboard | Macintosh Plus keyboard protocol (Inquiry, Instant, Model, Test), keypad and arrow keys |
+| NCR 5380 | present for the Plus ROM, without SCSI devices |
+| Video and sound | main/alternate screen and sound buffers, 22255 Hz sound with volume |
+
+## Requirements
+
+- An ESP32 board **with PSRAM** (the Macintosh RAM lives in PSRAM), for example TTGO VGA32 v1.4 or the Olimex
+  ESP32-SBC-FabGL
+- An **SD card** (FAT32) containing, in its root folder:
+  - one or more **ROM images**: files with extension `.rom`. 64 KB for a Macintosh 128K/512K, 128 KB for a
+    Macintosh 512Ke/Plus (a bigger file is accepted: its first 128 KB are used). The ROM is copyrighted by Apple and
+    is not included: use the image of a machine you own
+  - **disk images**: raw 400K/800K images (`.dsk`, `.img`, `.image`) or Disk Copy 4.2 images. The System must match
+    the ROM (System 3.x/6.x for the Plus ROM, System 1.x/2.x for the 128K/512K ROM)
+- VGA monitor, PS/2 keyboard, PS/2 mouse, audio on GPIO25
+
+## Getting started
+
+1. Copy the ROM and a bootable disk image into the root folder of the SD card.
+2. Insert the SD card and flash the app.
+3. The **launcher** appears with the machine configurations. Choose one and press **Run** (if you do nothing, the
+   last used machine starts after 6 seconds). The details panel shows the model, the RAM, the ROM that will be used
+   and the state of the disk images (found, missing, wrong size).
+
+### Machine configurations
+
+The configurations are stored in `macconfs.txt` in the root of the SD card. The first time it is created with
+these predefined machines (copy the disk images with these names, or change the configurations):
+
+| Machine | Model | RAM | Disks |
+|---|---|---|---|
+| Macintosh Plus - System 3.2 | Plus | 1 MB | `System 3.2.dsk` |
+| Macintosh Plus 2 MB - System 6.0.8 | Plus | 2 MB | `System 6.0.8.dsk` |
+| Macintosh Plus - two drives | Plus | 1 MB | `System 3.2.dsk`, `Data.dsk` |
+| Macintosh 512Ke - System 3.2 | 512Ke | 512 KB | `System 3.2.dsk` |
+| Macintosh 512K - System 2.0 | 512K | 512 KB | `System 2.0.dsk` (400K) |
+| Macintosh 128K - System 1.1 | 128K | 128 KB | `System 1.1.dsk` (400K) |
+
+Each line of the file is a machine, made of tags:
+
+| Tag | Value |
+|---|---|
+| `desc` | Description shown in the launcher |
+| `model` | `128k`, `512k` (64 KB ROM, 400K drives), `512ke`, `plus` (128 KB ROM, 400K and 800K drives). Default `plus` |
+| `rom` | ROM image. When missing, the `.rom` files of the root are checked: the first 4 bytes of a Macintosh ROM are its checksum, which identifies the model |
+| `ram` | RAM in KB: 128 or 512 for the 128K/512K, 512, 1024 or 2048 for the 512Ke/Plus |
+| `fd0` | Disk image of the internal drive |
+| `fd1` | Disk image of the external drive |
+
+File names are relative to the root of the SD card and may contain a folder. Example:
+
+```
+desc "Macintosh 512K"  model 512k  rom "Mac512K.rom"  fd0 "System 2.0.dsk"  fd1 "MacWrite.dsk"
+```
+
+An SD card prepared by an older version keeps its `macconfs.txt`: delete it to get the predefined machines again.
+
+### Launcher
+
+| Button | Key | Action |
+|---|---|---|
+| Run | `Enter` | Switches on the selected machine |
+| Edit | `F2` | Edits the configuration: description, model, RAM, ROM (empty = found by checksum), disk images of the two drives. **Create Disk Image** creates a blank 400K or 800K disk (the Macintosh asks to initialize it) |
+| New | `Ins` | Adds a configuration after the selected one |
+| Remove | `Del` | Removes the selected configuration |
+| Files | `F3` | Copies, renames and deletes files on the SD card |
+
+## Keys
+
+The PS/2 keyboard is mapped by position on the Macintosh Plus keyboard (US layout):
+
+| PS/2 key | Macintosh key |
+|---|---|
+| `Ctrl`, `Win` | Command (⌘) |
+| `Alt` | Option |
+| `Caps Lock` | Caps Lock (locking key, like the original) |
+| `Esc`, `` ` `` | `` ` `` |
+| Arrows, numeric keypad | Arrows and keypad of the Macintosh Plus (`Num Lock` = Clear) |
+| `F12` | Emulator menu |
+
+Both mouse buttons are the Macintosh mouse button.
+
+## Emulator menu (F12)
+
+| Command | Action |
+|---|---|
+| Continue | Returns to the Macintosh |
+| Insert Disk (Internal / External) | Inserts a disk image into the drive. If a disk is already there, it is pulled out first (like the paper clip in the eject hole): eject it from the Finder before, when possible |
+| Eject Disk (Internal / External) | Pulls the disk out of the drive |
+| Interrupt Switch | Presses the interrupt switch of the programmer's key (a debugger must be installed) |
+| Restart Macintosh | Resets the Macintosh (like the reset switch) |
+| Restart Emulator | Restarts the board and shows the launcher again |
+
+Disks inserted or ejected from this menu or by the Macintosh change only the running machine, not its
+configuration.
+
+## Notes
+
+- The parameter RAM (control panel settings) and the clock are saved in `macpram.bin` (root of the SD card) every
+  few seconds.
+  The ESP32 has no battery backed clock: the time continues from the last saved value.
+- Disk images are written directly: keep a copy of the original images.
+- Disk images must be 400K or 800K: 1.4 MB (HD) disks and hard disks are not supported. With a 64 KB ROM the drives
+  are single sided (400K): 800K disks are refused (the launcher says so).
+- The emulation runs at the speed of a real Macintosh when the ESP32 is fast enough, otherwise as fast as it can
+  (the speed is printed on the serial console every 5 seconds). On a TTGO VGA32 the desktop runs at full speed;
+  while booting from a floppy it is slower (60-75%).
+
+## What it demonstrates
+
+- The `fabgl::MC68000` CPU core and a complete machine built around it (`main/machine.h`, independent of the display
+  and of the input devices)
+- `fabgl::GraphicsAdapter` with the `Mac_512x342` emulation (512x384 VGA mode, the Macintosh screen in the middle)
+- PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
+- A custom `WaveformGenerator` playing the sound buffer of the emulated machine through `SoundGenerator`
+- PS/2 scancodes translated to the keys of another keyboard
+- A launcher and a configuration editor built with `fabgl::InputBox`, `uiApp` and the `uiDarkTheme`, and the
+  emulator menu
+- Running the emulation on the core not used by the VGA interrupt (`CoreUsage::quietCore()`)
+
+## Build
+
+The app ships a `partitions.csv` with a 3 MB application partition, and an `sdkconfig.defaults` that enables
+PSRAM and runs flash (QIO) and PSRAM at 80 MHz. `main/linker.lf` puts the 68000 core in IRAM: from flash it is about 30% slower. See [Building the apps](../../../README.md#building-the-apps) in the main README.

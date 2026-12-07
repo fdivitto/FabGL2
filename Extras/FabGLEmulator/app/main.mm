@@ -1,7 +1,7 @@
 // FabGL Emulator - the app.
 //
-// Launcher: lists the examples (README text and screenshot) and runs the selected one.
-// Board session: the example runs as a separate process (Contents/MacOS/boards/<Name>) linked to the app through
+// Launcher: lists the apps (README text and screenshot) and runs the selected one.
+// Board session: the app runs as a separate process (Contents/MacOS/boards/<Name>) linked to the app through
 // a shared memory object (common/emulink.h). The app is its VGA monitor, speaker, PS/2 keyboard and mouse and the
 // serial console (stdin/stdout of the process). Exit code 3 = esp_restart(): the board is started again.
 
@@ -27,7 +27,7 @@ static NSString * const kSharpPixelsKey = @"SharpPixels";
 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-// examples
+// apps
 
 @interface Example : NSObject
 @property (copy) NSString * name;
@@ -37,6 +37,7 @@ static NSString * const kSharpPixelsKey = @"SharpPixels";
 @property (copy) NSString * readme;
 @property (copy) NSString * screenshotPath;
 @property (copy) NSString * boardPath;
+@property BOOL console;      // driven from the serial console: open it when the app starts
 @end
 
 @implementation Example
@@ -45,19 +46,45 @@ static NSString * const kSharpPixelsKey = @"SharpPixels";
 
 static NSString * resourcesExamplesFolder()
 {
-  return [[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"examples"];
+  return [[NSBundle mainBundle].resourcePath stringByAppendingPathComponent:@"apps"];
 }
 
 
+// app categories (folders under apps/) in display order, with the launcher headers; unknown categories go last
+static NSArray<NSString *> * appCategories()
+{
+  return @[ @"Emulators", @"Games", @"Music", @"InputOutput", @"LibraryFeatures" ];
+}
+
+
+static NSString * categoryTitle(NSString * category)
+{
+  NSDictionary * titles = @{ @"Emulators" : @"EMULATORS", @"Games" : @"GAMES", @"Music" : @"MUSIC",
+                             @"InputOutput" : @"INPUT / OUTPUT", @"LibraryFeatures" : @"LIBRARY FEATURES" };
+  return titles[category] ?: category.uppercaseString;
+}
+
+
+// app folders: apps/<Category>/<Name> (also deeper, e.g. apps/Emulators/VIC20/PS2VGA), those with a README.md
 static NSArray<Example *> * loadExamples()
 {
   NSMutableArray * list = [NSMutableArray array];
   NSFileManager * fm = [NSFileManager defaultManager];
   NSString * boards = [[NSBundle mainBundle].executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"boards"];
-  for (NSString * category in @[ @"VGA", @"Others" ]) {
+  NSArray * found = [[fm contentsOfDirectoryAtPath:resourcesExamplesFolder() error:nil] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+  NSMutableArray * categories = [appCategories() mutableCopy];
+  for (NSString * c in found)
+    if (![categories containsObject:c])
+      [categories addObject:c];
+  for (NSString * category in categories) {
     NSString * catFolder = [resourcesExamplesFolder() stringByAppendingPathComponent:category];
-    NSArray * names = [[fm contentsOfDirectoryAtPath:catFolder error:nil] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
-    for (NSString * name in names) {
+    NSMutableArray * names = [NSMutableArray array];
+    for (NSString * rel in [fm subpathsOfDirectoryAtPath:catFolder error:nil])
+      if ([rel.lastPathComponent isEqualToString:@"README.md"] && rel.pathComponents.count > 1)   // not a category README
+        [names addObject:rel.stringByDeletingLastPathComponent];
+    [names sortUsingSelector:@selector(caseInsensitiveCompare:)];
+    for (NSString * path in names) {
+      NSString * name  = path.lastPathComponent;
       NSString * board = [boards stringByAppendingPathComponent:name];
       if (![fm isExecutableFileAtPath:board])
         continue;
@@ -65,7 +92,8 @@ static NSArray<Example *> * loadExamples()
       e.name      = name;
       e.category  = category;
       e.boardPath = board;
-      NSString * folder = [catFolder stringByAppendingPathComponent:name];
+      NSString * folder = [catFolder stringByAppendingPathComponent:path];
+      e.console   = [fm fileExistsAtPath:[folder stringByAppendingPathComponent:@"console"]];
       NSString * readme = [NSString stringWithContentsOfFile:[folder stringByAppendingPathComponent:@"README.md"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
       e.readme = readme;
       e.title  = name;
@@ -913,7 +941,7 @@ static OSStatus audioRender(void * ref, AudioUnitRenderActionFlags *, const Audi
 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-// console window (UART0: printf output, input for the examples that read the serial port)
+// console window (UART0: printf output, input for the apps that read the serial port)
 
 @interface ConsoleTextView : NSTextView
 @property (copy) void (^onInput)(NSData *);
@@ -1253,7 +1281,7 @@ static constexpr CGFloat STATUS_HEIGHT = 24;
     w.frameAutosaveName = @"LauncherWindow";
     if (![w setFrameUsingName:@"LauncherWindow"])
       [w center];
-    // select the last example run
+    // select the last app run
     NSString * last = [[NSUserDefaults standardUserDefaults] stringForKey:kLastExampleKey];
     NSInteger sel = -1;
     for (NSInteger i = 0; i < (NSInteger) _rows.count; ++i)
@@ -1277,7 +1305,7 @@ static constexpr CGFloat STATUS_HEIGHT = 24;
   // list
   _search = [[NSSearchField alloc] initWithFrame:NSMakeRect(12, H - 40, listW - 12, 28)];
   _search.autoresizingMask = NSViewMinYMargin;
-  _search.placeholderString = @"Search examples";
+  _search.placeholderString = @"Search apps";
   _search.delegate = self;
   [content addSubview:_search];
 
@@ -1412,7 +1440,7 @@ static constexpr CGFloat STATUS_HEIGHT = 24;
       continue;
     if (![e.category isEqualToString:lastCat]) {
       lastCat = e.category;
-      [_rows addObject:[e.category isEqualToString:@"VGA"] ? @"VGA" : @"SERIAL CONSOLE"];
+      [_rows addObject:categoryTitle(e.category)];
     }
     [_rows addObject:e];
   }
@@ -1581,8 +1609,8 @@ static constexpr CGFloat STATUS_HEIGHT = 24;
   }
   [_launcher.window orderOut:nil];
   [_monitor start];
-  // examples without a display talk through the serial console
-  if ([e.category isEqualToString:@"Others"])
+  // apps driven from the serial console
+  if (e.console)
     [_console showWindow:nil];
 }
 
@@ -1705,7 +1733,7 @@ static constexpr CGFloat STATUS_HEIGHT = 24;
 
   NSMenuItem * boardItem = [bar addItemWithTitle:@"Board" action:nil keyEquivalent:@""];
   NSMenu * boardMenu = [[NSMenu alloc] initWithTitle:@"Board"];
-  [boardMenu addItemWithTitle:@"Examples…" action:@selector(showLauncher:) keyEquivalent:@"l"];
+  [boardMenu addItemWithTitle:@"Apps…" action:@selector(showLauncher:) keyEquivalent:@"l"];
   [boardMenu addItem:[NSMenuItem separatorItem]];
   [boardMenu addItemWithTitle:@"Reset" action:@selector(resetBoard:) keyEquivalent:@"R"];
   [boardMenu addItemWithTitle:@"Power Off" action:@selector(stopBoard:) keyEquivalent:@"."];

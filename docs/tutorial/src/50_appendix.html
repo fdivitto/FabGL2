@@ -42,19 +42,19 @@ CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
 CONFIG_ESP_WIFI_RX_BA_WIN=4
 </pre>
 
-<p>For large HTTPS downloads the PCEmulator and VIC20 examples add a custom TLS memory allocator
+<p>For large HTTPS downloads the PCEmulator and VIC20 apps add a custom TLS memory allocator
 (<code>CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC=y</code>, handled by <code>HTTPRequest</code>): copy their complete block.</p>
 
 <h2>PSRAM</h2>
 
-<p>Enable it with <code>CONFIG_SPIRAM=y</code> and the options of your module; the PCEmulator example shows a working
+<p>Enable it with <code>CONFIG_SPIRAM=y</code> and the options of your module; the PCEmulator app shows a working
 configuration for the TTGO VGA32 v1.4 (<code>CONFIG_SPIRAM_USE_MEMMAP=y</code>: the application allocates PSRAM
 explicitly).</p>
 
 <h2>Bluetooth LE MIDI</h2>
 
 <p><code>CONFIG_BT_ENABLED=y</code>, <code>CONFIG_BT_NIMBLE_ENABLED=y</code>,
-<code>CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y</code>, plus the reduced NimBLE pools of the Synth example, which make Bluetooth
+<code>CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y</code>, plus the reduced NimBLE pools of the Synth app, which make Bluetooth
 fit next to a 640x400 16-color frame buffer.</p>
 
 <h2>Compile-time constants of the library</h2>
@@ -86,7 +86,7 @@ fit next to a 640x400 16-color frame buffer.</p>
 <tr><td><code>tools/img2bitmap/img2bitmap.py</code></td><td>Converts PNG, JPEG and other images to <code>Bitmap</code> data (mask, RGBA2222, RGBA8888), with resizing and dithering</td></tr>
 <tr><td><code>tools/fonttool/</code></td><td>Converts Windows <code>.fnt</code> and TrueType fonts to FabGL font headers</td></tr>
 <tr><td><code>tools/wav2header/wav2header.py</code></td><td>Converts WAV files to 8-bit sample arrays at a given sample rate</td></tr>
-<tr><td><code>tools/build_examples.sh</code>, <code>clean_examples.sh</code></td><td>Build or clean all (or some) examples</td></tr>
+<tr><td><code>tools/build_apps.sh</code>, <code>clean_apps.sh</code></td><td>Build or clean all (or some) apps</td></tr>
 <tr><td><code>tools/build_docs.sh</code></td><td>Generates the HTML documentation with Doxygen</td></tr>
 <tr><td><code>tools/build_tutorial.py</code></td><td>Generates this tutorial</td></tr>
 </tbody>
@@ -107,6 +107,6 @@ fit next to a 640x400 16-color frame buffer.</p>
 
 <p>FabGL2 is created by Fabrizio Di Vittorio, Copyright (c) 2019-2026, and released under the GNU General Public
 License v3. For a commercial license, contact the author (the address is in the README of the repository). Please keep
-the copyright notice and the name of the author in the screens and dialogs of the examples, also in derived works.</p>
+the copyright notice and the name of the author in the screens and dialogs of the apps, also in derived works.</p>
 
 </section>

@@ -1,6 +1,6 @@
 # FabGL2 - Bluetooth LE keyboard and mouse instead of PS/2 (fabgl::BLEHIDHost)
 #
-# Add this file after the example/project defaults, e.g.:
+# Add this file after the app/project defaults, e.g.:
 #   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;<path to components/fabgl>/sdkconfig.bluetooth" build
 # (delete the existing sdkconfig first, defaults are applied only to new settings)
 

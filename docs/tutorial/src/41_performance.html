@@ -81,7 +81,7 @@ close the application came to running out, for example during a download.</p>
 <tr><td>Wrong or missing colors</td><td>A broken resistor or wire: the color bars of HardwareTest show which bit is missing.</td></tr>
 <tr><td>Keyboard or mouse not working</td><td>ULP options in <code>sdkconfig.defaults</code>; the <code>PS2Preset</code>; the GPIOs; <code>isKeyboardAvailable()</code> / <code>isMouseAvailable()</code>; try another keyboard (some USB keyboards don't speak PS/2).</td></tr>
 <tr><td><code>getNextVirtualKey()</code> never returns</td><td>The PS/2 controller was started with <code>KbdMode::GenerateVirtualKeys</code> (no queue): use the default mode.</td></tr>
-<tr><td>Wrong characters</td><td>Keyboard layout: <code>setLayout()</code>; check with the KeyboardVirtualKeys example.</td></tr>
+<tr><td>Wrong characters</td><td>Keyboard layout: <code>setLayout()</code>; check with the KeyboardVirtualKeys app.</td></tr>
 <tr><td>No sound</td><td><code>play(true)</code>, <code>enable(true)</code> on the channels, the volume, the GPIO (25 for the DAC) and the audio circuit.</td></tr>
 <tr><td>Buzz on quiet sounds</td><td>The 8-bit DAC: enable <code>setOversampling(16)</code> with a 16-bit generator.</td></tr>
 <tr><td>HTTPS fails (<code>-0x008D</code>, "Failed to allocate memory")</td><td>TLS memory: apply the settings of Chapter 22.</td></tr>
@@ -95,7 +95,7 @@ close the application came to running out, for example during a download.</p>
 <h2>Where to go next</h2>
 
 <ul>
-  <li>The <b>examples</b>: their code is the best documentation of real applications.</li>
+  <li>The <b>apps</b>: their code is the best documentation of real applications.</li>
   <li>The <b>User Guide</b> and the <b>API reference</b> at <a href="https://www.fabglib.org">www.fabglib.org</a>.</li>
   <li>The <b>repository</b> at <a href="https://github.com/fdivitto/FabGL2">github.com/fdivitto/FabGL2</a>: report
     problems, propose improvements, share what you built.</li>

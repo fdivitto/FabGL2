@@ -13,7 +13,7 @@ FabGL2 is a native <b>ESP-IDF</b> component (ESP-IDF 6.1 or newer), with no Ardu
 @ref guide "User Guide"
 <a href="FabGL2_Tutorial.pdf">Tutorial (PDF)</a>
 <a href="FabGL_Emulator_macOS.zip">Try it on your Mac</a>
-@ref guide_examples "Examples"
+@ref guide_apps "Apps"
 <a href="https://github.com/fdivitto/FabGL2">GitHub</a>
 </div>
 </div>
@@ -21,45 +21,79 @@ FabGL2 is a native <b>ESP-IDF</b> component (ESP-IDF 6.1 or newer), with no Ardu
 
 # Made with FabGL2 {#main_gallery}
 
-Every picture comes from one of the examples included in the repository, captured from a TTGO VGA32 board
+Every picture comes from one of the apps included in the repository, captured from a TTGO VGA32 board
 (an ESP32 and a handful of resistors).
 
 <div class="fabgl-gallery">
 <div class="fabgl-shot">
 @image html synth_2.webp
-<b>@ref example_Synth "FabGL Synth"</b><br>8-voice polyphonic synthesizer: resonant ladder filter, LFO, arpeggiator, 64 presets and Bluetooth MIDI
+<b>@ref app_Synth "FabGL Synth"</b><br>8-voice polyphonic synthesizer: resonant ladder filter, LFO, arpeggiator, 64 presets and Bluetooth MIDI
 </div>
 <div class="fabgl-shot">
 @image html drummachine_1.webp
-<b>@ref example_DrumMachine "FabGL Drum"</b><br>Drum machine with 16 instruments, 32 step sequencer, song mode and 8 kits
+<b>@ref app_DrumMachine "FabGL Drum"</b><br>Drum machine with 16 instruments, 32 step sequencer, song mode and 8 kits
 </div>
 <div class="fabgl-shot">
 @image html pcemulator_4.webp
-<b>@ref example_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
+<b>@ref app_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
 </div>
 <div class="fabgl-shot">
 @image html vic20_1.webp
-<b>@ref example_VIC20 "Commodore VIC-20 emulator"</b><br>Games and cartridges included, many more downloaded from the Internet
+<b>@ref app_VIC20 "Commodore VIC-20 emulator"</b><br>Games and cartridges included, many more downloaded from the Internet
 </div>
 <div class="fabgl-shot">
 @image html graphicaluserinterface_3.webp
-<b>@ref example_GraphicalUserInterface "Graphical user interface"</b><br>Overlapping windows, mouse, dark theme and a rich set of controls
+<b>@ref app_GraphicalUserInterface "Graphical user interface"</b><br>Overlapping windows, mouse, dark theme and a rich set of controls
 </div>
 <div class="fabgl-shot">
 @image html multitaskingcpm_5.webp
-<b>@ref example_MultitaskingCPM "Multitasking CP/M 3"</b><br>Up to 12 concurrent Z80 sessions, with WiFi, telnet and ping
+<b>@ref app_MultitaskingCPM "Multitasking CP/M 3"</b><br>Up to 12 concurrent Z80 sessions, with WiFi, telnet and ping
 </div>
 <div class="fabgl-shot">
 @image html pcemulator_6.webp
-<b>@ref example_PCEmulator "GEOS on the PC emulator"</b><br>The emulated PC boots from disk images stored on the SD card
+<b>@ref app_PCEmulator "GEOS on the PC emulator"</b><br>The emulated PC boots from disk images stored on the SD card
 </div>
 <div class="fabgl-shot">
 @image html altair8800_3.webp
-<b>@ref example_Altair8800 "Altair 8800 emulator"</b><br>Intel 8080 or Z80 running CP/M, Altair BASIC and DOS
+<b>@ref app_Altair8800 "Altair 8800 emulator"</b><br>Intel 8080 or Z80 running CP/M, Altair BASIC and DOS
 </div>
 <div class="fabgl-shot">
 @image html ansiterminal_2.webp
-<b>@ref example_AnsiTerminal "Serial VT/ANSI terminal"</b><br>A complete terminal for retro computers and serial consoles
+<b>@ref app_AnsiTerminal "Serial VT/ANSI terminal"</b><br>A complete terminal for retro computers and serial consoles
+</div>
+</div>
+
+
+# Apps {#main_apps}
+
+The `apps/` folder of the repository contains more than thirty complete ESP-IDF projects, grouped by category.
+Each one has a page with its purpose, how to use it and its source code (@ref guide_apps "all the apps").
+
+<div class="fabgl-features">
+<div class="fabgl-feature">
+<b>@ref apps_emulators "Emulators"</b><br>
+IBM PC/XT with DOS and Windows 3.x, Macintosh, Commodore VIC-20, Altair 8800, multitasking CP/M.<br>
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M"
+</div>
+<div class="fabgl-feature">
+<b>@ref apps_games "Games"</b><br>
+Arcade and retro games with sprites, collision detection, sampled sounds and scanline rendering.<br>
+@ref app_SpaceInvaders "Space Invaders" &middot; @ref app_ClassicRacer "Classic Racer" &middot; @ref app_ElMuro "El Muro"
+</div>
+<div class="fabgl-feature">
+<b>@ref apps_music "Music"</b><br>
+A polyphonic synthesizer with Bluetooth MIDI, a drum machine, songs and retro sound effects.<br>
+@ref app_Synth "Synth" &middot; @ref app_DrumMachine "Drum machine" &middot; @ref app_Songs "Songs" &middot; @ref app_SoundChipSimulator "Sound effects"
+</div>
+<div class="fabgl-feature">
+<b>@ref apps_inputoutput "Input/Output"</b><br>
+Serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTTPS downloads.<br>
+@ref app_AnsiTerminal "ANSI terminal" &middot; @ref app_NetworkTerminal "Network terminal" &middot; @ref app_FileBrowser "File browser"
+</div>
+<div class="fabgl-feature">
+<b>@ref apps_libraryfeatures "Library features"</b><br>
+Small programs, one feature each: GUI, dialogs, terminal, sprites, sound, video modes, keyboard and mouse.<br>
+@ref app_GraphicalUserInterface "GUI" &middot; @ref app_InputBox "Dialogs" &middot; @ref app_Sprites "Sprites" &middot; @ref app_HardwareTest "Board test"
 </div>
 </div>
 
@@ -107,7 +141,7 @@ escape sequences for graphics, sound and GPIOs.<br>
 <b>Emulation</b><br>
 Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, MC146818 RTC...).<br>
-@ref example_PCEmulator "PC" &middot; @ref example_MacEmulator "Macintosh" &middot; @ref example_VIC20 "VIC-20" &middot; @ref example_Altair8800 "Altair"
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_Altair8800 "Altair"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>
@@ -155,9 +189,9 @@ Coming from FabGL 1.x? Read the [migration guide](https://github.com/fdivitto/Fa
 # Try it on your Mac {#main_emulator}
 
 No board yet? <a href="FabGL_Emulator_macOS.zip"><b>FabGL Emulator</b></a> (macOS 13 or newer, Apple silicon and
-Intel) runs the VGA examples on the Mac: choose one from the list and it starts in a window that acts as its VGA
+Intel) runs the apps on the Mac: choose one from the list and it starts in a window that acts as its VGA
 monitor, with sound, PS/2 keyboard and mouse, SD card (a folder of the Mac), WiFi and serial console.
-The library and the examples are compiled from the same sources that run on the ESP32.
+The library and the apps are compiled from the same sources that run on the ESP32.
 
 Unzip it and move "FabGL Emulator" to Applications. The app is not notarized: the first time, open it with
 right-click ▸ Open, or allow it in System Settings ▸ Privacy & Security ▸ "Open Anyway".

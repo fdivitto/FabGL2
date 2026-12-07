@@ -74,7 +74,7 @@ for (auto & note : melody) {
 soundGenerator.play(false);
 </pre>
 
-<p>This is how the Songs and SoundChipSimulator examples work: a task changes frequencies and volumes over time, the
+<p>This is how the Songs and SoundChipSimulator apps work: a task changes frequencies and volumes over time, the
 interrupt does the rest.</p>
 
 <h2>Writing your own generator</h2>
@@ -212,7 +212,7 @@ arp.setEnabled(true);
 </pre>
 
 <p>Envelopes, filter, LFO and arpeggiator can be changed while notes are playing: connect them to knobs and you have
-the Synth example. The filter also offers helper functions for user interfaces: <code>responseDB()</code> computes the
+the Synth app. The filter also offers helper functions for user interfaces: <code>responseDB()</code> computes the
 frequency response for a graph, <code>cutoffFromPosition()</code> maps a 0-100 knob to a logarithmic cutoff.</p>
 
 <h2>A drum machine</h2>
@@ -302,7 +302,7 @@ while (midi.getMessage(&msg)) {
 }
 </pre>
 
-<p>The NimBLE Bluetooth host must be enabled in <code>sdkconfig.defaults</code> (copy the block of the Synth example).
+<p>The NimBLE Bluetooth host must be enabled in <code>sdkconfig.defaults</code> (copy the block of the Synth app).
 Bluetooth takes a lot of internal RAM: with a VGA frame buffer, plan the memory carefully (Chapter 24). The
 <code>onMessages</code> delegate is called when new messages arrive: use it to wake up the task that reads them, or to
 post an event to the GUI.</p>

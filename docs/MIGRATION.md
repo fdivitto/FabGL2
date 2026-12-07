@@ -8,8 +8,8 @@ FabGL2 is a pure ESP-IDF component. Arduino core, Arduino IDE and PlatformIO "ar
 |-------------------------------------------|-------------------------------------------------------------|
 | `src/`, `library.properties`, `library.json`, `component.mk` | `components/fabgl/` (`CMakeLists.txt`, `Kconfig`, `idf_component.yml`, `src/`) |
 | Arduino Library Manager / PlatformIO registry | ESP Component Registry: `idf.py add-dependency "fdivitto/fabgl^2.0.0"` |
-| `examples/VGA/Sprites/Sprites.ino`        | `examples/VGA/Sprites/` ESP-IDF project: `CMakeLists.txt`, `sdkconfig.defaults`, `main/idf_component.yml`, `main/Sprites.cpp` |
-| `setup()` / `loop()`                      | `extern "C" void app_main()` (examples still use `setup()`/`loop()` functions called by `app_main()`) |
+| `examples/VGA/Sprites/Sprites.ino`        | `apps/LibraryFeatures/Sprites/` ESP-IDF project: `CMakeLists.txt`, `sdkconfig.defaults`, `main/idf_component.yml`, `main/Sprites.cpp` |
+| `setup()` / `loop()`                      | `extern "C" void app_main()` (apps still use `setup()`/`loop()` functions called by `app_main()`) |
 
 Header names and namespaces are unchanged (`#include "fabgl.h"`, `fabgl::...`).
 
@@ -39,7 +39,7 @@ Header names and namespaces are unchanged (`#include "fabgl.h"`, `fabgl::...`).
 | Removed / legacy                          | Replacement                                                 |
 |-------------------------------------------|-------------------------------------------------------------|
 | `driver/adc.h` (`adc1_get_raw`, ...)      | `esp_adc/adc_oneshot.h` (see `fabgl::ADC1_configure()` / `ADC1_read()`) |
-| `driver/dac.h` (`dac_i2s_enable`, ...)    | DAC LL HAL (`fabgl::DAC_enableDMA()`, `DAC_outputEnable()`), `driver/dac_oneshot.h` in examples |
+| `driver/dac.h` (`dac_i2s_enable`, ...)    | DAC LL HAL (`fabgl::DAC_enableDMA()`, `DAC_outputEnable()`), `driver/dac_oneshot.h` in apps |
 | `driver/sigmadelta.h`                     | `driver/sdm.h`                                              |
 | `driver/periph_ctrl.h`, `PERIPH_I2S1_MODULE` | `fabgl::I2S_moduleEnable()` / `I2S_moduleDisable()` (RCC atomic) |
 | `rtc_clk_apll_enable(en, sdm0, ...)`      | `fabgl::APLL_enable()` / `APLL_disable()`                   |
@@ -57,5 +57,5 @@ The PS/2 controller requires the ULP FSM coprocessor (`CONFIG_ULP_COPROC_ENABLED
 and at least 2112 bytes of reserved RTC slow memory (`CONFIG_ULP_COPROC_RESERVE_MEM`). Including the component automatically selects
 `CONFIG_ULP_COPROC_ENABLED`; the reserved memory size must be set in `sdkconfig.defaults` (a `static_assert` reports it).
 
-Examples run `app_main()` on CPU 1 (`CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y`) with 8KB of stack, like the Arduino `loop()` task,
-and disable the idle task watchdog on CPU 1 (`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n`) because many examples busy-loop.
+Apps run `app_main()` on CPU 1 (`CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y`) with 8KB of stack, like the Arduino `loop()` task,
+and disable the idle task watchdog on CPU 1 (`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n`) because many apps busy-loop.

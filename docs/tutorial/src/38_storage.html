@@ -19,7 +19,7 @@ if (FileBrowser::mountSDCard(false, "/SD"))
 FileBrowser::mountSPIFFS(true, "/flash");            // true = format it if it cannot be mounted
 </pre>
 
-<p>The SD card must be formatted FAT or FAT32. SPIFFS needs a partition in the partition table: the examples that use
+<p>The SD card must be formatted FAT or FAT32. SPIFFS needs a partition in the partition table: the apps that use
 it ship a <code>partitions.csv</code> like this one (2 MB of application, the rest for files):</p>
 
 <div class="codecap">partitions.csv</div>
@@ -103,7 +103,7 @@ prefs.end();
 </pre>
 
 <p>When you store structures, add a version number (a separate key) and increment it when the structure changes: at
-startup, a different version means the stored data has the old layout. The Synth and DrumMachine examples do it for
+startup, a different version means the stored data has the old layout. The Synth and DrumMachine apps do it for
 their presets and patterns.</p>
 
 <div class="note"><p><code>idf.py erase-flash</code> erases the NVS partition too: all the stored settings return to

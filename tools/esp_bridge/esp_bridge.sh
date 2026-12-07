@@ -8,7 +8,7 @@
 #
 # Protocol (files inside <repo>/.bridge/):
 #   request   written by the agent. First line is a command:
-#               flash <example path relative to examples/>   build + flash, then restart serial log
+#               flash <app path relative to apps/>           build + flash, then restart serial log
 #               reset                                         reset the board (serial log keeps running)
 #               send <text>                                   send text + CR to the serial port
 #   status    written by the bridge: "busy <cmd>" or "idle <cmd> rc=<n>"
@@ -61,7 +61,7 @@ while true; do
         EX="$2"
         NAME="$(echo "${EX}" | tr '/' '_')"
         stop_logger
-        idf.py -C "${ROOT}/examples/${EX}" -B "${B}/build_${NAME}" -D SDKCONFIG="${B}/build_${NAME}/sdkconfig" -p "${PORT}" build flash > "${B}/build.log" 2>&1
+        idf.py -C "${ROOT}/apps/${EX}" -B "${B}/build_${NAME}" -D SDKCONFIG="${B}/build_${NAME}/sdkconfig" -p "${PORT}" build flash > "${B}/build.log" 2>&1
         RC=$?
         start_logger reset
         ;;

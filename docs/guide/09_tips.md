@@ -19,7 +19,7 @@ is missing, check `DisplayController.getViewPortHeight()` and, if needed:
 WiFi and HTTPS also need a lot of internal RAM: a TLS handshake needs several tens of KB, and fails
 with errors such as "Failed to allocate memory" or "PSA signature verification failed" when memory is short.
 With a large frame buffer, reduce the memory used by TLS and WiFi in `sdkconfig.defaults`, as the
-`VGA/FileBrowser` example does:
+`FileBrowser` app does:
 
 ```
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
@@ -33,7 +33,7 @@ CONFIG_ESP_WIFI_RX_BA_WIN=4
 
 Use `heap_caps_get_free_size(MALLOC_CAP_8BIT)` and `heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)` to check
 the available memory. PSRAM cannot hold the frame buffer, but applications can use it for their own data
-(the `VGA/PCEmulator` example needs it).
+(the `PCEmulator` app needs it).
 
 
 # CPU cores and tasks {#tips_cores}
@@ -46,12 +46,12 @@ FabGL distributes its work on the two cores so that WiFi never delays the video 
 | Execution of the drawing primitives (palette-based controllers), sound interrupt | CoreUsage::quietCore() (core 0) |
 | WiFi, and the lwIP TCP/IP task when `CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y` | core 0 |
 
-- The examples run `app_main()` on CPU 1 (`CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y`): it shares that core with the video
+- The apps run `app_main()` on CPU 1 (`CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y`): it shares that core with the video
   interrupt, which preempts it, and stays away from WiFi, the network stack, the drawing task and the sound interrupt
   on core 0. Long operations that would slow the user interface (downloads, TLS handshakes, SD card writes) go in a
   separate task on CoreUsage::quietCore().
 - Long-running loops that never block can trigger the task watchdog: insert a `vTaskDelay()` or disable the idle
-  task check on the busy core (`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n`, as in the examples).
+  task check on the busy core (`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n`, as in the apps).
 - Drawing, GUI and terminal calls should come from one task (see @ref canvas_queue). Use uiApp::postEvent() to
   communicate with a GUI from other tasks.
 
@@ -61,7 +61,7 @@ FabGL distributes its work on the two cores so that WiFi never delays the video 
 | Symptom | Things to check |
 |---|---|
 | No image or "out of range" on the monitor | Try another modeline (`VGA_640x480_60Hz` is accepted by almost every monitor); check the HSync and VSync GPIOs |
-| Image shifted or cut on one side | Adjust it with moveScreen() and shrinkScreen(), or use `VGA/ModelineStudio` |
+| Image shifted or cut on one side | Adjust it with moveScreen() and shrinkScreen(), or use `ModelineStudio` |
 | Lower part of the screen missing | Not enough memory: see @ref tips_memory |
 | Flickering | Drawing outside the vertical retrace (enableBackgroundPrimitiveExecution(false)), too many or too large sprites, or WiFi on the video core |
 | Keyboard or mouse not responding | `CONFIG_ULP_COPROC_ENABLED`, `CONFIG_ULP_COPROC_TYPE_FSM` and `CONFIG_ULP_COPROC_RESERVE_MEM` (>= 2112) must be set; check the PS2Preset and the GPIOs; check isKeyboardAvailable() / isMouseAvailable() |

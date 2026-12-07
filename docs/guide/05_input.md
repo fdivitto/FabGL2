@@ -111,7 +111,7 @@ rm sdkconfig
 idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;<path to components/fabgl>/sdkconfig.bluetooth" build flash
 ```
 
-The examples @ref example_BTKeyboardScanCodes "BTKeyboardScanCodes" and @ref example_BTMouseStudio "BTMouseStudio"
+The apps @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes" and @ref app_BTMouseStudio "BTMouseStudio"
 have Bluetooth input enabled in their `sdkconfig.defaults` (the settings of `sdkconfig.bluetooth` copied there).
 
 PS2Controller::setBluetoothInput() selects the input at runtime, before PS2Controller::begin() (NimBLE must be

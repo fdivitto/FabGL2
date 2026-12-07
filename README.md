@@ -8,15 +8,15 @@
 [![License](https://img.shields.io/badge/license-GPL%20v3-1F6FEB)](#license)
 [![Docs](https://img.shields.io/badge/docs-fabglib.org-F28C28)](https://www.fabglib.org)
 
-**[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Examples](#examples)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
+**[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Apps](#apps)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
 
 FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video output, PS/2 keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine, a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000).
 
 FabGL2 is the successor of FabGL 1.x. It is a pure [ESP-IDF](https://github.com/espressif/esp-idf) component, requires **ESP-IDF v6.1 or newer** and no longer depends on Arduino.
 
 - **API documentation and user guide:** [www.fabglib.org](https://www.fabglib.org) (sources of the guide in [docs/guide](docs/guide))
-- **Tutorial (PDF):** [FabGL2 Tutorial](docs/tutorial/FabGL2_Tutorial.pdf): installation on macOS, Windows and Linux, a tour of the library and of the examples, complete applications step by step (sources in [docs/tutorial](docs/tutorial), built by `tools/build_tutorial.py`)
-- **Try it on your Mac:** [FabGL Emulator](https://www.fabglib.org/FabGL_Emulator_macOS.zip) (macOS 13 or newer, Apple silicon and Intel) runs the VGA examples on the Mac, with no board: VGA monitor, sound, keyboard, mouse, SD card and network. See [Extras/FabGLEmulator](Extras/FabGLEmulator/README.md) (first launch, build from source)
+- **Tutorial (PDF):** [FabGL2 Tutorial](docs/tutorial/FabGL2_Tutorial.pdf): installation on macOS, Windows and Linux, a tour of the library and of the apps, complete applications step by step (sources in [docs/tutorial](docs/tutorial), built by `tools/build_tutorial.py`)
+- **Try it on your Mac:** [FabGL Emulator](https://www.fabglib.org/FabGL_Emulator_macOS.zip) (macOS 13 or newer, Apple silicon and Intel) runs the apps on the Mac, with no board: VGA monitor, sound, keyboard, mouse, SD card and network. See [Extras/FabGLEmulator](Extras/FabGLEmulator/README.md) (first launch, build from source)
 - **Migrating from FabGL 1.x:** [docs/MIGRATION.md](docs/MIGRATION.md)
 
 You can support the development by purchasing the [ESP32-SBC-FabGL](https://www.olimex.com/Products/Retro-Computers/ESP32-SBC-FabGL/open-source-hardware) board from Olimex.
@@ -24,20 +24,20 @@ You can support the development by purchasing the [ESP32-SBC-FabGL](https://www.
 
 ## Screenshots
 
-All the pictures are taken from the examples included in this repository, running on a TTGO VGA32 board (click a picture to open its example).
+All the pictures are taken from the apps included in this repository, running on a TTGO VGA32 board (click a picture to open its app).
 
 | | |
 |:---:|:---:|
-| [![FabGL Synth: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI](examples/VGA/Synth/screenshots/synth_2.webp)](examples/VGA/Synth)<br>**FabGL Synth**: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI | [![FabGL Drum: drum machine with 32 step sequencer, song mode and 8 kits](examples/VGA/DrumMachine/screenshots/drummachine_1.webp)](examples/VGA/DrumMachine)<br>**FabGL Drum**: drum machine with 32 step sequencer, song mode and 8 kits |
+| [![FabGL Synth: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI](apps/Music/Synth/screenshots/synth_2.webp)](apps/Music/Synth)<br>**FabGL Synth**: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI | [![FabGL Drum: drum machine with 32 step sequencer, song mode and 8 kits](apps/Music/DrumMachine/screenshots/drummachine_1.webp)](apps/Music/DrumMachine)<br>**FabGL Drum**: drum machine with 32 step sequencer, song mode and 8 kits |
 
 | | |
 |:---:|:---:|
-| [![IBM PC/XT emulator: Windows 3.0](examples/VGA/PCEmulator/screenshots/pcemulator_4.webp)](examples/VGA/PCEmulator)<br>IBM PC/XT emulator: Windows 3.0 | [![IBM PC/XT emulator: the launcher](examples/VGA/PCEmulator/screenshots/pcemulator_1.webp)](examples/VGA/PCEmulator)<br>IBM PC/XT emulator: the launcher |
-| [![IBM PC/XT emulator: GEOS 2.0](examples/VGA/PCEmulator/screenshots/pcemulator_6.webp)](examples/VGA/PCEmulator)<br>IBM PC/XT emulator: GEOS 2.0 | [![IBM PC/XT emulator: Flight Simulator in CGA](examples/VGA/PCEmulator/screenshots/pcemulator_7.webp)](examples/VGA/PCEmulator)<br>IBM PC/XT emulator: Flight Simulator in CGA |
-| [![Commodore VIC-20 emulator: configuration screen](examples/VGA/VIC20/screenshots/vic20_1.webp)](examples/VGA/VIC20)<br>Commodore VIC-20 emulator: configuration screen | [![Commodore VIC-20 emulator: Popeye](examples/VGA/VIC20/screenshots/vic20_2.webp)](examples/VGA/VIC20)<br>Commodore VIC-20 emulator: Popeye |
-| [![Graphical user interface with the dark theme](examples/VGA/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp)](examples/VGA/GraphicalUserInterface)<br>Graphical user interface with the dark theme | [![Standard GUI controls](examples/VGA/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp)](examples/VGA/GraphicalUserInterface)<br>Standard GUI controls |
-| [![Multitasking CP/M 3: GORILLA.BAS](examples/VGA/MultitaskingCPM/screenshots/multitaskingcpm_5.webp)](examples/VGA/MultitaskingCPM)<br>Multitasking CP/M 3: GORILLA.BAS | [![Altair 8800 emulator running CP/M 2.2](examples/VGA/Altair8800/screenshots/altair8800_3.webp)](examples/VGA/Altair8800)<br>Altair 8800 emulator running CP/M 2.2 |
-| [![Serial VT/ANSI terminal: configuration dialog](examples/VGA/AnsiTerminal/screenshots/ansiterminal_2.webp)](examples/VGA/AnsiTerminal)<br>Serial VT/ANSI terminal: configuration dialog | [![Terminal colors, styles and graphics](examples/VGA/SimpleTerminalOut/screenshots/simpleterminalout_2.webp)](examples/VGA/SimpleTerminalOut)<br>Terminal colors, styles and graphics |
+| [![IBM PC/XT emulator: Windows 3.0](apps/Emulators/PCEmulator/screenshots/pcemulator_4.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: Windows 3.0 | [![IBM PC/XT emulator: the launcher](apps/Emulators/PCEmulator/screenshots/pcemulator_1.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: the launcher |
+| [![IBM PC/XT emulator: GEOS 2.0](apps/Emulators/PCEmulator/screenshots/pcemulator_6.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: GEOS 2.0 | [![IBM PC/XT emulator: Flight Simulator in CGA](apps/Emulators/PCEmulator/screenshots/pcemulator_7.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: Flight Simulator in CGA |
+| [![Commodore VIC-20 emulator: configuration screen](apps/Emulators/VIC20/screenshots/vic20_1.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: configuration screen | [![Commodore VIC-20 emulator: Popeye](apps/Emulators/VIC20/screenshots/vic20_2.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: Popeye |
+| [![Graphical user interface with the dark theme](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Graphical user interface with the dark theme | [![Standard GUI controls](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Standard GUI controls |
+| [![Multitasking CP/M 3: GORILLA.BAS](apps/Emulators/MultitaskingCPM/screenshots/multitaskingcpm_5.webp)](apps/Emulators/MultitaskingCPM)<br>Multitasking CP/M 3: GORILLA.BAS | [![Altair 8800 emulator running CP/M 2.2](apps/Emulators/Altair8800/screenshots/altair8800_3.webp)](apps/Emulators/Altair8800)<br>Altair 8800 emulator running CP/M 2.2 |
+| [![Serial VT/ANSI terminal: configuration dialog](apps/InputOutput/AnsiTerminal/screenshots/ansiterminal_2.webp)](apps/InputOutput/AnsiTerminal)<br>Serial VT/ANSI terminal: configuration dialog | [![Terminal colors, styles and graphics](apps/LibraryFeatures/SimpleTerminalOut/screenshots/simpleterminalout_2.webp)](apps/LibraryFeatures/SimpleTerminalOut)<br>Terminal colors, styles and graphics |
 
 
 ## Features
@@ -52,7 +52,7 @@ All the pictures are taken from the examples included in this repository, runnin
 - **Audio**: multi-channel sound engine with sine, square, triangle, sawtooth and noise generators and sampled sounds, mixed to a mono output through the DAC or sigma-delta modulation, plus a polyphonic synthesizer (ADSR envelope and resonant low-pass filter per voice)
 - **Graphical user interface**: overlapping windows, mouse support and a rich set of controls (buttons, text edits, check boxes, combo boxes, list boxes, sliders, progress bars, knobs, toggle switches, level and led bars, graphs, an on-screen piano keyboard, etc.), plus ready-made InputBox dialogs and a dark theme (`uiDarkTheme`)
 - **Terminal**: ANSI/VT100 compatible terminal with VT52, ADM-3A, ADM-31, Hazeltine 1500, Osborne I and Kaypro emulations, plus FabGL-specific sequences for graphics, sound and GPIO
-- **Emulation**: Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, VIC-20, IBM PC and Macintosh examples
+- **Emulation**: Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, VIC-20, IBM PC and Macintosh apps
 - **Utilities**: serial port, UART stream, I2C, DS3231 real-time clock, MCP23S17 GPIO expander, file browser (SPIFFS and SD card), NVS preferences, WiFi, HTTP, TCP and ICMP helpers
 
 Drawing primitives are queued and executed during the vertical retrace, so no flickering is visible (except when double buffering is used or background drawing is explicitly disabled). If the queue cannot be emptied within one retrace, processing continues at the next one.
@@ -66,7 +66,7 @@ FabGL2 runs on ESP32 revision 1 or later (target `esp32`). See [**Compatible Boa
 - **Composite video** requires no external components (a 5 MHz low-pass filter may improve the picture).
 - **PS/2** keyboard and mouse connect to the ESP32 GPIOs; see the schematics of the compatible boards for the interface circuit.
 
-Default pins (as on the TTGO VGA32 board), used by all the examples:
+Default pins (as on the TTGO VGA32 board), used by all the apps:
 
 | Signal | GPIO |
 |---|---|
@@ -92,10 +92,10 @@ FabGL2 uses only components included in ESP-IDF: no third-party library is requi
 
 ```
 components/fabgl/       the FabGL2 ESP-IDF component (CMakeLists.txt, Kconfig, idf_component.yml, README.md, src/)
-examples/               ESP-IDF example projects (one project per folder)
+apps/                   ESP-IDF projects of the apps: apps/<Category>/<Name> (Emulators, Games, Music, InputOutput, LibraryFeatures)
 docs/                   Doxygen configuration, migration guide and generated documentation
-tools/                  font, image and WAV converters, build_examples.sh, clean_examples.sh
-Extras/                 BASIC programs for the terminal and PC emulator examples
+tools/                  font, image and WAV converters, build_apps.sh, clean_apps.sh
+Extras/                 BASIC programs for the terminal and PC emulator apps
 ```
 
 
@@ -115,7 +115,7 @@ The command writes the dependency into `main/idf_component.yml`; the next build 
 idf_component_register(SRCS "main.cpp" REQUIRES fabgl)
 ```
 
-To start from one of the examples instead of an empty project:
+To start from one of the apps instead of an empty project:
 
 ```
 idf.py create-project-from-example "fdivitto/fabgl:SpaceInvaders"
@@ -150,7 +150,7 @@ extern "C" void app_main()
 }
 ```
 
-Recommended `sdkconfig.defaults` (every example includes one):
+Recommended `sdkconfig.defaults` (every app includes one):
 
 ```
 CONFIG_IDF_TARGET="esp32"
@@ -178,95 +178,116 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;<path to components/fabgl>/sdkc
 ```
 
 
-## Building the examples
+## Building the apps
 
-Every folder under `examples/` that contains an `sdkconfig.defaults` file is a standalone ESP-IDF project:
+Every folder under `apps/` that contains an `sdkconfig.defaults` file is a standalone ESP-IDF project:
 
 ```
 . $IDF_PATH/export.sh
-cd examples/VGA/SpaceInvaders
+cd apps/Games/SpaceInvaders
 idf.py build flash monitor
 ```
 
-Each example takes the library from its `main/idf_component.yml`: inside this repository `override_path` selects the
-local `components/fabgl`. To build an example copied outside the repository, remove the `override_path` line (the
+Each app takes the library from its `main/idf_component.yml`: inside this repository `override_path` selects the
+local `components/fabgl`. To build an app copied outside the repository, remove the `override_path` line (the
 component is then downloaded from the registry) or change it to the path of your `components/fabgl`.
 
-To build several examples at once:
+To build several apps at once:
 
 ```
-tools/build_examples.sh            # all examples
-tools/build_examples.sh VGA/       # VGA examples only
+tools/build_apps.sh                # all apps
+tools/build_apps.sh Emulators/     # the apps of one category
 ```
 
 To remove all the files generated by the builds (`build/`, `sdkconfig`, ...), for example after changing an
 `sdkconfig.defaults` file:
 
 ```
-tools/clean_examples.sh            # all examples (-k keeps sdkconfig, -n shows what would be removed)
-tools/clean_examples.sh VGA/       # VGA examples only
+tools/clean_apps.sh                # all apps (-k keeps sdkconfig, -n shows what would be removed)
+tools/clean_apps.sh Emulators/     # the apps of one category
 ```
 
 
-## Examples
+## Apps
 
-Every example has its own README with the purpose of the demo, what it demonstrates, the required hardware and
+The [apps folder](apps/README.md) and each category folder have a README with an overview. Every app has its own
+README with the purpose of the demo, what it demonstrates, the required hardware and
 how to use it (commands, keys, disk images...):
 
-### VGA
+### [Emulators](apps/Emulators)
 
-| Example | Description |
+Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of the library: launchers, disk images on SD card, downloads from the Internet.
+
+| App | Description |
 |---|---|
-| [Altair8800](examples/VGA/Altair8800) | Altair 8800 emulator (i8080/Z80) running CP/M 1.4, 2.2, 3, Altair BASIC and DOS from the included disk images |
-| [AnsiTerminal](examples/VGA/AnsiTerminal) | Serial VT/ANSI terminal with on-screen configuration (emulations, fonts, resolutions, serial parameters) |
-| [Audio](examples/VGA/Audio) | Multi-channel sound mixer GUI (dark theme): waveform generators and sampled sounds |
-| [ClassicRacer](examples/VGA/ClassicRacer) | Two-player retro racing game (keyboard, mouse or joystick) |
-| [CollisionDetection](examples/VGA/CollisionDetection) | Sprites and pixel-precise collision detection with `Scene` |
-| [DirectVGA](examples/VGA/DirectVGA) | Minimal direct scanline rendering with `VGADirectController` |
-| [DirectVGA_ElMuro](examples/VGA/DirectVGA_ElMuro) | Brick-breaker game rendered line by line with `VGADirectController` |
-| [DoubleBuffer](examples/VGA/DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) |
-| [DrumMachine](examples/VGA/DrumMachine) | Sample based drum machine in the LinnDrum / LM Drum style: 16 instruments, faders, 32 step sequencer, song mode, 32 patterns, 8 kits (acoustic, TR-808, TR-909, CR-78, LM-1, LM-2, DMX style), user WAV sounds from SD card |
-| [FileBrowser](examples/VGA/FileBrowser) | File manager for SPIFFS and SD card (dark theme), with WiFi setup and HTTP/HTTPS downloads |
-| [GraphicalUserInterface](examples/VGA/GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, switches, graph, piano...), dialogs, timers |
-| [HardwareTest](examples/VGA/HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi |
-| [InputBox](examples/VGA/InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard |
-| [LoopbackTerminal](examples/VGA/LoopbackTerminal) | Terminal connected to itself, to try the escape sequences from the keyboard |
-| [MacEmulator](examples/VGA/MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, IWM floppy drives with disk swap, sound, mouse) running the original System software (requires PSRAM, SD card and a Macintosh ROM image) |
-| [ModelineStudio](examples/VGA/ModelineStudio) | Find and tune VGA modelines from the serial console |
-| [MouseOnScreen](examples/VGA/MouseOnScreen) | Mouse pointer, cursor shapes and drawing with the mouse |
-| [MultitaskingCPM](examples/VGA/MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
-| [NetworkTerminal](examples/VGA/NetworkTerminal) | WiFi command shell with telnet client, ping and network scan |
-| [PCEmulator](examples/VGA/PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
-| [SimpleTerminalOut](examples/VGA/SimpleTerminalOut) | Terminal output showcase: colors, styles, graphics, animations |
-| [SimpleTextTerminalOut](examples/VGA/SimpleTextTerminalOut) | The same showcase with the text-only VGA controller |
-| [Songs](examples/VGA/Songs) | Songs written as text strings, played with a software ADSR sound chip |
-| [SoundChipSimulator](examples/VGA/SoundChipSimulator) | Catalog of retro sound effects (ADSR envelope + frequency sweep) |
-| [SpaceInvaders](examples/VGA/SpaceInvaders) | Arcade shoot-'em-up game with sprites and sampled sounds |
-| [Sprites](examples/VGA/Sprites) | The simplest sprite example, with the supported bitmap formats |
-| [Synth](examples/VGA/Synth) | 8-voice polyphonic synthesizer with ADSR, resonant ladder filter (with envelope), LFO, arpeggiator with latch and 64 presets, played from the PS/2 keyboard or a Bluetooth MIDI keyboard |
-| [TerminalCharSet](examples/VGA/TerminalCharSet) | Shows the terminal character set with codes |
-| [VIC20](examples/VGA/VIC20) | Commodore VIC-20 emulator with included games, cartridges and Internet downloads |
+| [Altair8800](apps/Emulators/Altair8800) | Altair 8800 emulator (i8080/Z80) running CP/M 1.4, 2.2, 3, Altair BASIC and DOS from the included disk images |
+| [MacEmulator](apps/Emulators/MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, IWM floppy drives with disk swap, sound, mouse) running the original System software (requires PSRAM, SD card and a Macintosh ROM image) |
+| [MultitaskingCPM](apps/Emulators/MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
+| [PCEmulator](apps/Emulators/PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
+| [VIC20](apps/Emulators/VIC20) | Commodore VIC-20 emulator with included games, cartridges and Internet downloads |
 
-### Composite
+### [Games](apps/Games)
 
-| Example | Description |
+Complete games: sprites and collision detection, sampled sounds, joystick and mouse input, and a game drawn line by line without a frame buffer.
+
+| App | Description |
 |---|---|
-| [BaseExample](examples/Composite/BaseExample) | PAL/NTSC composite video test screen with mode selection |
+| [ClassicRacer](apps/Games/ClassicRacer) | Two-player retro racing game (keyboard, mouse or joystick) |
+| [ElMuro](apps/Games/ElMuro) | Brick-breaker game rendered line by line with `VGADirectController` |
+| [SpaceInvaders](apps/Games/SpaceInvaders) | Arcade shoot-'em-up game with sprites and sampled sounds |
 
-### Others
+### [Music](apps/Music)
 
-| Example | Description |
+Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, songs and retro sound chip effects.
+
+| App | Description |
 |---|---|
-| [BTKeyboardScanCodes](examples/Others/BTKeyboardScanCodes) | Shows the raw scancodes of a Bluetooth LE keyboard (PS/2 keyboard emulation) |
-| [BTMouseStudio](examples/Others/BTMouseStudio) | Bluetooth LE mouse and touchpad diagnostics on the serial console |
-| [KeyboardScanCodes](examples/Others/KeyboardScanCodes) | Shows the raw PS/2 keyboard scancodes |
-| [KeyboardVirtualKeys](examples/Others/KeyboardVirtualKeys) | Shows the virtual keys and ASCII codes generated by the keyboard, for each layout |
-| [MouseStudio](examples/Others/MouseStudio) | PS/2 mouse diagnostics on the serial console |
+| [DrumMachine](apps/Music/DrumMachine) | Sample based drum machine in the LinnDrum / LM Drum style: 16 instruments, faders, 32 step sequencer, song mode, 32 patterns, 8 kits (acoustic, TR-808, TR-909, CR-78, LM-1, LM-2, DMX style), user WAV sounds from SD card |
+| [Songs](apps/Music/Songs) | Songs written as text strings, played with a software ADSR sound chip |
+| [SoundChipSimulator](apps/Music/SoundChipSimulator) | Catalog of retro sound effects (ADSR envelope + frequency sweep) |
+| [Synth](apps/Music/Synth) | 8-voice polyphonic synthesizer with ADSR, resonant ladder filter (with envelope), LFO, arpeggiator with latch and 64 presets, played from the PS/2 keyboard or a Bluetooth MIDI keyboard |
+
+### [Input/Output](apps/InputOutput)
+
+Terminals, files and network: serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTTP/HTTPS downloads.
+
+| App | Description |
+|---|---|
+| [AnsiTerminal](apps/InputOutput/AnsiTerminal) | Serial VT/ANSI terminal with on-screen configuration (emulations, fonts, resolutions, serial parameters) |
+| [FileBrowser](apps/InputOutput/FileBrowser) | File manager for SPIFFS and SD card (dark theme), with WiFi setup and HTTP/HTTPS downloads |
+| [NetworkTerminal](apps/InputOutput/NetworkTerminal) | WiFi command shell with telnet client, ping and network scan |
+
+### [Library features](apps/LibraryFeatures)
+
+Small programs focused on one part of the library (display controllers, graphics, sprites, GUI, terminal, keyboard and mouse, sound, video modes, board test): good starting points for your own code.
+
+| App | Description |
+|---|---|
+| [Audio](apps/LibraryFeatures/Audio) | Multi-channel sound mixer GUI (dark theme): waveform generators and sampled sounds |
+| [BTKeyboardScanCodes](apps/LibraryFeatures/BTKeyboardScanCodes) | Shows the raw scancodes of a Bluetooth LE keyboard (PS/2 keyboard emulation) |
+| [BTMouseStudio](apps/LibraryFeatures/BTMouseStudio) | Bluetooth LE mouse and touchpad diagnostics on the serial console |
+| [CollisionDetection](apps/LibraryFeatures/CollisionDetection) | Sprites and pixel-precise collision detection with `Scene` |
+| [CompositeBaseExample](apps/LibraryFeatures/CompositeBaseExample) | PAL/NTSC composite video test screen with mode selection |
+| [DirectVGA](apps/LibraryFeatures/DirectVGA) | Minimal direct scanline rendering with `VGADirectController` |
+| [DoubleBuffer](apps/LibraryFeatures/DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) |
+| [GraphicalUserInterface](apps/LibraryFeatures/GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, switches, graph, piano...), dialogs, timers |
+| [HardwareTest](apps/LibraryFeatures/HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi |
+| [InputBox](apps/LibraryFeatures/InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard |
+| [KeyboardScanCodes](apps/LibraryFeatures/KeyboardScanCodes) | Shows the raw PS/2 keyboard scancodes |
+| [KeyboardVirtualKeys](apps/LibraryFeatures/KeyboardVirtualKeys) | Shows the virtual keys and ASCII codes generated by the keyboard, for each layout |
+| [LoopbackTerminal](apps/LibraryFeatures/LoopbackTerminal) | Terminal connected to itself, to try the escape sequences from the keyboard |
+| [ModelineStudio](apps/LibraryFeatures/ModelineStudio) | Find and tune VGA modelines from the serial console |
+| [MouseOnScreen](apps/LibraryFeatures/MouseOnScreen) | Mouse pointer, cursor shapes and drawing with the mouse |
+| [MouseStudio](apps/LibraryFeatures/MouseStudio) | PS/2 mouse diagnostics on the serial console |
+| [SimpleTerminalOut](apps/LibraryFeatures/SimpleTerminalOut) | Terminal output showcase: colors, styles, graphics, animations |
+| [SimpleTextTerminalOut](apps/LibraryFeatures/SimpleTextTerminalOut) | The same showcase with the text-only VGA controller |
+| [Sprites](apps/LibraryFeatures/Sprites) | The simplest sprite example, with the supported bitmap formats |
+| [TerminalCharSet](apps/LibraryFeatures/TerminalCharSet) | Shows the terminal character set with codes |
 
 
 ## Building the documentation
 
-The documentation (API reference, User Guide and one page per example) is generated with
+The documentation (API reference, User Guide and one page per app) is generated with
 [Doxygen](https://www.doxygen.nl), Graphviz and Python 3 (on macOS: `brew install doxygen graphviz`):
 
 ```
@@ -294,7 +315,7 @@ Copyright (c) 2019-2026 Fabrizio Di Vittorio. All rights reserved.
 
 FabGL2 is released under the GNU General Public License v3 (GPL v3). For a commercial license, please contact fdivitto2013@gmail.com.
 
-**Please do not remove the copyright notice or the name of the original author from the FabGL examples (e.g. from screens and dialogs), including in derived works based on the examples.**
+**Please do not remove the copyright notice or the name of the original author from the FabGL apps (e.g. from screens and dialogs), including in derived works based on the apps.**
 
 
 [Donations]: https://github.com/fdivitto/FabGL/wiki/Donations

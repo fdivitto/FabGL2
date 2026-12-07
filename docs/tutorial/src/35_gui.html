@@ -51,7 +51,7 @@ extern "C" void app_main()
 </pre>
 
 <p>InputBox can also run on an existing display controller (<code>ib.begin(&amp;DisplayController)</code>), and
-<code>onInitApp</code> lets you apply a theme to its dialogs. The InputBox example shows all the dialogs, including the
+<code>onInitApp</code> lets you apply a theme to its dialogs. The InputBox app shows all the dialogs, including the
 file and folder browsers and a WiFi setup wizard.</p>
 
 <h2>The structure of a uiApp application</h2>
@@ -145,8 +145,8 @@ lambda. The most common:</p>
 selector, a live preview drawn by the application, a load meter updated by a timer, and two buttons with message
 boxes. It uses the dark theme of the library.</p>
 
-<figure class="shot w70"><img src="examples/VGA/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp"><figcaption>The
-dark theme: the Lamp controller uses the same look as the GraphicalUserInterface example</figcaption></figure>
+<figure class="shot w70"><img src="apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp"><figcaption>The
+dark theme: the Lamp controller uses the same look as the GraphicalUserInterface app</figcaption></figure>
 
 <h3>Step 1: the application and the theme</h3>
 
@@ -351,7 +351,7 @@ offers style classes for variants: accent and flat buttons (<code>uiThemeStyle::
 popups and taskbars. <code>theme.ink()</code> returns its colors for your own painting. Designed for 16-color displays,
 it reprograms the palette with <code>setupPalette()</code>; it also supports 4-color displays.</p>
 
-<p>On paletted displays a custom theme can reprogram the palette too, as the Synth and DrumMachine examples do to
+<p>On paletted displays a custom theme can reprogram the palette too, as the Synth and DrumMachine apps do to
 get their hardware-like look with only 16 colors.</p>
 
 <h2>Talking to the GUI from other tasks</h2>

@@ -154,14 +154,14 @@ DAC sounds much cleaner (Chapter 20).</p>
 <tr><td>Execution of the drawing primitives (palette-based controllers)</td><td>the other core (core 0)</td><td><code>CoreUsage::quietCore()</code></td></tr>
 <tr><td>Sound interrupt</td><td>core 0</td><td>same core as the drawing task</td></tr>
 <tr><td>PS/2 interrupt</td><td>core 1</td><td>wakes up the keyboard and mouse tasks</td></tr>
-<tr><td>WiFi and the TCP/IP stack</td><td>core 0</td><td>the examples pin the lwIP task to core 0</td></tr>
-<tr><td><code>app_main()</code> in the examples</td><td>core 1</td><td><code>CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1</code></td></tr>
+<tr><td>WiFi and the TCP/IP stack</td><td>core 0</td><td>the apps pin the lwIP task to core 0</td></tr>
+<tr><td><code>app_main()</code> in the apps</td><td>core 1</td><td><code>CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1</code></td></tr>
 </tbody>
 </table>
 
 <p>You rarely need to think about it, but two rules help: long network or file operations go in a task on
 <code>CoreUsage::quietCore()</code>, and a task that never blocks must not run on a core where the task watchdog checks
-the idle task (the examples disable the check on core 1).</p>
+the idle task (the apps disable the check on core 1).</p>
 
 <h2>Memory</h2>
 
@@ -172,7 +172,7 @@ of the screen stays empty. After <code>setResolution()</code>, <code>getViewPort
 were actually allocated.</p>
 
 <p>The other big consumers of internal RAM are WiFi and TLS (HTTPS), Bluetooth and the GUI. A realistic budget for
-an application with a 16-color 640x480 display and a GUI leaves roughly 70-100 KB for everything else (the GraphicalUserInterface example shows 73 KB free); with WiFi and HTTPS, a lower
+an application with a 16-color 640x480 display and a GUI leaves roughly 70-100 KB for everything else (the GraphicalUserInterface app shows 73 KB free); with WiFi and HTTPS, a lower
 resolution or fewer colors give more room. Chapter 24 shows how to measure and tune memory.</p>
 
 </section>

@@ -11,7 +11,7 @@ on a breadboard.</p>
 
 <ul>
   <li><b>TTGO VGA32</b> (LilyGO): an ESP32 module with VGA connector (64 colors), two PS/2 connectors, a 3.5 mm audio jack
-    and a micro SD card slot. Version 1.4 also has PSRAM. All the examples use its pin assignment as
+    and a micro SD card slot. Version 1.4 also has PSRAM. All the apps use its pin assignment as
     default, and all the screenshots in this tutorial come from this board.</li>
   <li><b>Olimex ESP32-SBC-FabGL</b>: an open-source hardware board designed for FabGL, with VGA, PS/2, audio, SD card,
     PSRAM, a serial port with level shifter and an MCP23S17 GPIO expander. Buying it is also a way to support the
@@ -60,13 +60,13 @@ the sound is then produced by sigma-delta modulation on another GPIO (23 by defa
 <h3>SD card</h3>
 
 <p>An SD card is connected in SPI mode. The default GPIOs (those of the TTGO VGA32) are MISO 16, MOSI 17, CLK 14 and
-CS 13. The examples that store files (PC emulator, VIC-20, drum machine, file browser...) use it; most of them
+CS 13. The apps that store files (PC emulator, VIC-20, drum machine, file browser...) use it; most of them
 fall back to the internal flash (SPIFFS) when no card is inserted.</p>
 
 <h2>Default pin assignment</h2>
 
 <p>These are the GPIOs used when you call the <code>begin()</code> methods without parameters, and by all the
-examples:</p>
+apps:</p>
 
 <table>
 <thead><tr><th>Signal</th><th>GPIO</th><th>Notes</th></tr></thead>

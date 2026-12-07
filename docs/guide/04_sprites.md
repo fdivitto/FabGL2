@@ -101,4 +101,4 @@ scene.start();      // suspends the calling task until stop() is called
 
 The constructor parameters are the maximum number of sprites, the update period in milliseconds and the scene
 size. Collisions are checked at pixel level, using the actual shape of the bitmaps. See the
-`VGA/CollisionDetection` and `VGA/SpaceInvaders` examples.
+`CollisionDetection` and `SpaceInvaders` apps.

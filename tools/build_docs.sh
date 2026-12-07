@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Generates the FabGL2 HTML documentation (API reference, User Guide and example pages) ready to be uploaded
+# Generates the FabGL2 HTML documentation (API reference, User Guide and app pages) ready to be uploaded
 # to https://www.fabglib.org.
 #
 # It regenerates docs/html from scratch with Doxygen (docs/Doxyfile) and checks the result: the build fails if
@@ -10,7 +10,7 @@
 # On macOS it also builds the FabGL Emulator app (Extras/FabGLEmulator, universal) and puts it on the site as
 # docs/html/FabGL_Emulator_macOS.zip (the "Try it on your Mac" links), like the tutorial PDF.
 #
-# Requirements: doxygen, graphviz (dot) and python3 (used by docs/readme_filter.py for the example READMEs);
+# Requirements: doxygen, graphviz (dot) and python3 (used by docs/readme_filter.py for the app READMEs);
 # for the emulator, the Xcode command line tools and CMake.
 # On macOS: brew install doxygen graphviz cmake
 #
@@ -89,12 +89,12 @@ if [ -s "${WARNLOG}" ]; then
 fi
 
 # sanity checks
-for page in index.html guide.html guide_examples.html annotated.html; do
+for page in index.html guide.html guide_apps.html annotated.html; do
   [ -f "${HTML}/${page}" ] || fail "docs/html/${page} was not generated"
 done
-EXPAGES=$(ls "${HTML}"/example__*.html 2>/dev/null | wc -l | tr -d ' ')
-READMES=$(ls "${ROOT}"/examples/*/*/README.md 2>/dev/null | wc -l | tr -d ' ')
-[ "${EXPAGES}" -eq "${READMES}" ] || fail "${READMES} example READMEs but ${EXPAGES} example pages: add the missing READMEs to INPUT in docs/Doxyfile"
+EXPAGES=$(ls "${HTML}"/app__*.html 2>/dev/null | wc -l | tr -d ' ')
+READMES=$(find "${ROOT}/apps" -name sdkconfig.defaults -not -path "*/build/*" -execdir test -f README.md \; -print | wc -l | tr -d ' ')
+[ "${EXPAGES}" -eq "${READMES}" ] || fail "${READMES} app READMEs but ${EXPAGES} app pages: add the missing READMEs to INPUT in docs/Doxyfile"
 
 # the emulator app (macOS only)
 if [ ${EMULATOR} -eq 1 ]; then
@@ -114,7 +114,7 @@ fi
 
 FILES=$(find "${HTML}" -type f | wc -l | tr -d ' ')
 SIZE=$(du -sh "${HTML}" | cut -f1)
-echo "Generated docs/html: ${FILES} files, ${SIZE}, ${EXPAGES} example pages"
+echo "Generated docs/html: ${FILES} files, ${SIZE}, ${EXPAGES} app pages"
 
 # archive
 if [ ${ZIP} -eq 1 ]; then

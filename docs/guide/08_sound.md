@@ -66,7 +66,7 @@ soundGenerator.play(false);         // stop the output
 ```
 
 Channels are disabled when created: call enable(true) to hear them. The overall volume is set with
-SoundGenerator::setVolume(). The `VGA/Audio`, `VGA/Songs`, `VGA/SoundChipSimulator`, `VGA/Synth` and `VGA/DrumMachine` examples show more
+SoundGenerator::setVolume(). The `Audio`, `Songs`, `SoundChipSimulator`, `Synth` and `DrumMachine` apps show more
 complete uses.
 
 
@@ -172,7 +172,7 @@ synth.noteOn(60);                        // C major chord, arpeggiated
 synth.noteOn(64);
 synth.noteOn(67);
 ```
-The @ref example_Synth example combines the synthesizer with the synth controls of the GUI (see @ref gui_synth_controls).
+The @ref app_Synth app combines the synthesizer with the synth controls of the GUI (see @ref gui_synth_controls).
 
 
 # MIDI input over Bluetooth {#sound_blemidi}
@@ -204,9 +204,9 @@ The NimBLE host must be enabled in the application sdkconfig (`CONFIG_BT_ENABLED
 `CONFIG_BTDM_CTRL_MODE_BLE_ONLY`; the class documentation lists the suggested options), otherwise BLEMIDI::begin()
 returns false. Bluetooth needs a lot of internal RAM: about 23 KB reserved at boot (after releaseClassicBTMemory())
 plus 13 KB of static data, then 30-40 KB allocated by NimBLE and the controller (less with smaller NimBLE pools: the
-@ref example_Synth sdkconfig.defaults uses about 80 KB in all). The reserved area also splits the internal RAM, so
+@ref app_Synth sdkconfig.defaults uses about 80 KB in all). The reserved area also splits the internal RAM, so
 large buffers get smaller blocks. With a VGA16Controller at 640x480 (150 KB frame buffer) there is not enough
-memory: the Synth example uses a 640x400 viewport inside the 640x480 video mode.
+memory: the Synth app uses a 640x400 viewport inside the 640x480 video mode.
 
 
 # Drum machine {#sound_drum}
@@ -263,6 +263,6 @@ mixes into one SoundGenerator channel (DrumMachine::channel(): its volume is the
 The mix has 16 bit resolution: enable the oversampled output (see @ref sound_oversampling) to keep it on the 8 bit DAC,
 otherwise the tails of the tones (bass drum, toms) become a buzzing square wave at their pitch. Without oversampling a
 noise gate (DrumMachine::setNoiseGate()) stops a voice when its tail falls to the last steps of the output.
-The @ref example_DrumMachine example is a complete drum machine with the drum controls of the GUI (see
+The @ref app_DrumMachine app is a complete drum machine with the drum controls of the GUI (see
 @ref gui_drum_controls).
 

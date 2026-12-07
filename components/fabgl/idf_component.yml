@@ -23,41 +23,46 @@ dependencies:
 files:
   exclude:
     - "**/tools/hosttest/**/*"
-# example projects of the repository, published on the registry with the component
-# (idf.py create-project-from-example "fdivitto/fabgl:<Name>")
+# the apps of the repository (apps/<Category>/<Name>), published on the registry with the component as its
+# examples (idf.py create-project-from-example "fdivitto/fabgl:<Name>": names must be unique across categories)
 examples:
-  - path: ../../examples/Composite/BaseExample
-  - path: ../../examples/Others/BTKeyboardScanCodes
-  - path: ../../examples/Others/BTMouseStudio
-  - path: ../../examples/Others/KeyboardScanCodes
-  - path: ../../examples/Others/KeyboardVirtualKeys
-  - path: ../../examples/Others/MouseStudio
-  - path: ../../examples/VGA/Altair8800
-  - path: ../../examples/VGA/AnsiTerminal
-  - path: ../../examples/VGA/Audio
-  - path: ../../examples/VGA/ClassicRacer
-  - path: ../../examples/VGA/CollisionDetection
-  - path: ../../examples/VGA/DirectVGA
-  - path: ../../examples/VGA/DirectVGA_ElMuro
-  - path: ../../examples/VGA/DoubleBuffer
-  - path: ../../examples/VGA/DrumMachine
-  - path: ../../examples/VGA/FileBrowser
-  - path: ../../examples/VGA/GraphicalUserInterface
-  - path: ../../examples/VGA/HardwareTest
-  - path: ../../examples/VGA/InputBox
-  - path: ../../examples/VGA/LoopbackTerminal
-  - path: ../../examples/VGA/MacEmulator
-  - path: ../../examples/VGA/ModelineStudio
-  - path: ../../examples/VGA/MouseOnScreen
-  - path: ../../examples/VGA/MultitaskingCPM
-  - path: ../../examples/VGA/NetworkTerminal
-  - path: ../../examples/VGA/PCEmulator
-  - path: ../../examples/VGA/SimpleTerminalOut
-  - path: ../../examples/VGA/SimpleTextTerminalOut
-  - path: ../../examples/VGA/Songs
-  - path: ../../examples/VGA/SoundChipSimulator
-  - path: ../../examples/VGA/SpaceInvaders
-  - path: ../../examples/VGA/Sprites
-  - path: ../../examples/VGA/Synth
-  - path: ../../examples/VGA/TerminalCharSet
-  - path: ../../examples/VGA/VIC20
+  # Emulators
+  - path: ../../apps/Emulators/Altair8800
+  - path: ../../apps/Emulators/MacEmulator
+  - path: ../../apps/Emulators/MultitaskingCPM
+  - path: ../../apps/Emulators/PCEmulator
+  - path: ../../apps/Emulators/VIC20
+  # Games
+  - path: ../../apps/Games/ClassicRacer
+  - path: ../../apps/Games/ElMuro
+  - path: ../../apps/Games/SpaceInvaders
+  # Music
+  - path: ../../apps/Music/DrumMachine
+  - path: ../../apps/Music/Songs
+  - path: ../../apps/Music/SoundChipSimulator
+  - path: ../../apps/Music/Synth
+  # Input/Output
+  - path: ../../apps/InputOutput/AnsiTerminal
+  - path: ../../apps/InputOutput/FileBrowser
+  - path: ../../apps/InputOutput/NetworkTerminal
+  # Library features
+  - path: ../../apps/LibraryFeatures/Audio
+  - path: ../../apps/LibraryFeatures/BTKeyboardScanCodes
+  - path: ../../apps/LibraryFeatures/BTMouseStudio
+  - path: ../../apps/LibraryFeatures/CollisionDetection
+  - path: ../../apps/LibraryFeatures/CompositeBaseExample
+  - path: ../../apps/LibraryFeatures/DirectVGA
+  - path: ../../apps/LibraryFeatures/DoubleBuffer
+  - path: ../../apps/LibraryFeatures/GraphicalUserInterface
+  - path: ../../apps/LibraryFeatures/HardwareTest
+  - path: ../../apps/LibraryFeatures/InputBox
+  - path: ../../apps/LibraryFeatures/KeyboardScanCodes
+  - path: ../../apps/LibraryFeatures/KeyboardVirtualKeys
+  - path: ../../apps/LibraryFeatures/LoopbackTerminal
+  - path: ../../apps/LibraryFeatures/ModelineStudio
+  - path: ../../apps/LibraryFeatures/MouseOnScreen
+  - path: ../../apps/LibraryFeatures/MouseStudio
+  - path: ../../apps/LibraryFeatures/SimpleTerminalOut
+  - path: ../../apps/LibraryFeatures/SimpleTextTerminalOut
+  - path: ../../apps/LibraryFeatures/Sprites
+  - path: ../../apps/LibraryFeatures/TerminalCharSet

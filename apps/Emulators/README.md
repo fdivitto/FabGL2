@@ -1,0 +1,32 @@
+# Emulators
+
+Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of the library: launchers, disk images on SD card, downloads from the Internet.
+
+Every folder here is a standalone ESP-IDF project with its own README (usage, keys, required hardware).
+
+| App | Description | Uses |
+|---|---|---|
+| [Altair8800](Altair8800) | Altair 8800 emulator (i8080/Z80) running CP/M 1.4, 2.2, 3, Altair BASIC and DOS from the included disk images | SD card (optional) |
+| [MacEmulator](MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, IWM floppy drives with disk swap, sound, mouse) running the original System software (requires PSRAM, SD card and a Macintosh ROM image) | PSRAM, SD card |
+| [MultitaskingCPM](MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping | SD card (optional), WiFi |
+| [PCEmulator](PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) | PSRAM, SD card, WiFi |
+| [VIC20](VIC20) | Commodore VIC-20 emulator with included games, cartridges and Internet downloads | SD card (optional), WiFi |
+
+Each emulator runs a CPU core of the library (`fabgl::i8080`, `Z80`, `MOS6502`, `i8086`, `i80286`,
+`MC68000`, see `components/fabgl/src/emudevs`) together with emulated peripheral chips, and shows the emulated
+video through a VGA display controller or the `Terminal`.
+
+Things to know before flashing them:
+
+- The PC and Macintosh emulators need a board **with PSRAM** (the emulated RAM lives there) and an **SD card** with
+  the disk images (and, for the Macintosh, a ROM image of a machine you own). They have a launcher that lists the
+  machine configurations stored on the SD card.
+- VIC20 ships games and cartridges in flash and downloads more from the Internet over WiFi (HTTPS).
+- Altair8800 and MultitaskingCPM include their disks and programs in flash: the writable disks are files on the SD
+  card when present, otherwise on the internal SPIFFS partition.
+- They use large partitions (`partitions.csv`) and memory settings in `sdkconfig.defaults` (TLS and WiFi buffers,
+  PSRAM, IRAM placement): start from these files when you change them.
+- Each emulator has a menu or a configuration screen (`F12` in most of them, `Alt` + `SysReq` in the PC emulator):
+  see its README for the keys.
+
+See [the list of all the apps](../README.md) and [Building the apps](../../README.md#building-the-apps) in the main README.

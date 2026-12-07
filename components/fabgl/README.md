@@ -8,7 +8,7 @@ a windowed graphical user interface, a sprite and game engine, an ANSI/VT termin
 (8080, Z80, 6502, 8086).
 
 - Documentation and user guide: https://www.fabglib.org
-- Source code, examples and screenshots: https://github.com/fdivitto/FabGL2
+- Source code, apps and screenshots: https://github.com/fdivitto/FabGL2
 - Tutorial (PDF): https://github.com/fdivitto/FabGL2/blob/main/docs/tutorial/FabGL2_Tutorial.pdf
 
 Requires **ESP-IDF v6.1** or newer and the classic **ESP32** target. Only components shipped with ESP-IDF are used.
@@ -27,7 +27,7 @@ The command adds the dependency to `main/idf_component.yml`; the next build down
 idf_component_register(SRCS "main.cpp" REQUIRES fabgl)
 ```
 
-Or start from one of the examples:
+Or start from one of the apps (the registry publishes them as examples):
 
 ```
 idf.py create-project-from-example "fdivitto/fabgl:SpaceInvaders"
@@ -53,7 +53,7 @@ extern "C" void app_main()
 }
 ```
 
-Recommended `sdkconfig.defaults` (every example includes one):
+Recommended `sdkconfig.defaults` (every app includes one):
 
 ```
 CONFIG_IDF_TARGET="esp32"

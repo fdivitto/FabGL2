@@ -72,7 +72,7 @@ typedef void (*DrawScanlineCallback)(void * arg, uint8_t * dest, int scanLine);
  * A direct-draw VGA controller paints the screen in real time, scanline by scanline. An interrupt is generated every two scanlines.
  * Put the drawing code inside a callback and assign it with setDrawScanlineCallback().
  *
- * See DirectVGA example (examples/VGA/DirectVGA).
+ * See DirectVGA example (apps/LibraryFeatures/DirectVGA).
  *
  * @see @ref guide_display
  *

@@ -1,11 +1,11 @@
-# FabGL Emulator - runs FabGL and its examples on macOS.
+# FabGL Emulator - runs FabGL and its apps on macOS.
 #
 #   cmake -S Extras/FabGLEmulator -B build_emulator -G Ninja -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build_emulator
 #   open build_emulator/FabGLEmulator.app
 #
-# The library (components/fabgl/src) and the examples (examples/<Category>/<Name>/main) are compiled from their
-# original sources. Each example becomes an executable (the emulated board) placed inside the app bundle; the app is
+# The library (components/fabgl/src) and the apps (apps/<Category>/<Name>/main) are compiled from their
+# original sources. Each app becomes an executable (the emulated board) placed inside the app bundle; the app is
 # the monitor, the speaker, the PS/2 keyboard and mouse and the serial console.
 
 cmake_minimum_required(VERSION 3.24)
@@ -50,7 +50,7 @@ set(EMU_INCLUDES
   "${FABGL_SRC}/emudevs"
   "${FABGL_SRC}/network")
 
-# common settings of the emulated code (library, HAL, examples)
+# common settings of the emulated code (library, HAL, apps)
 add_library(emu_settings INTERFACE)
 target_include_directories(emu_settings INTERFACE ${EMU_INCLUDES})
 target_compile_definitions(emu_settings INTERFACE FABGL_EMULATED=1)
@@ -92,26 +92,44 @@ target_link_libraries(fabgl_hal PUBLIC emu_settings CURL::libcurl ZLIB::ZLIB)
 target_include_directories(fabgl_hal PRIVATE hal/src)
 
 
-# examples: every example folder with a main/ (Composite examples need a composite monitor: not emulated)
-set(EMU_EXAMPLE_CATEGORIES VGA Others)
-set(EMU_EXAMPLES "")
-foreach(category ${EMU_EXAMPLE_CATEGORIES})
-  file(GLOB example_dirs LIST_DIRECTORIES true "${FABGL_ROOT}/examples/${category}/*")
-  foreach(dir ${example_dirs})
-    if(IS_DIRECTORY "${dir}/main")
-      get_filename_component(name "${dir}" NAME)
-      file(GLOB example_sources CONFIGURE_DEPENDS "${dir}/main/*.cpp" "${dir}/main/*.c" "${dir}/main/src/*.cpp" "${dir}/main/src/*.c")
-      set(target "example_${name}")
-      add_executable(${target} ${example_sources} $<TARGET_OBJECTS:fabgl_hal>)
-      target_include_directories(${target} PRIVATE "${dir}/main")
-      target_link_libraries(${target} PRIVATE fabgl fabgl_hal)
-      target_link_options(${target} PRIVATE -Wl,-stack_size,0x1000000)
-      set_target_properties(${target} PROPERTIES
-        OUTPUT_NAME "${name}"
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/boards")
-      list(APPEND EMU_EXAMPLES "${category}/${name}")
+# apps: every folder under apps/ with an sdkconfig.defaults and a main/ (apps/<Category>/<Name>, also deeper,
+# e.g. apps/Emulators/VIC20/PS2VGA). Composite video apps need a composite monitor: not emulated.
+# The apps driven from the serial console (EMU_CONSOLE_APP_NAMES) open the console window when they start.
+set(EMU_CONSOLE_APP_NAMES KeyboardScanCodes KeyboardVirtualKeys MouseStudio BTKeyboardScanCodes BTMouseStudio)
+set(EMU_APPS "")
+set(EMU_CONSOLE_APPS "")
+file(GLOB_RECURSE app_defaults "${FABGL_ROOT}/apps/*/sdkconfig.defaults")
+list(SORT app_defaults)
+foreach(defaults ${app_defaults})
+  get_filename_component(dir "${defaults}" DIRECTORY)
+  file(RELATIVE_PATH rel "${FABGL_ROOT}/apps" "${dir}")
+  if(rel MATCHES "/build/" OR NOT IS_DIRECTORY "${dir}/main")
+    continue()
+  endif()
+  get_filename_component(name "${dir}" NAME)
+  file(GLOB app_sources CONFIGURE_DEPENDS "${dir}/main/*.cpp" "${dir}/main/*.c" "${dir}/main/src/*.cpp" "${dir}/main/src/*.c")
+  set(uses_composite FALSE)
+  foreach(src ${app_sources})
+    file(STRINGS "${src}" cvbs_lines REGEX "CVBS[A-Za-z0-9]*Controller")
+    if(cvbs_lines)
+      set(uses_composite TRUE)
     endif()
   endforeach()
+  if(uses_composite)
+    continue()
+  endif()
+  set(target "app_${name}")
+  add_executable(${target} ${app_sources} $<TARGET_OBJECTS:fabgl_hal>)
+  target_include_directories(${target} PRIVATE "${dir}/main")
+  target_link_libraries(${target} PRIVATE fabgl fabgl_hal)
+  target_link_options(${target} PRIVATE -Wl,-stack_size,0x1000000)
+  set_target_properties(${target} PROPERTIES
+    OUTPUT_NAME "${name}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/boards")
+  list(APPEND EMU_APPS "${rel}")
+  if(name IN_LIST EMU_CONSOLE_APP_NAMES)
+    list(APPEND EMU_CONSOLE_APPS "${rel}")
+  endif()
 endforeach()
 
 

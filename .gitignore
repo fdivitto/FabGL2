@@ -13,3 +13,6 @@ examples/VGA/PCEmulator/sdkconfig
 /examples/VGA/Synth/build
 /components/fabgl/dist
 /temp
+/build_docs
+/build_emulator
+/build_emulator_dist

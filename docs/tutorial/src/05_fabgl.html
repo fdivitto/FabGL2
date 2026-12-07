@@ -4,12 +4,12 @@
 <p class="lead">FabGL2 is an ESP-IDF component: a folder with a <code>CMakeLists.txt</code>, a <code>Kconfig</code>,
 a manifest (<code>idf_component.yml</code>) and the sources. It is published on the ESP Component Registry, so a
 project only has to declare it as a dependency. This chapter shows that and the other ways to use the library, and
-how to build the examples.</p>
+how to build the apps.</p>
 
 <h2>Getting the repository</h2>
 
 <p>To use the library in your projects the repository is not needed (method 1 below). Clone it to build the
-examples, to read the sources or to work on a local copy of the library (or download it as a ZIP file from the
+apps, to read the sources or to work on a local copy of the library (or download it as a ZIP file from the
 GitHub page):</p>
 
 <pre class="sh">
@@ -22,10 +22,10 @@ git clone https://github.com/fdivitto/FabGL2.git
 <thead><tr><th style="width:28%">Folder</th><th>Content</th></tr></thead>
 <tbody>
 <tr><td><code>components/fabgl/</code></td><td>The library: the ESP-IDF component (<code>CMakeLists.txt</code>, <code>Kconfig</code>, <code>idf_component.yml</code>, <code>src/</code>)</td></tr>
-<tr><td><code>examples/</code></td><td>One ESP-IDF project per example, in the categories <code>VGA</code>, <code>Composite</code> and <code>Others</code></td></tr>
+<tr><td><code>apps/</code></td><td>One ESP-IDF project per app, in the categories <code>Emulators</code>, <code>Games</code>, <code>Music</code>, <code>InputOutput</code> and <code>LibraryFeatures</code></td></tr>
 <tr><td><code>docs/</code></td><td>User guide, migration guide, this tutorial and the generated HTML documentation</td></tr>
-<tr><td><code>tools/</code></td><td>Font, image and WAV converters, scripts to build all the examples and the documentation</td></tr>
-<tr><td><code>Extras/</code></td><td>BASIC programs for the terminal and PC emulator examples</td></tr>
+<tr><td><code>tools/</code></td><td>Font, image and WAV converters, scripts to build all the apps and the documentation</td></tr>
+<tr><td><code>Extras/</code></td><td>BASIC programs for the terminal and PC emulator apps</td></tr>
 </tbody>
 </table>
 
@@ -60,7 +60,7 @@ folder of the project and writes the resolved version to <code>dependencies.lock
 every 2.x version from 2.0.0 on (bug fixes and new features), never an incompatible 3.0. The project
 <code>CMakeLists.txt</code> needs nothing special.</p>
 
-<p>Any example can be created the same way, as a new project with its own copy of the sources:</p>
+<p>Any app can be created the same way, as a new project with its own copy of the sources:</p>
 
 <pre class="sh">
 idf.py create-project-from-example "fdivitto/fabgl:HardwareTest"
@@ -79,9 +79,9 @@ dependencies:
     override_path: "/path/to/FabGL2/components/fabgl"   # absolute, or relative to this file
 </pre>
 
-<p>This is how the examples work: their <code>main/idf_component.yml</code> has
+<p>This is how the apps work: their <code>main/idf_component.yml</code> has
 <code>override_path: "../../../../components/fabgl"</code>, the component of the repository that contains them.
-An example created from the registry uses the published component.</p>
+An app created from the registry uses the published component.</p>
 
 <p>Without the Component Manager, the component folder can also be listed in <code>EXTRA_COMPONENT_DIRS</code> in
 the project <code>CMakeLists.txt</code>:</p>
@@ -130,35 +130,35 @@ dependencies:
 
 <p>Who clones your project uses <code>git clone --recursive</code> (or <code>git submodule update --init</code>).</p>
 
-<h2>Building and flashing an example</h2>
+<h2>Building and flashing an app</h2>
 
-<p>Every folder under <code>examples/</code> is a complete ESP-IDF project. <code>HardwareTest</code> is a good first
+<p>Every folder under <code>apps/</code> is a complete ESP-IDF project. <code>HardwareTest</code> is a good first
 choice: it checks the video output, the keyboard, the mouse, the sound and the SD card of your board.</p>
 
 <pre class="sh">
-cd FabGL2/examples/VGA/HardwareTest
+cd FabGL2/apps/LibraryFeatures/HardwareTest
 idf.py build
 idf.py -p /dev/cu.usbserial-0001 flash monitor      # Windows: -p COM3, Linux: -p /dev/ttyUSB0
 </pre>
 
 <p>The first build takes a few minutes (ESP-IDF itself is compiled); the next ones only compile what changed.
 <code>flash</code> writes the firmware, <code>monitor</code> shows the serial output of the board (exit with
-<kbd>Ctrl</kbd>+<kbd>]</kbd>). The target is already set by the example (<code>CONFIG_IDF_TARGET="esp32"</code> in
+<kbd>Ctrl</kbd>+<kbd>]</kbd>). The target is already set by the app (<code>CONFIG_IDF_TARGET="esp32"</code> in
 <code>sdkconfig.defaults</code>).</p>
 
-<figure class="shot w70"><img src="examples/VGA/HardwareTest/screenshots/hardwaretest_1.webp"><figcaption>HardwareTest:
+<figure class="shot w70"><img src="apps/LibraryFeatures/HardwareTest/screenshots/hardwaretest_1.webp"><figcaption>HardwareTest:
 if you see this window, video output, ESP-IDF and FabGL2 are working</figcaption></figure>
 
 <div class="tip"><p>If flashing fails with "Failed to connect", hold the <b>BOOT</b> button of the board while the
 upload starts (or press <b>BOOT</b> and <b>RESET</b> together, then release RESET first). Some applications use the
 serial pins for their own purposes and prevent the automatic reset into download mode.</p></div>
 
-<p>The repository also has scripts to build many examples at once, useful after an update of the library:</p>
+<p>The repository also has scripts to build many apps at once, useful after an update of the library:</p>
 
 <pre class="sh">
-tools/build_examples.sh             # all the examples
-tools/build_examples.sh VGA/        # only the VGA examples
-tools/clean_examples.sh             # remove the build output
+tools/build_apps.sh                # all the apps
+tools/build_apps.sh Emulators/     # only the apps of one category
+tools/clean_apps.sh                # remove the build output
 </pre>
 
 <h2>Updating</h2>

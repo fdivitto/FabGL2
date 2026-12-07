@@ -18,7 +18,7 @@ Consequences:
   that use the same display controller. Drawing from several tasks at the same time can therefore mix their
   settings: draw from a single task, or protect drawing with a mutex.
 
-Canvas objects are lightweight: creating one on the stack, as in the examples, costs nothing.
+Canvas objects are lightweight: creating one on the stack, as in the apps, costs nothing.
 
 
 # Coordinates and colors {#canvas_coords}

@@ -68,7 +68,7 @@ download("https://www.fabglib.org/downloads/disk.img", "/SD/disk.img");
 value before the end. Compare the received size with <code>contentLength()</code> and, if needed, resume with
 <code>http.open(url, received)</code>: the request asks only for the rest of the file (HTTP Range) and a server that
 supports it replies 206. <code>setTimeout()</code> changes the stall timeout (10 seconds by default). The PC emulator
-example downloads images of tens of MB this way, resuming after any interruption.</p>
+app downloads images of tens of MB this way, resuming after any interruption.</p>
 
 <p>For small resources, <code>GET()</code> with the <code>onData</code> delegate receives the content in pieces without
 the read loop.</p>
@@ -90,12 +90,12 @@ fabgl::ICMP icmp;
 printf("%d us\n", icmp.ping("www.fabglib.org"));          // round trip time in microseconds, negative on failure
 </pre>
 
-<p>The NetworkTerminal example combines them into a telnet client with option negotiation.</p>
+<p>The NetworkTerminal app combines them into a telnet client with option negotiation.</p>
 
 <h2>Making room for WiFi and HTTPS</h2>
 
 <p>WiFi needs tens of KB of internal RAM; a TLS (HTTPS) connection needs several tens more, during the handshake and
-for the record buffers. With a 640x480 16-color frame buffer this does not fit with the default settings. The examples
+for the record buffers. With a 640x480 16-color frame buffer this does not fit with the default settings. The apps
 that download files (FileBrowser, VIC20, PCEmulator) reduce the buffers in <code>sdkconfig.defaults</code>:</p>
 
 <pre class="conf">
@@ -118,7 +118,7 @@ handshakes, downloads with SD card writes) should also run in their own task on 
 leaving the GUI task responsive.</p>
 
 <p>If memory is still short, the symptoms are errors such as <code>mbedtls_ssl_setup returned -0x008D</code> or
-"Failed to allocate memory": copy the complete memory block of the PCEmulator or VIC20 example (it also installs a
+"Failed to allocate memory": copy the complete memory block of the PCEmulator or VIC20 app (it also installs a
 custom TLS allocator), or use a display controller with fewer colors while downloading.</p>
 
 </section>

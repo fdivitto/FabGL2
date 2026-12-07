@@ -67,7 +67,7 @@ DisplayController.setResolution("\"640x480@60Hz\" 25.175 640 656 752 800 480 490
 
 <p>The full signature is <code>setResolution(modeline, viewPortWidth, viewPortHeight, doubleBuffered)</code>. The
 viewport is the drawable area: it can be smaller than the resolution, centered in it. The monitor still receives the
-standard timings (and shows black borders), but the frame buffer is smaller. The Synth example uses it to fit a
+standard timings (and shows black borders), but the frame buffer is smaller. The Synth app uses it to fit a
 640x400 viewport in a 640x480 mode and save 20 KB:</p>
 
 <pre class="cpp">
@@ -86,7 +86,7 @@ printf("viewport %d x %d\n", DisplayController.getViewPortWidth(), DisplayContro
 <h3>Centering the picture</h3>
 
 <p>Monitors differ in how they position the picture. <code>moveScreen(dx, dy)</code> and
-<code>shrinkScreen(dx, dy)</code> adjust it at run time; the ModelineStudio example finds the right values
+<code>shrinkScreen(dx, dy)</code> adjust it at run time; the ModelineStudio app finds the right values
 interactively and prints the resulting modeline.</p>
 
 <h2>Colors and palettes</h2>
@@ -189,7 +189,7 @@ extern "C" void app_main()
 
 <p>Rules for the callback: put it in IRAM (<code>IRAM_ATTR</code>), use only data in internal RAM, no floating
 point, no blocking calls. Pixels in a line are stored in a special order: write them with
-<code>VGA_PIXELINROW()</code>. The DirectVGA and DirectVGA_ElMuro examples show how to synchronize the application
+<code>VGA_PIXELINROW()</code>. The DirectVGA and ElMuro apps show how to synchronize the application
 with the frame (a task notification sent by the callback after the last line).</p>
 
 <h2>Composite video</h2>

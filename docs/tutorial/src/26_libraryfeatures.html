@@ -1,0 +1,112 @@
+<section class="chapter">
+<h1>Library features</h1>
+
+<p class="lead">The apps in <code>apps/LibraryFeatures</code> are small programs, each focused on one part of the
+library: the graphical user interface and its dialogs, the terminal, graphics and sprites, sound, video modes and
+the input devices. They are the best starting point for your own code: copy the one closest to what you need.</p>
+
+<h2>GraphicalUserInterface</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_1.webp"><figcaption>The
+  desktop with the taskbar</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp"><figcaption>Standard
+  controls</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp"><figcaption>Instrument
+  controls: tiles, graph, knobs, switches, bars, piano</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_4.webp"><figcaption>Paint
+  Box and Clock windows</figcaption></figure>
+</div>
+
+<p>A tour of the GUI at 640x480 with 16 colors and the dark theme (<code>uiDarkTheme</code>): a desktop with a
+taskbar and a Start menu, and windows that demonstrate every control: buttons and switches, text edits, list and combo
+boxes, check boxes and radio buttons, sliders, scroll bars, progress bars, knobs, toggle switches, steppers, tile
+selectors, graphs, level and led bars, the on-screen piano, custom painting, timers, message boxes and file dialogs.
+The windows can be moved, resized, minimized and maximized with the mouse. <code>main/Theme.h</code> selects the accent
+color (orange, cyan, violet, green).</p>
+
+<p>Read its code when you build your first GUI application: every control is created, configured and connected to
+its events in a few lines.</p>
+
+<h2>InputBox</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/LibraryFeatures/InputBox/screenshots/inputbox_3.webp"><figcaption>Selection with extra
+  buttons</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/InputBox/screenshots/inputbox_4.webp"><figcaption>Folder browser</figcaption></figure>
+</div>
+
+<p>A guided tour of <code>InputBox</code>: messages, menus, text and password input, list selections with extra buttons,
+progress bars with abort, file and folder browsers, a WiFi configuration wizard. Every dialog is one function call and
+returns the user's choice: the quickest way to give a small application a configuration interface.</p>
+
+<h2>Audio</h2>
+
+<figure class="shot w70"><img src="apps/LibraryFeatures/Audio/screenshots/audio_1.webp"><figcaption>The Audio app: one window
+per channel and the main controls</figcaption></figure>
+
+<ul>
+  <li><b>Audio</b> is an interactive mixer built with the GUI: each window is a channel with its waveform, volume and
+    frequency; the main window adds channels and sets the master volume. It is the best place to hear the waveform
+    generators and to see the GUI with the dark theme in a small application.</li>
+</ul>
+
+<h2>LoopbackTerminal, SimpleTerminalOut and friends</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/LibraryFeatures/SimpleTerminalOut/screenshots/simpleterminalout_1.webp"><figcaption>SimpleTerminalOut:
+  colors, styles, double width and height</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/SimpleTerminalOut/screenshots/simpleterminalout_2.webp"><figcaption>SimpleTerminalOut:
+  graphics drawn over the text</figcaption></figure>
+</div>
+
+<ul>
+  <li><b>LoopbackTerminal</b> connects the terminal to itself: what you type goes back to the terminal, so you can
+    type escape sequences (press <kbd>Esc</kbd>, then the rest of the sequence) and see their effect immediately. A
+    great way to learn the ANSI sequences.</li>
+  <li><b>SimpleTerminalOut</b> is a self-running showcase of the terminal output: colors, styles, double width and
+    height lines, text mixed with <code>Canvas</code> graphics, fast animations.</li>
+  <li><b>SimpleTextTerminalOut</b> does the same with <code>VGATextController</code> (text mode, a few KB of RAM).</li>
+  <li><b>TerminalCharSet</b> prints the whole character set of the terminal font with the codes: handy when you write
+    programs that use box drawing characters.</li>
+</ul>
+
+<h2>Graphics demos</h2>
+
+<table>
+<thead><tr><th style="width:26%">App</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td>Sprites</td><td>The simplest sprite program: three sprites, one for each bitmap format (mask, RGBA2222, RGBA8888).</td></tr>
+<tr><td>CollisionDetection</td><td>Spaceships and asteroids flying over a starfield; collisions trigger explosion animations.</td></tr>
+<tr><td>DoubleBuffer</td><td>A benchmark of balls, polygons and sprites drawn with double buffering, with the frames per second.</td></tr>
+<tr><td>DirectVGA</td><td>The minimal <code>VGADirectController</code> program: a square bouncing over a blue background.</td></tr>
+<tr><td>MouseOnScreen</td><td>The mouse pointer, its shapes and drawing with the mouse.</td></tr>
+<tr><td>CompositeBaseExample</td><td>PAL and NTSC composite video: mode selection, color bars, aspect ratio test.</td></tr>
+</tbody>
+</table>
+
+<figure class="shot w60"><img src="apps/LibraryFeatures/DirectVGA/screenshots/directvga_1.webp"><figcaption>DirectVGA: every
+line is drawn by a callback just before the monitor needs it</figcaption></figure>
+
+<h2>HardwareTest and ModelineStudio</h2>
+
+<ul>
+  <li><b>HardwareTest</b> checks a board piece by piece: color bars (all 16 colors, to check the resistor network),
+    keyboard, sound, SD card, GPIOs, MCP23S17 expander and WiFi. Use it whenever you build or buy a new board.</li>
+  <li><b>ModelineStudio</b> helps you find and tune VGA modelines for a particular monitor: keys move and resize the
+    picture and switch resolutions, and the resulting modeline is printed on the serial console, ready to be copied
+    into <code>setResolution()</code>.</li>
+</ul>
+
+<figure class="shot w60"><img src="apps/LibraryFeatures/ModelineStudio/screenshots/modelinestudio_1.webp"><figcaption>ModelineStudio:
+the frame shows the visible area of the current mode</figcaption></figure>
+
+<h2>Keyboard and mouse diagnostics</h2>
+
+<p>Small programs that print on the serial console help when a keyboard or a mouse does not behave:
+<b>KeyboardScanCodes</b> prints the raw bytes sent by the keyboard, <b>KeyboardVirtualKeys</b> shows the virtual key,
+ASCII code and scancodes of every key event (the quickest way to check a layout), <b>MouseStudio</b> prints the mouse
+packets on the serial console and lets you change sample rate, resolution and scaling. <b>BTKeyboardScanCodes</b> and <b>BTMouseStudio</b> do the same
+with Bluetooth LE keyboards, mice and touchpads (seen by the library as PS/2 devices).</p>
+
+</section>

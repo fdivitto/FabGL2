@@ -64,7 +64,7 @@ DisplayController.setResolution("\"640x480@60Hz\" 25.175 640 656 752 800 480 490
 ```
 
 The optional `viewPortWidth` and `viewPortHeight` parameters reduce the drawable area (and the memory used)
-while keeping the timings of the full resolution. The `VGA/ModelineStudio` example lets you tune modelines
+while keeping the timings of the full resolution. The `ModelineStudio` app lets you tune modelines
 interactively; once a good position is found, `moveScreen()` and `shrinkScreen()` can be used to adjust the image
 on a specific monitor.
 

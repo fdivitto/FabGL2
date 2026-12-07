@@ -55,7 +55,7 @@ dependencies:
 A project can also skip the Component Manager and list the component folder in `EXTRA_COMPONENT_DIRS`
 (project `CMakeLists.txt`, before `include($ENV{IDF_PATH}/tools/cmake/project.cmake)`).
 
-The examples use the following `sdkconfig.defaults`, which is a good starting point for any application:
+The apps use the following `sdkconfig.defaults`, which is a good starting point for any application:
 
 ```
 CONFIG_IDF_TARGET="esp32"
@@ -129,7 +129,7 @@ See @ref guide_input for details.
 
 # Where to go next {#start_next}
 
-- The examples in `examples/` are complete ESP-IDF projects: build one with `idf.py build flash monitor`
-  from its folder. @ref guide_examples describes each of them and how to use it. `VGA/HardwareTest` is a good way to check a board.
+- The apps in `apps/` are complete ESP-IDF projects: build one with `idf.py build flash monitor`
+  from its folder. @ref guide_apps describes each of them and how to use it. `HardwareTest` is a good way to check a board.
 - @ref guide_display explains how to choose the display controller and the resolution.
 - @ref guide_gui shows how to build applications with windows and controls.

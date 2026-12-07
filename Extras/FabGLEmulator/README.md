@@ -1,14 +1,14 @@
 # FabGL Emulator
 
-A macOS app that runs FabGL and its examples on the Mac, without an ESP32 board: for debugging, and to try the
-library and the examples before building the hardware.
+A macOS app that runs FabGL and its apps on the Mac, without an ESP32 board: for debugging, and to try the
+library and the apps before building the hardware.
 
-The app opens with a list of the examples (with their README and a screenshot): choose one and press **Run**. The
-example runs in a window that acts as its VGA monitor, with sound, PS/2 keyboard and mouse, SD card, WiFi and serial
+The app opens with a list of the apps (with their README and a screenshot): choose one and press **Run**. The
+app runs in a window that acts as its VGA monitor, with sound, PS/2 keyboard and mouse, SD card, WiFi and serial
 console.
 
-The library and the examples are compiled from their original sources (`components/fabgl/src`,
-`examples/<Category>/<Name>/main`): nothing is copied or changed for the emulator.
+The library and the apps are compiled from their original sources (`components/fabgl/src`,
+`apps/<Category>/<Name>/main`): nothing is copied or changed for the emulator.
 
 ## Download
 
@@ -40,26 +40,26 @@ open "build_emulator/FabGL Emulator.app"
 `tools/build_docs.sh` runs the `-p` build and puts the zip into the documentation site (`docs/html`), next to the
 tutorial PDF.
 
-The examples of the `VGA` and `Others` folders are included (Composite needs a composite video monitor: not emulated).
+All the apps are included, grouped by category as in the `apps/` folder, except the composite video ones (they need a composite video monitor: not emulated). The apps driven from the serial console (keyboard and mouse diagnostics) open it when they start.
 
 ## Using it
 
 | Key / menu | Action |
 |---|---|
 | Keyboard | PS/2 keyboard (Option = Alt, right Option = AltGr; F13 = Print Screen, F14 = Scroll Lock, F15 = Pause, Help = Insert) |
-| Click on the screen | captures the mouse (when the example enabled a PS/2 mouse) |
+| Click on the screen | captures the mouse (when the app enabled a PS/2 mouse) |
 | ⌘ (Command) | releases the mouse; ⌘ shortcuts are never sent to the board |
 | Board ▸ Reset (⇧⌘R) | restarts the board |
-| Board ▸ Power Off (⌘.) | stops the board and goes back to the examples |
+| Board ▸ Power Off (⌘.) | stops the board and goes back to the apps |
 | Board ▸ Save Screenshot (⌘S) | saves the picture as PNG (4:3) |
-| View ▸ Serial Console (⌘K) | UART0: `printf` output, and input for the examples driven from the serial port |
+| View ▸ Serial Console (⌘K) | UART0: `printf` output, and input for the apps driven from the serial port |
 | View ▸ 640 x 480 / 960 x 720, Sharp Pixels, Full Screen | monitor size and scaling |
 
-- **SD card**: a folder of the Mac (default `~/Documents/FabGLEmulator/SD`, change it from the examples window).
-  Put there the files the examples expect (e.g. the disk images of PCEmulator, the programs of VIC20). Formatting
-  the SD card from an example does nothing.
-- **NVS and SPIFFS**: `~/Library/Application Support/FabGLEmulator/<Example>/` (`nvs.bin`, `spiffs/`). Delete the
-  folder to reset the settings of an example.
+- **SD card**: a folder of the Mac (default `~/Documents/FabGLEmulator/SD`, change it from the apps window).
+  Put there the files the apps expect (e.g. the disk images of PCEmulator, the programs of VIC20). Formatting
+  the SD card from an app does nothing.
+- **NVS and SPIFFS**: `~/Library/Application Support/FabGLEmulator/<App>/` (`nvs.bin`, `spiffs/`). Delete the
+  folder to reset the settings of an app.
 - **WiFi**: a scan finds one access point ("FabGL Emulator"); any SSID and password connect at once, with the IP
   address of the Mac. Sockets, HTTP/HTTPS downloads (libcurl, certificates of the system) and ping use the network
   of the Mac. SNTP does nothing: the clock of the Mac is already right.
@@ -69,7 +69,7 @@ The examples of the `VGA` and `Others` folders are included (Composite needs a c
 
 ## How it works
 
-Every example is built as its own executable (the "board", in `FabGL Emulator.app/Contents/MacOS/boards`), linked
+Every app is built as its own executable (the "board", in `FabGL Emulator.app/Contents/MacOS/boards`), linked
 with the FabGL library and a host implementation of the parts of ESP-IDF that FabGL uses (`hal/`):
 
 - **FreeRTOS** on threads: tasks, queues, semaphores, notifications, timers, critical sections shared with the
@@ -106,10 +106,10 @@ FABGL_EMU_SCREENSHOT=/tmp/shot.png FABGL_EMU_EXIT_AFTER=5000 FABGL_EMU_KEYS=$'he
 | `FABGL_EMU_SERIAL` | `shell` (default) or `console` for the serial ports other than UART0 |
 | `FABGL_EMU_WAIT_DEBUGGER` | wait for a debugger to attach before starting |
 
-### Debugging an example
+### Debugging an app
 
 Open the board executable in Xcode or lldb (`lldb build_emulator/boards/<Name>`); the `build_emulator/boards`
-folder holds the same executables with symbols. Breakpoints work in the library and in the example code.
+folder holds the same executables with symbols. Breakpoints work in the library and in the app code.
 
 ## Limits
 

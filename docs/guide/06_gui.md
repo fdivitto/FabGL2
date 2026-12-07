@@ -33,7 +33,7 @@ extern "C" void app_main()
 
 InputBox can also use an existing display controller (`ib.begin(&DisplayController)`) or run inside a uiApp.
 InputBox::onInitApp is called when InputBox creates the application of a dialog: set a style or a theme there
-(`ib.onInitApp = [&](uiApp * app) { theme.apply(app); };`, see @ref gui_dark_theme and @ref example_PCEmulator).
+(`ib.onInitApp = [&](uiApp * app) { theme.apply(app); };`, see @ref gui_dark_theme and @ref app_PCEmulator).
 
 
 # Structure of a uiApp application {#gui_structure}
@@ -237,7 +237,7 @@ with the default color of that slot (`RGB888((Color) slot)`).
 With uiStyle::applyToUnstyled set, setStyle() is called also for the elements created without style class
 (styleClassID = 0), so a style can theme a whole interface by object type, controls created by the library included.
 
-The @ref example_VIC20 example themes its whole interface with its own style (custom painted program list, tile
+The @ref app_VIC20 app themes its whole interface with its own style (custom painted program list, tile
 selectors, dialogs).
 
 
@@ -248,7 +248,7 @@ accent color (fabgl::uiThemeAccent: orange, cyan, violet, green). It is made for
 (VGA16Controller, CVBS16Controller): uiDarkTheme::setupPalette() reprograms the palette, keeping black, white and the
 colors of the message box icons in their slots. The colors are on the grid of the VGA output (2 bits per channel:
 0, 85, 170, 255). Without setupPalette() the palette keeps its colors and the theme colors are approximated by the
-display (@ref example_HardwareTest keeps the 16 standard colors for its color test). On 4 color displays
+display (@ref app_HardwareTest keeps the 16 standard colors for its color test). On 4 color displays
 (VGA4Controller) setupPalette() uses black, gray, the accent and white. Every control gets the theme by type, so an existing application
 changes look with two calls:
 
@@ -272,7 +272,7 @@ The style classes of fabgl::uiThemeStyle select the variants: accent and flat bu
 taskbars. Paint with the theme colors through uiDarkTheme::ink() (fabgl::uiThemeInk). The theme uses font sizes 12-24
 and 1-3 pixel borders: layouts made for the default look may need more room (place controls relative to
 uiWindow::clientPos()). A derived theme can add its classes (lower than `uiThemeStyle::First`) and call
-uiDarkTheme::setStyle() for the others. See @ref example_GraphicalUserInterface, @ref example_Audio, @ref example_FileBrowser and @ref example_HardwareTest.
+uiDarkTheme::setStyle() for the others. See @ref app_GraphicalUserInterface, @ref app_Audio, @ref app_FileBrowser and @ref app_HardwareTest.
 
 
 # Synth and instrument controls {#gui_synth_controls}
@@ -304,7 +304,7 @@ piano->onNoteOn  = [&](int note) { synth.noteOn(note); };
 piano->onNoteOff = [&](int note) { synth.noteOff(note); };
 ```
 
-The @ref example_Synth example uses all of them, themed with a fabgl::uiStyle.
+The @ref app_Synth app uses all of them, themed with a fabgl::uiStyle.
 
 
 # Drum machine controls {#gui_drum_controls}
@@ -338,5 +338,5 @@ auto display = new uiSegmentDisplay(frame, Point(100, 30), Size(64, 32), 3);
 display->setNumber(120);
 ```
 
-uiDarkTheme styles them too. The @ref example_DrumMachine example uses them with a custom style and palette.
+uiDarkTheme styles them too. The @ref app_DrumMachine app uses them with a custom style and palette.
 

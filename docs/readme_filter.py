@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 #
-# Doxygen input filter for the example README.md files (see FILTER_PATTERNS in Doxyfile).
+# Doxygen input filter for the app README.md files (see FILTER_PATTERNS in Doxyfile).
 #
+# The apps are in apps/<Category>/<Name> (or deeper, e.g. apps/Emulators/VIC20/PS2VGA: an app with more versions).
 # The READMEs are written for GitHub. This filter turns them into Doxygen pages without changing the files:
-#   - the first heading gets the page label "example_<Name>" (Name = example folder), used by @ref / @subpage
-#   - links to other examples ("../Name", "../Name/README.md") become @ref example_Name
-#   - the link to "Building the examples" of the main README becomes @ref examples_build
+#   - the first heading gets the page label "app_<Id>" (Id = path below the category with "_" for "/": "PCEmulator",
+#     "VIC20_PS2VGA"), used by @ref / @subpage
+#   - links to other apps (their folder or their README.md) become @ref app_<Id>
+#   - the link to "Building the apps" of the main README becomes @ref apps_build
 #   - other relative links (Extras/, tools/, ...) become links to the files on GitHub
 #   - the source code of the main file (main/<Name>.cpp) is appended in a "Source code" section
 #
@@ -18,16 +20,36 @@ import sys
 # GitHub location of the repository files (used for links to files that are not part of the documentation)
 GITHUB_TREE = "https://github.com/fdivitto/FabGL2/tree/master"
 
-path      = os.path.abspath(sys.argv[1])
-exampleDir = os.path.dirname(path)                                   # .../examples/<Category>/<Name>
-repoRoot   = os.path.normpath(os.path.join(exampleDir, "..", "..", ".."))
-examples   = os.path.join(repoRoot, "examples")
-name       = os.path.basename(exampleDir)
+path    = os.path.abspath(sys.argv[1])
+appDir  = os.path.dirname(path)                                      # .../apps/<Category>/<Name>[/<Version>]
+
+# repository root: the folder that contains "apps"
+repoRoot = appDir
+while os.path.basename(repoRoot) != "apps":
+  repoRoot = os.path.dirname(repoRoot)
+apps     = repoRoot
+repoRoot = os.path.dirname(repoRoot)
+
+
+def appId(folder):
+  """page label suffix of the app in folder (path below apps/<Category>, "/" -> "_")"""
+  rel = os.path.relpath(folder, apps).split(os.sep)
+  return "_".join(rel[1:])
+
+
+def isApp(folder):
+  rel = os.path.relpath(folder, apps)
+  return not rel.startswith("..") and len(rel.split(os.sep)) >= 2 and \
+         os.path.exists(os.path.join(folder, "README.md")) and os.path.exists(os.path.join(folder, "sdkconfig.defaults"))
+
+
+relApp = os.path.relpath(appDir, repoRoot).replace(os.sep, "/")       # apps/<Category>/<Name>
+name   = os.path.basename(appDir)
 
 text = open(path, encoding="utf-8").read()
 
 # page label on the first heading
-text = re.sub(r"\A# (.*)", lambda m: "# %s {#example_%s}" % (m.group(1).strip(), name), text, count=1)
+text = re.sub(r"\A# (.*)", lambda m: "# %s {#app_%s}" % (m.group(1).strip(), appId(appDir)), text, count=1)
 
 
 def fixLink(m):
@@ -35,14 +57,13 @@ def fixLink(m):
   if re.match(r"[a-z]+:", target) or target.startswith("#") or target.startswith("@"):
     return m.group(0)                                                # absolute URL, anchor or Doxygen ref
   dest, _, anchor = target.partition("#")
-  full = os.path.normpath(os.path.join(exampleDir, dest.replace("%20", " ")))
-  if full == os.path.join(repoRoot, "README.md") and anchor == "building-the-examples":
-    return "[%s](@ref examples_build)" % label
-  # another example (its folder or its README)
-  rel = os.path.relpath(full, examples).split(os.sep)
-  if not rel[0].startswith("..") and len(rel) >= 2 and (len(rel) == 2 or rel[2:] == ["README.md"]):
-    if os.path.exists(os.path.join(examples, rel[0], rel[1], "README.md")):
-      return "[%s](@ref example_%s)" % (label, rel[1])
+  full = os.path.normpath(os.path.join(appDir, dest.replace("%20", " ")))
+  if full == os.path.join(repoRoot, "README.md") and anchor == "building-the-apps":
+    return "[%s](@ref apps_build)" % label
+  # another app (its folder or its README)
+  folder = os.path.dirname(full) if os.path.basename(full) == "README.md" else full
+  if isApp(folder):
+    return "[%s](@ref app_%s)" % (label, appId(folder))
   # any other file of the repository: link to GitHub
   url = GITHUB_TREE + "/" + os.path.relpath(full, repoRoot).replace(os.sep, "/").replace(" ", "%20")
   return "[%s](%s%s)" % (label, url, "#" + anchor if anchor else "")
@@ -50,7 +71,7 @@ def fixLink(m):
 
 # links (not images: "![...](...)" is preceded by "!")
 text = re.sub(r"(?<!!)\[([^\[\]]*)\]\(([^)\s]+)\)", fixLink, text)   # no '[' in the label: "ESC[" in code
-text = text.replace("(@ref examples_build) in the main README", "(@ref examples_build)")
+text = text.replace("(@ref apps_build) in the main README", "(@ref apps_build)")
 
 # Double quotes in normal text: for Doxygen a '"' starts a quoted string that ends at the next '"', and an
 # unpaired one (as in: 8" floppy) disables the Markdown processing of the rest of the page (raw HTML shown).
@@ -87,16 +108,15 @@ def screenshotGrid(m):
 text = re.sub(r"^\|[^\n]*\|\n\|[:\-| ]+\|\n(?:\|[^\n]*screenshots/[^\n]*\|\n)+", screenshotGrid, text, flags=re.M)
 
 
-# source code of the main file at the end of the page (EXAMPLE_PATH = ../examples/), so the page about an
-# example shows both its explanation and its code
-category = os.path.basename(os.path.dirname(exampleDir))
-mainSrc  = os.path.join(exampleDir, "main", name + ".cpp")
+# source code of the main file at the end of the page (EXAMPLE_PATH = ../apps/), so the page about an
+# app shows both its explanation and its code
+mainSrc = os.path.join(appDir, "main", name + ".cpp")
 if os.path.exists(mainSrc):
-  folderURL = GITHUB_TREE + "/examples/%s/%s" % (category, name)
+  folderURL = GITHUB_TREE + "/" + relApp
   text = text.rstrip("\n") + "\n\n\n" + \
          "## Source code\n\n" + \
-         "Main file of the example, `main/%s.cpp`. The complete project is in the " % name + \
-         "[examples/%s/%s](%s) folder.\n\n" % (category, name, folderURL) + \
-         "@include{lineno} %s/%s/main/%s.cpp\n" % (category, name, name)
+         "Main file of the app, `main/%s.cpp`. The complete project is in the " % name + \
+         "[%s](%s) folder.\n\n" % (relApp, folderURL) + \
+         "@include{lineno} %s/main/%s.cpp\n" % (os.path.relpath(appDir, apps).replace(os.sep, "/"), name)
 
 sys.stdout.write(text)

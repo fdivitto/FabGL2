@@ -1,0 +1,109 @@
+<section class="chapter">
+<h1>Music</h1>
+
+<p class="lead">Two complete instruments show what the sound engine and the GUI can do together: an 8-voice
+polyphonic synthesizer and a drum machine in the style of the early eighties. Both are played from the PS/2 keyboard
+and the mouse, store their sounds in flash and run their audio engine inside the sound interrupt, so the timing never
+depends on what the user interface is doing. With Songs and SoundChipSimulator they are in <code>apps/Music</code>.</p>
+
+<h2>FabGL Synth</h2>
+
+<figure class="shot"><img src="apps/Music/Synth/screenshots/synth_2.webp"><figcaption>FabGL Synth while playing a
+chord: the pressed keys are highlighted, the VOICES leds show the active voices</figcaption></figure>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Music/Synth</code></dd>
+  <dt>Video</dt><dd>VGA16Controller, 640x400 viewport in a 640x480 video mode, custom 16-color palette</dd>
+  <dt>Sound</dt><dd>PolySynth, 16 kHz with 16x oversampled output</dd>
+  <dt>Input</dt><dd>PS/2 keyboard (as a piano), mouse, MIDI keyboard over Bluetooth LE</dd>
+  <dt>Storage</dt><dd>64 presets in NVS flash</dd>
+</dl>
+
+<p>A virtual analog synthesizer. Each of the 8 voices has an oscillator (sine, square, 25% pulse, triangle, sawtooth,
+band limited to avoid aliasing), a four-pole resonant ladder low-pass filter (24 dB/octave, self-oscillating at high
+resonance) and two ADSR envelopes, one for the amplitude and one for the filter cutoff. A low frequency oscillator
+adds wah and tremolo; an arpeggiator with latch plays the held notes one at a time in five modes over up to four
+octaves.</p>
+
+<h3>Playing</h3>
+
+<p>The PS/2 keyboard works like a piano: the row <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd>... gives the white
+keys, the row above (<kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd>...) the black keys.
+<kbd>Z</kbd> and <kbd>X</kbd> move one octave down and up, <kbd>1</kbd>-<kbd>5</kbd> select the waveform,
+<kbd>PgUp</kbd>/<kbd>PgDn</kbd> the preset, <kbd>F1</kbd> and <kbd>F2</kbd> switch the arpeggiator and its latch.
+With the mouse you play the on-screen keyboard (drag for glissando) and turn the knobs (drag up and down, or use the
+wheel; a double click restores the default value).</p>
+
+<p>The synth is also a Bluetooth LE MIDI device named <b>FabGL Synth</b>: a MIDI keyboard connected through a BLE-MIDI
+adapter (such as CME WIDI), or an iPad or a Mac with a MIDI app, can play it.</p>
+
+<h3>Presets</h3>
+
+<p>64 factory presets cover brass, strings and pads, leads, basses, keys and organs, plucks and bells, sequencer
+sounds and effects. Every control can be changed while playing; <b>SAVE</b> stores the sound (with its name) in the
+flash, <b>RESET</b> recalls the factory sound.</p>
+
+<h3>What it teaches</h3>
+
+<ul>
+  <li><code>PolySynth</code>, <code>SynthArpeggiator</code>, oversampled sound output (Chapter 20).</li>
+  <li>Instrument controls: <code>uiKnob</code>, <code>uiToggleSwitch</code>, <code>uiLevelBar</code>,
+    <code>uiLedBar</code>, <code>uiTileSelector</code>, <code>uiGraph</code>, <code>uiPianoKeyboard</code>, all themed
+    with a custom <code>uiStyle</code> and palette (Chapter 18).</li>
+  <li><code>BLEMIDI</code> and the memory budget of Bluetooth plus a VGA frame buffer (Chapters 20 and 24).</li>
+  <li>Posting events from another task to the GUI (<code>UIEVT_USER</code>), presets in NVS with versioning.</li>
+</ul>
+
+<h2>FabGL Drum</h2>
+
+<figure class="shot"><img src="apps/Music/DrumMachine/screenshots/drummachine_2.webp"><figcaption>FabGL Drum
+playing: the highlighted column follows the sequencer</figcaption></figure>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Music/DrumMachine</code></dd>
+  <dt>Video</dt><dd>VGA16Controller, custom palette, front panel look</dd>
+  <dt>Sound</dt><dd>DrumMachine, 22050 Hz, 16 bit samples, 16x oversampled output</dd>
+  <dt>Storage</dt><dd>patterns, song and settings in NVS; user sounds (WAV) from the SD card</dd>
+</dl>
+
+<p>A sample based drum machine in the style of the LinnDrum: 16 instruments with level faders, tuning and decay,
+a 32 step sequencer with three velocities and swing, real time recording with quantization, pattern chaining and a
+song mode. It comes with 8 factory kits (FD-16, an acoustic kit and kits in the style of the TR-808, TR-909, CR-78,
+LM-1, LM-2 and DMX) and 32 factory patterns; any instrument can load a WAV file from the SD card.</p>
+
+<h3>Playing</h3>
+
+<table class="compact">
+<thead><tr><th style="width:30%">Key</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td><kbd>1</kbd>...<kbd>8</kbd>, <kbd>Q</kbd>...<kbd>I</kbd></td><td>The 16 pads (with <kbd>Shift</kbd>: accent, with <kbd>Ctrl</kbd>: soft)</td></tr>
+<tr><td><kbd>Space</kbd></td><td>Play / stop</td></tr>
+<tr><td><kbd>F1</kbd> / <kbd>F2</kbd> / <kbd>F3</kbd> / <kbd>F4</kbd></td><td>Record, song mode, metronome, next kit</td></tr>
+<tr><td><kbd>PgUp</kbd> / <kbd>PgDn</kbd>, <kbd>+</kbd> / <kbd>-</kbd></td><td>Pattern, tempo</td></tr>
+<tr><td><kbd>Left</kbd> / <kbd>Right</kbd></td><td>Steps 1-16 / 17-32 in the grid</td></tr>
+</tbody>
+</table>
+
+<p>In the step grid, click and drag to paint hits; the right button or the wheel changes the velocity. While
+recording, the pads are written into the pattern at the nearest step.</p>
+
+<h3>What it teaches</h3>
+
+<ul>
+  <li><code>DrumMachine</code>, <code>DrumPattern</code>, <code>DrumSample</code> with the WAV loader, sequencing
+    inside the sound interrupt (Chapter 20).</li>
+  <li>Front panel controls: <code>uiFader</code>, <code>uiPad</code>, <code>uiSegmentDisplay</code>,
+    <code>uiStepGrid</code>; dialogs with a file browser.</li>
+  <li>Large constant data in flash (3 MB of samples) with a custom partition table.</li>
+</ul>
+
+<h2>Songs and SoundChipSimulator</h2>
+
+<ul>
+  <li><b>Songs</b> plays melodies written as text strings (notes, durations, octaves), with a small ADSR "sound chip"
+    built on <code>SoundGenerator</code>: a compact way to add music to a game.</li>
+  <li><b>SoundChipSimulator</b> plays a catalog of retro sound effects (shots, explosions, whistles, motors, scales,
+    chords) generated with envelopes and frequency sweeps.</li>
+</ul>
+
+</section>
