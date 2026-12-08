@@ -19,7 +19,7 @@ FabGL2 is the successor of FabGL 1.x. It is a pure [ESP-IDF](https://github.com/
 - **Try it on your Mac:** [FabGL Emulator](https://www.fabglib.org/FabGL_Emulator_macOS.zip) (macOS 13 or newer, Apple silicon and Intel) runs the apps on the Mac, with no board: VGA monitor, sound, keyboard, mouse, SD card and network. See [Extras/FabGLEmulator](Extras/FabGLEmulator/README.md) (first launch, build from source)
 - **Migrating from FabGL 1.x:** [docs/MIGRATION.md](docs/MIGRATION.md)
 
-You can support the development by purchasing the [ESP32-SBC-FabGL](https://www.olimex.com/Products/Retro-Computers/ESP32-SBC-FabGL/open-source-hardware) board from Olimex.
+If you find FabGL2 useful, you can support its development through [GitHub Sponsors](https://github.com/sponsors/fdivitto).
 
 
 ## Screenshots
