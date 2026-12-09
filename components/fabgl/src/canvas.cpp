@@ -43,6 +43,7 @@ Canvas::Canvas(BitmappedDisplayController * displayController)
   : m_displayController(displayController),
     m_fontInfo(nullptr),
     m_textHorizRate(1),
+    m_glyphOptions(GlyphOptions()),
     m_origin(Point(0, 0)),
     m_clippingRect(INVALIDRECT)
 {
@@ -123,6 +124,7 @@ void Canvas::reset()
   m_origin = Point(0, 0);
   m_clippingRect = INVALIDRECT;
   m_textHorizRate = 1;
+  m_glyphOptions  = GlyphOptions();
 }
 
 
@@ -362,6 +364,7 @@ void Canvas::setGlyphOptions(GlyphOptions options)
   p.glyphOptions = options;
   m_displayController->addPrimitive(p);
   m_textHorizRate = options.doubleWidth > 0 ? 2 : 1;
+  m_glyphOptions  = options;
 }
 
 
@@ -462,6 +465,26 @@ int Canvas::textExtent(FontInfo const * fontInfo, char const * text)
     }
   }
   return extent;
+}
+
+
+int Canvas::textExtent(FontInfo const * fontInfo, char const * text, bool bold)
+{
+  return textExtent(fontInfo, text) + (bold ? strlen(text) : 0);
+}
+
+
+void Canvas::drawTextAligned(FontInfo const * fontInfo, int X, int Y, char const * text, TextAlign align, bool bold)
+{
+  int width = textExtent(fontInfo, text, bold) * m_textHorizRate;
+  if (align == TextAlign::Center)
+    X -= width / 2;
+  else if (align == TextAlign::Right)
+    X -= width;
+  GlyphOptions saved = m_glyphOptions;
+  setGlyphOptions(GlyphOptions(saved).FillBackground(false).Bold(bold));
+  drawText(fontInfo, X, Y, text);
+  setGlyphOptions(saved);
 }
 
 

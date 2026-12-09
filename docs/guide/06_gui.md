@@ -316,6 +316,35 @@ makes a field depend on another (the RAM sizes of the selected model in @ref app
 @ref app_PCEmulator and @ref app_MacEmulator.
 
 
+# Pages on small displays {#gui_pages}
+
+When the controls of an application don't fit on one screen (a 480x320 TFT), fabgl::uiPageSet splits them into
+pages: the windows created between beginPage() and endPage() belong to a page, and showPage() shows only the
+windows of that page. Windows created outside the pages (a header, a piano keyboard at the bottom) stay visible.
+A fabgl::uiTileSelector with one tile per page works as tab bar:
+
+```cpp
+auto tabs = new uiTileSelector(frame, Point(130, 4), Size(186, 18));
+for (int i = 0; i < 3; ++i)
+  tabs->items().append("");                // empty items: the names are painted in onPaintTile
+tabs->onPaintTile = [&](int index, Rect const & r, bool selected) { /* paint the tab name */ };
+
+auto pages = new uiPageSet(frame);
+pages->beginPage();
+createOscillatorControls();               // page 0
+pages->endPage();
+pages->beginPage();
+createFilterControls();                   // page 1
+pages->endPage();
+pages->setSelector(tabs);
+pages->onPageChange = [&](int page) { /* hide again the windows of a page that are not always visible */ };
+pages->showPage(0);
+```
+
+The frame paints the background of the current page in its onPaint handler (currentPage()). See @ref app_Synth
+and @ref app_DrumMachine (ESP32-S3 layout).
+
+
 # Synth and instrument controls {#gui_synth_controls}
 
 These controls are custom painted and fully styleable. They were designed for audio applications, but are

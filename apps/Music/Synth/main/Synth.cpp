@@ -402,19 +402,14 @@ struct SynthStyle : uiStyle {
 // Drawing helpers (main frame background, graph overlays)
 
 
-enum class Align { Left, Center, Right };
+// text drawn with Canvas::drawTextAligned()
+using Align = fabgl::TextAlign;
 
 // x is the left side, the center or the right side of the text, depending on "align"
 static void drawText(Canvas * cv, fabgl::FontInfo const * font, Ink color, int x, int y, char const * text, Align align = Align::Left, bool bold = false)
 {
-  int width = cv->textExtent(font, text) + (bold ? strlen(text) : 0);
-  if (align == Align::Center)
-    x -= width / 2;
-  else if (align == Align::Right)
-    x -= width;
-  cv->setGlyphOptions(GlyphOptions().FillBackground(false).Bold(bold));
   cv->setPenColor(ink(color));
-  cv->drawText(font, x, y, text);
+  cv->drawTextAligned(font, x, y, text, align, bold);
 }
 
 static void fillRect(Canvas * cv, Ink color, Rect const & rect)
@@ -556,18 +551,21 @@ public:
       m_pageTiles->onPaintTile = [&](int index, Rect const & r, bool selected) {
         drawText(m_pageTiles->canvas(), SmallFont, selected ? Ink::Amber : Ink::Dim, (r.X1 + r.X2) / 2, r.Y1 + (r.height() - SmallFont->height) / 2, PageNames[index], Align::Center, true);
       };
-      m_pageTiles->onChange = [&]() { showPage(m_pageTiles->selectedItem()); };
-      beginPage();
+      m_pages = new uiPageSet(this);
+      m_pages->beginPage();
       createOscillatorPanel(panelRect(0));
       createEnvelopePanel(panelRect(1));
-      endPage(0);
-      beginPage();
+      m_pages->endPage();
+      m_pages->beginPage();
       createFilterPanel(panelRect(2));
       createStrip(stripRect());
-      endPage(1);
-      beginPage();
+      m_pages->endPage();
+      m_pages->beginPage();
       createArpeggiator(arpRect());
-      endPage(2);
+      m_pages->endPage();
+      m_pages->setSelector(m_pageTiles);
+      // page 0: OSC or LFO controls
+      m_pages->onPageChange = [&](int page) { if (page == 0) selectOscillatorPage(m_oscSelector->selectedItem()); };
     }
 #else
     createOscillatorPanel(panelRect(0));
@@ -581,7 +579,7 @@ public:
     m_piano = new uiPianoKeyboard(this, Point(12, PIANO_Y), Size(SCREEN_W - 24, SCREEN_H - (PAGED ? 4 : 8) - PIANO_Y), PIANO_KEYS, true, STYLE_PIANO);
     m_piano->setKeyLabels(KeyLabels);
 #if !FABGL_HAS_VGA
-    showPage(0);
+    m_pages->showPage(0);
 #endif
     // MIDI notes are played by processMIDI(): the keys it presses only show them. A key released by the piano
     // itself (octave change) doesn't stop a note still held on the MIDI keyboard
@@ -753,7 +751,7 @@ private:
   static int  controlsY()                   { return PANEL_Y + 24 + GRAPH_H + 6; }
 
   // width of a text drawn by drawText() in bold
-  int boldTextExtent(fabgl::FontInfo const * font, char const * text) { return canvas()->textExtent(font, text) + strlen(text); }
+  int boldTextExtent(fabgl::FontInfo const * font, char const * text) { return canvas()->textExtent(font, text, true); }
 
   uiGraph * addGraph(Rect const & panel)
   {
@@ -1191,7 +1189,7 @@ private:
   int arpLabel(int & x, int row, char const * text)
   {
     m_arpLabels[m_arpLabelsCount++] = { text, x, arpRowY(row) + (ARP_CTRL_H - SmallFont->height) / 2 };
-    x += canvas()->textExtent(SmallFont, text) + strlen(text) + ARP_LABEL_GAP;   // bold text
+    x += canvas()->textExtent(SmallFont, text, true) + ARP_LABEL_GAP;   // bold text
     return x;
   }
 
@@ -1360,27 +1358,14 @@ public:
   // factory presets, replaced by the ones saved to NVS. Starts with preset 01
   void loadPresets()
   {
-    memcpy(m_presets, FactoryPresets, sizeof(m_presets));
-    fabgl::Preferences prefs;
-    if (prefs.begin(PREFS_NAMESPACE, true)) {
-      // version 1 presets have no arpeggiator settings (they get the defaults: off)
-      int version = prefs.getInt("version", 0);
-      if (version == 1 || version == PREFS_VERSION) {
-        size_t size = version == 1 ? PRESET_V1_SIZE : sizeof(Preset);
-        for (int i = 0; i < PRESETS_COUNT; ++i) {
-          char key[8];
-          snprintf(key, sizeof(key), "p%02d", i);
-          Preset preset;
-          if (prefs.getBytes(key, &preset, sizeof(Preset)) == size) {
-            if (version == 1)
-              preset.arp = PresetArp();
-            preset.name[PRESET_NAME_SIZE - 1] = 0;
-            m_presets[i] = preset;
-          }
-        }
-      }
-      prefs.end();
-    }
+    // version 1 presets have no arpeggiator settings (they get the defaults: off)
+    m_presetBank.acceptVersion(1, PRESET_V1_SIZE);
+    m_presetBank.onLoad = [&](int index, int version) {
+      if (version == 1)
+        m_presets[index].arp = PresetArp();
+      m_presets[index].name[PRESET_NAME_SIZE - 1] = 0;
+    };
+    m_presetBank.load();
     m_presetIndex = -1;
     selectPreset(0);
   }
@@ -1547,19 +1532,7 @@ private:
     capturePreset(preset);
     strlcpy(preset.name, name, PRESET_NAME_SIZE);
     m_presets[slot] = preset;
-    fabgl::Preferences prefs;
-    if (prefs.begin(PREFS_NAMESPACE)) {
-      // presets saved by an older version: rewritten in the current layout (they are all loaded in m_presets)
-      bool upgrade = prefs.getInt("version", PREFS_VERSION) != PREFS_VERSION;
-      for (int i = 0; i < PRESETS_COUNT; ++i) {
-        char key[8];
-        snprintf(key, sizeof(key), "p%02d", i);
-        if (i == slot || (upgrade && prefs.isKey(key)))
-          prefs.putBytes(key, &m_presets[i], sizeof(Preset));
-      }
-      prefs.putInt("version", PREFS_VERSION);
-      prefs.end();
-    }
+    m_presetBank.save(slot);
     selectPreset(slot);
   }
 
@@ -1592,10 +1565,10 @@ private:
 
 #if !FABGL_HAS_VGA
     // the panels of the current page
-    if (m_page == 0) {
+    if (m_pages->currentPage() == 0) {
       drawPanel(cv, panelRect(0), "OSCILLATOR");
       drawPanel(cv, panelRect(1), "ENVELOPE");
-    } else if (m_page == 1) {
+    } else if (m_pages->currentPage() == 1) {
       drawPanel(cv, panelRect(2), "LOW-PASS");
       Rect r = stripRect();
       drawPanel(cv, r, "PRESET", "PGUP/PGDN");
@@ -1634,41 +1607,8 @@ private:
 #if !FABGL_HAS_VGA
   //// pages (small displays) ////
 
-  static constexpr int PAGE_MAX_WINDOWS = 32;
-
-  // the windows created between beginPage() and endPage() belong to the page
-  void beginPage()
-  {
-    m_pageStart = lastChild();
-  }
-
-  void endPage(int page)
-  {
-    m_pageCount[page] = 0;
-    for (auto w = m_pageStart ? m_pageStart->next() : firstChild(); w && m_pageCount[page] < PAGE_MAX_WINDOWS; w = w->next())
-      m_pageWindows[page][m_pageCount[page]++] = w;
-  }
-
-  void showPage(int page)
-  {
-    m_page = page;
-    m_pageTiles->selectItem(page);
-    for (int p = 0; p < PAGES; ++p)
-      if (p != page)
-        for (int i = 0; i < m_pageCount[p]; ++i)
-          app()->showWindow(m_pageWindows[p][i], false);
-    for (int i = 0; i < m_pageCount[page]; ++i)
-      app()->showWindow(m_pageWindows[page][i], true);
-    if (page == 0)
-      selectOscillatorPage(m_oscSelector->selectedItem());   // OSC or LFO controls
-    repaint();
-  }
-
   uiTileSelector *  m_pageTiles;
-  uiWindow *        m_pageStart = nullptr;
-  uiWindow *        m_pageWindows[PAGES][PAGE_MAX_WINDOWS];
-  int               m_pageCount[PAGES] = { };
-  int               m_page = 0;
+  uiPageSet *       m_pages;
 #endif
 
   void updateVoiceLeds()
@@ -1730,6 +1670,7 @@ private:
   ArpLabel          m_arpLabels[ARP_LABELS];
   int               m_arpLabelsCount = 0;
   Preset            m_presets[PRESETS_COUNT];
+  fabgl::PresetBank m_presetBank { PREFS_NAMESPACE, PREFS_VERSION, m_presets, sizeof(Preset), PRESETS_COUNT, FactoryPresets };
   int               m_presetIndex    = 0;
   int               m_presetModified = -1;   // -1 = unknown
   bool              m_batchUpdate    = false;

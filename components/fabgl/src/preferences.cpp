@@ -25,6 +25,8 @@
 
 
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "nvs_flash.h"
 
@@ -168,6 +170,190 @@ size_t Preferences::getBytes(char const * key, void * buffer, size_t maxLen)
     return len;
   return 0;
 }
+
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// PresetBank
+
+
+PresetBank::PresetBank(char const * nameSpace, int version, void * items, size_t itemSize, int count, void const * factory, char const * keyPrefix)
+  : m_version(version),
+    m_items(items),
+    m_itemSize(itemSize),
+    m_count(count),
+    m_factory(factory),
+    m_acceptedCount(0)
+{
+  strlcpy(m_nameSpace, nameSpace, sizeof(m_nameSpace));
+  strlcpy(m_keyPrefix, keyPrefix, sizeof(m_keyPrefix));
+}
+
+
+void PresetBank::acceptVersion(int version, size_t itemSize)
+{
+  if (m_acceptedCount < MAX_ACCEPTED && itemSize <= m_itemSize) {
+    m_acceptedVersion[m_acceptedCount] = version;
+    m_acceptedSize[m_acceptedCount]    = itemSize;
+    ++m_acceptedCount;
+  }
+}
+
+
+void PresetBank::makeKey(char * key, int index)
+{
+  // prefix (max 12 characters) + two digits
+  int len = strlen(m_keyPrefix);
+  memcpy(key, m_keyPrefix, len);
+  key[len]     = '0' + (index / 10) % 10;
+  key[len + 1] = '0' + index % 10;
+  key[len + 2] = 0;
+}
+
+
+// record size of a version, 0 = not accepted
+size_t PresetBank::acceptedSize(int version)
+{
+  if (version == m_version)
+    return m_itemSize;
+  for (int i = 0; i < m_acceptedCount; ++i)
+    if (m_acceptedVersion[i] == version)
+      return m_acceptedSize[i];
+  return 0;
+}
+
+
+void PresetBank::factoryItem(int index)
+{
+  if (m_factory)
+    memcpy(item(index), (uint8_t const *) m_factory + index * m_itemSize, m_itemSize);
+  else
+    onFactory(index);
+}
+
+
+// the stored record replaces the first bytes of the (factory) record when it has the size of its version
+bool PresetBank::readItem(Preferences & prefs, int index, int version)
+{
+  size_t size = acceptedSize(version);
+  if (size == 0)
+    return false;
+  char key[16];
+  makeKey(key, index);
+  auto buffer = malloc(m_itemSize);
+  if (!buffer)
+    return false;
+  bool loaded = prefs.getBytes(key, buffer, m_itemSize) == size;
+  if (loaded) {
+    memcpy(item(index), buffer, size);
+    onLoad(index, version);
+  }
+  free(buffer);
+  return loaded;
+}
+
+
+int PresetBank::load()
+{
+  for (int i = 0; i < m_count; ++i)
+    factoryItem(i);
+  int loaded = 0;
+  Preferences prefs;
+  if (prefs.begin(m_nameSpace, true)) {
+    int version = prefs.getInt("version", 0);
+    if (acceptedSize(version))
+      for (int i = 0; i < m_count; ++i)
+        loaded += readItem(prefs, i, version);
+    prefs.end();
+  }
+  return loaded;
+}
+
+
+bool PresetBank::save(int index)
+{
+  Preferences prefs;
+  if (!prefs.begin(m_nameSpace))
+    return false;
+  // records saved with an older layout: rewritten in the current one (they are all loaded in the array)
+  int version = prefs.getInt("version", m_version);
+  bool upgrade = version != m_version;
+  bool r = true;
+  char key[16];
+  for (int i = 0; i < m_count; ++i) {
+    makeKey(key, i);
+    if (i == index || (upgrade && prefs.isKey(key)))
+      r = prefs.putBytes(key, item(i), m_itemSize) && r;
+  }
+  r = prefs.putInt("version", m_version) && r;
+  prefs.end();
+  return r;
+}
+
+
+bool PresetBank::restore(int index)
+{
+  factoryItem(index);
+  bool loaded = false;
+  Preferences prefs;
+  if (prefs.begin(m_nameSpace, true)) {
+    loaded = readItem(prefs, index, prefs.getInt("version", 0));
+    prefs.end();
+  }
+  return loaded;
+}
+
+
+void PresetBank::remove(int index)
+{
+  Preferences prefs;
+  if (prefs.begin(m_nameSpace)) {
+    char key[16];
+    makeKey(key, index);
+    prefs.remove(key);
+    prefs.end();
+  }
+  factoryItem(index);
+}
+
+
+void PresetBank::clear()
+{
+  Preferences prefs;
+  if (prefs.begin(m_nameSpace)) {
+    prefs.clear();
+    prefs.end();
+  }
+  for (int i = 0; i < m_count; ++i)
+    factoryItem(i);
+}
+
+
+bool PresetBank::isStored(int index)
+{
+  bool stored = false;
+  Preferences prefs;
+  if (prefs.begin(m_nameSpace, true)) {
+    char key[16];
+    makeKey(key, index);
+    stored = acceptedSize(prefs.getInt("version", 0)) && prefs.isKey(key);
+    prefs.end();
+  }
+  return stored;
+}
+
+
+int PresetBank::storedVersion()
+{
+  int version = 0;
+  Preferences prefs;
+  if (prefs.begin(m_nameSpace, true)) {
+    version = prefs.getInt("version", 0);
+    prefs.end();
+  }
+  return version;
+}
+
 
 
 } // end of namespace

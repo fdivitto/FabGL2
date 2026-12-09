@@ -424,20 +424,14 @@ struct VIC20Style : uiStyle {
 // Drawing helpers
 
 
-enum class Align { Left, Center, Right };
+// text drawn with Canvas::drawTextAligned()
+using Align = fabgl::TextAlign;
 
 // x is the left side, the center or the right side of the text, depending on "align"
 static void drawText(Canvas * cv, fabgl::FontInfo const * font, RGB888 color, int x, int y, char const * text, Align align = Align::Left, bool bold = false)
 {
-  int width = cv->textExtent(font, text) + (bold ? strlen(text) : 0);
-  if (align == Align::Center)
-    x -= width / 2;
-  else if (align == Align::Right)
-    x -= width;
-  cv->setGlyphOptions(GlyphOptions().FillBackground(false).Bold(bold));
   cv->setPenColor(color);
-  cv->drawText(font, x, y, text);
-  cv->setGlyphOptions(GlyphOptions().FillBackground(false).Bold(false));
+  cv->drawTextAligned(font, x, y, text, align, bold);
 }
 
 static void fillRect(Canvas * cv, RGB888 color, Rect const & rect)

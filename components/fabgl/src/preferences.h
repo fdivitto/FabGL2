@@ -39,6 +39,8 @@
 
 #include "nvs.h"
 
+#include "fabutils.h"
+
 
 namespace fabgl {
 
@@ -127,6 +129,157 @@ private:
   bool         m_opened;
   bool         m_readOnly;
 };
+
+
+/**
+ * @brief A bank of fixed size records (presets, patterns...) stored in NVS, each one replacing a factory default
+ *
+ * The application owns the array of records (any trivially copyable type). load() fills it with the factory
+ * records and replaces the ones saved to NVS, save() stores one record. Every record is a blob named
+ * keyPrefix + two digit index ("p00", "p01"...) in the NVS namespace, next to an integer key "version": change the
+ * version when the record layout changes. Records saved with an older layout can be accepted (acceptVersion()) and
+ * fixed in onLoad; the next save() rewrites them in the current layout. The namespace can hold other keys of the
+ * application.
+ *
+ * Example:
+ *
+ *     struct Preset { char name[16]; int volume; };
+ *     Preset presets[32];
+ *     fabgl::PresetBank bank("myapp", 1, presets, sizeof(Preset), 32, FactoryPresets);
+ *     bank.load();
+ *     presets[3].volume = 80;
+ *     bank.save(3);
+ *
+ * @ingroup storage
+ */
+class PresetBank {
+
+public:
+
+  /**
+   * @brief Creates an instance of the object
+   *
+   * @param nameSpace NVS namespace (max 15 characters)
+   * @param version Version of the record layout
+   * @param items Array of the records (count elements of itemSize bytes), owned by the application
+   * @param itemSize Size of a record in bytes
+   * @param count Number of records (max 100)
+   * @param factory Factory records (count elements), nullptr = filled by onFactory
+   * @param keyPrefix Prefix of the record keys (max 12 characters)
+   */
+  PresetBank(char const * nameSpace, int version, void * items, size_t itemSize, int count, void const * factory = nullptr, char const * keyPrefix = "p");
+
+  /**
+   * @brief Accepts the records saved with an older layout
+   *
+   * A stored record of an accepted version is loaded only when its size matches: its bytes replace the first
+   * itemSize bytes of the factory record (fields added at the end keep the factory value). Up to 4 versions.
+   *
+   * @param version Old version
+   * @param itemSize Size of a record in that version
+   */
+  void acceptVersion(int version, size_t itemSize);
+
+  /**
+   * @brief Fills the records with the factory ones, then replaces those saved to NVS
+   *
+   * @return Number of records loaded from NVS
+   */
+  int load();
+
+  /**
+   * @brief Saves a record to NVS
+   *
+   * When the stored records have an older (accepted) layout, the ones present are rewritten in the current layout.
+   *
+   * @param index Record index
+   *
+   * @return True on success
+   */
+  bool save(int index);
+
+  /**
+   * @brief Reloads a record: the version saved to NVS, or the factory one
+   *
+   * @param index Record index
+   *
+   * @return True if the record has been loaded from NVS
+   */
+  bool restore(int index);
+
+  /**
+   * @brief Removes a record from NVS and restores the factory one
+   *
+   * @param index Record index
+   */
+  void remove(int index);
+
+  /**
+   * @brief Erases the whole NVS namespace (also the other keys of the application) and restores the factory records
+   */
+  void clear();
+
+  /**
+   * @brief Determines whether a record is saved to NVS
+   *
+   * @param index Record index
+   *
+   * @return True if the record is saved to NVS (in any accepted layout)
+   */
+  bool isStored(int index);
+
+  /**
+   * @brief Gets the version of the stored records
+   *
+   * @return Version saved to NVS, 0 = nothing stored
+   */
+  int storedVersion();
+
+  /**
+   * @brief Gets a record
+   *
+   * @param index Record index
+   *
+   * @return Pointer to the record
+   */
+  void * item(int index) { return (uint8_t *) m_items + index * m_itemSize; }
+
+  /**
+   * @brief Loaded record delegate
+   *
+   * Called for every record loaded from NVS (load(), restore()). Parameters: record index and the version it was
+   * saved with. Use it to fix the record (terminate strings, set the fields missing in an older layout...).
+   */
+  Delegate<int, int> onLoad;
+
+  /**
+   * @brief Factory record delegate
+   *
+   * Called to fill a record with its factory content when no factory array has been given. Parameter: record index.
+   */
+  Delegate<int> onFactory;
+
+private:
+
+  static constexpr int MAX_ACCEPTED = 4;
+
+  void factoryItem(int index);
+  void makeKey(char * key, int index);
+  size_t acceptedSize(int version);
+  bool readItem(Preferences & prefs, int index, int version);
+
+  char         m_nameSpace[16];
+  char         m_keyPrefix[13];
+  int          m_version;
+  void *       m_items;
+  size_t       m_itemSize;
+  int          m_count;
+  void const * m_factory;
+  int          m_acceptedCount;
+  int          m_acceptedVersion[MAX_ACCEPTED];
+  size_t       m_acceptedSize[MAX_ACCEPTED];
+};
+
 
 
 } // end of namespace

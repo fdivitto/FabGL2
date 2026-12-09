@@ -72,7 +72,14 @@ cv.drawText(10, 50, "Bold text on brush color");
 cv.resetGlyphOptions();
 ```
 
-textExtent() returns the width in pixels of a string, useful to center or right-align text.
+textExtent() returns the width in pixels of a string. drawTextAligned() uses it to draw a text centered on or
+right-aligned to a position, optionally in bold, without changing the glyph options:
+
+```cpp
+cv.setPenColor(Color::BrightYellow);
+cv.drawTextAligned(&fabgl::FONT_8x8, cv.getWidth() / 2, 4, "SCORE", TextAlign::Center, true);
+cv.drawTextAligned(&fabgl::FONT_8x8, cv.getWidth() - 4, 4, "LIVES 3", TextAlign::Right);
+```
 
 
 # Scrolling and copying {#canvas_scroll}

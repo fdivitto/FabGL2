@@ -83,6 +83,31 @@ mbedTLS and WiFi memory settings of @ref app_PCEmulator (its `sdkconfig.defaults
 @ref app_VIC20 and @ref app_FileBrowser.
 
 
+# Settings and presets in flash {#tips_presets}
+
+fabgl::Preferences stores values in an NVS namespace (it replaces the Arduino class of the same name).
+fabgl::PresetBank stores an array of fixed size records (sound presets, patterns...) that replace factory
+defaults: load() fills the array with the factory records and replaces the ones saved by the user, save() stores
+one record, restore() goes back to the saved (or factory) version, clear() erases the namespace.
+
+```cpp
+struct Preset { char name[16]; uint8_t wave, cutoff, resonance; };
+Preset presets[64];
+fabgl::PresetBank bank("synth", 2, presets, sizeof(Preset), 64, FactoryPresets);
+
+bank.acceptVersion(1, PRESET_V1_SIZE);    // records saved by an older layout (shorter)
+bank.onLoad = [&](int index, int version) { presets[index].name[15] = 0; };
+bank.load();
+...
+bank.save(current);                       // after the user saved a preset
+```
+
+The records must be trivially copyable. Change the version when their layout changes: records of a version not
+accepted are ignored (the factory ones are used), and the next save() rewrites the accepted older records in the
+current layout. Without a factory array, onFactory fills a record (patterns built from text). See @ref app_Synth
+and @ref app_DrumMachine.
+
+
 # Troubleshooting {#tips_troubleshooting}
 
 | Symptom | Things to check |

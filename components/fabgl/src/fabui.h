@@ -5687,6 +5687,121 @@ private:
 
 
 
+/**
+ * @brief Groups the children of a window into pages: only the windows of the current page are visible
+ *
+ * Useful on small displays, where the controls of an application don't fit on one screen. The windows created
+ * between beginPage() and endPage() belong to the new page; windows created outside them (a header, a piano at the
+ * bottom...) are not touched. A uiTileSelector can act as tab bar (setSelector()).
+ *
+ * Example:
+ *
+ *     pages = new uiPageSet(frame);
+ *     pages->beginPage();
+ *     new uiButton(frame, "First page", Point(10, 40), Size(100, 20));
+ *     pages->endPage();
+ *     pages->beginPage();
+ *     new uiButton(frame, "Second page", Point(10, 40), Size(100, 20));
+ *     pages->endPage();
+ *     pages->setSelector(tabs);   // tabs = uiTileSelector with two tiles
+ *     pages->showPage(0);
+ *
+ * @ingroup gui
+ */
+class uiPageSet {
+
+public:
+
+  /**
+   * @brief Creates an instance of the object
+   *
+   * @param parent The window that contains the pages (parent of the windows of every page)
+   */
+  uiPageSet(uiWindow * parent);
+
+  ~uiPageSet();
+
+  /**
+   * @brief Starts a new page: the children of the parent window created from now on belong to it
+   */
+  void beginPage();
+
+  /**
+   * @brief Ends the page started by beginPage()
+   *
+   * @return Index of the page (0 = first page)
+   */
+  int endPage();
+
+  /**
+   * @brief Adds a window to a page
+   *
+   * @param page Page index
+   * @param window The window (a child of the parent window)
+   */
+  void addWindow(int page, uiWindow * window);
+
+  /**
+   * @brief Shows a page: hides the windows of the other pages, shows the windows of this one, calls onPageChange and
+   * repaints the parent window
+   *
+   * @param page Page index
+   */
+  void showPage(int page);
+
+  /**
+   * @brief Gets the current page
+   *
+   * @return Index of the current page, -1 = none shown yet
+   */
+  int currentPage() { return m_current; }
+
+  /**
+   * @brief Gets the number of pages
+   *
+   * @return Number of pages
+   */
+  int pagesCount() { return m_pagesCount; }
+
+  /**
+   * @brief Uses a tile selector as tab bar
+   *
+   * The selector needs one tile per page: selecting a tile shows its page, showPage() selects the tile. The selector
+   * onChange delegate is replaced. Paint the tab names in its onPaintTile delegate (items with a text reserve a
+   * caption below the tiles).
+   *
+   * @param selector The tile selector (nullptr = none)
+   */
+  void setSelector(uiTileSelector * selector);
+
+  /**
+   * @brief Page changed delegate
+   *
+   * Called by showPage() after the windows have been shown and before the parent is repainted. The parameter is the
+   * new page. Use it to hide again the windows of a page that are not always visible.
+   */
+  Delegate<int> onPageChange;
+
+private:
+
+  struct PageWindow {
+    int        page;
+    uiWindow * window;
+  };
+
+  uiWindow *       m_parent;
+  uiTileSelector * m_selector;
+  uiWindow *       m_pageStart;
+  PageWindow *     m_windows;
+  int              m_windowsCount;
+  int              m_windowsCapacity;
+  int              m_pagesCount;
+  int              m_current;
+};
+
+
+
+
 
 } // end of namespace
 
@@ -5774,6 +5889,7 @@ using fabgl::uiSegmentDisplayProps;
 using fabgl::uiStepGrid;
 using fabgl::uiStepGridStyle;
 using fabgl::uiStepGridProps;
+using fabgl::uiPageSet;
 
 
 

@@ -514,18 +514,13 @@ struct DrumStyle : uiStyle {
 // Drawing helpers
 
 
-enum class Align { Left, Center, Right };
+// text drawn with Canvas::drawTextAligned()
+using Align = fabgl::TextAlign;
 
 static void drawText(Canvas * cv, fabgl::FontInfo const * font, Ink color, int x, int y, char const * text, Align align = Align::Left, bool bold = false)
 {
-  int width = cv->textExtent(font, text) + (bold ? strlen(text) : 0);
-  if (align == Align::Center)
-    x -= width / 2;
-  else if (align == Align::Right)
-    x -= width;
-  cv->setGlyphOptions(GlyphOptions().FillBackground(false).Bold(bold));
   cv->setPenColor(ink(color));
-  cv->drawText(font, x, y, text);
+  cv->drawTextAligned(font, x, y, text, align, bold);
 }
 
 static void fillRect(Canvas * cv, Ink color, Rect const & rect)
@@ -593,16 +588,18 @@ public:
     if (PAGED) {
       // page selector in the header, then the windows of each page
       createScreenTabs();
-      beginPage();
+      m_pages = new uiPageSet(this);
+      m_pages->beginPage();
       createMixer();
-      endPage(SCREEN_PADS);
-      beginPage();
+      m_pages->endPage();     // SCREEN_PADS
+      m_pages->beginPage();
       createGrid();
-      endPage(SCREEN_GRID);
-      beginPage();
+      m_pages->endPage();     // SCREEN_GRID
+      m_pages->beginPage();
       createBottom();
-      endPage(SCREEN_EDIT);
-      showScreen(SCREEN_PADS);
+      m_pages->endPage();     // SCREEN_EDIT
+      m_pages->setSelector(m_screenTiles);
+      m_pages->showPage(SCREEN_PADS);
     } else {
       createMixer();
       createGrid();
@@ -633,8 +630,9 @@ public:
       drums.setChokeGroup(i, Instruments[i].choke);
     }
 
-    for (int i = 0; i < PATTERNS; ++i)
-      loadFactoryPattern(i);
+    m_patternBank.onFactory = [&](int index) { loadFactoryPattern(index); };
+    m_patternBank.onLoad    = [&](int index, int version) { m_patterns[index].name[DrumPattern::NAME_LENGTH] = 0; };
+    m_patternBank.load();
     m_song.length = sizeof(FactorySong);
     memcpy(m_song.steps, FactorySong, sizeof(FactorySong));
 
@@ -644,15 +642,6 @@ public:
     fabgl::Preferences prefs;
     if (prefs.begin(PREFS_NAMESPACE, true)) {
       if (prefs.getInt("version", 0) == PREFS_VERSION) {
-        for (int i = 0; i < PATTERNS; ++i) {
-          char key[8];
-          snprintf(key, sizeof(key), "p%02d", i);
-          DrumPattern pattern;
-          if (prefs.getBytes(key, &pattern, sizeof(DrumPattern)) == sizeof(DrumPattern)) {
-            pattern.name[DrumPattern::NAME_LENGTH] = 0;
-            m_patterns[i] = pattern;
-          }
-        }
         KitSettings stored;
         if (prefs.getBytes("kit", &stored, sizeof(KitSettings)) == sizeof(KitSettings))
           kit = stored;
@@ -963,33 +952,6 @@ private:
       static char const * const names[SCREENS] = { "PADS", "GRID", "EDIT" };
       drawText(m_screenTiles->canvas(), TinyFont, selected ? Ink::Orange : Ink::Edge, (r.X1 + r.X2 + 1) / 2, r.Y1 + (r.height() - 8) / 2, names[index], Align::Center);
     };
-    m_screenTiles->onChange = [&]() { showScreen(m_screenTiles->selectedItem()); };
-  }
-
-  // the windows created between beginPage() and endPage() belong to the page
-  void beginPage()
-  {
-    m_pageStart = lastChild();
-  }
-
-  void endPage(int screen)
-  {
-    m_screenCount[screen] = 0;
-    for (auto w = m_pageStart ? m_pageStart->next() : firstChild(); w && m_screenCount[screen] < SCREEN_MAX_WINDOWS; w = w->next())
-      m_screenWindows[screen][m_screenCount[screen]++] = w;
-  }
-
-  void showScreen(int screen)
-  {
-    m_screen = screen;
-    m_screenTiles->selectItem(screen);
-    for (int p = 0; p < SCREENS; ++p)
-      if (p != screen)
-        for (int i = 0; i < m_screenCount[p]; ++i)
-          app()->showWindow(m_screenWindows[p][i], false);
-    for (int i = 0; i < m_screenCount[screen]; ++i)
-      app()->showWindow(m_screenWindows[screen][i], true);
-    repaint();
   }
 
   template <typename Action>
@@ -1065,7 +1027,7 @@ private:
     drawText(cv, TinyFont, Ink::Cream, 331, 2, "STEPS",   Align::Center);
     drawLine(cv, Ink::Edge, LEFT, HEADER_H - 1, W - LEFT - 1, HEADER_H - 1);
 
-    switch (m_screen) {
+    switch (m_pages->currentPage()) {
       case SCREEN_PADS:
         for (int row = 0; row < INSTRUMENTS / STRIPS_ROW; ++row) {
           int y = MIXER_Y + row * STRIP_ROW_H;
@@ -1272,37 +1234,13 @@ private:
     DrumPattern pattern = currentPattern();
     pattern.setName(name);
     m_patterns[slot] = pattern;
-    fabgl::Preferences prefs;
-    if (prefs.begin(PREFS_NAMESPACE)) {
-      char key[8];
-      snprintf(key, sizeof(key), "p%02d", slot);
-      prefs.putBytes(key, &pattern, sizeof(DrumPattern));
-      saveKit(prefs);
-      prefs.putInt("version", PREFS_VERSION);
-      prefs.end();
-    }
+    m_patternBank.save(slot);
+    saveKitSettings();
     m_modified[slot] = false;
-    // saved to another slot ("save as"): the source pattern goes back to its stored version
+    // saved to another slot ("save as"): the source pattern goes back to its stored version (NVS or factory)
     if (slot != m_patternIndex)
-      reloadStoredPattern(m_patternIndex);
+      m_patternBank.restore(m_patternIndex);
     selectPattern(slot, true);
-  }
-
-  // the stored version of a pattern (NVS, or factory)
-  void reloadStoredPattern(int index)
-  {
-    loadFactoryPattern(index);
-    fabgl::Preferences prefs;
-    if (prefs.begin(PREFS_NAMESPACE, true)) {
-      char key[8];
-      snprintf(key, sizeof(key), "p%02d", index);
-      DrumPattern pattern;
-      if (prefs.getInt("version", 0) == PREFS_VERSION && prefs.getBytes(key, &pattern, sizeof(DrumPattern)) == sizeof(DrumPattern)) {
-        pattern.name[DrumPattern::NAME_LENGTH] = 0;
-        m_patterns[index] = pattern;
-      }
-      prefs.end();
-    }
   }
 
   void initDialog()
@@ -1312,13 +1250,7 @@ private:
       return;
     stop();
     setSongMode(false);
-    fabgl::Preferences prefs;
-    if (prefs.begin(PREFS_NAMESPACE)) {
-      prefs.clear();
-      prefs.end();
-    }
-    for (int i = 0; i < PATTERNS; ++i)
-      loadFactoryPattern(i);
+    m_patternBank.clear();   // the whole namespace: patterns, song, kit, user sounds
     m_song.length = sizeof(FactorySong);
     memcpy(m_song.steps, FactorySong, sizeof(FactorySong));
     updateSong();
@@ -1861,7 +1793,7 @@ private:
       case fabgl::VK_F6:
       case fabgl::VK_F7:
         if (PAGED)
-          showScreen(key.VK == fabgl::VK_F5 ? SCREEN_PADS : (key.VK == fabgl::VK_F6 ? SCREEN_GRID : SCREEN_EDIT));
+          m_pages->showPage(key.VK == fabgl::VK_F5 ? SCREEN_PADS : (key.VK == fabgl::VK_F6 ? SCREEN_GRID : SCREEN_EDIT));
         break;
       default:
         break;
@@ -1986,6 +1918,7 @@ private:
   uiLabel *          m_sampleInfo;
 
   DrumPattern        m_patterns[PATTERNS];
+  fabgl::PresetBank  m_patternBank { PREFS_NAMESPACE, PREFS_VERSION, m_patterns, sizeof(DrumPattern), PATTERNS };
   bool               m_modified[PATTERNS] = { };
   int                m_patternIndex = 0;
   int                m_page         = 0;
@@ -2007,13 +1940,9 @@ private:
   uint32_t           m_eraseMask    = 0;
 
   // TFT pages
-  static constexpr int SCREEN_MAX_WINDOWS = 40;
   uiPad *            m_mutePad      = nullptr;
   uiTileSelector *   m_screenTiles  = nullptr;
-  uiWindow *         m_pageStart    = nullptr;
-  uiWindow *         m_screenWindows[SCREENS][SCREEN_MAX_WINDOWS];
-  int                m_screenCount[SCREENS] = { };
-  int                m_screen       = SCREEN_PADS;
+  uiPageSet *        m_pages        = nullptr;
 };
 
 

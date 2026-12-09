@@ -103,8 +103,20 @@ prefs.end();
 </pre>
 
 <p>When you store structures, add a version number (a separate key) and increment it when the structure changes: at
-startup, a different version means the stored data has the old layout. The Synth and DrumMachine apps do it for
-their presets and patterns.</p>
+startup, a different version means the stored data has the old layout.</p>
+
+<p>For an array of records that replace factory defaults (sound presets, patterns), <code>PresetBank</code> does it
+for you: one blob per record ("p00", "p01"...) plus the "version" key, in the same namespace. The Synth and
+DrumMachine apps keep their presets and patterns with it:</p>
+
+<pre class="cpp">
+Preset presets[64];
+fabgl::PresetBank bank("synth", 2, presets, sizeof(Preset), 64, FactoryPresets);
+bank.load();          // factory presets, replaced by the ones saved by the user
+...
+bank.save(index);     // stores presets[index]
+bank.restore(index);  // back to the saved (or factory) version
+</pre>
 
 <div class="note"><p><code>idf.py erase-flash</code> erases the NVS partition too: all the stored settings return to
 their defaults.</p></div>

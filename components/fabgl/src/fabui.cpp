@@ -8013,5 +8013,93 @@ void uiStepGrid::processEvent(uiEvent * event)
 
 
 
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// uiPageSet
+
+
+uiPageSet::uiPageSet(uiWindow * parent)
+  : m_parent(parent),
+    m_selector(nullptr),
+    m_pageStart(nullptr),
+    m_windows(nullptr),
+    m_windowsCount(0),
+    m_windowsCapacity(0),
+    m_pagesCount(0),
+    m_current(-1)
+{
+}
+
+
+uiPageSet::~uiPageSet()
+{
+  free(m_windows);
+}
+
+
+void uiPageSet::beginPage()
+{
+  m_pageStart = m_parent->lastChild();
+}
+
+
+int uiPageSet::endPage()
+{
+  int page = m_pagesCount++;
+  for (auto w = m_pageStart ? m_pageStart->next() : m_parent->firstChild(); w; w = w->next())
+    addWindow(page, w);
+  m_pageStart = nullptr;
+  return page;
+}
+
+
+void uiPageSet::addWindow(int page, uiWindow * window)
+{
+  if (m_windowsCount == m_windowsCapacity) {
+    int capacity = m_windowsCapacity ? m_windowsCapacity * 2 : 32;
+    auto windows = (PageWindow *) realloc(m_windows, capacity * sizeof(PageWindow));
+    if (!windows)
+      return;
+    m_windows         = windows;
+    m_windowsCapacity = capacity;
+  }
+  m_windows[m_windowsCount++] = { page, window };
+  if (page >= m_pagesCount)
+    m_pagesCount = page + 1;
+}
+
+
+void uiPageSet::showPage(int page)
+{
+  m_current = page;
+  if (m_selector)
+    m_selector->selectItem(page);
+  auto app = m_parent->app();
+  for (int i = 0; i < m_windowsCount; ++i)
+    if (m_windows[i].page != page)
+      app->showWindow(m_windows[i].window, false);
+  for (int i = 0; i < m_windowsCount; ++i)
+    if (m_windows[i].page == page)
+      app->showWindow(m_windows[i].window, true);
+  onPageChange(page);
+  m_parent->repaint();
+}
+
+
+void uiPageSet::setSelector(uiTileSelector * selector)
+{
+  m_selector = selector;
+  if (selector) {
+    selector->onChange = [this]() { showPage(m_selector->selectedItem()); };
+    if (m_current >= 0)
+      selector->selectItem(m_current);
+  }
+}
+
+
+// uiPageSet
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
 } // end of namespace
 

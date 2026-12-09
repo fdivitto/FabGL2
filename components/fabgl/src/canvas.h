@@ -44,6 +44,14 @@
 namespace fabgl {
 
 
+/** @brief Horizontal alignment of a text drawn by Canvas::drawTextAligned() */
+enum class TextAlign {
+  Left,     /**< X is the left side of the text */
+  Center,   /**< X is the center of the text */
+  Right,    /**< X is the right side of the text (exclusive) */
+};
+
+
 
 /**
 * @brief Provides a set of drawing methods.
@@ -660,12 +668,42 @@ public:
   void drawTextWithEllipsis(FontInfo const * fontInfo, int X, int Y, char const * text, int maxX);
 
   /**
+   * @brief Draws a string aligned to a position, without background, optionally in bold
+   *
+   * The text is drawn with the current pen color. The glyph options set with setGlyphOptions() are restored after
+   * drawing.
+   *
+   * @param fontInfo Pointer to the font structure containing font information and glyph data.
+   * @param X Horizontal position: left side, center or right side of the text (see align).
+   * @param Y Vertical position of the top side of the text.
+   * @param text String to draw (indexes into the font glyph set).
+   * @param align Horizontal alignment.
+   * @param bold If true the text is drawn in bold (one pixel wider per character).
+   *
+   * Example:
+   *
+   *     // Draw a centered title
+   *     Canvas.setPenColor(Color::BrightWhite);
+   *     Canvas.drawTextAligned(&fabgl::FONT_8x8, Canvas.getWidth() / 2, 10, "Title", TextAlign::Center, true);
+   */
+  void drawTextAligned(FontInfo const * fontInfo, int X, int Y, char const * text, TextAlign align, bool bold = false);
+
+  /**
    * @brief Calculates the width of a text, in pixels.
    *
    * @param fontInfo Pointer to the font structure containing font information and glyph data.
    * @param text String to measure (indexes into the font glyph set).
    */
   int textExtent(FontInfo const * fontInfo, char const * text);
+
+  /**
+   * @brief Calculates the width of a text, in pixels, optionally drawn in bold.
+   *
+   * @param fontInfo Pointer to the font structure containing font information and glyph data.
+   * @param text String to measure (indexes into the font glyph set).
+   * @param bold If true the text is measured as drawn in bold (one pixel wider per character).
+   */
+  int textExtent(FontInfo const * fontInfo, char const * text, bool bold);
 
   /**
    * @brief Calculates the width of a text in pixels, using the current font.
@@ -762,6 +800,7 @@ private:
 
   FontInfo const *    m_fontInfo;
   uint8_t             m_textHorizRate; // specify character size: 1 = m_fontInfo.width, 2 = m_fontInfo.width * 2, etc.
+  GlyphOptions        m_glyphOptions;  // last options set with setGlyphOptions()
 
   Point               m_origin;
   Rect                m_clippingRect;
