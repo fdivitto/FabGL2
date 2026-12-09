@@ -393,6 +393,7 @@ struct esp_http_client {
   bool                      finished = false;
   CURLcode                  result = CURLE_OK;
   int64_t                   contentLength = -1;
+  int64_t                   headerContentLength = -1;   // from the Content-Length header
   int64_t                   received = 0;
   std::deque<char>          body;
   bool                      streaming = false;
@@ -434,6 +435,7 @@ static size_t headerCallback(char * buffer, size_t size, size_t nitems, void * u
     // status line of a new response (also after a redirect)
     c->headersDone = false;
     c->status = 0;
+    c->headerContentLength = -1;
     auto sp = line.find(' ');
     if (sp != std::string::npos)
       c->status = atoi(line.c_str() + sp + 1);
@@ -444,7 +446,7 @@ static size_t headerCallback(char * buffer, size_t size, size_t nitems, void * u
       c->headersDone = true;
       curl_off_t cl = -1;
       curl_easy_getinfo(c->curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &cl);
-      c->contentLength = cl;
+      c->contentLength = cl >= 0 ? cl : c->headerContentLength;
     }
   } else {
     auto colon = line.find(':');
@@ -453,6 +455,9 @@ static size_t headerCallback(char * buffer, size_t size, size_t nitems, void * u
       std::string value = line.substr(colon + 1);
       while (!value.empty() && value.front() == ' ')
         value.erase(0, 1);
+      // with HTTP/2 curl may not report the length yet at the end of the headers
+      if (strcasecmp(key.c_str(), "content-length") == 0)
+        c->headerContentLength = strtoll(value.c_str(), nullptr, 10);
       sendEvent(c, HTTP_EVENT_ON_HEADER, nullptr, 0, key.data(), value.data());
     }
   }
@@ -524,6 +529,7 @@ static void setupEasy(esp_http_client * c)
   c->finished      = false;
   c->result        = CURLE_OK;
   c->contentLength = -1;
+  c->headerContentLength = -1;
   c->received      = 0;
   c->body.clear();
 }

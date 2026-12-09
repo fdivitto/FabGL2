@@ -5103,6 +5103,8 @@ struct uiDialogStyleClasses {
   uint32_t button   = 0;   /**< Style class of the buttons (uiButton) */
   uint32_t textEdit = 0;   /**< Style class of the input box edit field (uiTextEdit) */
   uint32_t panel    = 0;   /**< Style class of the panel that contains the buttons (uiPanel). With 0 the panel has the frame background and a gray border */
+  uint32_t progressBar = 0; /**< Style class of progress bars (uiProgressBar, e.g. fabgl::Downloader dialog) */
+  uint32_t listBox  = 0;   /**< Style class of list boxes (uiListBox, e.g. fabgl::WiFiManager dialog) */
 };
 
 

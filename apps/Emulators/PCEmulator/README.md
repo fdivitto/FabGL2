@@ -194,8 +194,8 @@ The PS/2 mouse is seen by the PC as a PS/2 mouse: load a DOS mouse driver that s
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
 - The launcher and the configuration editor of the library (`fabgl::MachineLauncher`, `fabgl::MachineConf`, with
   disk image creation): the app only describes its tags and machines (`main/mconf.h`)
-- `fabgl::InputBox` for the setup UI, `fabgl::HTTPRequest` for HTTPS downloads with resume (HTTP Range),
-  WiFi + SNTP for the real-time clock
+- `fabgl::InputBox` for the setup UI, `fabgl::Downloader` for HTTPS downloads with resume (HTTP Range) and
+  `fabgl::WiFiManager` for the WiFi setup, WiFi + SNTP for the real-time clock
 - Running network and SD card work on the core not used by the VGA interrupt (`CoreUsage::quietCore()`)
 
 ## Build

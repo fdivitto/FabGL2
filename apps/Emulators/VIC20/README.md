@@ -40,7 +40,7 @@ selectors and the keyboard layout change with the `Left` / `Right` keys.
 | **LOAD** | Loads and runs the selected program |
 | **RESET** | Resets the VIC-20 (the cartridge stays inserted) |
 | **HARD RESET** | Removes the cartridge and resets the VIC-20 |
-| **AUTO** | Downloads from the Internet all the games listed in `main/progs/weblist.h` (about 90 games and cartridges from zimmers.net), with a progress bar. Asks for the WiFi network and password the first time |
+| **AUTO** | Downloads from the Internet all the games listed in `main/progs/weblist.h` (about 90 games and cartridges from zimmers.net), with a progress bar. Asks for the WiFi network (list of the networks found) and password the first time |
 | **URL...** | Downloads a single program: type the URL, the file name follows the last part of the URL and can be changed (see the naming rules below) |
 
 In the program list, `Del` deletes the selected file or directory (asks a confirmation).
@@ -114,7 +114,8 @@ SAVE "NAME",8
 - A themed GUI (`uiApp`, `uiStyle`): a `uiFileBrowser` with custom painted items (`onPaintItem`), `uiTileSelector`,
   `uiStepper`, `uiProgressBar`, styled dialogs and message boxes (`uiAppProps::dialogStyleClasses`); settings saved
   with `fabgl::Preferences`
-- HTTP and HTTPS downloads with `fabgl::HTTPRequest` (see the TLS memory settings in `sdkconfig.defaults`)
+- HTTP and HTTPS downloads with `fabgl::Downloader` and the WiFi setup dialog of `fabgl::WiFiManager` (see the TLS
+  memory settings in `sdkconfig.defaults`)
 
 ## Hardware
 

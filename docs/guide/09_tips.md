@@ -56,6 +56,33 @@ FabGL distributes its work on the two cores so that WiFi never delays the video 
   communicate with a GUI from other tasks.
 
 
+# WiFi and downloads {#tips_network}
+
+The network helpers are in `network/netutils.h` and `network/downloader.h` (not included by `fabgl.h`).
+fabgl::WiFiManager keeps the network name and the password in a fabgl::Preferences namespace and connects with them;
+check() asks the user to configure the network when needed, configure() shows the networks found and asks for the
+password. Both have an InputBox version and a uiApp version (styled by uiAppProps::dialogStyleClasses).
+fabgl::Downloader downloads a file to the SD card or SPIFFS: the transfer runs on CoreUsage::quietCore(), the data goes
+to `<file>.part` (renamed when complete, resumed after a failure, an abort or a reset), stalled or dropped connections
+are reopened with HTTP Range, the free space is checked and an SD card that stops answering is remounted.
+
+```cpp
+#include "network/downloader.h"
+
+fabgl::WiFiManager wifi(&preferences);       // keys "SSID" and "WiFiPsw"
+if (wifi.check(&ibox)) {                     // connect, or ask to configure the network
+  fabgl::Downloader downloader;
+  downloader.download(&ibox, "https://www.fabglib.org/downloads/hd8_FREEDOS.img", "/SD/hd8_FREEDOS.img");
+  wifi.disconnect();
+}
+```
+
+Inside a uiApp use `wifi.check(app)` and `downloader.download(app, URL, path)` (modal progress window with an Abort
+button). Without a dialog, download(URL, path) blocks and calls Downloader::onProgress. Big HTTPS downloads need the
+mbedTLS and WiFi memory settings of @ref app_PCEmulator (its `sdkconfig.defaults`). See @ref app_PCEmulator,
+@ref app_VIC20 and @ref app_FileBrowser.
+
+
 # Troubleshooting {#tips_troubleshooting}
 
 | Symptom | Things to check |

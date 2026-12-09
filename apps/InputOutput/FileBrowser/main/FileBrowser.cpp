@@ -44,7 +44,7 @@
 #include <stdio.h>
 
 #include "fabgl.h"
-#include "network/netutils.h"
+#include "network/downloader.h"
 #include "fabui.h"
 
 
@@ -56,7 +56,7 @@
 
 
 Preferences preferences;
-fabgl::WiFiConnection wifi;
+fabgl::WiFiManager wifi(&preferences);   // WiFi credentials in the app preferences
 
 #if FABGL_HAS_VGA
 fabgl::VGA16Controller DisplayController;   // 16 colors: half the memory of VGAController, palette for the theme
@@ -187,23 +187,18 @@ class MyApp : public uiApp {
     // setup wifi button
     auto setupWifiBtn = new uiButton(frame, "Setup WiFi", Point(bx, by + 5 * BtnStep), Size(BtnW, BtnH));
     setupWifiBtn->onClick = [=, this]() {
-      char SSID[32] = "";
-      char psw[32]  = "";
-      if (inputBox("WiFi Connect", "Network Name", SSID, sizeof(SSID), "OK", "Cancel") == uiMessageBoxResult::Button1 &&
-          inputBox("WiFi Connect", "Password", psw, sizeof(psw), "OK", "Cancel") == uiMessageBoxResult::Button1) {
-        preferences.putString("SSID", SSID);
-        preferences.putString("WiFiPsw", psw);
-        connectWiFi();
-      }
+      // networks list, password, connection
+      wifi.configure(this);
+      updateWiFiStatus();
     };
 
     // download file button
     auto downloadBtn = new uiButton(frame, "Download", Point(bx, by + 6 * BtnStep), Size(BtnW, BtnH));
     downloadBtn->onClick = [=, this]() {
       char URL[128] = "https://";
-      if (inputBox("Download File", "URL", URL, sizeof(URL), "OK", "Cancel") == uiMessageBoxResult::Button1) {
+      if (inputBox("Download File", "URL", URL, sizeof(URL), "OK", "Cancel") == uiMessageBoxResult::Button1 && wifi.check(this)) {
+        updateWiFiStatus();
         download(URL);
-        updateFreeSpaceLabel();
       }
     };
 
@@ -213,7 +208,8 @@ class MyApp : public uiApp {
 
     // wifi status label
     WiFiStatusLbl = new uiLabel(frame, "", Point(cx + 8, cy + 232));
-    connectWiFi();
+    wifi.connect();   // saved credentials, if any
+    updateWiFiStatus();
 
     setFocusedWindow(fileBrowser);
   }
@@ -224,53 +220,28 @@ class MyApp : public uiApp {
     updateFreeSpaceLabel();
   }
 
-  // connect to wifi using SSID and PSW from Preferences
-  void connectWiFi()
+  void updateWiFiStatus()
   {
-    WiFiStatusLbl->setText("WiFi Not Connected");
-    WiFiStatusLbl->labelStyle().textColor = theme.ink(fabgl::uiThemeInk::Red);
-    char SSID[32], psw[32];
-    if (preferences.getString("SSID", SSID, sizeof(SSID)) && preferences.getString("WiFiPsw", psw, sizeof(psw))) {
-      wifi.disconnect();
-      if (wifi.connect(SSID, psw, 16000) == fabgl::WiFiConnectionState::Connected) {
-        WiFiStatusLbl->setTextFmt("Connected to %s, IP is %s", wifi.SSID(), wifi.IPString());
-        WiFiStatusLbl->labelStyle().textColor = theme.ink(fabgl::uiThemeInk::Green);
-      }
+    if (wifi.connected()) {
+      WiFiStatusLbl->setTextFmt("Connected to %s, IP is %s", wifi.connection().SSID(), wifi.connection().IPString());
+      WiFiStatusLbl->labelStyle().textColor = theme.ink(fabgl::uiThemeInk::Green);
+    } else {
+      WiFiStatusLbl->setText("WiFi Not Connected");
+      WiFiStatusLbl->labelStyle().textColor = theme.ink(fabgl::uiThemeInk::Red);
     }
     WiFiStatusLbl->update();
   }
 
-  // download from URL. Filename is the last part of the URL
-  void download(char const * URL) {
-    char const * slashPos = strrchr(URL, '/');
-    if (slashPos) {
-      char filename[slashPos - URL + 1];
-      strcpy(filename, slashPos + 1);
-
-      int fullpathLen = fileBrowser->content().getFullPath(filename);
-      char fullpath[fullpathLen];
-      fileBrowser->content().getFullPath(filename, fullpath, fullpathLen);
-      FILE * f = fopen(fullpath, "wb");
-      if (f) {
-        fabgl::HTTPRequest http;
-        http.onData = [&](void const * data, int len) {
-          fwrite(data, 1, len, f);
-        };
-        int httpCode = http.GET(URL);
-        fclose(f);
-        if (httpCode != 200) {
-          remove(fullpath);
-          char msg[64];
-          if (httpCode == 0)
-            snprintf(msg, sizeof(msg), "Connection failed");
-          else
-            snprintf(msg, sizeof(msg), "Server replied with HTTP code %d", httpCode);
-          messageBox("Download failed", msg, "OK", nullptr, nullptr, uiMessageBoxIcon::Error);
-        }
-        updateBrowser();
-      } else
-        messageBox("Download failed", "Cannot create the file", "OK", nullptr, nullptr, uiMessageBoxIcon::Error);
-    }
+  // download from URL into the current directory. The file name is the last part of the URL
+  void download(char const * URL)
+  {
+    char const * filename = fabgl::Downloader::fileNameFromURL(URL);
+    int fullpathLen = fileBrowser->content().getFullPath(filename);
+    char fullpath[fullpathLen];
+    fileBrowser->content().getFullPath(filename, fullpath, fullpathLen);
+    fabgl::Downloader downloader;
+    downloader.download(this, URL, fullpath);   // progress window, Abort button, error message
+    updateBrowser();
   }
 
   // show used and free SD space

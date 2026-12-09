@@ -13,6 +13,7 @@ short, but the memory: WiFi and TLS share the internal RAM with the frame buffer
 #include "fabgl.h"
 #include "network/netutils.h"          // WiFiScanner, WiFiConnection, HTTPRequest, TCPClient
 #include "network/ICMP.h"              // ICMP (ping)
+#include "network/downloader.h"        // WiFiManager, Downloader
 </pre>
 
 <pre class="cpp">
@@ -33,7 +34,24 @@ if (wifi.connect("MyNetwork", "MyPassword") == fabgl::WiFiConnectionState::Conne
 
 <p><code>connect()</code> waits up to 10 seconds by default. Keep the <code>WiFiConnection</code> object alive while
 you use the network (a global object, or one owned by your application class). Store the credentials with
-<code>Preferences</code> so the user types them only once; <code>InputBox</code> has a ready-made WiFi setup dialog.</p>
+<code>Preferences</code> so the user types them only once.</p>
+
+<p><code>WiFiManager</code> does all of this: it keeps the network name and the password in a <code>Preferences</code>
+namespace, connects with them and, when there are none or the connection fails, asks the user to configure the
+network (list of the networks found, password). Each method has an <code>InputBox</code> version and a
+<code>uiApp</code> version:</p>
+
+<pre class="cpp">
+fabgl::Preferences preferences;
+preferences.begin("MyApp");
+fabgl::WiFiManager wifi(&preferences);                    // keys "SSID" and "WiFiPsw"
+if (wifi.check(&ibox)) {                                  // connected (asks to configure it if needed)
+  printf("connected to %s
+", wifi.connection().SSID());
+  wifi.disconnect();
+}
+wifi.configure(&ibox);                                    // the "Setup WiFi" command of an app
+</pre>
 
 <h2>Downloading with HTTP and HTTPS</h2>
 
@@ -72,6 +90,22 @@ app downloads images of tens of MB this way, resuming after any interruption.</p
 
 <p>For small resources, <code>GET()</code> with the <code>onData</code> delegate receives the content in pieces without
 the read loop.</p>
+
+<p><code>Downloader</code> is the complete version used by the apps: the transfer runs in a task on the core that
+doesn't generate the video signal, the data goes to <code>&lt;file&gt;.part</code> (renamed when complete, so a file
+with its final name is never partial), stalled or dropped connections are reopened with HTTP Range, a partial file left
+by a failure, an abort or a reset is resumed by the next download, the free space is checked and an SD card that stops
+answering is remounted. The overloads with an <code>InputBox</code> or a <code>uiApp</code> show a progress window
+with an Abort button and the reason of a failure:</p>
+
+<pre class="cpp">
+fabgl::Downloader downloader;
+if (downloader.download(&ibox, "https://www.fabglib.org/downloads/disk.img", "/SD/disk.img") == fabgl::DownloadResult::OK)
+  printf("downloaded\n");
+</pre>
+
+<p>Without a dialog, <code>download(url, path)</code> blocks and calls <code>onProgress</code> every 250 ms
+(<code>received()</code>, <code>total()</code>, <code>abort()</code>).</p>
 
 <h2>TCP connections and ping</h2>
 

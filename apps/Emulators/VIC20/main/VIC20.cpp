@@ -44,7 +44,7 @@
 
 #include "fabgl.h"
 #include "fabutils.h"
-#include "network/netutils.h"
+#include "network/downloader.h"
 
 #include "src/machine.h"
 
@@ -148,7 +148,7 @@ fabgl::PS2Controller PS2Controller;
 
 // where to store WiFi info, etc...
 Preferences preferences;
-fabgl::WiFiConnection wifi;
+fabgl::WiFiManager wifi(&preferences);
 
 
 // copies embedded programs into SPIFFS/SDCard
@@ -250,7 +250,7 @@ struct VIC20Style : uiStyle {
 
       case STYLE_PROGRAMS:
       {
-        auto list = (uiFileBrowser *) object;
+        auto list = (uiCustomListBox *) object;   // program list and the WiFi networks list
         list->windowStyle().borderSize         = 1;
         list->windowStyle().focusedBorderSize  = 1;
         list->windowStyle().borderColor        = Theme::Edge;
@@ -886,6 +886,8 @@ class Menu : public uiApp {
     dlgStyles.button   = STYLE_BUTTON;
     dlgStyles.textEdit = STYLE_EDIT;
     dlgStyles.panel    = STYLE_DIALOG_PANEL;
+    dlgStyles.progressBar = STYLE_PROGRESS;
+    dlgStyles.listBox  = STYLE_PROGRAMS;
 
     rootWindow()->frameStyle().backgroundColor = Theme::Background;
     rootWindow()->onPaint = [&]() { paintBackground(); };
@@ -1239,12 +1241,18 @@ class Menu : public uiApp {
       strcpy(URL, "http://");
       filename[0] = 0;
       if (TwoFieldsDialog::run(this, "DOWNLOAD FROM URL", "URL", URL, 128, 224, "FILE NAME", filename, 25, 150, false, true) && filename[0]) {
-        if (downloadURL(URL, filename)) {
+        FileBrowser & dir = fileBrowser->content();
+        int fullpathLen = dir.getFullPath(filename);
+        char fullpath[fullpathLen];
+        dir.getFullPath(filename, fullpath, fullpathLen);
+        fabgl::Downloader downloader;
+        downloader.setResume(false);
+        // progress window, and the reason of a failure
+        if (downloader.download(this, URL, fullpath, "DOWNLOAD") == fabgl::DownloadResult::OK) {
           messageBox("DOWNLOAD", "Download OK!", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
           fileBrowser->update();
           updateFreeSpaceLabel();
-        } else
-          messageBox("DOWNLOAD", "Download failed!", "OK", nullptr, nullptr, uiMessageBoxIcon::Error);
+        }
       }
       delete [] filename;
       delete [] URL;
@@ -1396,26 +1404,9 @@ class Menu : public uiApp {
     return backToVIC;
   }
 
-  // true if WiFi is has been connected
+  // true if WiFi is connected (saved network, or asks to configure it)
   bool checkWiFi() {
-    if (wifi.state() == fabgl::WiFiConnectionState::Connected)
-      return true;
-    char SSID[32] = "";
-    char psw[64]  = "";
-    if (!preferences.getString("SSID", SSID, sizeof(SSID)) || !preferences.getString("WiFiPsw", psw, sizeof(psw))) {
-      // ask user for SSID and password
-      if (TwoFieldsDialog::run(this, "WIFI CONNECT", "NETWORK NAME", SSID, sizeof(SSID), 224, "PASSWORD", psw, sizeof(psw), 224, true)) {
-        preferences.putString("SSID", SSID);
-        preferences.putString("WiFiPsw", psw);
-      } else
-        return false;
-    }
-    bool connected = (wifi.connect(SSID, psw, 16000) == fabgl::WiFiConnectionState::Connected);
-    if (!connected) {
-      messageBox("NETWORK ERROR", "WiFi connection failed", "OK", nullptr, nullptr, uiMessageBoxIcon::Error);
-      preferences.remove("WiFiPsw");
-    }
-    return connected;
+    return wifi.check(this);
   }
 
   // creates List folder and makes it current
@@ -1427,47 +1418,19 @@ class Menu : public uiApp {
     dir.changeDirectory(DOWNDIR);
   }
 
-  // download specified filename from URL
+  // download specified filename from URL (no progress UI: the caller shows it). A partial file is deleted, it would
+  // look already downloaded
   bool downloadURL(char const * URL, char const * filename)
   {
-    //printf("Downloading %s from %s\n", filename, URL);
     FileBrowser & dir = fileBrowser->content();
-    if (dir.exists(filename, false)) {
+    if (dir.exists(filename, false))
       return true;
-    }
-    bool success = false;
-    fabgl::HTTPRequest http;
-    int httpCode = http.open(URL);
-    if (httpCode == 200) {
-
-      int fullpathLen = dir.getFullPath(filename);
-      char fullpath[fullpathLen];
-      dir.getFullPath(filename, fullpath, fullpathLen);
-      FILE * f = fopen(fullpath, "wb");
-
-      if (f) {
-        int len = http.contentLength();
-        constexpr int BUFSIZE = 1024;
-        uint8_t * buf = (uint8_t*) malloc(BUFSIZE);
-        int dsize = 0;
-        while (len > 0 || len == -1) {
-          int c = http.read(buf, BUFSIZE);
-          if (c <= 0)
-            break;
-          fwrite(buf, c, 1, f);
-          dsize += c;
-          if (len > 0)
-            len -= c;
-        }
-        free(buf);
-        fclose(f);
-        success = (len == 0 || (len == -1 && dsize > 0));
-        if (!success)
-          remove(fullpath);   // don't leave a partial file, it would look already downloaded
-      }
-    }
-    //printf("Download %s\n", success ? "OK" : "Failed");
-    return success;
+    int fullpathLen = dir.getFullPath(filename);
+    char fullpath[fullpathLen];
+    dir.getFullPath(filename, fullpath, fullpathLen);
+    fabgl::Downloader downloader;
+    downloader.setResume(false);
+    return downloader.download(URL, fullpath) == fabgl::DownloadResult::OK;
   }
 
   // show free space (SD card or SPIFFS)
