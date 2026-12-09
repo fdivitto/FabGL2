@@ -77,6 +77,10 @@ Machine     * machine;
 // theme of the user interface (launcher, dialogs, configuration editor)
 fabgl::uiDarkTheme theme(fabgl::uiThemeAccent::Orange);
 
+// header of the screens
+static constexpr char const * Title   = "PC Emulator";
+static constexpr char const * Credits = "www.fabgl.com - Fabrizio Di Vittorio";
+
 
 // user interface resolution. 16 colors need 96 KB of RAM for the frame buffer. The menu shown while the emulator
 // runs (SYSREQ) uses 4 colors: the machine needs the memory
@@ -88,9 +92,6 @@ fabgl::uiDarkTheme theme(fabgl::uiThemeAccent::Orange);
 #define SYSREQ_COLORS 4
 
 
-#include "launcher.h"
-
-
 // starts the display used by the user interface and sets the theme palette
 static void beginUI(int width, int height, int colors)
 {
@@ -100,6 +101,8 @@ static void beginUI(int width, int height, int colors)
   else
     theme.setupPalette(static_cast<fabgl::VGA4Controller *>(ibox.getDisplayController()));
   ibox.setBackgroundColor(theme.ink(fabgl::uiThemeInk::Desktop));
+  // every dialog gets the theme, with the header on top
+  theme.apply(&ibox, Title, Credits);
 }
 
 
@@ -647,6 +650,39 @@ void sysReqCallback()
 }
 
 
+// what the launcher shows of a configuration
+static void describeMachine(fabgl::MachineLauncherItem * item)
+{
+  static char const * DriveName[DISKCOUNT]   = { "Floppy A", "Floppy B", "Hard Disk C", "Hard Disk D" };
+  static char const * DriveLetter[DISKCOUNT] = { "A:", "B:", "C:", "D:" };
+
+  auto conf = item->conf;
+  int  boot = conf->choice("boot");
+  item->icon = boot < 2 ? fabgl::LauncherIcon::Floppy : fabgl::LauncherIcon::HardDisk;
+  item->addField("Boot from", DriveName[boot]);
+  item->addField("CPU", conf->choice("cpu") ? "80286" : "8086");
+  item->addField("Video", conf->choice("video") ? "VGA" : "CGA / Hercules");
+  for (int i = 0; i < DISKCOUNT; ++i) {
+    int chs[3] = { };
+    char geometry[40] = "";
+    if (CHSTag[i] && conf->getInts(CHSTag[i], chs, 3) == 3 && chs[0] && chs[1] && chs[2])
+      snprintf(geometry, sizeof(geometry), "CHS %d / %d / %d", chs[0], chs[1], chs[2]);
+    item->addImage(DriveLetter[i], i == boot, conf->get(DriveTag[i]), geometry[0] ? geometry : nullptr);
+  }
+}
+
+
+// WiFi network shown by the launcher
+static void setWiFiStatus(fabgl::MachineLauncher * launcher)
+{
+  char SSID[32];
+  char status[48] = "WiFi: not configured";
+  if (preferences.getString("SSID", SSID, sizeof(SSID)))
+    snprintf(status, sizeof(status), "WiFi: %s", SSID);
+  launcher->setStatusText(status);
+}
+
+
 void setup()
 {
   vTaskDelay(pdMS_TO_TICKS(500)); printf("\n\n\nReset\n\n");// DEBUG ONLY
@@ -662,10 +698,6 @@ void setup()
   fabgl::BitmappedDisplayController::queueSize = 128;
 
   beginUI(UI_WIDTH, UI_HEIGHT, UI_COLORS);
-
-  // every InputBox dialog gets the theme, with the header on top
-  ibox.onInitApp = [&](uiApp * app) { theme.apply(app); };
-  ibox.onPaint   = [&](Canvas * canvas) { drawInfo(canvas); };
 
   // This app requires PSRAM. PSRAM is just mapped into the address space (CONFIG_SPIRAM_USE_MEMMAP=y) at SOC_EXTRAM_DATA_LOW,
   // and it is directly accessed by the app. Compiler workaround for PSRAM bug (CONFIG_SPIRAM_CACHE_WORKAROUND)
@@ -684,56 +716,27 @@ void setup()
   updateDateTime();
 
 
-  // machine configurations
-  MachineConf mconf;
-
   // the launcher: select a machine configuration, edit them, browse files, configure WiFi
-  int idx     = preferences.getInt("dconf", 0);
-  int autoRun = 6;    // seconds, only the first time
+  fabgl::MachineConf mconf(MachineConfFields, sizeof(MachineConfFields) / sizeof(MachineConfFields[0]), SD_MOUNT_PATH, MACHINE_CONF_FILENAME, DefaultConfFile);
+  fabgl::MachineLauncher launcher(&ibox, &theme, &mconf, Title, Credits);
+  launcher.onLoadItem = describeMachine;
+  launcher.setDiskImageFormats(DiskImageFormats, sizeof(DiskImageFormats) / sizeof(DiskImageFormats[0]), "newimage.img");
+  launcher.addCommand("WiFi", VirtualKey::VK_F4, "F4", [&]() {
+    // only to save the credentials: the network is used when a disk must be downloaded
+    configureWiFi();
+    wifi.disconnect();
+    setWiFiStatus(&launcher);
+  });
+  setWiFiStatus(&launcher);
 
-  for (bool showLauncher = true; showLauncher; ) {
-
-    loadMachineConfiguration(&mconf);
-
-    LauncherApp launcher(&mconf, idx, autoRun);
-    launcher.run(ibox.getDisplayController());
-    idx     = launcher.selected;
-    autoRun = 0;
-
-    switch (launcher.action) {
-      case LauncherAction::Run:
-        showLauncher = false;
-        break;
-      case LauncherAction::Edit:
-        editConfigDialog(&ibox, &mconf, idx);
-        break;
-      case LauncherAction::New:
-        newConfigDialog(&ibox, &mconf, imax(idx, 0));
-        break;
-      case LauncherAction::Remove:
-        delConfigDialog(&ibox, &mconf, idx);
-        break;
-      case LauncherAction::Files:
-        ibox.folderBrowser("Browse Files", SD_MOUNT_PATH);
-        break;
-      case LauncherAction::WiFi:
-        // only to save the credentials: the network is used when a disk must be downloaded
-        configureWiFi();
-        wifi.disconnect();
-        break;
-    }
-  }
-
-  idx = imax(idx, 0);
-  preferences.putInt("dconf", idx);
+  auto conf = launcher.run(preferences.getInt("dconf", 0));
+  preferences.putInt("dconf", launcher.selectedIndex());
 
   // setup selected configuration
-  auto conf = mconf.getItem(idx);
-
   char const * diskFilename[DISKCOUNT];
   downloadOK = true;
   for (int i = 0; i < DISKCOUNT && downloadOK; ++i)
-    diskFilename[i] = getDisk(conf->disk[i]);
+    diskFilename[i] = getDisk(conf->get(DriveTag[i]));
 
   if (!downloadOK || (!diskFilename[0] && !diskFilename[2])) {
     // unable to get boot disks
@@ -757,12 +760,16 @@ void setup()
   machine = new Machine;
 
   machine->setBaseDirectory(SD_MOUNT_PATH);
-  for (int i = 0; i < DISKCOUNT; ++i)
-    machine->setDriveImage(i, diskFilename[i], conf->cylinders[i], conf->heads[i], conf->sectors[i]);
+  for (int i = 0; i < DISKCOUNT; ++i) {
+    int chs[3] = { };
+    if (CHSTag[i])
+      conf->getInts(CHSTag[i], chs, 3);
+    machine->setDriveImage(i, diskFilename[i], chs[0], chs[1], chs[2]);
+  }
 
-  machine->setBootDrive(conf->bootDrive);
-  machine->setCPU286(conf->cpu286);
-  machine->setVGA(conf->vga);
+  machine->setBootDrive(conf->choice("boot"));
+  machine->setCPU286(conf->choice("cpu") == 1);
+  machine->setVGA(conf->choice("video") == 1);
   
   auto serial1 = new SerialPort;
   serial1->setSignals(UART_URX, UART_UTX);

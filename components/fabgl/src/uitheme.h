@@ -40,6 +40,8 @@
 namespace fabgl {
 
 
+class InputBox;
+
 
 /** \ingroup Enumerations
  * @brief Colors of uiDarkTheme. Each one is a slot of the 16 color palette (see uiDarkTheme::setupPalette())
@@ -219,6 +221,38 @@ public:
    * @param app The application
    */
   void apply(uiApp * app);
+
+  /**
+   * @brief Applies the theme to every dialog of an InputBox, optionally with a header
+   *
+   * Sets InputBox::onInitApp (apply()) and, when headerTitle is specified, InputBox::onPaint (paintHeader()). The
+   * strings are not copied: they must stay valid while the InputBox is used.
+   *
+   * @param inputBox The InputBox
+   * @param headerTitle Title painted at the top of the screen behind the dialogs, nullptr = no header
+   * @param headerSubtitle Small text at the right of the title (credits, version...), nullptr = none
+   *
+   * Example:
+   *
+   *     ibox.begin(VGA_640x480_60Hz, 512, 384, 16);
+   *     theme.setupPalette(static_cast<fabgl::VGA16Controller *>(ibox.getDisplayController()));
+   *     theme.apply(&ibox, "My Emulator", "www.fabgl.com");
+   */
+  void apply(InputBox * inputBox, char const * headerTitle = nullptr, char const * headerSubtitle = nullptr);
+
+  /**
+   * @brief Paints the screen header: big title on the left, subtitle on the right, accent line below
+   *
+   * The header takes the first HeaderHeight pixels of the screen.
+   *
+   * @param canvas Canvas of the screen (for example of the root window)
+   * @param title Title
+   * @param subtitle Small text at the right of the title, nullptr = none
+   */
+  void paintHeader(Canvas * canvas, char const * title, char const * subtitle = nullptr);
+
+  /** Height of the header painted by paintHeader(), including the space below the line */
+  static constexpr int HeaderHeight = 58;
 
   /**
    * @brief Configures a UI element (called by the library)

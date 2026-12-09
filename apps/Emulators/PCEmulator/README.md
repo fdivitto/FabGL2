@@ -95,7 +95,8 @@ The configuration editor has these fields:
 | **Create Disk Image** | Creates a new empty disk image: formatted floppy (320K, 360K, 720K, 1.2M, 1.44M, 2.88M, FAT12) or unformatted hard disk of the given size in MB (partition and format it from DOS with `FDISK` and `FORMAT`) |
 
 `Enter` saves, `Esc` cancels. All the dialogs (WiFi, downloads, file browser, messages) use the same theme
-(`InputBox::onInitApp`).
+(`uiDarkTheme::apply(InputBox *)`). The launcher and the editor are `fabgl::MachineLauncher` (library, see the
+User Guide); the app only describes its tags and machines (`main/mconf.h`).
 
 The configurations are saved in `mconfs.txt` in the root of the SD card. It is a text file, one machine per line,
 that can also be edited on a PC:
@@ -191,6 +192,8 @@ The PS/2 mouse is seen by the PC as a PS/2 mouse: load a DOS mouse driver that s
   mouse controller), `PC8250` (UART), `MC146818` (RTC), and the CGA/Hercules/VGA `GraphicsAdapter` rendered with
   `VGADirectController`
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
+- The launcher and the configuration editor of the library (`fabgl::MachineLauncher`, `fabgl::MachineConf`, with
+  disk image creation): the app only describes its tags and machines (`main/mconf.h`)
 - `fabgl::InputBox` for the setup UI, `fabgl::HTTPRequest` for HTTPS downloads with resume (HTTP Range),
   WiFi + SNTP for the real-time clock
 - Running network and SD card work on the core not used by the VGA interrupt (`CoreUsage::quietCore()`)

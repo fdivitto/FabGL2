@@ -2543,6 +2543,13 @@ public:
   uiWindow * dropDownWindow() { return m_listBoxParent; }
 
   /**
+   * @brief Sets the height of the open listbox
+   *
+   * @param value Height in pixels
+   */
+  void setListHeight(int value) { m_listHeight = value; }
+
+  /**
    * @brief Represents currently selected item
    *
    * @return Index of the selected item or -1 if no item is selected

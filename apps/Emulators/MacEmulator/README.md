@@ -151,8 +151,9 @@ To build it see the Build section below.
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
 - A custom `WaveformGenerator` playing the sound buffer of the emulated machine through `SoundGenerator`
 - PS/2 scancodes translated to the keys of another keyboard
-- A launcher and a configuration editor built with `fabgl::InputBox`, `uiApp` and the `uiDarkTheme`, and the
-  emulator menu
+- The launcher and the configuration editor of the library (`fabgl::MachineLauncher`, `fabgl::MachineConf`): the app
+  describes its tags (`main/mconf.cpp`), the state of each machine (ROM, disks) and the RAM sizes of each model
+- The emulator menu built with `fabgl::InputBox` and the `uiDarkTheme`
 - Running the emulation on the core not used by the VGA interrupt (`CoreUsage::quietCore()`)
 - ESP32-S3: writing a `TFT16Controller` frame buffer directly (`getScanline()` + `markDirty()`), with a scaled
   grayscale view and a panned 1:1 view

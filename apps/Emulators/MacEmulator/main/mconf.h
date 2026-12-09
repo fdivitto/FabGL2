@@ -52,12 +52,10 @@ Examples:
 #pragma once
 
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <stdint.h>
 
 #include "fabgl.h"
+#include "emudevs/machinelauncher.h"
 #include "machine.h"
 
 
@@ -76,55 +74,14 @@ enum class MacModel : uint8_t {
 };
 
 
-struct MachineConfItem {
-  MachineConfItem * next;
-  char            * desc;
-  MacModel          model;
-  char            * rom;                    // nullptr = search by checksum
-  int               ramKB;                  // 0 = model default
-  char            * disk[mac::DRIVES];      // path relative to SD_MOUNT_PATH
+// tags of the configurations file, layout of the configuration editor, predefined machines
+extern const fabgl::MachineConfField MachineConfFields[];
+extern const int                     MachineConfFieldsCount;
+extern const char                    DefaultConfFile[];
 
-  MachineConfItem();
-  ~MachineConfItem();
-
-  bool isValid()                                { return desc != nullptr; }
-
-  void setDesc(char const * value)              { setString(&desc, value); }
-  void setROM(char const * value)               { setString(&rom, value); }
-  void setDisk(int index, char const * value)   { setString(&disk[index], value); }
-  void setModel(char const * value);
-  void setRAM(char const * value)               { ramKB = atoi(value); }
-
-  // RAM actually used (KB): the configured one, if valid for the model, otherwise the default
-  int RAMKB();
-
-  static void setString(char * * dest, char const * value);
-};
-
-
-class MachineConf {
-public:
-  MachineConf();
-  ~MachineConf();
-
-  void loadFromFile(FILE * file);
-  void saveToFile(FILE * file);
-
-  bool deleteItem(int index);
-
-  void addItem(MachineConfItem * item);
-  void insertItem(int insertingPoint, MachineConfItem * item);
-
-  MachineConfItem * getFirstItem()     { return m_itemsList; }
-  MachineConfItem * getItem(int index);
-
-private:
-
-  void cleanUp();
-
-  MachineConfItem * m_itemsList;
-};
-
+// "Create Disk Image" of the configuration editor
+extern const fabgl::DiskImageFormat  DiskImageFormats[];
+extern const int                     DiskImageFormatsCount;
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -132,7 +89,6 @@ private:
 
 
 char const * modelName(MacModel model);
-char const * modelTag(MacModel model);
 bool modelHas64KROM(MacModel model);
 
 // RAM sizes (KB) allowed for the model, count returned
@@ -141,33 +97,22 @@ int modelRAMSizes(MacModel model, int const * * sizes);
 // ROM identified by its checksum (first 4 bytes), nullptr if unknown
 char const * ROMDescription(uint32_t checksum);
 
+// model of a configuration
+MacModel machineModel(fabgl::MachineConfItem * conf);
+
+// RAM actually used (KB): the configured one, if valid for the model, otherwise the default
+int machineRAMKB(fabgl::MachineConfItem * conf);
+
 // full path of the ROM of the configuration (searched on the SD card when not specified). Returns false if not found
-bool findROM(MachineConfItem * conf, char * path);
-
-// full path of a file of the SD card
-void SDPath(char * dest, char const * path);
-
-// size of a file of the SD card (path relative to the root), -1 if it doesn't exist
-long SDFileSize(char const * path);
-
+bool findROM(fabgl::MachineConfItem * conf, char * path);
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// helpers
+// launcher
 
 
-void loadMachineConfiguration(MachineConf * mconf);
+// what the launcher shows of a configuration (fabgl::MachineLauncher::onLoadItem)
+void describeMachine(fabgl::MachineLauncherItem * item);
 
-void saveMachineConfiguration(MachineConf * mconf);
-
-void editConfigDialog(fabgl::InputBox * ibox, MachineConf * mconf, int idx);
-
-void newConfigDialog(fabgl::InputBox * ibox, MachineConf * mconf, int idx);
-
-void delConfigDialog(fabgl::InputBox * ibox, MachineConf * mconf, int idx);
-
-// theme of the user interface (launcher, dialogs, configuration editor), defined in MacEmulator.cpp
-extern fabgl::uiDarkTheme theme;
-
-// header of the screens (title, line below)
-void drawInfo(fabgl::Canvas * canvas);
+// the RAM sizes of the editor follow the model (fabgl::MachineLauncher::onEditorChange)
+void editorChange(fabgl::MachineConfEditor * editor, char const * tag);

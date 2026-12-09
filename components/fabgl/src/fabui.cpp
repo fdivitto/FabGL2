@@ -4209,8 +4209,10 @@ void uiCustomListBox::processEvent(uiEvent * event)
       break;
 
     case UIEVT_DBLCLICK:
-      onDblClick();
-      break;      
+      // only on an item: two quick clicks on the scroll bars are not a double click on the list
+      if (getItemAtMousePos(event->params.mouse.status.X, event->params.mouse.status.Y) >= 0)
+        onDblClick();
+      break;
 
     default:
       break;
@@ -4613,7 +4615,9 @@ void uiFileBrowser::processEvent(uiEvent * event)
       break;
 
     case UIEVT_DBLCLICK:
-      enterSubDir();
+      // only on an item: two quick clicks on the scroll bar must not enter the selected directory ("..")
+      if (getItemAtMousePos(event->params.mouse.status.X, event->params.mouse.status.Y) >= 0)
+        enterSubDir();
       break;
 
     default:

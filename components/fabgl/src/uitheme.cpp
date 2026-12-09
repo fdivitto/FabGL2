@@ -25,6 +25,7 @@
 
 
 #include "uitheme.h"
+#include "inputbox.h"
 
 
 namespace fabgl {
@@ -155,6 +156,29 @@ void uiDarkTheme::apply(uiApp * app)
 
   // the root window exists before the style is set
   app->rootWindow()->frameStyle().backgroundColor = ink(uiThemeInk::Desktop);
+}
+
+
+void uiDarkTheme::apply(InputBox * inputBox, char const * headerTitle, char const * headerSubtitle)
+{
+  inputBox->onInitApp = [this](uiApp * app) { apply(app); };
+  if (headerTitle)
+    inputBox->onPaint = [this, headerTitle, headerSubtitle](Canvas * canvas) { paintHeader(canvas, headerTitle, headerSubtitle); };
+}
+
+
+void uiDarkTheme::paintHeader(Canvas * canvas, char const * title, char const * subtitle)
+{
+  const int W = canvas->getWidth();
+  canvas->setGlyphOptions(GlyphOptions().FillBackground(false).Bold(false).Italic(false).Underline(false).Invert(0));
+  canvas->setPenColor(ink(uiThemeInk::White));
+  canvas->drawText(bigFont(), 12, 8, title);
+  if (subtitle) {
+    canvas->setPenColor(ink(uiThemeInk::TextDim));
+    canvas->drawText(smallFont(), W - canvas->textExtent(smallFont(), subtitle) - 12, 18, subtitle);
+  }
+  canvas->setPenColor(ink(uiThemeInk::Accent));
+  canvas->drawLine(12, 44, W - 13, 44);
 }
 
 

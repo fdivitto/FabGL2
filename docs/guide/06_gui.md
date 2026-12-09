@@ -34,6 +34,8 @@ extern "C" void app_main()
 InputBox can also use an existing display controller (`ib.begin(&DisplayController)`) or run inside a uiApp.
 InputBox::onInitApp is called when InputBox creates the application of a dialog: set a style or a theme there
 (`ib.onInitApp = [&](uiApp * app) { theme.apply(app); };`, see @ref gui_dark_theme and @ref app_PCEmulator).
+`theme.apply(&ib, "Title", "subtitle")` does it for every dialog and also paints a header (title and accent line) on
+the screen behind them (uiDarkTheme::paintHeader()).
 
 
 # Structure of a uiApp application {#gui_structure}
@@ -273,6 +275,45 @@ taskbars. Paint with the theme colors through uiDarkTheme::ink() (fabgl::uiTheme
 and 1-3 pixel borders: layouts made for the default look may need more room (place controls relative to
 uiWindow::clientPos()). A derived theme can add its classes (lower than `uiThemeStyle::First`) and call
 uiDarkTheme::setStyle() for the others. See @ref app_GraphicalUserInterface, @ref app_Audio, @ref app_FileBrowser and @ref app_HardwareTest.
+
+
+# Emulator launcher {#gui_machine_launcher}
+
+fabgl::MachineLauncher and fabgl::MachineConf (`emudevs/machinelauncher.h`, not included by `fabgl.h`) are the start
+screen of an emulator: the machine configurations on the left (icon, description, state), the details of the
+selected one on the right, the commands below (Run, Edit, New, Remove, Files, plus the ones added with
+MachineLauncher::addCommand()). The selected machine starts by itself after a few seconds unless a key is pressed.
+Edit and New open a configuration editor built from the field descriptions, with an optional "Create Disk Image"
+button (FAT12 floppies, blank images).
+
+The configurations are a text file, one machine per line of `tag value` pairs
+(`desc "My MS-DOS" hd0 HDD_10M.IMG chs0 306,4,17 boot hd0`). The application describes its tags with an array of
+fabgl::MachineConfField (type, label, Choice options with aliases, default, hint, layout) and fills what the launcher
+shows of each machine in MachineLauncher::onLoadItem:
+
+```cpp
+#include "emudevs/machinelauncher.h"
+
+static const fabgl::MachineConfField Fields[] = {
+  { "desc", "Description", fabgl::MachineConfFieldType::Text },
+  { "fd0",  "Floppy A",    fabgl::MachineConfFieldType::File },
+  { "cpu",  "CPU",         fabgl::MachineConfFieldType::Choice, "8086;286|80286=80286", "8086" },
+};
+
+fabgl::MachineConf mconf(Fields, 3, "/SD", "machines.txt", "desc \"FreeDOS\" fd0 freedos.img\r\n");
+fabgl::MachineLauncher launcher(&ibox, &theme, &mconf, "My Emulator");
+launcher.onLoadItem = [&](fabgl::MachineLauncherItem * item) {
+  item->addField("CPU", item->conf->choice("cpu") ? "80286" : "8086");
+  item->addImage("A:", true, item->conf->get("fd0"));   // state of the image: ready, to download, missing...
+};
+auto conf = launcher.run(preferences.getInt("machine", 0));   // returns when a machine is started
+preferences.putInt("machine", launcher.selectedIndex());
+```
+
+Paths are relative to the base directory; `http://` and `https://` values are URLs (MachineConf::imageInfo() says
+whether the image is on the SD card, partially downloaded or still to download). MachineLauncher::onEditorChange
+makes a field depend on another (the RAM sizes of the selected model in @ref app_MacEmulator). See
+@ref app_PCEmulator and @ref app_MacEmulator.
 
 
 # Synth and instrument controls {#gui_synth_controls}

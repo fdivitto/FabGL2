@@ -634,55 +634,29 @@ static void beginUI(int width, int height, int colors)
 }
 
 
-#include "launcher.h"
-
-
 // the launcher: select a machine configuration, edit them, browse files. Sets romFile, diskFile and RAMSize
 static void selectMachine()
 {
-  MachineConf mconf;
-  int idx     = preferences.getInt("dconf", 0);
-  int autoRun = 6;    // seconds
+  fabgl::MachineConf mconf(MachineConfFields, MachineConfFieldsCount, SD_MOUNT_PATH, MACHINE_CONF_FILENAME, DefaultConfFile);
+  fabgl::MachineLauncher launcher(&ibox, &theme, &mconf, "Macintosh Emulator", "www.fabgl.com - Fabrizio Di Vittorio");
+  launcher.setListWidth(250);
+  launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  (F12 menu while running)");
+  launcher.setDiskImageFormats(DiskImageFormats, DiskImageFormatsCount, "Blank.dsk");
+  launcher.onLoadItem     = describeMachine;
+  launcher.onEditorChange = editorChange;
 
-  for (bool showLauncher = true; showLauncher; ) {
+  auto conf = launcher.run(preferences.getInt("dconf", 0));
+  preferences.putInt("dconf", launcher.selectedIndex());
 
-    loadMachineConfiguration(&mconf);
-
-    LauncherApp launcher(&mconf, idx, autoRun);
-    launcher.run(ibox.getDisplayController());
-    idx     = launcher.selected;
-    autoRun = 0;
-
-    switch (launcher.action) {
-      case LauncherAction::Run:
-        showLauncher = false;
-        break;
-      case LauncherAction::Edit:
-        editConfigDialog(&ibox, &mconf, idx);
-        break;
-      case LauncherAction::New:
-        newConfigDialog(&ibox, &mconf, idx < 0 ? 0 : idx);
-        break;
-      case LauncherAction::Remove:
-        delConfigDialog(&ibox, &mconf, idx);
-        break;
-      case LauncherAction::Files:
-        ibox.folderBrowser("Browse Files", SD_MOUNT_PATH);
-        break;
-    }
-  }
-
-  preferences.putInt("dconf", idx);
-
-  auto conf = mconf.getItem(idx);
   findROM(conf, romFile);
+  static char const * DriveTag[mac::DRIVES] = { "fd0", "fd1" };
   for (int i = 0; i < mac::DRIVES; ++i) {
-    if (conf->disk[i])
-      SDPath(diskFile[i], conf->disk[i]);
+    if (auto disk = conf->get(DriveTag[i]))
+      mconf.fullPath(disk, diskFile[i], MAXPATH);
     else
       diskFile[i][0] = 0;
   }
-  RAMSize = conf->RAMKB() * 1024;
+  RAMSize = machineRAMKB(conf) * 1024;
 }
 
 
@@ -1037,7 +1011,7 @@ extern "C" void app_main()
 #endif
 
   beginUI(UI_WIDTH, UI_HEIGHT, UI_COLORS);
-  ibox.onInitApp = [&](fabgl::uiApp * app) { theme.apply(app); };
+  theme.apply(&ibox);
 
   // PSRAM is mapped into the address space (CONFIG_SPIRAM_USE_MEMMAP=y) and accessed directly
   if (!esp_psram_is_initialized())
