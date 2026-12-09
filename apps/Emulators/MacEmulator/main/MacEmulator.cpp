@@ -764,6 +764,8 @@ extern "C" void app_main()
   fabgl::PS2Controller::begin(fabgl::PS2Preset::KeyboardPort0_MousePort1, fabgl::KbdMode::CreateVirtualKeysQueue);
 
 #if !FABGL_HAS_VGA
+  // frame buffer in PSRAM: the emulator needs the internal RAM (Bluetooth, disk buffers, menus)
+  tft.setFrameBufferCaps(MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
   fabgl::beginDisplay16(&tft);
   macView.begin(&tft, 512, mac::VISIBLE_LINES, true, (fabgl::MonoFrameViewMode) preferences.getInt("display", (int) fabgl::MonoFrameViewMode::Fit));
 #endif
