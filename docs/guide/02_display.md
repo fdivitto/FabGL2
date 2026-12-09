@@ -133,3 +133,44 @@ Differences from the VGA controllers:
 - code that writes the frame buffer directly (getScanline()) must call TFTBaseController::markDirty().
 
 See @ref app_TFTTest.
+
+## One source for VGA and TFT {#display_16}
+
+fabgl::Display16Controller is fabgl::VGA16Controller on ESP32 and fabgl::TFT16Controller on targets without VGA
+(ESP32-S3): same drawing functions, palette and frame buffer format. fabgl::beginDisplay16() starts it: the VGA
+modeline and viewport are used on ESP32, the 480x320 TFT on ESP32-S3 (check getViewPortWidth() / getViewPortHeight()
+for the size you got). fabgl::beginTouchScreen() starts the touch screen of a TFT board and lets it drive the mouse
+pointer (@ref input_touch); on VGA it does nothing. `FABGL_DISPLAY16_IS_TFT` tells which one is used.
+
+```cpp
+fabgl::Display16Controller DisplayController;
+fabgl::PS2Controller       PS2Controller;
+
+void app_main()
+{
+  PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
+  fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);   // VGA 640x480 or TFT 480x320
+  fabgl::beginTouchScreen(&DisplayController);                   // TFT boards: the finger moves the pointer
+  ...
+}
+```
+
+Used by @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_Synth and @ref app_DrumMachine.
+
+## Monochrome frames on a TFT {#display_monoview}
+
+fabgl::MonoFrameView shows a 1 bit per pixel frame buffer, such as the screen of an emulated machine, on a
+fabgl::TFT16Controller. Its task compares each frame with the last one shown and converts only the changed lines.
+In MonoFrameViewMode::Fit a frame larger than the display (up to twice its size) is scaled down with gray levels
+(box filter), in MonoFrameViewMode::OneToOne a window of the display size follows a point of interest such as the
+mouse pointer. disable() / enable() let other code (a menu) use the display meanwhile.
+
+```cpp
+fabgl::MonoFrameView view;
+view.begin(&DisplayController, 512, 342);         // Macintosh screen on a 480x320 TFT
+view.enable();
+// for each emulated frame:
+view.present(frameBuffer, pointerX, pointerY);
+```
+
+See @ref app_MacEmulator.

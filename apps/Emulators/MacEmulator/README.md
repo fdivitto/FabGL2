@@ -157,8 +157,8 @@ To build it see the Build section below.
   describes its tags (`main/mconf.cpp`), the state of each machine (ROM, disks) and the RAM sizes of each model
 - The emulator menu built with `fabgl::InputBox` and the `uiDarkTheme`
 - Running the emulation on the core not used by the VGA interrupt (`CoreUsage::quietCore()`)
-- ESP32-S3: writing a `TFT16Controller` frame buffer directly (`getScanline()` + `markDirty()`), with a scaled
-  grayscale view and a panned 1:1 view
+- ESP32-S3: `fabgl::MonoFrameView` shows the Macintosh screen on the `TFT16Controller` (only the changed lines
+  converted, a scaled grayscale view and a 1:1 view that follows the pointer)
 
 ## Build
 

@@ -74,12 +74,7 @@ using fabgl::uiWindow;
 using fabgl::uiEvent;
 
 
-#if FABGL_HAS_VGA
-fabgl::VGA16Controller DisplayController;
-#else
-fabgl::TFT16Controller DisplayController;   // ESP32-S3: Freenove ESP32-S3 Display (FNK0104), 480x320
-fabgl::FT6336          Touch;               // its touch screen plays the piano and moves the controls
-#endif
+fabgl::Display16Controller DisplayController;   // VGA (ESP32) or 480x320 TFT (ESP32-S3)
 fabgl::PS2Controller   PS2Controller;
 SoundGenerator         soundGenerator;
 PolySynth              synth;
@@ -1808,17 +1803,9 @@ extern "C" void app_main()
   // default queue (1024 primitives, 11 bytes each): uiGraph draws a whole graph in about 100-300 primitives
   fabgl::BitmappedDisplayController::queueSize = 1024;
 
-  DisplayController.begin();
-#if FABGL_HAS_VGA
-  DisplayController.setResolution(VGA_640x480_60Hz, SCREEN_W, SCREEN_H);
-#else
-  DisplayController.setResolution(TFT_480x320);
-  // touch screen: the first touch point drives the mouse (uiApp events)
-  if (Touch.begin()) {
-    Touch.setTransform(&DisplayController);
-    Touch.attachMouse(PS2Controller.mouse());
-  }
-#endif
+  fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz, SCREEN_W, SCREEN_H);
+  // touch screen (TFT boards): plays the piano and moves the controls
+  fabgl::beginTouchScreen(&DisplayController);
   if (DisplayController.getViewPortHeight() < SCREEN_H)
     ESP_LOGW("Synth", "not enough memory: the frame buffer has %d of %d lines", DisplayController.getViewPortHeight(), SCREEN_H);
   setupPalette();

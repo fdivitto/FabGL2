@@ -165,6 +165,9 @@ void app_main()
 }
 ```
 
+With a fabgl::Display16Controller the same is one call: `fabgl::beginTouchScreen(&DisplayController)` (see
+@ref display_16).
+
 Without a mouse, FT6336::touched() and FT6336::touches() return the current touch points. The controller shares
 I2C bus 0 with the ES8311 codec of the board: both get it from fabgl::I2C::shared(). A touch screen has no right
 button and no wheel: apps for both VGA and TFT offer another way for those actions (see @ref app_DrumMachine).

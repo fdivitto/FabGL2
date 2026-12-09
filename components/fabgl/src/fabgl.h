@@ -126,6 +126,10 @@
 #include "dispdrivers/tft16controller.h"
 #include "devdrivers/ft6336.h"
 #endif
+#include "dispdrivers/display16.h"
+#if FABGL_HAS_TFT
+#include "dispdrivers/monoframeview.h"
+#endif
 #include "fabui.h"
 #include "uitheme.h"
 #include "inputbox.h"

@@ -60,7 +60,8 @@ directly, and the free memory on the right.
 ### ESP32-S3
 
 On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S) the app uses a TFT display at 480x320
-(`fabgl::TFT16Controller`) and a Bluetooth LE keyboard and mouse (settings in `sdkconfig.defaults.esp32s3`). The
+(`fabgl::TFT16Controller`: the app declares a `fabgl::Display16Controller` and starts it with
+`fabgl::beginDisplay16()`, the same source builds for VGA and TFT) and a Bluetooth LE keyboard and mouse (settings in `sdkconfig.defaults.esp32s3`). The
 windows are sized for 640x480: some of them don't fit the smaller screen. To build it see the Build section below.
 
 ## Build

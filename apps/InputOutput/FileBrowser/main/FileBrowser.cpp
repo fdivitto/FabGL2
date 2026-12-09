@@ -58,11 +58,8 @@
 Preferences preferences;
 fabgl::WiFiManager wifi(&preferences);   // WiFi credentials in the app preferences
 
-#if FABGL_HAS_VGA
-fabgl::VGA16Controller DisplayController;   // 16 colors: half the memory of VGAController, palette for the theme
-#else
-fabgl::TFT16Controller DisplayController;   // ESP32-S3: Freenove ESP32-S3 Display (FNK0104), 480x320
-#endif
+// 16 colors (half the memory of VGAController, palette for the theme): VGA (ESP32) or 480x320 TFT (ESP32-S3)
+fabgl::Display16Controller DisplayController;
 fabgl::PS2Controller   PS2Controller;
 
 // dark theme of the library: palette, windows and controls (uitheme.h)
@@ -262,14 +259,8 @@ void setup()
 
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
-  DisplayController.begin();
-
-  #if FABGL_HAS_VGA
-  // keep LOW!!! otherwise there isn't enough memory for WiFi!!!
-  DisplayController.setResolution(VGA_400x300_60Hz);
-  #else
-  DisplayController.setResolution(TFT_480x320);
-  #endif
+  // VGA: keep LOW!!! otherwise there isn't enough memory for WiFi!!!
+  fabgl::beginDisplay16(&DisplayController, VGA_400x300_60Hz);
   theme.setupPalette(&DisplayController);
 
   // adjust this to center screen in your monitor

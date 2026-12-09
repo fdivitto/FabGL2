@@ -72,12 +72,7 @@ using fabgl::iclamp;
 using fabgl::imax;
 
 
-#if FABGL_HAS_VGA
-fabgl::VGA16Controller DisplayController;
-#else
-fabgl::TFT16Controller DisplayController;   // ESP32-S3 (Freenove FNK0104): 480x320 TFT
-fabgl::FT6336          Touch;               // touch screen, drives the mouse pointer
-#endif
+fabgl::Display16Controller DisplayController;   // VGA (ESP32) or 480x320 TFT (ESP32-S3)
 fabgl::PS2Controller   PS2Controller;
 #if FABGL_HAS_DAC
 SoundGenerator         soundGenerator(KIT_SAMPLE_RATE, GPIO_AUTO, SoundGenMethod::DAC);
@@ -2060,21 +2055,11 @@ extern "C" void app_main()
 {
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
-  DisplayController.begin();
-  #if FABGL_HAS_VGA
-  DisplayController.setResolution(VGA_640x480_60Hz);
-  #else
-  DisplayController.setResolution(TFT_480x320);
-  #endif
+  fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);
   setupPalette();
 
-  #if !FABGL_HAS_VGA
-  // the touch screen moves the mouse pointer and presses the left button
-  if (Touch.begin()) {
-    Touch.setTransform(&DisplayController);
-    Touch.attachMouse(PS2Controller.mouse());
-  }
-  #endif
+  // touch screen (TFT boards): moves the mouse pointer and presses the left button
+  fabgl::beginTouchScreen(&DisplayController);
 
   // adjust this to center screen in your monitor
   //DisplayController.moveScreen(20, -2);
