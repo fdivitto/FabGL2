@@ -110,8 +110,9 @@ Changing a palette entry immediately changes all the pixels that use it.
 fabgl::TFT16Controller drives SPI TFT panels with a MIPI DCS command set (currently the ST7796, 320x480; tested on
 the Freenove ESP32-S3 Display FNK0104S, whose pins are the defaults). The frame buffer is in the ESP32 memory, 4 bits per pixel like
 fabgl::VGA16Controller, and drawing works the same way (Canvas, Terminal, uiApp, sprites, mouse pointer).
-A background task draws the queued primitives and then sends to the panel only the changed rows (and only the
-changed columns of each row), converted to 16 bit RGB565 with DMA.
+A background task draws the queued primitives and sends to the panel only the changed areas (blocks of 16 columns of
+each row, grouped in rectangles), converted to 16 bit RGB565 with DMA; it goes on drawing while the DMA sends, so
+many small changes (text, scrolling) end up in one update.
 
 ```cpp
 fabgl::TFT16Controller DisplayController;
@@ -126,7 +127,8 @@ Differences from the VGA controllers:
   until the changes are on the panel;
 - the palette items can have any RGB color (65536 colors), but drawing colors keep selecting the items of the
   default palette, like VGA16Controller (Color::Red draws with item 1, whatever its color);
-- the speed depends on the SPI clock: at 80 MHz a full 480x320 screen takes 32 ms (31 fps), small changes much less;
+- the speed depends on the SPI clock: at 80 MHz (the maximum of the ESP32-S3 SPI, already above the ST7796
+  specification) a full 480x320 screen takes 31.5 ms (31 fps), small changes much less (8 moving balls: 255 fps);
 - TFTBaseController::setUpsideDown() rotates by 180 degrees, TFTBaseController::setBacklight() dims the backlight;
 - code that writes the frame buffer directly (getScanline()) must call TFTBaseController::markDirty().
 

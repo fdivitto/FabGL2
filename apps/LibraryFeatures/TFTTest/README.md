@@ -10,7 +10,7 @@ This app builds only for ESP32-S3 (`CONFIG_IDF_TARGET="esp32s3"` in `sdkconfig.d
 ## What it demonstrates
 
 - `fabgl::TFT16Controller`: 16 color frame buffer (4 bits per pixel, 75 KB at 480x320) sent to the panel with DMA,
-  only the changed rows and columns
+  only the changed areas
 - The usual `fabgl::Canvas` drawing on a TFT: text, rectangles, lines, ellipses, scrolling, palette changes
 - Mouse pointer (sprite) moved by a Bluetooth LE mouse through `fabgl::PS2Controller` / `fabgl::Mouse`, or by the
   touch screen (`fabgl::FT6336` attached to the mouse)

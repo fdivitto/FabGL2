@@ -24,7 +24,7 @@
  */
 
 #include "fabglconf.h"
-#if FABGL_HAS_TFT   // SPI TFT panels (esp_lcd), not in the FabGL Emulator
+#if FABGL_HAS_TFT   // SPI TFT panels, not in the FabGL Emulator
 
 
 

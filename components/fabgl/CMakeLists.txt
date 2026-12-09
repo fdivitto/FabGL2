@@ -26,7 +26,6 @@ idf_component_register(
                esp_driver_sdm
                esp_driver_i2s
                esp_driver_ledc
-               esp_lcd
                esp_driver_dac
                esp_adc
                esp_timer

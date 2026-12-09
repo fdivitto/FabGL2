@@ -185,8 +185,8 @@ static void testRects()
   DisplayController.waitUpdate();
   auto t = esp_timer_get_time() - t0;
   auto s = DisplayController.stats();
-  printf("Rectangles: %d in %d ms = %d per second, %u updates, %u pixels sent\r\n", N, (int)(t / 1000),
-         (int)(N * 1000000LL / t), (unsigned)s.updates, (unsigned)s.pixels);
+  printf("Rectangles: %d in %d ms = %d per second, %u updates, %u windows, %u pixels sent\r\n", N, (int)(t / 1000),
+         (int)(N * 1000000LL / t), (unsigned)s.updates, (unsigned)s.windows, (unsigned)s.pixels);
 }
 
 
@@ -249,8 +249,8 @@ static void testAnimation()
     ++frames;
   }
   auto s = DisplayController.stats();
-  printf("Animation: %d frames in 5 s = %.1f fps, %u updates, %.1f ms send per update\r\n", frames, frames / 5.0,
-         (unsigned)s.updates, s.updates ? s.sendTimeUS / 1000.0 / s.updates : 0.0);
+  printf("Animation: %d frames in 5 s = %.1f fps, %u updates, %u windows, %.1f ms send per update\r\n", frames, frames / 5.0,
+         (unsigned)s.updates, (unsigned)s.windows, s.updates ? s.sendTimeUS / 1000.0 / s.updates : 0.0);
 }
 
 
@@ -296,7 +296,17 @@ static void testScroll()
     DisplayController.waitUpdate();
   }
   auto t = esp_timer_get_time() - t0;
-  printf("Scroll: 100 lines in %d ms\r\n", (int)(t / 1000));
+  // the same without waiting: the background task draws while sending, more lines go in one update
+  t0 = esp_timer_get_time();
+  for (int i = 0; i < 100; ++i) {
+    cv.scroll(0, -16);
+    cv.setPenColor(Color::BrightYellow);
+    cv.setBrushColor(Color::Blue);
+    cv.drawTextFmt(4, H - 16, "Line %d - the quick brown fox jumps over the lazy dog", i);
+  }
+  DisplayController.waitUpdate();
+  auto t2 = esp_timer_get_time() - t0;
+  printf("Scroll: 100 lines in %d ms (waiting each line), %d ms (no wait)\r\n", (int)(t / 1000), (int)(t2 / 1000));
 }
 
 

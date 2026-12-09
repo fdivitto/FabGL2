@@ -45,7 +45,6 @@
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
-#include "esp_lcd_panel_io.h"
 
 #include "fabglconf.h"
 #include "fabutils.h"
@@ -101,8 +100,9 @@ struct TFTBusConfig {
  *
  * The frame buffer is in the ESP32 memory, in a compact format (for example 4 bits per pixel). Drawing works like
  * the VGA controllers (primitives queued by fabgl::Canvas and executed in the background), then a task converts the
- * changed rows to RGB565 and sends them to the panel with DMA. Only the changed rows (and, for each row, only the
- * changed columns) are sent. There is no vertical sync with the panel: fast animations can show some tearing.
+ * changed areas to RGB565 and sends them to the panel with DMA. Only the changed areas (blocks of 16 columns of each
+ * row, grouped in rectangles) are sent, and the drawing goes on while the DMA sends. There is no vertical sync with
+ * the panel: fast animations can show some tearing.
  *
  * Applications use a derived class, such as fabgl::TFT16Controller.
  *
@@ -210,7 +210,7 @@ public:
   uint8_t * getScanline(int y)                  { return m_viewPort[y]; }
 
   /**
-   * @brief Sets the maximum time spent drawing primitives before the changed rows are sent to the display
+   * @brief Sets the maximum time spent drawing primitives before the changed areas are sent to the display
    *
    * @param value Time in microseconds (default 12000)
    */
@@ -230,6 +230,7 @@ public:
   struct Stats {
     uint32_t updates;      /**< Number of updates sent to the display */
     uint32_t pixels;       /**< Pixels sent */
+    uint32_t windows;      /**< Rectangles (panel windows) sent */
     uint32_t sendTimeUS;   /**< Time spent converting and sending rows (DMA wait included) */
     uint32_t drawTimeUS;   /**< Time spent drawing primitives in the background task */
   };
@@ -243,7 +244,7 @@ public:
   void resetStats()                             { m_stats = { }; }
 
   /**
-   * @brief Waits until the changed rows have been sent to the display
+   * @brief Waits until the changed areas have been sent to the display
    *
    * Waits also for the queued primitives.
    */
@@ -280,18 +281,24 @@ private:
 private:
 
   void sendCommand(uint8_t cmd, uint8_t const * data = nullptr, int len = 0);
+  void queueTransaction(void const * data, int len, bool isData);
+  bool retireTransaction(TickType_t timeout);
+  void waitTransactions();
   void setupOrientation();
   void allocateViewPort(bool doubleBuffered);
   void freeViewPort();
   void sendWindow(int x1, int y1, int x2, int y2);
-  void sendDirtyRows();
+  void sendColor(uint16_t * buf, int bytes);
+  void sendDirtyRows(bool drawWhileSending = false);
+  bool drawPrimitives(int64_t budgetUS);
+  uint16_t * takeBounceBuffer(bool drawWhileSending);
   void fillScreen();
   static void renderTask(void * arg);
-  static bool colorTransDone(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_io_event_data_t * edata, void * user_ctx);
+  static void preTransfer(spi_transaction_t * t);
 
   TFTPanelInfo const *       m_panel;
   TFTBusConfig               m_bus;
-  esp_lcd_panel_io_handle_t  m_io;
+  spi_device_handle_t        m_spi;
   TFTOrientation             m_orientation;
   bool                       m_upsideDown;
   int                        m_bitsPerPixel;
@@ -303,18 +310,24 @@ private:
   int16_t                    m_viewPortX;
   int16_t                    m_viewPortY;
 
+  // SPI transactions, all queued (commands too: no wait for the pending transfers), retired in order
+  static constexpr int       TRANSACTIONS = 16;
+  spi_transaction_t          m_trans[TRANSACTIONS];
+  uint32_t                   m_transQueued;    // number of queued transactions
+  uint32_t                   m_transRetired;   // number of completed transactions taken back
+
   // DMA bounce buffers (RGB565)
   static constexpr int       BOUNCE_BUFFERS = 2;
   uint16_t *                 m_bounce[BOUNCE_BUFFERS];
+  uint32_t                   m_bounceTrans[BOUNCE_BUFFERS];  // transaction sending the buffer (m_transQueued value + 1, 0 = none)
   int                        m_bouncePixels;
   int                        m_nextBounce;
-  SemaphoreHandle_t          m_bounceFree;
 
-  // changed columns of each row (x1 > x2 = unchanged), protected by m_dirtyLock
-  int16_t *                  m_dirtyX1;
-  int16_t *                  m_dirtyX2;
-  int16_t *                  m_sendX1;   // copies taken by sendDirtyRows()
-  int16_t *                  m_sendX2;
+  // changed blocks of columns of each row (bit N = columns N << m_dirtyShift .. ((N + 1) << m_dirtyShift) - 1),
+  // protected by m_dirtyLock
+  uint32_t *                 m_dirtyMask;
+  uint32_t *                 m_sendMask;   // copy taken by sendDirtyRows()
+  int                        m_dirtyShift;
   volatile bool              m_dirty;
   portMUX_TYPE               m_dirtyLock;
 

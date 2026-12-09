@@ -24,7 +24,7 @@
  */
 
 #include "fabglconf.h"
-#if FABGL_HAS_TFT   // SPI TFT panels (esp_lcd), not in the FabGL Emulator
+#if FABGL_HAS_TFT   // SPI TFT panels, not in the FabGL Emulator
 
 
 
@@ -37,7 +37,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "esp_log.h"
-#include "esp_lcd_io_spi.h"
+#include "hal/gpio_ll.h"
 #include "driver/ledc.h"
 
 #include "fabutils.h"
@@ -66,6 +66,9 @@ static constexpr uint8_t TFT_RASET   = 0x2B;
 static constexpr uint8_t TFT_RAMWR   = 0x2C;
 static constexpr uint8_t TFT_MADCTL  = 0x36;
 static constexpr uint8_t TFT_COLMOD  = 0x3A;
+
+// changed runs of a row separated by up to MERGE_GAP unchanged blocks are sent as one window
+static constexpr int MERGE_GAP = 2;
 
 // size of each DMA bounce buffer, in pixels (2 bytes each)
 static constexpr int BOUNCE_PIXELS = 480 * 12;
@@ -105,7 +108,7 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_viewPorts { nullptr, nullptr },
     m_frameMem { nullptr, nullptr },
     m_panel(nullptr),
-    m_io(nullptr),
+    m_spi(nullptr),
     m_orientation(TFTOrientation::Landscape),
     m_upsideDown(false),
     m_bitsPerPixel(bitsPerPixel),
@@ -114,14 +117,15 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_backlightReady(false),
     m_viewPortX(0),
     m_viewPortY(0),
+    m_transQueued(0),
+    m_transRetired(0),
     m_bounce { },
+    m_bounceTrans { },
     m_bouncePixels(0),
     m_nextBounce(0),
-    m_bounceFree(nullptr),
-    m_dirtyX1(nullptr),
-    m_dirtyX2(nullptr),
-    m_sendX1(nullptr),
-    m_sendX2(nullptr),
+    m_dirtyMask(nullptr),
+    m_sendMask(nullptr),
+    m_dirtyShift(4),
     m_dirty(false),
     m_dirtyLock(portMUX_INITIALIZER_UNLOCKED),
     m_renderTask(nullptr),
@@ -167,21 +171,28 @@ void TFTBaseController::begin(TFTPanelInfo const & panel, TFTBusConfig const & b
   buscfg.max_transfer_sz = m_bouncePixels * 2;
   ESP_ERROR_CHECK(spi_bus_initialize(m_bus.host, &buscfg, SPI_DMA_CH_AUTO));
 
-  esp_lcd_panel_io_spi_config_t iocfg = { };
-  iocfg.cs_gpio_num         = m_bus.CS;
-  iocfg.dc_gpio_num         = m_bus.DC;
-  iocfg.spi_mode            = 0;
-  iocfg.pclk_hz             = m_bus.clock;
-  iocfg.trans_queue_depth   = BOUNCE_BUFFERS + 2;
-  iocfg.on_color_trans_done = colorTransDone;
-  iocfg.user_ctx            = this;
-  iocfg.lcd_cmd_bits        = 8;
-  iocfg.lcd_param_bits      = 8;
-  ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t) m_bus.host, &iocfg, &m_io));
+  // DC is set by preTransfer() from the transaction user field
+  gpio_reset_pin(m_bus.DC);
+  gpio_set_direction(m_bus.DC, GPIO_MODE_OUTPUT);
 
-  for (int i = 0; i < BOUNCE_BUFFERS; ++i)
+  spi_device_interface_config_t devcfg = { };
+  devcfg.mode           = 0;
+  devcfg.clock_speed_hz = m_bus.clock;
+  devcfg.spics_io_num   = m_bus.CS;
+  devcfg.flags          = SPI_DEVICE_HALFDUPLEX | SPI_DEVICE_NO_DUMMY;
+  devcfg.queue_size     = TRANSACTIONS;
+  devcfg.pre_cb         = preTransfer;
+  ESP_ERROR_CHECK(spi_bus_add_device(m_bus.host, &devcfg, &m_spi));
+  int khz = 0;
+  spi_device_get_actual_freq(m_spi, &khz);
+  ESP_LOGI(TAG, "SPI clock %d KHz", khz);
+  m_transQueued = m_transRetired = 0;
+
+  for (int i = 0; i < BOUNCE_BUFFERS; ++i) {
     m_bounce[i] = (uint16_t*) heap_caps_malloc(m_bouncePixels * 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-  m_bounceFree = xSemaphoreCreateCounting(BOUNCE_BUFFERS, BOUNCE_BUFFERS);
+    m_bounceTrans[i] = 0;
+  }
+  m_nextBounce = 0;
 
   m_drawMutex = xSemaphoreCreateRecursiveMutex();
 
@@ -220,10 +231,11 @@ void TFTBaseController::end()
     m_renderTask = nullptr;
     xSemaphoreGiveRecursive(m_drawMutex);
   }
-  if (m_io) {
+  if (m_spi) {
     setBacklight(0);
-    esp_lcd_panel_io_del(m_io);
-    m_io = nullptr;
+    waitTransactions();
+    spi_bus_remove_device(m_spi);
+    m_spi = nullptr;
     spi_bus_free(m_bus.host);
   }
   if (m_backlightReady) {
@@ -234,10 +246,6 @@ void TFTBaseController::end()
     heap_caps_free(m_bounce[i]);
     m_bounce[i] = nullptr;
   }
-  if (m_bounceFree) {
-    vSemaphoreDelete(m_bounceFree);
-    m_bounceFree = nullptr;
-  }
   if (m_drawMutex) {
     vSemaphoreDelete(m_drawMutex);
     m_drawMutex = nullptr;
@@ -246,9 +254,68 @@ void TFTBaseController::end()
 }
 
 
+// DC from the transaction user field: bits 1.. = GPIO, bit 0 = level (1 = data)
+void IRAM_ATTR TFTBaseController::preTransfer(spi_transaction_t * t)
+{
+  auto u = (uint32_t) (uintptr_t) t->user;
+  gpio_ll_set_level(&GPIO, u >> 1, u & 1);
+}
+
+
+// queues a transaction (waits only if all the transaction slots are in use)
+// data up to 4 bytes is copied, otherwise it must stay valid until the transaction is retired (DMA capable memory)
+void TFTBaseController::queueTransaction(void const * data, int len, bool isData)
+{
+  if (m_transQueued - m_transRetired >= TRANSACTIONS)
+    retireTransaction(portMAX_DELAY);
+  auto t = &m_trans[m_transQueued % TRANSACTIONS];
+  memset(t, 0, sizeof(spi_transaction_t));
+  t->length = len * 8;
+  t->user   = (void*) (uintptr_t) ((m_bus.DC << 1) | (isData ? 1 : 0));
+  if (len <= 4) {
+    t->flags = SPI_TRANS_USE_TXDATA;
+    memcpy(t->tx_data, data, len);
+  } else
+    t->tx_buffer = data;
+  ESP_ERROR_CHECK(spi_device_queue_trans(m_spi, t, portMAX_DELAY));
+  ++m_transQueued;
+}
+
+
+// takes back the oldest completed transaction, returns false on timeout or if none is pending
+bool TFTBaseController::retireTransaction(TickType_t timeout)
+{
+  if (m_transQueued == m_transRetired)
+    return false;
+  spi_transaction_t * t;
+  if (spi_device_get_trans_result(m_spi, &t, timeout) != ESP_OK)
+    return false;
+  ++m_transRetired;
+  return true;
+}
+
+
+void TFTBaseController::waitTransactions()
+{
+  while (retireTransaction(portMAX_DELAY))
+    ;
+}
+
+
 void TFTBaseController::sendCommand(uint8_t cmd, uint8_t const * data, int len)
 {
-  esp_lcd_panel_io_tx_param(m_io, cmd, data, len);
+  queueTransaction(&cmd, 1, false);
+  if (len > 4) {
+    // longer parameter lists (panel init tables, maybe in flash): DMA capable copy
+    auto buf = heap_caps_malloc(len, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    memcpy(buf, data, len);
+    queueTransaction(buf, len, true);
+    waitTransactions();
+    heap_caps_free(buf);
+  } else if (len > 0)
+    queueTransaction(data, len, true);
+  if (!m_renderTask)
+    waitTransactions();   // init: the delays of the init table follow
 }
 
 
@@ -262,7 +329,7 @@ void TFTBaseController::setupOrientation()
 
 void TFTBaseController::setResolution(char const * modeline, int viewPortWidth, int viewPortHeight, bool doubleBuffered)
 {
-  if (!m_io) {
+  if (!m_spi) {
     ESP_LOGE(TAG, "setResolution() called before begin()");
     return;
   }
@@ -386,14 +453,12 @@ void TFTBaseController::allocateViewPort(bool doubleBuffered)
   m_viewPort        = m_viewPorts[0];
   m_viewPortVisible = doubleBuffered ? m_viewPorts[1] : m_viewPorts[0];
 
-  m_dirtyX1 = (int16_t*) heap_caps_malloc(sizeof(int16_t) * m_viewPortHeight * 4, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  m_dirtyX2 = m_dirtyX1 + m_viewPortHeight;
-  m_sendX1  = m_dirtyX2 + m_viewPortHeight;
-  m_sendX2  = m_sendX1  + m_viewPortHeight;
-  for (int y = 0; y < m_viewPortHeight; ++y) {
-    m_dirtyX1[y] = SHRT_MAX;
-    m_dirtyX2[y] = SHRT_MIN;
-  }
+  // blocks of at least 16 columns, at most 32 blocks per row
+  m_dirtyShift = 4;
+  while (((m_viewPortWidth - 1) >> m_dirtyShift) >= 32)
+    ++m_dirtyShift;
+  m_dirtyMask = (uint32_t*) heap_caps_calloc(m_viewPortHeight * 2, sizeof(uint32_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_32BIT);
+  m_sendMask  = m_dirtyMask + m_viewPortHeight;
   m_dirty = false;
 }
 
@@ -408,8 +473,8 @@ void TFTBaseController::freeViewPort()
     m_viewPorts[b] = nullptr;
   }
   m_viewPort = m_viewPortVisible = nullptr;
-  heap_caps_free(m_dirtyX1);
-  m_dirtyX1 = m_dirtyX2 = m_sendX1 = m_sendX2 = nullptr;
+  heap_caps_free(m_dirtyMask);
+  m_dirtyMask = m_sendMask = nullptr;
 }
 
 
@@ -419,15 +484,13 @@ void TFTBaseController::markDirty(Rect const & rect)
   int x2 = imin(rect.X2, m_viewPortWidth - 1);
   int y1 = imax(rect.Y1, 0);
   int y2 = imin(rect.Y2, m_viewPortHeight - 1);
-  if (x1 > x2 || y1 > y2 || !m_dirtyX1)
+  if (x1 > x2 || y1 > y2 || !m_dirtyMask)
     return;
+  int b1 = x1 >> m_dirtyShift, b2 = x2 >> m_dirtyShift;
+  uint32_t mask = (b2 == 31 ? 0xffffffffu : ((2u << b2) - 1)) & ~((1u << b1) - 1);
   portENTER_CRITICAL(&m_dirtyLock);
-  for (int y = y1; y <= y2; ++y) {
-    if (x1 < m_dirtyX1[y])
-      m_dirtyX1[y] = x1;
-    if (x2 > m_dirtyX2[y])
-      m_dirtyX2[y] = x2;
-  }
+  for (int y = y1; y <= y2; ++y)
+    m_dirtyMask[y] |= mask;
   m_dirty = true;
   portEXIT_CRITICAL(&m_dirtyLock);
 }
@@ -455,15 +518,6 @@ void TFTBaseController::sendWindow(int x1, int y1, int x2, int y2)
 }
 
 
-bool IRAM_ATTR TFTBaseController::colorTransDone(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_io_event_data_t * edata, void * user_ctx)
-{
-  auto ctrl = (TFTBaseController *) user_ctx;
-  BaseType_t woken = pdFALSE;
-  xSemaphoreGiveFromISR(ctrl->m_bounceFree, &woken);
-  return woken == pdTRUE;
-}
-
-
 // fills the whole screen (outside of the viewport too) with black
 void TFTBaseController::fillScreen()
 {
@@ -471,27 +525,87 @@ void TFTBaseController::fillScreen()
   int w = m_screenWidth, h = m_screenHeight;
   sendWindow(m_panel->offsetX[o], m_panel->offsetY[o], m_panel->offsetX[o] + w - 1, m_panel->offsetY[o] + h - 1);
   int rowsPerBuffer = m_bouncePixels / w;
-  bool first = true;
+  sendCommand(TFT_RAMWR);
   for (int y = 0; y < h; y += rowsPerBuffer) {
     int rows = imin(rowsPerBuffer, h - y);
-    xSemaphoreTake(m_bounceFree, portMAX_DELAY);
-    auto buf = m_bounce[m_nextBounce];
-    m_nextBounce = (m_nextBounce + 1) % BOUNCE_BUFFERS;
+    auto buf = takeBounceBuffer(false);
     memset(buf, 0, rows * w * 2);
-    esp_lcd_panel_io_tx_color(m_io, first ? TFT_RAMWR : -1, buf, rows * w * 2);
-    first = false;
+    sendColor(buf, rows * w * 2);
   }
-  // wait for the last transfers
-  for (int i = 0; i < BOUNCE_BUFFERS; ++i)
-    xSemaphoreTake(m_bounceFree, portMAX_DELAY);
-  for (int i = 0; i < BOUNCE_BUFFERS; ++i)
-    xSemaphoreGive(m_bounceFree);
+  waitTransactions();
 }
 
 
-// sends the changed rows of the visible frame buffer: consecutive changed rows are sent as one window as wide as
-// the union of their changed columns
-void TFTBaseController::sendDirtyRows()
+// sends a bounce buffer (just taken with takeBounceBuffer())
+void TFTBaseController::sendColor(uint16_t * buf, int bytes)
+{
+  m_bounceTrans[buf == m_bounce[0] ? 0 : 1] = m_transQueued + 1;
+  queueTransaction(buf, bytes, true);
+}
+
+
+// draws the queued primitives for about budgetUS microseconds (at least one), then shows the sprites
+// returns true if something has been drawn
+bool TFTBaseController::drawPrimitives(int64_t budgetUS)
+{
+  auto t0 = esp_timer_get_time();
+  Primitive prim;
+  bool drawn = false;
+  while (getPrimitive(&prim, 0)) {
+    // hide the sprites here: inside execPrimitive() their area would be merged with the primitive area (a mouse
+    // pointer far from a small primitive would mark the whole rectangle between them)
+    Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+    hideSprites(updateRect);
+    markDirty(updateRect);
+    updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+    execPrimitive(prim, updateRect, false);
+    markDirty(updateRect);
+    drawn = true;
+    if (esp_timer_get_time() - t0 >= budgetUS)
+      break;
+  }
+  if (drawn) {
+    Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+    showSprites(updateRect);
+    markDirty(updateRect);
+    m_stats.drawTimeUS += esp_timer_get_time() - t0;
+  }
+  return drawn;
+}
+
+
+// returns the next free bounce buffer (buffers are released in the order they are sent)
+// drawWhileSending: draws the queued primitives while the DMA is busy (render task only)
+uint16_t * TFTBaseController::takeBounceBuffer(bool drawWhileSending)
+{
+  // the buffer is free when the transaction sending it has been retired
+  auto & trans = m_bounceTrans[m_nextBounce];
+  bool drawn = false;
+  while (trans && (int32_t) (m_transRetired - trans) < 0) {
+    if (retireTransaction(0))
+      continue;
+    // the bus is busy (about 1 ms per buffer): draw meanwhile (what is drawn now is marked dirty and sent with the
+    // next update, if not already in the rows still to convert). Only once per wait (1 ms = one buffer), then block: with a continuous
+    // flow of primitives the task would never leave the CPU (idle task watchdog)
+    if (drawWhileSending && !drawn) {
+      drawn = true;
+      if (drawPrimitives(1000))
+        continue;
+    }
+    if (!retireTransaction(portMAX_DELAY))
+      break;
+  }
+  trans = 0;
+  auto buf = m_bounce[m_nextBounce];
+  m_nextBounce = (m_nextBounce + 1) % BOUNCE_BUFFERS;
+  return buf;
+}
+
+
+// sends the changed areas of the visible frame buffer. Each row has a mask of changed blocks of columns: the masks
+// are covered by rectangles (runs of blocks extended down while the next rows have at least half of them changed),
+// each sent as a window
+void TFTBaseController::sendDirtyRows(bool drawWhileSending)
 {
   if (!m_dirty)
     return;
@@ -500,64 +614,78 @@ void TFTBaseController::sendDirtyRows()
 
   // take the changes
   portENTER_CRITICAL(&m_dirtyLock);
-  for (int y = 0; y < m_viewPortHeight; ++y) {
-    m_sendX1[y]  = m_dirtyX1[y];
-    m_sendX2[y]  = m_dirtyX2[y];
-    m_dirtyX1[y] = SHRT_MAX;
-    m_dirtyX2[y] = SHRT_MIN;
-  }
+  memcpy(m_sendMask, m_dirtyMask, sizeof(uint32_t) * m_viewPortHeight);
+  memset(m_dirtyMask, 0, sizeof(uint32_t) * m_viewPortHeight);
   m_dirty = false;
   portEXIT_CRITICAL(&m_dirtyLock);
 
   int o = (int) m_orientation;
   int offX = m_panel->offsetX[o] + m_viewPortX;
   int offY = m_panel->offsetY[o] + m_viewPortY;
-  uint32_t pixels = 0;
+  uint32_t pixels = 0, windows = 0;
+  auto mask = m_sendMask;
 
-  for (int y = 0; y < m_viewPortHeight; ) {
-    if (m_sendX1[y] > m_sendX2[y]) {
-      ++y;
-      continue;
-    }
-    // run of changed rows
-    int y1 = y, x1 = m_sendX1[y], x2 = m_sendX2[y];
-    for (++y; y < m_viewPortHeight && m_sendX1[y] <= m_sendX2[y]; ++y) {
-      x1 = imin(x1, m_sendX1[y]);
-      x2 = imax(x2, m_sendX2[y]);
-    }
-    int y2 = y - 1;
-    x1 &= ~1;   // even..odd: 4 bit formats convert pixel pairs
-    x2 |= 1;
-    if (x2 >= m_viewPortWidth)
-      x2 = m_viewPortWidth - 1;
-    int w = x2 - x1 + 1;
+  for (int y = 0; y < m_viewPortHeight; ++y) {
+    while (mask[y]) {
 
-    sendWindow(offX + x1, offY + y1, offX + x2, offY + y2);
-    int rowsPerBuffer = m_bouncePixels / w;
-    bool first = true;
-    for (int ry = y1; ry <= y2; ry += rowsPerBuffer) {
-      int rows = imin(rowsPerBuffer, y2 - ry + 1);
-      xSemaphoreTake(m_bounceFree, portMAX_DELAY);
-      // buffers are released in the order they are sent: the free one is the next
-      auto buf = m_bounce[m_nextBounce];
-      m_nextBounce = (m_nextBounce + 1) % BOUNCE_BUFFERS;
-      auto dest = buf;
-      for (int r = 0; r < rows; ++r, dest += w)
-        convertRow(m_viewPortVisible[ry + r], x1, x2, dest);
-      esp_lcd_panel_io_tx_color(m_io, first ? TFT_RAMWR : -1, buf, rows * w * 2);
-      first = false;
+      // first run of changed blocks (gaps up to MERGE_GAP blocks included: a window costs more than a few pixels)
+      uint32_t m = mask[y];
+      int b1 = __builtin_ctz(m);
+      int b2 = b1;
+      while (true) {
+        uint32_t rest = ~(m >> b2);
+        int end = rest ? b2 + __builtin_ctz(rest) - 1 : 31;   // last block of this run
+        b2 = end;
+        if (end >= 31)
+          break;
+        uint32_t next = m >> (end + 1);
+        if (!next || __builtin_ctz(next) > MERGE_GAP)
+          break;
+        b2 = end + 1 + __builtin_ctz(next);                  // first block of the next run
+      }
+      uint32_t run = (b2 == 31 ? 0xffffffffu : ((2u << b2) - 1)) & ~((1u << b1) - 1);
+      int runBlocks = b2 - b1 + 1;
+
+      // extend down
+      int y2 = y;
+      while (y2 + 1 < m_viewPortHeight && __builtin_popcount(mask[y2 + 1] & run) * 2 >= runBlocks)
+        ++y2;
+      for (int ry = y; ry <= y2; ++ry)
+        mask[ry] &= ~run;
+
+      int x1 = b1 << m_dirtyShift;
+      int x2 = imin(((b2 + 1) << m_dirtyShift) - 1, m_viewPortWidth - 1) | 1;   // x1 even, x2 odd (pixel pairs)
+      if (x2 >= m_viewPortWidth)
+        x2 = m_viewPortWidth - 1;
+      int w = x2 - x1 + 1;
+
+      // all transactions are queued: the window commands follow the previous pixels without waiting
+      int rowsPerBuffer = m_bouncePixels / w;
+      for (int ry = y; ry <= y2; ry += rowsPerBuffer) {
+        int rows = imin(rowsPerBuffer, y2 - ry + 1);
+        auto buf  = takeBounceBuffer(drawWhileSending);
+        auto dest = buf;
+        for (int r = 0; r < rows; ++r, dest += w)
+          convertRow(m_viewPortVisible[ry + r], x1, x2, dest);
+        if (ry == y) {
+          sendWindow(offX + x1, offY + y, offX + x2, offY + y2);
+          sendCommand(TFT_RAMWR);
+        }
+        sendColor(buf, rows * w * 2);
+      }
+      pixels += w * (y2 - y + 1);
+      ++windows;
     }
-    pixels += w * (y2 - y1 + 1);
   }
 
-  // wait for the last transfers (the next sendWindow() would wait anyway)
+  // wait for the last transfers (drawing meanwhile)
   for (int i = 0; i < BOUNCE_BUFFERS; ++i)
-    xSemaphoreTake(m_bounceFree, portMAX_DELAY);
-  for (int i = 0; i < BOUNCE_BUFFERS; ++i)
-    xSemaphoreGive(m_bounceFree);
+    takeBounceBuffer(drawWhileSending);
+  waitTransactions();
 
   m_stats.updates    += 1;
   m_stats.pixels     += pixels;
+  m_stats.windows    += windows;
   m_stats.sendTimeUS += esp_timer_get_time() - t0;
 }
 
@@ -576,25 +704,10 @@ void TFTBaseController::renderTask(void * arg)
 
     xSemaphoreTakeRecursive(ctrl->m_drawMutex, portMAX_DELAY);
 
-    auto t0 = esp_timer_get_time();
-    Primitive prim;
-    bool drawn = false;
-    while (ctrl->getPrimitive(&prim, 0)) {
-      Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
-      ctrl->execPrimitive(prim, updateRect, false);
-      ctrl->markDirty(updateRect);
-      drawn = true;
-      if (esp_timer_get_time() - t0 >= ctrl->m_drawingBudgetUS)
-        break;
-    }
-    if (drawn) {
-      Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
-      ctrl->showSprites(updateRect);
-      ctrl->markDirty(updateRect);
-      ctrl->m_stats.drawTimeUS += esp_timer_get_time() - t0;
-    }
+    ctrl->drawPrimitives(ctrl->m_drawingBudgetUS);
 
-    ctrl->sendDirtyRows();
+    // double buffered: the queue has only SwapBuffers, which must not be executed while sending
+    ctrl->sendDirtyRows(!ctrl->isDoubleBuffered());
 
     xSemaphoreGiveRecursive(ctrl->m_drawMutex);
   }

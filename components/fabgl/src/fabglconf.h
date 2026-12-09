@@ -76,7 +76,7 @@
   #define FABGL_HAS_I2S_CODEC     0
 #endif
 
-/** 1 when the TFT display controllers (SPI panels, esp_lcd) are available (not in the FabGL Emulator). */
+/** 1 when the TFT display controllers (SPI panels) are available (not in the FabGL Emulator). */
 #if defined(FABGL_EMULATED)
   #define FABGL_HAS_TFT           0
 #else
