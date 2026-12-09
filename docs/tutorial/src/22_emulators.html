@@ -59,7 +59,9 @@ unmodified. It needs PSRAM, an SD card and a ROM image of a Macintosh you own (n
 800K) are files on the SD card. A launcher lists the machine configurations; <kbd>F12</kbd> opens a menu to insert,
 eject and swap disks while the system runs.</p>
 
-<p>It teaches a 68000 system with a memory map of RAM, ROM and I/O pages, and how to keep a fast CPU core in IRAM.</p>
+<p>It teaches a 68000 system with a memory map of RAM, ROM and I/O pages, built from the emulated chips of the library
+(<code>Z8530</code>, <code>MacIWM</code>, <code>MacRTC</code>, <code>MacKeyboard</code>) wired through a VIA, and how to keep
+a fast CPU core in IRAM.</p>
 
 <h2>Commodore VIC-20 emulator</h2>
 
@@ -85,8 +87,9 @@ program.</p>
 
 <h3>What it teaches</h3>
 <ul>
-  <li>The <code>MOS6502</code> core and <code>VIA6522</code>, sound chip emulation with a custom waveform generator
-    (<code>VICNoiseGenerator</code>).</li>
+  <li>A machine assembled from the emulated chips of the library: the <code>MOS6502</code> core, <code>VIA6522</code>,
+    the <code>MOS6561</code> video and sound chip (with <code>VICNoiseGenerator</code>) and the <code>IECDrive</code>
+    disk drive.</li>
   <li>A fully themed GUI made with a custom <code>uiStyle</code>: custom painted list items, tile selectors, dialogs.</li>
   <li>HTTPS downloads with a large frame buffer: the memory settings of <code>sdkconfig.defaults</code>.</li>
 </ul>

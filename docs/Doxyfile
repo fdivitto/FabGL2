@@ -2150,6 +2150,7 @@ INCLUDE_FILE_PATTERNS  =
 
 PREDEFINED             = FABGLIB_HAS_VirtualKeyO_STRING=1 \
                          CONFIG_IDF_TARGET_ESP32=1 \
+                         FABGL_HAS_VGA=1 \
                          "__attribute__(x)="
 
 # If the MACRO_EXPANSION and EXPAND_ONLY_PREDEF tags are set to YES then this

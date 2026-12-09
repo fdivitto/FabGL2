@@ -30,8 +30,8 @@
 
 #include "emudevs/MOS6502.h"
 #include "emudevs/VIA6522.h"
-#include "MOS6561.h"
-#include "IECDrive.h"
+#include "emudevs/MOS6561.h"
+#include "emudevs/IECDrive.h"
 
 
 #define DEBUGMACHINE 0
@@ -46,6 +46,8 @@
 using fabgl::MOS6502;
 using fabgl::VIA6522;
 using fabgl::VIA6522Port;
+using fabgl::MOS6561;
+using fabgl::IECDrive;
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -129,6 +131,13 @@ private:
 
   static int busRead(void * context, int addr)                 { return ((Machine*)context)->busRead(addr); }
   static void busWrite(void * context, int addr, int value)    { ((Machine*)context)->busWrite(addr, value); }
+
+  // MOS6561 memory and IECDrive output lines
+  static uint8_t const * VICReadVideo(void * context, int addr) { return ((Machine*)context)->busReadVideoP(addr); }
+  static uint8_t const * VICReadColor(void * context, int addr) { return ((Machine*)context)->busReadColorP(addr); }
+  static uint8_t VICReadCharDefs(void * context, int addr)      { return ((Machine*)context)->busReadCharDefs(addr); }
+  static void IECSetDATA(void * context, bool value)             { ((Machine*)context)->m_VIA1.setBitPA(1, !value); }
+  static void IECSetCLK(void * context, bool value)              { ((Machine*)context)->m_VIA1.setBitPA(0, !value); }
 
   static int page0Read(void * context, int addr)               { return ((Machine*)context)->m_RAM1K[addr]; }
   static void page0Write(void * context, int addr, int value)  { ((Machine*)context)->m_RAM1K[addr] = value; }
@@ -236,34 +245,5 @@ private:
 
   IECDrive              m_IECDrive;
   FileBrowser           m_fileBrowser;
-
-};
-
-
-
-/////////////////////////////////////////////////////////////////////////////////////////////
-// PRGCreator
-// Creates a PRG in memory
-
-class PRGCreator {
-
-public:
-
-  PRGCreator(int startingAddress);
-  ~PRGCreator();
-
-  // line must end with "0"
-  void addline(int linenumber, char const * data);
-
-  void addline(int linenumber, void const * data, size_t datalen);
-
-  uint8_t const * get() { return m_prg; }
-  int len()             { return m_prglen; }
-
-private:
-
-  int       m_startingAddress;
-  uint8_t * m_prg;
-  int       m_prglen;
 
 };

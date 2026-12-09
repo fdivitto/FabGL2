@@ -146,7 +146,9 @@ To build it see the Build section below.
 ## What it demonstrates
 
 - The `fabgl::MC68000` CPU core and a complete machine built around it (`main/machine.h`, independent of the display
-  and of the input devices)
+  and of the input devices) with the emulated chips of the library: `fabgl::Z8530` (SCC, mouse), `fabgl::MacIWM`
+  (floppy controller and Sony drives), `fabgl::MacRTC` (clock and parameter RAM), `fabgl::MacKeyboard`; the VIA
+  that wires them is in the app
 - `fabgl::GraphicsAdapter` with the `Mac_512x342` emulation (512x384 VGA mode, the Macintosh screen in the middle)
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
 - A custom `WaveformGenerator` playing the sound buffer of the emulated machine through `SoundGenerator`

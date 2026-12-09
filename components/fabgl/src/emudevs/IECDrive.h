@@ -33,19 +33,73 @@
 #pragma once
 
 
+/**
+ * @file
+ *
+ * @brief This file contains fabgl::IECDrive (Commodore serial bus disk drive, files in a folder) and
+ *        fabgl::PRGCreator.
+ */
+
+
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdio.h>
+
+#include "fabutils.h"
 
 
 #define DEBUGIEC 0
 
 
-class Machine;
-class PRGCreator;
+namespace fabgl {
 
 
+/**
+ * @brief Creates a Commodore BASIC program (PRG) in memory, line by line
+ *
+ * @ingroup emulation
+ */
+class PRGCreator {
 
+public:
+
+  PRGCreator(int startingAddress);
+  ~PRGCreator();
+
+  // line must end with "0"
+  void addline(int linenumber, char const * data);
+
+  void addline(int linenumber, void const * data, size_t datalen);
+
+  uint8_t const * get() { return m_prg; }
+  int len()             { return m_prglen; }
+
+private:
+
+  int       m_startingAddress;
+  uint8_t * m_prg;
+  int       m_prglen;
+
+};
+
+
+/** @brief Sets an output line of the drive: true = pulled down, false = released */
+typedef void (*IECLineCallback)(void * context, bool value);
+
+
+/**
+ * @brief Commodore serial bus (IEC) disk drive: LOAD, SAVE and directory listing of the PRG files of a folder
+ *
+ * A basic implementation of the IEC protocol and of Commodore DOS, used to LOAD and SAVE programs and to list the
+ * directory content (command channel and other file types are not emulated). The machine passes the ATN, CLK and
+ * DATA lines with setInputATN(), setInputCLK(), setInputDATA() and receives the CLK and DATA lines driven by the
+ * drive through the callbacks of setOutputCallbacks(). Files are read and written in the current directory of a
+ * fabgl::FileBrowser.
+ *
+ * See the VIC20 app.
+ *
+ * @ingroup emulation
+ */
 class IECDrive {
 
   static constexpr int COMMANDBUFFERMAXLEN = 256;
@@ -88,7 +142,23 @@ class IECDrive {
 
 public:
 
-  IECDrive(Machine * machine, int deviceNum);
+  /**
+   * @brief Creates the drive
+   *
+   * @param fileBrowser Folder of the files (its current directory)
+   * @param deviceNum Device number (8, 9...)
+   */
+  IECDrive(FileBrowser * fileBrowser, int deviceNum);
+
+  /**
+   * @brief Sets the callbacks that drive the DATA and CLK lines
+   */
+  void setOutputCallbacks(void * context, IECLineCallback setDATA, IECLineCallback setCLK)
+  {
+    m_context = context;
+    m_setDATA = setDATA;
+    m_setCLK  = setCLK;
+  }
   ~IECDrive();
 
   void reset();
@@ -123,7 +193,10 @@ private:
   void finalizeDirectoryRead();
 
 
-  Machine *    m_machine;
+  FileBrowser *   m_fileBrowser;
+  void *          m_context;
+  IECLineCallback m_setDATA;
+  IECLineCallback m_setCLK;
 
   uint8_t      m_deviceNum;     // this device number (8, 9...)
 
@@ -157,3 +230,6 @@ private:
   bool         m_shortDir;
 
 };
+
+
+} // end of namespace

@@ -29,6 +29,7 @@
 
 // Macintosh 128K / 512K / Plus hardware: 68000, VIA 6522, SCC 8530 (mouse), IWM + Sony 3.5" drives, RTC with
 // parameter RAM, keyboard (M0110/M0110A protocol), NCR 5380 (Plus ROM, no devices), video and sound buffers.
+// CPU, SCC, IWM + drives, RTC and keyboard are library classes (emudevs); this file wires them through the VIA.
 // This file doesn't depend on the display or on the input devices: the application gives keys and mouse movements,
 // reads the frame buffer address and receives the sound samples.
 
@@ -37,6 +38,10 @@
 #include <stdio.h>
 
 #include "emudevs/MC68000.h"
+#include "emudevs/Z8530.h"
+#include "emudevs/MacIWM.h"
+#include "emudevs/MacRTC.h"
+#include "emudevs/MacKeyboard.h"
 
 
 namespace mac {
@@ -48,52 +53,16 @@ constexpr int      LINES_PER_FRAME    = 370;
 constexpr int      VISIBLE_LINES      = 342;
 constexpr int      CYCLES_PER_FRAME   = CYCLES_PER_LINE * LINES_PER_FRAME;    // 130240 = 60.15 Hz
 constexpr int      SOUND_SAMPLES      = LINES_PER_FRAME;    // one sample per line: 22255 Hz
-constexpr int      DRIVES             = 2;                  // internal and external
-constexpr int      TRACKBUFSIZE       = 9216;               // GCR stream of a track (12 sectors: 8836 bytes)
-constexpr int      WRITEBUFSIZE       = 12288;
-constexpr int      READBUFSIZE        = 12 * 512 + 12 * 12;  // sectors (and tags) of a track side, read at once
-
-
-// raw image of a 3.5" disk (400K or 800K, raw sectors or Disk Copy 4.2)
-struct FloppyDrive {
-  FILE *     file;
-  char *     filename;
-  uint32_t   dataOffset;     // offset of sector 0 in the file
-  int32_t    tagOffset;      // offset of the tags (Disk Copy 4.2), -1 = no tags
-  uint8_t    sides;          // sides of the disk: 1 = 400K, 2 = 800K
-  bool       writeProtected;
-  bool       motorOn;
-  bool       stepDirPrev;    // true = towards track 0
-  bool       diskSwitched;
-  uint8_t    cylinder;
-
-  // GCR stream of the current track (both sides)
-  uint8_t *  track[2];
-  int        trackLength[2];
-  int        trackCylinder[2];  // -1 = not valid
-  int        pos;               // next byte to read
-};
-
-
-struct Keyboard {
-  uint8_t    queue[32];
-  uint8_t    head;
-  uint8_t    count;
-  uint8_t    response;
-  bool       responsePending;
-  bool       inquiry;        // waiting for a key or the timeout
-  uint64_t   responseTime;   // response can be sent from this time
-  uint64_t   inquiryEnd;     // send "null" at this time
-  uint64_t   commandEnd;     // command shift out completed (0 = none)
-  uint64_t   inputModeTime;  // shift register in input mode: a byte can be received from this time
-  uint8_t    command;
-};
+constexpr int      DRIVES             = fabgl::MacIWM::DRIVES;
+constexpr int      TRACKBUFSIZE       = fabgl::MacIWM::TRACKBUFSIZE;
+constexpr int      WRITEBUFSIZE       = fabgl::MacIWM::WRITEBUFSIZE;
+constexpr int      READBUFSIZE        = fabgl::MacIWM::READBUFSIZE;
 
 
 typedef void (*SoundCallback)(void * context, uint8_t const * samples, int count, int volume, bool enabled);
-typedef void (*DiskEjectCallback)(void * context, int drive);
+typedef fabgl::MacDiskEjectCallback DiskEjectCallback;
 // allocates the disk buffers (2 * TRACKBUFSIZE per drive, WRITEBUFSIZE, READBUFSIZE). The memory is never freed
-typedef void * (*AllocCallback)(void * context, size_t size);
+typedef fabgl::MacAllocCallback AllocCallback;
 
 
 class Machine {
@@ -128,7 +97,7 @@ public:
    *
    * Without it the buffers are allocated with malloc() and freed by the destructor. Call before reset()
    */
-  void setAllocator(void * context, AllocCallback allocator)   { m_allocContext = context; m_allocator = allocator; }
+  void setAllocator(void * context, AllocCallback allocator)   { m_IWM.setAllocator(context, allocator); }
 
   // resets the whole machine (power on)
   void reset();
@@ -138,15 +107,15 @@ public:
 
   // disks
   // returns false if the image is not valid, or if it is a 800K disk and the ROM is 64 KB (400K drives only)
-  bool insertDisk(int drive, char const * filename, bool writeProtected = false);
+  bool insertDisk(int drive, char const * filename, bool writeProtected = false) { return m_IWM.insertDisk(drive, filename, writeProtected); }
   // size of the disk data (409600 or 819200), 0 = not a valid disk image
-  static int diskImageSize(char const * filename);
-  void ejectDisk(int drive);
-  bool diskInserted(int drive)                   { return m_drive[drive].file != nullptr; }
-  char const * diskFilename(int drive)           { return m_drive[drive].filename; }
+  static int diskImageSize(char const * filename) { return fabgl::MacIWM::diskImageSize(filename); }
+  void ejectDisk(int drive)                      { m_IWM.ejectDisk(drive); }
+  bool diskInserted(int drive)                   { return m_IWM.diskInserted(drive); }
+  char const * diskFilename(int drive)           { return m_IWM.diskFilename(drive); }
 
   // keyboard: Macintosh key code (0x00..0x3a main keys, 0x41..0x5c keypad and arrows)
-  void keyEvent(uint8_t keyCode, bool down);
+  void keyEvent(uint8_t keyCode, bool down)      { m_keyboard.keyEvent(keyCode, down); }
 
   // mouse: relative movement (dy > 0 = down) and button
   void mouseMove(int dx, int dy);
@@ -159,15 +128,15 @@ public:
   uint8_t const * frameBuffer()                  { return m_ram + (m_ramSize - (m_mainScreen ? 0x5900 : 0xd900)); }
 
   void setSoundCallback(void * context, SoundCallback value)   { m_soundContext = context; m_soundCallback = value; }
-  void setDiskEjectCallback(void * context, DiskEjectCallback value) { m_ejectContext = context; m_ejectCallback = value; }
+  void setDiskEjectCallback(void * context, DiskEjectCallback value) { m_IWM.setDiskEjectCallback(context, value); }
 
   // parameter RAM (256 bytes), to save and restore it
-  uint8_t * PRAM()                               { return m_PRAM; }
-  bool PRAMChanged()                             { bool r = m_PRAMChanged; m_PRAMChanged = false; return r; }
+  uint8_t * PRAM()                               { return m_RTC.PRAM(); }
+  bool PRAMChanged()                             { return m_RTC.PRAMChanged(); }
 
   // seconds since 1 Jan 1904
-  void setClock(uint32_t value)                  { m_RTCSeconds = value; }
-  uint32_t clock()                               { return m_RTCSeconds; }
+  void setClock(uint32_t value)                  { m_RTC.setSeconds(value); }
+  uint32_t clock()                               { return m_RTC.seconds(); }
 
   fabgl::MC68000 * CPU()                         { return &m_CPU; }
   uint64_t cycles()                              { return now(); }
@@ -184,7 +153,6 @@ private:
   uint64_t now()                                 { return m_time + (uint32_t)(m_CPU.cycles() - m_CPUStart); }
 
   void updateMemoryMap();
-  void allocateBuffers();
   void updateRAMSize();
   void updateIPL();
   void processEvents();
@@ -210,35 +178,6 @@ private:
   uint16_t VIATimer1();
   uint16_t VIATimer2();
   void VIAUpdateTimer1Event();
-
-  // SCC
-  void SCCReset();
-  uint8_t SCCRead(int channel, bool data);
-  void SCCWrite(int channel, bool data, uint8_t value);
-  void SCCSetDCD(int channel, bool value);
-  bool SCCInterrupt();
-  uint8_t SCCVector();
-
-  // IWM and drives
-  void IWMReset();
-  uint8_t IWMAccess(uint32_t address, bool write, uint8_t value);
-  void IWMSetLine(int line, bool level);
-  FloppyDrive * IWMDrive();
-  bool driveSense(FloppyDrive * d);
-  void driveCommand(FloppyDrive * d);
-  uint8_t driveReadByte(FloppyDrive * d);
-  void driveBuildTrack(FloppyDrive * d, int cylinder, int side);
-  void IWMWriteData(uint8_t value);
-  void IWMFlushWrite();
-  long sectorOffset(FloppyDrive * d, int cylinder, int side, int sector);
-
-  // RTC
-  void RTCLines(uint8_t pb, uint8_t ddrb);
-  void RTCByteReceived(uint8_t value);
-
-  // keyboard
-  void keyboardCommand(uint8_t cmd);
-  void keyboardDeliver();
 
   // SCSI (NCR 5380 without devices)
   uint8_t SCSIRead(int reg);
@@ -284,20 +223,11 @@ private:
   bool             m_mainSound;
   uint8_t          m_volume;
   bool             m_soundEnabled;
-  bool             m_headSel;
 
-  // SCC
-  struct SCCChannel {
-    uint8_t WR[16];
-    uint8_t ptr;          // register pointer
-    bool    DCD;
-    bool    extIP;        // external/status interrupt pending
-    uint8_t RR0Latched;   // RR0 latched at the ext/status interrupt
-    bool    latched;
-  };
-  SCCChannel       m_SCC[2];      // 0 = A, 1 = B
-  uint8_t          m_SCCWR9;
-  uint8_t          m_SCCWR2;
+  fabgl::Z8530     m_SCC;
+  fabgl::MacIWM    m_IWM;
+  fabgl::MacRTC    m_RTC;
+  fabgl::MacKeyboard m_keyboard;
 
   // mouse
   int              m_mouseDX;
@@ -306,43 +236,12 @@ private:
   bool             m_mouseX2, m_mouseY2;
   uint64_t         m_nextMouseStep;
 
-  // IWM
-  uint8_t          m_IWMLines;    // bit 0-3 = phases, 4 = enable, 5 = select, 6 = Q6, 7 = Q7
-  uint8_t          m_IWMMode;
-  void *           m_allocContext;
-  AllocCallback    m_allocator;
-  bool             m_buffersAllocated;
-  uint8_t *        m_writeBuf;
-  uint8_t *        m_readBuf;
-  int              m_writeLen;
-  uint64_t         m_lastWrite;
-  bool             m_writing;
-  FloppyDrive      m_drive[DRIVES];
-
-  // RTC
-  uint8_t          m_PRAM[256];
-  bool             m_PRAMChanged;
-  uint32_t         m_RTCSeconds;
-  uint8_t          m_RTCWriteProtect;
-  uint8_t          m_RTCLastLines;
-  uint8_t          m_RTCShift;
-  uint8_t          m_RTCBits;
-  uint8_t          m_RTCState;    // 0 = command, 1 = second byte of extended command, 2 = write data, 3 = read data
-  uint8_t          m_RTCCmd;
-  uint8_t          m_RTCAddr;     // extended address
-  uint8_t          m_RTCOut;      // data bit to the VIA (PB0 input)
-
-  // keyboard
-  Keyboard         m_kbd;
-
   // SCSI
   uint8_t          m_SCSIODR, m_SCSIICR, m_SCSIMR, m_SCSITCR;
 
   uint8_t          m_soundBuf[SOUND_SAMPLES];
   void *           m_soundContext;
   SoundCallback    m_soundCallback;
-  void *           m_ejectContext;
-  DiskEjectCallback m_ejectCallback;
 
   bool             m_interruptSwitch;
 };

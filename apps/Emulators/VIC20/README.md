@@ -109,7 +109,8 @@ SAVE "NAME",8
 
 ## What it demonstrates
 
-- The `fabgl::MOS6502` CPU core, with emulated VIC 6561 (video and audio), VIA 6522 and IEC serial bus drive
+- The emulated chips of the library: `fabgl::MOS6502` CPU, `fabgl::MOS6561` VIC (video and audio), `fabgl::VIA6522`
+  and `fabgl::IECDrive` (IEC serial bus drive on the SD card folder); the app wires them in `main/src/machine.cpp`
 - Rendering an emulated video chip on a `fabgl::VGAController` frame buffer
 - A themed GUI (`uiApp`, `uiStyle`): a `uiFileBrowser` with custom painted items (`onPaintItem`), `uiTileSelector`,
   `uiStepper`, `uiProgressBar`, styled dialogs and message boxes (`uiAppProps::dialogStyleClasses`); settings saved

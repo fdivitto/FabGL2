@@ -45,10 +45,13 @@ int testTiming = 0;
 Machine::Machine(fabgl::VGAController * displayController)
   : m_VIA1(1),
     m_VIA2(2),
-    m_VIC(this, displayController),
+    m_VIC(displayController),
     m_joyEmu(JE_CursorKeys),
-    m_IECDrive(this, 8)
+    m_IECDrive(&m_fileBrowser, 8)
 {
+  m_VIC.setMemoryCallbacks(this, VICReadVideo, VICReadColor, VICReadCharDefs);
+  m_IECDrive.setOutputCallbacks(this, IECSetDATA, IECSetCLK);
+
   m_RAM1K    = new uint8_t[0x0400];
   m_RAM4K    = new uint8_t[0x1000];
   m_RAMColor = new uint8_t[0x0400];
@@ -1443,60 +1446,3 @@ void Machine::setJoy(Joy joy, bool value)
 {
   m_JOY[joy] = value;
 }
-
-
-
-
-/////////////////////////////////////////////////////////////////////////////////////////////
-// PRGCreator
-
-
-PRGCreator::PRGCreator(int startingAddress)
-  : m_startingAddress(startingAddress)
-{
-  m_prglen = 4; // 2 for starting address, 2 for next line address
-  m_prg    = (uint8_t*) malloc(m_prglen);
-
-  m_prg[0] = m_startingAddress & 0xff;
-  m_prg[1] = m_startingAddress >> 8;
-  m_prg[2] = 0;
-  m_prg[3] = 0;
-}
-
-
-PRGCreator::~PRGCreator()
-{
-  free(m_prg);
-}
-
-
-// line must end with "0"
-void PRGCreator::addline(int linenumber, char const * data)
-{
-  auto len = strlen((char const*)data);
-  addline(linenumber, data, len);
-}
-
-
-// datalen must NOT include ending zero
-void PRGCreator::addline(int linenumber, void const * data, size_t datalen)
-{
-  auto addlen = 2 + datalen + 1 + 2;  // linenumber (2) + datalen + endingzero (1) + nextlineaddr (2)
-  m_prg = (uint8_t*) realloc(m_prg, m_prglen + addlen);
-  auto nextLineAddr = m_startingAddress + m_prglen + addlen - 2;
-  m_prg[m_prglen - 2] = nextLineAddr & 0xff;
-  m_prg[m_prglen - 1] = nextLineAddr >> 8;
-  m_prg[m_prglen + 0] = linenumber & 0xff;
-  m_prg[m_prglen + 1] = linenumber >> 8;
-  memcpy(m_prg + m_prglen + 2, data, datalen);
-  m_prg[m_prglen + 2 + datalen] = 0;
-  m_prg[m_prglen + 2 + datalen + 1] = 0;
-  m_prg[m_prglen + 2 + datalen + 2] = 0;
-  m_prglen += addlen;
-}
-
-
-
-
-
-

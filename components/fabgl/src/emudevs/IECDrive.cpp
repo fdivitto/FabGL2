@@ -25,17 +25,16 @@
 
 
 #include "IECDrive.h"
-#include "machine.h"
 
 #include <string.h>
+#include <ctype.h>
 #include <stdio.h>
 
 
 #pragma GCC optimize ("O2")
 
 
-using fabgl::imin;
-using fabgl::imax;
+namespace fabgl {
 
 
 #if DEBUGIEC
@@ -43,8 +42,11 @@ extern int testTiming;
 #endif
 
 
-IECDrive::IECDrive(Machine * machine, int deviceNum)
-  : m_machine(machine),
+IECDrive::IECDrive(FileBrowser * fileBrowser, int deviceNum)
+  : m_fileBrowser(fileBrowser),
+    m_context(nullptr),
+    m_setDATA(nullptr),
+    m_setCLK(nullptr),
     m_deviceNum(deviceNum),
     m_PRGCreator(nullptr)
 {
@@ -87,14 +89,16 @@ void IECDrive::reset()
 // value: true = pull-down,  false = release (pull-up)
 void IECDrive::setDATA(bool value)
 {
-  m_machine->VIA1().setBitPA(1, !value);
+  if (m_setDATA)
+    m_setDATA(m_context, value);
 }
 
 
 // value: true = pull-down,  false = release (pull-up)
 void IECDrive::setCLK(bool value)
 {
-  m_machine->VIA1().setBitPA(0, !value);
+  if (m_setCLK)
+    m_setCLK(m_context, value);
 }
 
 
@@ -419,7 +423,7 @@ void IECDrive::processOPEN()
     // PRG read or write
     m_channelType[m_channel] = (m_channel == 0 ? ChannelType::ReadPRG : ChannelType::WritePRG);
     strcat(filename, ".PRG");
-    m_files[m_channel] = m_machine->fileBrowser()->openFile(filename, m_channelType[m_channel] == ChannelType::ReadPRG ? "rb" : "wb");
+    m_files[m_channel] = m_fileBrowser->openFile(filename, m_channelType[m_channel] == ChannelType::ReadPRG ? "rb" : "wb");
     m_isEmpty = (m_files[m_channel] == nullptr);
     if (!m_isEmpty) {
       // get file size (bytes to send)
@@ -522,7 +526,7 @@ void IECDrive::prepareDirectoryRead()
 {
   finalizeDirectoryRead();
 
-  auto fileBrowser = m_machine->fileBrowser();
+  auto fileBrowser = m_fileBrowser;
   fileBrowser->reload();
   m_PRGCreator = new PRGCreator(0x0401);
   char linebuf[32];
@@ -593,3 +597,54 @@ void IECDrive::finalizeDirectoryRead()
   m_PRGCreator = nullptr;
 }
 
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// PRGCreator
+
+
+PRGCreator::PRGCreator(int startingAddress)
+  : m_startingAddress(startingAddress)
+{
+  m_prglen = 4; // 2 for starting address, 2 for next line address
+  m_prg    = (uint8_t*) malloc(m_prglen);
+
+  m_prg[0] = m_startingAddress & 0xff;
+  m_prg[1] = m_startingAddress >> 8;
+  m_prg[2] = 0;
+  m_prg[3] = 0;
+}
+
+
+PRGCreator::~PRGCreator()
+{
+  free(m_prg);
+}
+
+
+// line must end with "0"
+void PRGCreator::addline(int linenumber, char const * data)
+{
+  auto len = strlen((char const*)data);
+  addline(linenumber, data, len);
+}
+
+
+// datalen must NOT include ending zero
+void PRGCreator::addline(int linenumber, void const * data, size_t datalen)
+{
+  auto addlen = 2 + datalen + 1 + 2;  // linenumber (2) + datalen + endingzero (1) + nextlineaddr (2)
+  m_prg = (uint8_t*) realloc(m_prg, m_prglen + addlen);
+  auto nextLineAddr = m_startingAddress + m_prglen + addlen - 2;
+  m_prg[m_prglen - 2] = nextLineAddr & 0xff;
+  m_prg[m_prglen - 1] = nextLineAddr >> 8;
+  m_prg[m_prglen + 0] = linenumber & 0xff;
+  m_prg[m_prglen + 1] = linenumber >> 8;
+  memcpy(m_prg + m_prglen + 2, data, datalen);
+  m_prg[m_prglen + 2 + datalen] = 0;
+  m_prg[m_prglen + 2 + datalen + 1] = 0;
+  m_prg[m_prglen + 2 + datalen + 2] = 0;
+  m_prglen += addlen;
+}
+
+
+} // end of namespace

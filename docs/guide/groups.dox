@@ -55,5 +55,5 @@
 
 /**
  * @defgroup emulation CPU and chip emulation
- * @brief Emulators of CPUs and peripheral chips, used by the emulator examples.
+ * @brief Emulators of CPUs and peripheral chips, used by the emulator apps.
  */

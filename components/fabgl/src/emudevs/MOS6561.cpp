@@ -25,10 +25,14 @@
 
 
 #include "MOS6561.h"
-#include "machine.h"
+
+#if FABGL_HAS_VGA
 
 
 #pragma GCC optimize ("O2")
+
+
+namespace fabgl {
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -55,8 +59,11 @@ static const RGB222 COLORS[16] = { {0, 0, 0},   // black
 static uint8_t RAWCOLORS[16];
 
 
-MOS6561::MOS6561(Machine * machine, fabgl::VGAController * displayController)
-  : m_machine(machine),
+MOS6561::MOS6561(VGAController * displayController)
+  : m_context(nullptr),
+    m_readVideo(nullptr),
+    m_readColor(nullptr),
+    m_readCharDefs(nullptr),
     m_displayController(displayController)
 {
   for (int i = 0; i < 16; ++i)
@@ -139,8 +146,8 @@ void MOS6561::tick(int cycles)
           m_charRow    = (m_Y - m_topPos) / m_charHeight;
           m_inCharRow  = (m_Y - m_topPos) % m_charHeight;
           int vaddr    = m_videoMatrixAddr + m_charRow * m_colCount;
-          m_videoLine  = m_machine->busReadVideoP(vaddr);
-          m_colorLine  = m_machine->busReadColorP(0x9400 + (vaddr & 0x3ff));
+          m_videoLine  = m_readVideo(m_context, vaddr);
+          m_colorLine  = m_readColor(m_context, 0x9400 + (vaddr & 0x3ff));
           m_loadChar   = true;
         }
       }
@@ -176,7 +183,7 @@ void MOS6561::drawNextPixels()
 
       // character pixels from char table
       int charIndex = m_videoLine[m_charColumn];
-      m_charData = m_machine->busReadCharDefs(CHARTABLE_VIC2CPU(m_charTableAddr + charIndex * m_charHeight + m_inCharRow));
+      m_charData = m_readCharDefs(m_context, CHARTABLE_VIC2CPU(m_charTableAddr + charIndex * m_charHeight + m_inCharRow));
 
       // character foreground color from color RAM
       m_foregroundColorCode = m_colorLine[m_charColumn];
@@ -320,5 +327,6 @@ int MOS6561::readReg(int reg)
 }
 
 
+} // end of namespace
 
-
+#endif  // FABGL_HAS_VGA

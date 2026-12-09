@@ -27,6 +27,17 @@
 #pragma once
 
 
+/**
+ * @file
+ *
+ * @brief This file contains the fabgl::MOS6561 definition (VIC, the video and sound chip of the Commodore VIC-20).
+ */
+
+
+#include "fabglconf.h"
+
+#if FABGL_HAS_VGA
+
 #include <stdlib.h>
 #include <stdint.h>
 
@@ -36,13 +47,27 @@
 #define DEBUG6561 0
 
 
-/////////////////////////////////////////////////////////////////////////////////////////////
-// VIC (6561 - Video Interface Chip)
+namespace fabgl {
 
 
-class Machine;
+/** @brief Returns a pointer to the VIC-20 memory at a CPU address (video matrix, color RAM) */
+typedef uint8_t const * (*MOS6561ReadPtr)(void * context, int addr);
+
+/** @brief Reads a byte of the character definitions at a CPU address */
+typedef uint8_t (*MOS6561ReadByte)(void * context, int addr);
 
 
+/**
+ * @brief MOS 6561 (VIC, Video Interface Chip, PAL) emulator: the video and sound chip of the Commodore VIC-20
+ *
+ * Draws the picture into a fabgl::VGAController frame buffer (VGA_256x384_60Hz, the 233x284 PAL screen centered) and
+ * plays the three square voices and the noise voice through its own fabgl::SoundGenerator.
+ * The memory of the machine is read through the callbacks given to setMemoryCallbacks().
+ *
+ * See the VIC20 app.
+ *
+ * @ingroup emulation
+ */
 class MOS6561 {
 
 public:
@@ -67,16 +92,36 @@ public:
   static const int MaxTextColumns     = 32;
 
 
-  MOS6561(Machine * machine, fabgl::VGAController * displayController);
+  /**
+   * @brief Creates the chip
+   *
+   * @param displayController Where the picture is drawn (VGA_256x384_60Hz)
+   */
+  MOS6561(VGAController * displayController);
+
+  /**
+   * @brief Sets how the chip reads the memory of the machine
+   *
+   * @param context Passed to the callbacks
+   * @param readVideo Pointer to a row of the video matrix
+   * @param readColor Pointer to a row of the color RAM (0x9400...)
+   * @param readCharDefs A byte of the character definitions
+   */
+  void setMemoryCallbacks(void * context, MOS6561ReadPtr readVideo, MOS6561ReadPtr readColor, MOS6561ReadByte readCharDefs)
+  {
+    m_context      = context;
+    m_readVideo    = readVideo;
+    m_readColor    = readColor;
+    m_readCharDefs = readCharDefs;
+  }
 
   void reset();
 
   void writeReg(int reg, int value);
   int readReg(int reg);
 
+  /** @brief Advances the chip by the CPU cycles */
   void tick(int cycles);
-
-  Machine * machine() { return m_machine; }
 
   void enableAudio(bool value) { m_soundGen.play(value); }
 
@@ -85,9 +130,11 @@ private:
 
   void drawNextPixels();
 
-  Machine *               m_machine;
-  fabgl::VGAController *  m_displayController;
-
+  void *                  m_context;
+  MOS6561ReadPtr          m_readVideo;
+  MOS6561ReadPtr          m_readColor;
+  MOS6561ReadByte         m_readCharDefs;
+  VGAController *         m_displayController;
   int                     m_charHeight;
   int                     m_colCount;
   int                     m_rowCount;
@@ -127,4 +174,6 @@ private:
 };
 
 
+} // end of namespace
 
+#endif  // FABGL_HAS_VGA

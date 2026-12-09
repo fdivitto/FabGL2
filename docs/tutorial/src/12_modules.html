@@ -89,10 +89,12 @@ receives MIDI messages over Bluetooth LE (Chapter 20).</p>
 
 <h2>Emulation</h2>
 
-<p>The CPU cores (<code>i8080</code>, <code>Z80</code>, <code>MOS6502</code>, <code>i8086</code>, <code>i80286</code>) execute
+<p>The CPU cores (<code>i8080</code>, <code>Z80</code>, <code>MOS6502</code>, <code>i8086</code>, <code>i80286</code>,
+<code>MC68000</code>) execute
 instructions and call back the application to read and write memory and I/O ports. Together with the emulated chips
 (<code>VIA6522</code>, <code>PIC8259</code>, <code>PIT8253</code>, <code>PC8250</code>, <code>MC146818</code>,
-<code>i8042</code>) and the <code>GraphicsAdapter</code> (CGA, Hercules and text modes), they are the building blocks of
+<code>i8042</code>, the VIC-20 <code>MOS6561</code> and <code>IECDrive</code>, the Macintosh <code>Z8530</code>,
+<code>MacIWM</code>, <code>MacRTC</code> and <code>MacKeyboard</code>) and the <code>GraphicsAdapter</code> (CGA, Hercules and text modes), they are the building blocks of
 the emulators included as apps (Chapter 23).</p>
 
 <h2>Utilities you will meet everywhere</h2>
