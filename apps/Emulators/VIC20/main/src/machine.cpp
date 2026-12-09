@@ -472,6 +472,134 @@ void Machine::busWrite(int addr, uint8_t value)
      SHIFT or CBM + * .... produce graphic chars
      SHIFT or CBM + ↑ .... produce graphic chars
 */
+// PC key -> VIC-20 keyboard matrix cell (row, column) and what to do with SHIFT:
+//   Press   = press LSHIFT too (the VIC-20 symbol is a shifted key, e.g. "!" = SHIFT + 1)
+//   Release = release both shifts (the PC symbol is shifted, the VIC-20 one is not, e.g. "*")
+enum class KeyShift : uint8_t { None, Press, Release };
+
+struct VIC20KeyMap {
+  VirtualKey vk;
+  uint8_t    row;
+  uint8_t    col;
+  KeyShift   shift;
+};
+
+static const VIC20KeyMap VIC20Keys[] = {
+  { VirtualKey::VK_0,            4, 7, KeyShift::None    },  // 0
+  { VirtualKey::VK_1,            0, 0, KeyShift::None    },  // 1
+  { VirtualKey::VK_2,            0, 7, KeyShift::None    },  // 2
+  { VirtualKey::VK_3,            1, 0, KeyShift::None    },  // 3
+  { VirtualKey::VK_4,            1, 7, KeyShift::None    },  // 4
+  { VirtualKey::VK_5,            2, 0, KeyShift::None    },  // 5
+  { VirtualKey::VK_6,            2, 7, KeyShift::None    },  // 6
+  { VirtualKey::VK_7,            3, 0, KeyShift::None    },  // 7
+  { VirtualKey::VK_8,            3, 7, KeyShift::None    },  // 8
+  { VirtualKey::VK_9,            4, 0, KeyShift::None    },  // 9
+  { VirtualKey::VK_w,            1, 1, KeyShift::None    },  // w
+  { VirtualKey::VK_W,            1, 1, KeyShift::Press   },  // W
+  { VirtualKey::VK_r,            2, 1, KeyShift::None    },  // r
+  { VirtualKey::VK_R,            2, 1, KeyShift::Press   },  // R
+  { VirtualKey::VK_y,            3, 1, KeyShift::None    },  // y
+  { VirtualKey::VK_Y,            3, 1, KeyShift::Press   },  // Y
+  { VirtualKey::VK_i,            4, 1, KeyShift::None    },  // i
+  { VirtualKey::VK_I,            4, 1, KeyShift::Press   },  // I
+  { VirtualKey::VK_p,            5, 1, KeyShift::None    },  // p
+  { VirtualKey::VK_P,            5, 1, KeyShift::Press   },  // P
+  { VirtualKey::VK_a,            1, 2, KeyShift::None    },  // a
+  { VirtualKey::VK_A,            1, 2, KeyShift::Press   },  // A
+  { VirtualKey::VK_d,            2, 2, KeyShift::None    },  // d
+  { VirtualKey::VK_D,            2, 2, KeyShift::Press   },  // D
+  { VirtualKey::VK_g,            3, 2, KeyShift::None    },  // g
+  { VirtualKey::VK_G,            3, 2, KeyShift::Press   },  // G
+  { VirtualKey::VK_j,            4, 2, KeyShift::None    },  // j
+  { VirtualKey::VK_J,            4, 2, KeyShift::Press   },  // J
+  { VirtualKey::VK_l,            5, 2, KeyShift::None    },  // l
+  { VirtualKey::VK_L,            5, 2, KeyShift::Press   },  // L
+  { VirtualKey::VK_x,            2, 3, KeyShift::None    },  // x
+  { VirtualKey::VK_X,            2, 3, KeyShift::Press   },  // X
+  { VirtualKey::VK_v,            3, 3, KeyShift::None    },  // v
+  { VirtualKey::VK_V,            3, 3, KeyShift::Press   },  // V
+  { VirtualKey::VK_n,            4, 3, KeyShift::None    },  // n
+  { VirtualKey::VK_N,            4, 3, KeyShift::Press   },  // N
+  { VirtualKey::VK_z,            1, 4, KeyShift::None    },  // z
+  { VirtualKey::VK_Z,            1, 4, KeyShift::Press   },  // Z
+  { VirtualKey::VK_c,            2, 4, KeyShift::None    },  // c
+  { VirtualKey::VK_C,            2, 4, KeyShift::Press   },  // C
+  { VirtualKey::VK_b,            3, 4, KeyShift::None    },  // b
+  { VirtualKey::VK_B,            3, 4, KeyShift::Press   },  // B
+  { VirtualKey::VK_m,            4, 4, KeyShift::None    },  // m
+  { VirtualKey::VK_M,            4, 4, KeyShift::Press   },  // M
+  { VirtualKey::VK_s,            1, 5, KeyShift::None    },  // s
+  { VirtualKey::VK_S,            1, 5, KeyShift::Press   },  // S
+  { VirtualKey::VK_f,            2, 5, KeyShift::None    },  // f
+  { VirtualKey::VK_F,            2, 5, KeyShift::Press   },  // F
+  { VirtualKey::VK_h,            3, 5, KeyShift::None    },  // h
+  { VirtualKey::VK_H,            3, 5, KeyShift::Press   },  // H
+  { VirtualKey::VK_k,            4, 5, KeyShift::None    },  // k
+  { VirtualKey::VK_K,            4, 5, KeyShift::Press   },  // K
+  { VirtualKey::VK_q,            0, 6, KeyShift::None    },  // q
+  { VirtualKey::VK_Q,            0, 6, KeyShift::Press   },  // Q
+  { VirtualKey::VK_e,            1, 6, KeyShift::None    },  // e
+  { VirtualKey::VK_E,            1, 6, KeyShift::Press   },  // E
+  { VirtualKey::VK_t,            2, 6, KeyShift::None    },  // t
+  { VirtualKey::VK_T,            2, 6, KeyShift::Press   },  // T
+  { VirtualKey::VK_u,            3, 6, KeyShift::None    },  // u
+  { VirtualKey::VK_U,            3, 6, KeyShift::Press   },  // U
+  { VirtualKey::VK_o,            4, 6, KeyShift::None    },  // o
+  { VirtualKey::VK_O,            4, 6, KeyShift::Press   },  // O
+  { VirtualKey::VK_SPACE,        0, 4, KeyShift::None    },  // SPACE
+  { VirtualKey::VK_BACKSPACE,    7, 0, KeyShift::None    },  // BACKSPACE -> INST/DEL
+  { VirtualKey::VK_RETURN,       7, 1, KeyShift::None    },  // RETURN
+  { VirtualKey::VK_HOME,         6, 7, KeyShift::None    },  // HOME -> CLR/HOME
+  { VirtualKey::VK_ESCAPE,       0, 3, KeyShift::None    },  // ESC -> RUNSTOP
+  { VirtualKey::VK_LCTRL,        0, 2, KeyShift::None    },  // LCTRL, RCTRL
+  { VirtualKey::VK_RCTRL,        0, 2, KeyShift::None    },  // LCTRL, RCTRL
+  { VirtualKey::VK_LSHIFT,       1, 3, KeyShift::None    },  // LSHIFT
+  { VirtualKey::VK_RSHIFT,       6, 4, KeyShift::None    },  // RSHIFT
+  { VirtualKey::VK_LGUI,         0, 5, KeyShift::None    },  // LGUI -> CBM
+  { VirtualKey::VK_F1,           7, 4, KeyShift::None    },  // F1
+  { VirtualKey::VK_F2,           7, 4, KeyShift::Press   },  // F2
+  { VirtualKey::VK_F3,           7, 5, KeyShift::None    },  // F3
+  { VirtualKey::VK_F4,           7, 5, KeyShift::Press   },  // F4
+  { VirtualKey::VK_F5,           7, 6, KeyShift::None    },  // F5
+  { VirtualKey::VK_F6,           7, 6, KeyShift::Press   },  // F6
+  { VirtualKey::VK_F7,           7, 7, KeyShift::None    },  // F7
+  { VirtualKey::VK_F8,           7, 7, KeyShift::Press   },  // F8
+  { VirtualKey::VK_CARET,        6, 6, KeyShift::Release },  // ^ -> ↑
+  { VirtualKey::VK_TILDE,        6, 6, KeyShift::Press   },  // ~ -> π
+  { VirtualKey::VK_EQUALS,       6, 5, KeyShift::Release },  // =
+  { VirtualKey::VK_POUND,        6, 0, KeyShift::Release },  // £
+  { VirtualKey::VK_SLASH,        6, 3, KeyShift::Release },  // /
+  { VirtualKey::VK_EXCLAIM,      0, 0, KeyShift::Press   },  // !
+  { VirtualKey::VK_DOLLAR,       1, 7, KeyShift::Press   },  // $
+  { VirtualKey::VK_PERCENT,      2, 0, KeyShift::Press   },  // %
+  { VirtualKey::VK_AMPERSAND,    2, 7, KeyShift::Press   },  // &
+  { VirtualKey::VK_LEFTPAREN,    3, 7, KeyShift::Press   },  // (
+  { VirtualKey::VK_RIGHTPAREN,   4, 0, KeyShift::Press   },  // )
+  { VirtualKey::VK_QUOTE,        3, 0, KeyShift::Press   },  // '
+  { VirtualKey::VK_QUOTEDBL,     0, 7, KeyShift::Press   },  // "
+  { VirtualKey::VK_AT,           5, 6, KeyShift::Release },  // @
+  { VirtualKey::VK_SEMICOLON,    6, 2, KeyShift::Release },  // ;
+  { VirtualKey::VK_COMMA,        5, 3, KeyShift::Release },  // ,
+  { VirtualKey::VK_UNDERSCORE,   0, 1, KeyShift::Release },  // _
+  { VirtualKey::VK_MINUS,        5, 7, KeyShift::Release },  // -
+  { VirtualKey::VK_LEFTBRACKET,  5, 5, KeyShift::Press   },  // [
+  { VirtualKey::VK_RIGHTBRACKET, 6, 2, KeyShift::Press   },  // ]
+  { VirtualKey::VK_ASTERISK,     6, 1, KeyShift::Release },  // *
+  { VirtualKey::VK_PLUS,         5, 0, KeyShift::Release },  // +
+  { VirtualKey::VK_HASH,         1, 0, KeyShift::Press   },  // #
+  { VirtualKey::VK_GREATER,      5, 4, KeyShift::Press   },  // >
+  { VirtualKey::VK_LESS,         5, 3, KeyShift::Press   },  // <
+  { VirtualKey::VK_QUESTION,     6, 3, KeyShift::Press   },  // ?
+  { VirtualKey::VK_COLON,        5, 5, KeyShift::Release },  // :
+  { VirtualKey::VK_PERIOD,       5, 4, KeyShift::Release },  // .
+  { VirtualKey::VK_LEFT,         7, 2, KeyShift::Press   },  // LEFT
+  { VirtualKey::VK_RIGHT,        7, 2, KeyShift::None    },  // RIGHT
+  { VirtualKey::VK_UP,           7, 3, KeyShift::Press   },  // UP
+  { VirtualKey::VK_DOWN,         7, 3, KeyShift::None    },  // DOWN
+};
+
+
 void Machine::setKeyboard(VirtualKey key, bool down)
 {
   auto keyboard = fabgl::PS2Controller::keyboard();
@@ -482,699 +610,59 @@ void Machine::setKeyboard(VirtualKey key, bool down)
 
   switch (key) {
 
-    // 0
-    case VirtualKey::VK_0:
-      m_KBD[4][7] = down;
-      break;
-
-    // 1
-    case VirtualKey::VK_1:
-      m_KBD[0][0] = down;
-      break;
-
-    // 2
-    case VirtualKey::VK_2:
-      m_KBD[0][7] = down;
-      break;
-
-    // 3
-    case VirtualKey::VK_3:
-      m_KBD[1][0] = down;
-      break;
-
-    // 4
-    case VirtualKey::VK_4:
-      m_KBD[1][7] = down;
-      break;
-
-    // 5
-    case VirtualKey::VK_5:
-      m_KBD[2][0] = down;
-      break;
-
-    // 6
-    case VirtualKey::VK_6:
-      m_KBD[2][7] = down;
-      break;
-
-    // 7
-    case VirtualKey::VK_7:
-      m_KBD[3][0] = down;
-      break;
-
-    // 8
-    case VirtualKey::VK_8:
-      m_KBD[3][7] = down;
-      break;
-
-    // 9
-    case VirtualKey::VK_9:
-      m_KBD[4][0] = down;
-      break;
-
-    // w
+    // LALT + W, A, S, Z: move the screen up, left, right, down
     case VirtualKey::VK_w:
-      if (keyboard->isVKDown(VirtualKey::VK_LALT)) {
-        // LALT-W move screen up
-        if (down) {
-          int c = (int) VIC().readReg(1) - 1;
-          if (c < 0) c = 0;
-          VIC().writeReg(1, c);
-        }
-        break;
-      }
-      m_KBD[1][1] = down;
-      break;
-
-    // W
-    case VirtualKey::VK_W:
-      m_KBD[1][1] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // r
-    case VirtualKey::VK_r:
-      m_KBD[2][1] = down;
-      break;
-
-    // R
-    case VirtualKey::VK_R:
-      m_KBD[2][1] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // y
-    case VirtualKey::VK_y:
-      m_KBD[3][1] = down;
-      break;
-
-    // Y
-    case VirtualKey::VK_Y:
-      m_KBD[3][1] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // i
-    case VirtualKey::VK_i:
-      m_KBD[4][1] = down;
-      break;
-
-    // I
-    case VirtualKey::VK_I:
-      m_KBD[4][1] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // p
-    case VirtualKey::VK_p:
-      m_KBD[5][1] = down;
-      break;
-
-    // P
-    case VirtualKey::VK_P:
-      m_KBD[5][1] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // a
     case VirtualKey::VK_a:
-      if (keyboard->isVKDown(VirtualKey::VK_LALT)) {
-        // ALT-A move screen left
-        if (down) {
-          int c = (int)(VIC().readReg(0) & 0x7f) - 1;
-          if (c < 0) c = 0;
-          VIC().writeReg(0, c);
-        }
-        break;
-      }
-      m_KBD[1][2] = down;
-      break;
-
-    // A
-    case VirtualKey::VK_A:
-      m_KBD[1][2] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // d
-    case VirtualKey::VK_d:
-      m_KBD[2][2] = down;
-      break;
-
-    // D
-    case VirtualKey::VK_D:
-      m_KBD[2][2] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // g
-    case VirtualKey::VK_g:
-      m_KBD[3][2] = down;
-      break;
-
-    // G
-    case VirtualKey::VK_G:
-      m_KBD[3][2] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // j
-    case VirtualKey::VK_j:
-      m_KBD[4][2] = down;
-      break;
-
-    // J
-    case VirtualKey::VK_J:
-      m_KBD[4][2] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // l
-    case VirtualKey::VK_l:
-      m_KBD[5][2] = down;
-      break;
-
-    // L
-    case VirtualKey::VK_L:
-      m_KBD[5][2] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // x
-    case VirtualKey::VK_x:
-      m_KBD[2][3] = down;
-      break;
-
-    // X
-    case VirtualKey::VK_X:
-      m_KBD[2][3] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // v
-    case VirtualKey::VK_v:
-      m_KBD[3][3] = down;
-      break;
-
-    // V
-    case VirtualKey::VK_V:
-      m_KBD[3][3] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // n
-    case VirtualKey::VK_n:
-      m_KBD[4][3] = down;
-      break;
-
-    // N
-    case VirtualKey::VK_N:
-      m_KBD[4][3] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // z
+    case VirtualKey::VK_s:
     case VirtualKey::VK_z:
       if (keyboard->isVKDown(VirtualKey::VK_LALT)) {
-        // ALT-Z move screen down
         if (down) {
-          int c = (int) VIC().readReg(1) + 1;
-          if (c > 255) c = 255;
-          VIC().writeReg(1, c);
+          int x = VIC().readReg(0) & 0x7f;
+          int y = VIC().readReg(1);
+          switch (key) {
+            case VirtualKey::VK_w: VIC().writeReg(1, fabgl::imax(y - 1, 0));   break;
+            case VirtualKey::VK_z: VIC().writeReg(1, fabgl::imin(y + 1, 255)); break;
+            case VirtualKey::VK_a: VIC().writeReg(0, fabgl::imax(x - 1, 0));   break;
+            default:               VIC().writeReg(0, fabgl::imin(x + 1, 127)); break;
+          }
         }
-        break;
+        return;
       }
-      m_KBD[1][4] = down;
       break;
 
-    // Z
-    case VirtualKey::VK_Z:
-      m_KBD[1][4] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // c
-    case VirtualKey::VK_c:
-      m_KBD[2][4] = down;
-      break;
-
-    // C
-    case VirtualKey::VK_C:
-      m_KBD[2][4] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // b
-    case VirtualKey::VK_b:
-      m_KBD[3][4] = down;
-      break;
-
-    // B
-    case VirtualKey::VK_B:
-      m_KBD[3][4] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // m
-    case VirtualKey::VK_m:
-      m_KBD[4][4] = down;
-      break;
-
-    // M
-    case VirtualKey::VK_M:
-      m_KBD[4][4] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // s
-    case VirtualKey::VK_s:
-      if (keyboard->isVKDown(VirtualKey::VK_LALT)) {
-        // ALT-S move screen right
-        if (down) {
-          int c = (int)(VIC().readReg(0) & 0x7f) + 1;
-          if (c == 128) c = 127;
-          VIC().writeReg(0, c);
-        }
-        break;
+    // cursor keys and MENU: joystick when the joystick is emulated by the cursor keys, or with RALT
+    case VirtualKey::VK_LEFT:
+    case VirtualKey::VK_RIGHT:
+    case VirtualKey::VK_UP:
+    case VirtualKey::VK_DOWN:
+    case VirtualKey::VK_APPLICATION:  // also called MENU key
+      if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
+        setJoy(key == VirtualKey::VK_LEFT  ? JoyLeft  :
+               key == VirtualKey::VK_RIGHT ? JoyRight :
+               key == VirtualKey::VK_UP    ? JoyUp    :
+               key == VirtualKey::VK_DOWN  ? JoyDown  : JoyFire, down);
+        return;
       }
-      m_KBD[1][5] = down;
-      break;
-
-    // S
-    case VirtualKey::VK_S:
-      m_KBD[1][5] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // f
-    case VirtualKey::VK_f:
-      m_KBD[2][5] = down;
-      break;
-
-    // F
-    case VirtualKey::VK_F:
-      m_KBD[2][5] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // h
-    case VirtualKey::VK_h:
-      m_KBD[3][5] = down;
-      break;
-
-    // H
-    case VirtualKey::VK_H:
-      m_KBD[3][5] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // k
-    case VirtualKey::VK_k:
-      m_KBD[4][5] = down;
-      break;
-
-    // K
-    case VirtualKey::VK_K:
-      m_KBD[4][5] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // q
-    case VirtualKey::VK_q:
-      m_KBD[0][6] = down;
-      break;
-
-    // Q
-    case VirtualKey::VK_Q:
-      m_KBD[0][6] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // e
-    case VirtualKey::VK_e:
-      m_KBD[1][6] = down;
-      break;
-
-    // E
-    case VirtualKey::VK_E:
-      m_KBD[1][6] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // t
-    case VirtualKey::VK_t:
-      m_KBD[2][6] = down;
-      break;
-
-    // T
-    case VirtualKey::VK_T:
-      m_KBD[2][6] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // u
-    case VirtualKey::VK_u:
-      m_KBD[3][6] = down;
-      break;
-
-    // U
-    case VirtualKey::VK_U:
-      m_KBD[3][6] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // o
-    case VirtualKey::VK_o:
-      m_KBD[4][6] = down;
-      break;
-
-    // O
-    case VirtualKey::VK_O:
-      m_KBD[4][6] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // SPACE
-    case VirtualKey::VK_SPACE:
-      m_KBD[0][4] = down;
-      break;
-
-    // BACKSPACE -> INST/DEL
-    case VirtualKey::VK_BACKSPACE:
-      m_KBD[7][0] = down;
-      break;
-
-    // RETURN
-    case VirtualKey::VK_RETURN:
-      m_KBD[7][1] = down;
-      break;
-
-    // HOME -> CLR/HOME
-    case VirtualKey::VK_HOME:
-      // HOME
-      m_KBD[6][7] = down;
-      break;
-
-    // ESC -> RUNSTOP
-    case VirtualKey::VK_ESCAPE:
-      m_KBD[0][3] = down;
-      break;
-
-    // LCTRL, RCTRL
-    case VirtualKey::VK_LCTRL:
-    case VirtualKey::VK_RCTRL:
-      m_KBD[0][2] = down;
-      break;
-
-    // LSHIFT
-    case VirtualKey::VK_LSHIFT:
-      m_KBD[1][3] = down;
-      break;
-
-    // RSHIFT
-    case VirtualKey::VK_RSHIFT:
-      m_KBD[6][4] = down;
-      break;
-
-    // LGUI -> CBM
-    case VirtualKey::VK_LGUI:
-      m_KBD[0][5] = down;
-      break;
-
-    // F1
-    case VirtualKey::VK_F1:
-      m_KBD[7][4] = down;
-      break;
-
-    // F2
-    case VirtualKey::VK_F2:
-      m_KBD[7][4] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // F3
-    case VirtualKey::VK_F3:
-      m_KBD[7][5] = down;
-      break;
-
-    // F4
-    case VirtualKey::VK_F4:
-      m_KBD[7][5] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // F5
-    case VirtualKey::VK_F5:
-      m_KBD[7][6] = down;
-      break;
-
-    // F6
-    case VirtualKey::VK_F6:
-      m_KBD[7][6] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // F7
-    case VirtualKey::VK_F7:
-      m_KBD[7][7] = down;
-      break;
-
-    // F8
-    case VirtualKey::VK_F8:
-      m_KBD[7][7] = down;
-      m_KBD[1][3] = down; // press LSHIFT
       break;
 
     // DELETE (CANC) -> RESTORE
     case VirtualKey::VK_DELETE:
       VIA1().setCA1(!down);
-      break;
-
-    // ^ -> ↑
-    case VirtualKey::VK_CARET:
-      // '^' => UP ARROW (same ASCII of '^')
-      m_KBD[6][6] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // ~ -> π
-    case VirtualKey::VK_TILDE:
-      // '~' => pi
-      m_KBD[6][6] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // =
-    case VirtualKey::VK_EQUALS:
-      m_KBD[6][5] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // £
-    case VirtualKey::VK_POUND:
-      m_KBD[6][0] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // /
-    case VirtualKey::VK_SLASH:
-      m_KBD[6][3] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // !
-    case VirtualKey::VK_EXCLAIM:
-      m_KBD[0][0] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // $
-    case VirtualKey::VK_DOLLAR:
-      m_KBD[1][7] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // %
-    case VirtualKey::VK_PERCENT:
-      m_KBD[2][0] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // &
-    case VirtualKey::VK_AMPERSAND:
-      m_KBD[2][7] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // (
-    case VirtualKey::VK_LEFTPAREN:
-      m_KBD[3][7] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // )
-    case VirtualKey::VK_RIGHTPAREN:
-      m_KBD[4][0] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // '
-    case VirtualKey::VK_QUOTE:
-      m_KBD[3][0] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // "
-    case VirtualKey::VK_QUOTEDBL:
-      m_KBD[0][7] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // @
-    case VirtualKey::VK_AT:
-      m_KBD[5][6] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // ;
-    case VirtualKey::VK_SEMICOLON:
-      m_KBD[6][2] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // ,
-    case VirtualKey::VK_COMMA:
-      m_KBD[5][3] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // _
-    case VirtualKey::VK_UNDERSCORE:
-      // '_' => LEFT-ARROW (same ASCII of UNDERSCORE)
-      m_KBD[0][1] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // -
-    case VirtualKey::VK_MINUS:
-      m_KBD[5][7] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // [
-    case VirtualKey::VK_LEFTBRACKET:
-      m_KBD[5][5] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // ]
-    case VirtualKey::VK_RIGHTBRACKET:
-      m_KBD[6][2] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // *
-    case VirtualKey::VK_ASTERISK:
-      m_KBD[6][1] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // +
-    case VirtualKey::VK_PLUS:
-      m_KBD[5][0] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // #
-    case VirtualKey::VK_HASH:
-      m_KBD[1][0] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // >
-    case VirtualKey::VK_GREATER:
-      m_KBD[5][4] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // <
-    case VirtualKey::VK_LESS:
-      m_KBD[5][3] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // ?
-    case VirtualKey::VK_QUESTION:
-      m_KBD[6][3] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // :
-    case VirtualKey::VK_COLON:
-      m_KBD[5][5] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // .
-    case VirtualKey::VK_PERIOD:
-      m_KBD[5][4] = down;
-      m_KBD[1][3] = m_KBD[6][4] = false; // release LSHIFT, RSHIFT
-      break;
-
-    // LEFT
-    case VirtualKey::VK_LEFT:
-      if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
-        // RALT-LEFT move joystick left
-        setJoy(JoyLeft, down);
-        break;
-      }
-      m_KBD[7][2] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // RIGHT
-    case VirtualKey::VK_RIGHT:
-      if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
-        // RALT-RIGHT move joystick right
-        setJoy(JoyRight, down);
-        break;
-      }
-      m_KBD[7][2] = down;
-      break;
-
-    // UP
-    case VirtualKey::VK_UP:
-      if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
-        // RALT-UP move joystick up
-        setJoy(JoyUp, down);
-        break;
-      }
-      m_KBD[7][3] = down;
-      m_KBD[1][3] = down; // press LSHIFT
-      break;
-
-    // DOWN
-    case VirtualKey::VK_DOWN:
-      if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
-        // RALT-DOWN move joystick down
-        setJoy(JoyDown, down);
-        break;
-      }
-      m_KBD[7][3] = down;
-      break;
-
-    // RMENU -> JOYSTICK FIRE
-    case VirtualKey::VK_APPLICATION:  // also called MENU key
-      if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
-        // RALT-MENU fires joystick
-        setJoy(JoyFire, down);
-        break;
-      }
-      break;
+      return;
 
     default:
       break;
   }
+
+  for (auto const & k : VIC20Keys)
+    if (k.vk == key) {
+      m_KBD[k.row][k.col] = down;
+      if (k.shift == KeyShift::Press)
+        m_KBD[1][3] = down;                 // LSHIFT
+      else if (k.shift == KeyShift::Release)
+        m_KBD[1][3] = m_KBD[6][4] = false;  // LSHIFT, RSHIFT
+      break;
+    }
 
   #if DEBUGMACHINE
   for (int y = 0; y < 8; ++y) {

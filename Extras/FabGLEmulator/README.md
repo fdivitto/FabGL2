@@ -100,7 +100,7 @@ FABGL_EMU_SCREENSHOT=/tmp/shot.png FABGL_EMU_EXIT_AFTER=5000 FABGL_EMU_KEYS=$'he
 |---|---|
 | `FABGL_EMU_SCREENSHOT` | file where the picture is saved (PNG) at exit |
 | `FABGL_EMU_EXIT_AFTER` | exit after these milliseconds |
-| `FABGL_EMU_KEYS` | keys typed 1.5 s after boot (newline = Enter, ESC, TAB, backspace, `~U ~D ~L ~R` arrows, `~1`..`~=` F1..F12, `~W` wait 1 s) |
+| `FABGL_EMU_KEYS` | keys typed 1.5 s after boot (newline = Enter, ESC, TAB, backspace, `~U ~D ~L ~R` arrows, `~1`..`~=` F1..F12, `~Ac` key c with left ALT, `~W` wait 1 s) |
 | `FABGL_EMU_SD` | SD card folder |
 | `FABGL_EMU_DATA` | NVS/SPIFFS folder |
 | `FABGL_EMU_SERIAL` | `shell` (default) or `console` for the serial ports other than UART0 |
