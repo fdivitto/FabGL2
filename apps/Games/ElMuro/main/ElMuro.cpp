@@ -27,7 +27,6 @@
 
 
 // re-maps a number from one range to another
-static inline long mapValue(long x, long in_min, long in_max, long out_min, long out_max) { return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min; }
 
 
 fabgl::VGADirectController DisplayController;
@@ -35,8 +34,17 @@ fabgl::PS2Controller       PS2Controller;
 SoundGenerator             soundGenerator;
 SquareWaveformGenerator    swg;
 
-#include "controllers.h"
-#include "soundchip.h"
+// sound effects
+static void playSoundPic()  { soundGenerator.playEffect({ 2, 1, 127,  3, SoundEffectWave::Square,   127,  12,  977,   0, SoundEffectSweep::None }); }
+static void playSoundTuc()  { soundGenerator.playEffect({ 5, 0, 127, 39, SoundEffectWave::Triangle, 127,  44,  352, 275, SoundEffectSweep::ToEnd }); }
+static void playSoundPong() { soundGenerator.playEffect({ 0, 1, 127,  8, SoundEffectWave::Square,   100,  21,  392,   0, SoundEffectSweep::None }); }
+static void playSoundOut()  { soundGenerator.playEffect({ 0, 1, 127,  8, SoundEffectWave::Square,   127,  75,  392,  10, SoundEffectSweep::ToEnd }); }
+
+static void playSoundReset()
+{
+  soundGenerator.playEffect({ 0, 1, 127, 8, SoundEffectWave::Square, 127, 575, 3920, 10, SoundEffectSweep::ToEnd });
+  soundGenerator.playEffect({ 0, 1, 127, 8, SoundEffectWave::Square, 127, 575,  320, 10, SoundEffectSweep::ToEnd });
+}
 
 #define TOPMARGIN 6
 #define SIDEMARGIN 14

@@ -77,9 +77,9 @@ Scores are stored in spiffs
 ## FabGL notes
 
 This app shows a complete game made with FabGL: sprites over a 320x200 64-color screen
-(`fabgl::VGAController`), an ADSR "sound chip" built on `fabgl::SoundGenerator` (see
-[SoundChipSimulator](../../Music/SoundChipSimulator)), reusable game controller classes for keyboard, mouse and GPIO
-joystick (`controllers.h`) and the hall of fame stored in a SPIFFS partition (the app ships a
+(`fabgl::VGAController`), sound effects with an ADSR envelope and a frequency sweep (`SoundGenerator::playEffect()`, see also
+[SoundChipSimulator](../../Music/SoundChipSimulator)), the game controllers of the library for keyboard, mouse and
+GPIO joystick (`fabgl::GameControllerKeys`, `GameControllerMouse`, `GameControllerJoystick`) and the hall of fame stored in a SPIFFS partition (the app ships a
 `partitions.csv`).
 
 Hardware: VGA output (default pins), audio on GPIO25, PS/2 keyboard on port 0 and/or PS/2 mouse on port 1,

@@ -103,13 +103,13 @@ struct Menu : public Scene
     for( int ncont = 0; ncont < sizeof(gameControllers) / sizeof( GameController *); ncont++)
     {
       GameController *controller = gameControllers[ncont];
-      if( controller->mode == MODE_DIRECTIONAL)
+      if( controller->mode == GameControllerMode::Directional)
       {
         if( controller->isRight() ) setControl( RIGHT, controller->id);
         else if( controller->isLeft() )  setControl( LEFT,  controller->id);
         else lockedControls[controller->id-1] = false;
       }
-      else if( controller->mode == MODE_RELATIVEPOS)
+      else if( controller->mode == GameControllerMode::RelativePos)
       {
         controller->update();    
         int dx = controller->getDX();

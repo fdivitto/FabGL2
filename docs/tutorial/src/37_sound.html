@@ -44,6 +44,16 @@ python3 tools/wav2header/wav2header.py explosion.wav 16384 > explosion.h
 soundGenerator.playSamples(explosion, sizeof(explosion), 100);       // volume 100
 </pre>
 
+<p>Game sounds with a shape (a click, a bounce, a shot with a falling pitch) are played with
+<code>playEffect()</code>: a <code>SoundEffect</code> is a short tone with an attack/decay/sustain/release envelope
+and an optional frequency sweep. Each effect has its own channel, so they overlap too:</p>
+
+<pre class="cpp">
+soundGenerator.play(true);
+// attack ms, decay ms, sustain 0-127, release ms, wave, volume, duration ms, start Hz, end Hz, sweep
+soundGenerator.playEffect({ 0, 1, 127, 8, SoundEffectWave::Square, 127, 75, 392, 10, SoundEffectSweep::ToEnd });
+</pre>
+
 <h2>Channels you control</h2>
 
 <p>For music and continuous sounds, attach your own <b>waveform generators</b> and change their parameters while they

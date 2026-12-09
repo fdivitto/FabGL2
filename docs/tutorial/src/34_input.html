@@ -126,6 +126,29 @@ while (true) {
 <p>Without the queue, <code>mouse-&gt;status()</code> always holds the latest position and buttons. The mouse wheel
 is in <code>status.wheelDelta</code>. <code>uiApp</code> sets up the absolute positioner by itself.</p>
 
+<h2>Game controllers</h2>
+
+<p>A game that lets each player choose between keys, a mouse and a joystick reads them all through
+<code>GameController</code>: <code>isLeft()</code>, <code>isRight()</code>, <code>isUp()</code>,
+<code>isDown()</code>, <code>isButtonA()</code>, <code>isButtonB()</code>, and <code>getDX()</code> /
+<code>getDY()</code> for the mouse. <code>GameControllerKeys</code> maps virtual keys, <code>GameControllerMouse</code>
+the mouse (left button = A) and <code>GameControllerJoystick</code> GPIO inputs:</p>
+
+<pre class="cpp">
+GameControllerKeys  keys(1, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_SPACE);   // after PS2Controller.begin()
+GameControllerMouse mouse(2);
+
+keys.update();
+mouse.update();
+x += mouse.getDX();
+if (keys.isLeft())
+  x -= 4;
+if (keys.isButtonA() || mouse.isButtonA())
+  fire();
+</pre>
+
+<p>ClassicRacer and ElMuro use them (Chapter 10).</p>
+
 <h2>Without a PS/2 keyboard</h2>
 
 <p>Everything that reads keys can also be fed by other sources: <code>Terminal</code> accepts characters from a

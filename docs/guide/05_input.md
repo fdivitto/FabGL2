@@ -135,6 +135,40 @@ Notes:
 - fabgl::BLEMIDI and Bluetooth input can't run together (both own the NimBLE host).
 
 
+# Game controllers {#input_games}
+
+fabgl::GameController gives games the same interface for every input device: isLeft(), isRight(), isUp(),
+isDown(), isButtonA(), isButtonB() and, for relative devices, getDX() / getDY(). Call update() before reading.
+
+| Class | Device |
+|---|---|
+| fabgl::GameControllerKeys | keyboard: one virtual key per direction and button (PS/2 or Bluetooth) |
+| fabgl::GameControllerJoystick | GPIOs, active high with the internal pull-down |
+| fabgl::GameControllerMouse | mouse: relative movements (mode RelativePos), left button = A, right button = B |
+| fabgl::GameController | no device ("no player") when created with GameControllerMode::None |
+
+```cpp
+PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
+
+GameControllerKeys  arrows(1, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_SPACE, VK_ESCAPE);
+GameControllerMouse mouse(2);                   // after PS2Controller.begin()
+GameController *    controllers[] = { &arrows, &mouse };
+
+for (auto c : controllers) {
+  c->update();
+  if (c->mode == GameControllerMode::RelativePos)
+    paddleX += c->getDX();
+  else if (c->isLeft())
+    paddleX -= 4;
+  else if (c->isRight())
+    paddleX += 4;
+}
+```
+
+`active` says whether the device was found (keyboard or mouse present). See @ref app_ClassicRacer (each player
+picks a controller in the menu) and @ref app_ElMuro.
+
+
 # Touch screen {#input_touch}
 
 fabgl::FT6336 reads the FT6336U capacitive touch controller (I2C, up to two touch points), found next to

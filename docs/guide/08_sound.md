@@ -45,6 +45,19 @@ soundGenerator.playSamples(explosion_samples, sizeof(explosion_samples), 100);
 
 Samples must have the same sample rate as the sound generator (16384 Hz by default).
 
+Game sounds (clicks, bounces, explosions with a falling pitch) are played with playEffect(): a fabgl::SoundEffect
+is a short tone with an ADSR envelope and an optional frequency sweep. Each effect runs in a short-lived task and
+gets its own channel, so effects overlap:
+
+```cpp
+soundGenerator.play(true);
+// attack, decay, sustain, release, wave, volume, duration, start Hz, end Hz, sweep
+soundGenerator.playEffect({ 2, 1, 127, 3, SoundEffectWave::Square,   127, 12,  977, 0,   SoundEffectSweep::None });   // click
+soundGenerator.playEffect({ 5, 0, 127, 39, SoundEffectWave::Triangle, 127, 44, 352, 275, SoundEffectSweep::ToEnd });  // "tuc"
+```
+
+See @ref app_ClassicRacer and @ref app_ElMuro.
+
 
 # Permanent channels {#sound_channels}
 

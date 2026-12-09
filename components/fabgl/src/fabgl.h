@@ -137,6 +137,7 @@
 #include "comdrivers/tsi2c.h"
 #include "devdrivers/keyboard.h"
 #include "devdrivers/mouse.h"
+#include "devdrivers/gamecontroller.h"
 #include "devdrivers/DS3231.h"
 #include "comdrivers/serialport.h"   // implemented only when FABGL_HAS_SERIALPORT
 #include "comdrivers/uartstream.h"
@@ -190,6 +191,14 @@ using fabgl::DrumSampleError;
 using fabgl::DrumPattern;
 using fabgl::DrumMachine;
 using fabgl::WaveformGenerator;
+using fabgl::SoundEffect;
+using fabgl::SoundEffectWave;
+using fabgl::SoundEffectSweep;
+using fabgl::GameController;
+using fabgl::GameControllerMode;
+using fabgl::GameControllerKeys;
+using fabgl::GameControllerJoystick;
+using fabgl::GameControllerMouse;
 using fabgl::TermType;
 using fabgl::SupportedTerminals;
 using fabgl::PS2Preset;

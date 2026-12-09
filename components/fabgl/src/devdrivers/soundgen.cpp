@@ -28,6 +28,7 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/timers.h"
+#include "freertos/task.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -2200,6 +2201,89 @@ int PolySynth::noteFrequency(int note)
 }
 
 
+
+
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// SoundGenerator::playEffect()
+
+
+namespace {
+
+struct SoundEffectTaskParams {
+  SoundGenerator * generator;
+  SoundEffect      effect;
+};
+
+int effectMap(int x, int inMin, int inMax, int outMin, int outMax)
+{
+  return inMax == inMin ? outMax : (x - inMin) * (outMax - outMin) / (inMax - inMin) + outMin;
+}
+
+void soundEffectTask(void * arg)
+{
+  auto params = (SoundEffectTaskParams *) arg;
+  auto & e    = params->effect;
+
+  WaveformGenerator * wave = nullptr;
+  switch (e.wave) {
+    case SoundEffectWave::Square:   wave = new SquareWaveformGenerator;   break;
+    case SoundEffectWave::Sine:     wave = new SineWaveformGenerator;     break;
+    case SoundEffectWave::Triangle: wave = new TriangleWaveformGenerator; break;
+    case SoundEffectWave::Sawtooth: wave = new SawtoothWaveformGenerator; break;
+    case SoundEffectWave::Noise:    wave = new NoiseWaveformGenerator;    break;
+  }
+
+  if (wave) {
+    int sustainVolume = e.sustain * e.volume / 127;
+
+    params->generator->attach(wave);
+    wave->setVolume(e.attack == 0 ? (e.decay != 0 ? e.volume : sustainVolume) : 0);
+    wave->setFrequency(e.freqStart);
+    wave->enable(true);
+
+    int64_t start = esp_timer_get_time() / 1000;
+    for (int t; (t = esp_timer_get_time() / 1000 - start) < e.duration; ) {
+      if (t < e.attack)
+        wave->setVolume(e.volume * t / e.attack);
+      else if (t > e.attack && t < e.attack + e.decay)
+        wave->setVolume(effectMap(t - e.attack, 0, e.decay, e.volume, sustainVolume));
+      else if (t > e.duration - e.release)
+        wave->setVolume(effectMap(t - (e.duration - e.release), 0, e.release, sustainVolume, 0));
+      else
+        wave->setVolume(sustainVolume);
+
+      if (e.sweep != SoundEffectSweep::None) {
+        int sweepEnd = e.duration;
+        if (e.sweep == SoundEffectSweep::ToRelease)
+          sweepEnd = e.duration - e.release;
+        else if (e.sweep == SoundEffectSweep::ToSustain)
+          sweepEnd = e.attack + e.decay;
+        wave->setFrequency(t > sweepEnd ? e.freqEnd : effectMap(t, 0, sweepEnd, e.freqStart, e.freqEnd));
+      }
+      vTaskDelay(1);
+    }
+
+    params->generator->detach(wave);
+    wave->enable(false);
+    delete wave;
+  }
+
+  delete params;
+  vTaskDelete(nullptr);
+}
+
+}
+
+
+void SoundGenerator::playEffect(SoundEffect const & effect)
+{
+  auto params = new SoundEffectTaskParams { this, effect };
+  // same core and priority of the original games (core 1 unless single core)
+  if (xTaskCreatePinnedToCore(soundEffectTask, "soundEffect", 3072, params, configMAX_PRIORITIES - 1, nullptr, portNUM_PROCESSORS > 1 ? 1 : 0) != pdPASS)
+    delete params;
+}
 
 
 

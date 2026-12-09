@@ -115,7 +115,7 @@ struct Race : public Scene
     {
       sprite = sprite_; minx = minx_; maxx = maxx_; player = num_;
 
-      if ( controller->mode == MODE_NONE ) {
+      if ( controller->mode == GameControllerMode::None ) {
         sprite->visible = false;
         yspeed = 120 + randomInt(-50, 50);
       }
@@ -210,7 +210,7 @@ struct Race : public Scene
       if (controller->isDown() )
         yspeed = (yspeed * 95) / 100;
 
-      if (controller->mode != MODE_RELATIVEPOS )
+      if (controller->mode != GameControllerMode::RelativePos )
       {
 
         if ( controller->isRight() )
@@ -229,7 +229,7 @@ struct Race : public Scene
           xspeed = 0;   // keys released stop acceleration
       }
 
-      if (controller->mode == MODE_RELATIVEPOS && !crashed)
+      if (controller->mode == GameControllerMode::RelativePos && !crashed)
       {
         int dx = controller->getDX();
         xspeed = 0;

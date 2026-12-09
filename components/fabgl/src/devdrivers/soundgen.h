@@ -416,6 +416,50 @@ struct SoundI2SConfig {
 };
 
 
+/** @brief Waveform of a SoundEffect */
+enum class SoundEffectWave {
+  Square,     /**< SquareWaveformGenerator */
+  Sine,       /**< SineWaveformGenerator */
+  Triangle,   /**< TriangleWaveformGenerator */
+  Sawtooth,   /**< SawtoothWaveformGenerator */
+  Noise,      /**< NoiseWaveformGenerator */
+};
+
+
+/** @brief Frequency sweep of a SoundEffect: the frequency goes from freqStart to freqEnd... */
+enum class SoundEffectSweep {
+  None,       /**< ...never: the effect plays at freqStart */
+  ToEnd,      /**< ...during the whole effect */
+  ToRelease,  /**< ...until the release starts */
+  ToSustain,  /**< ...until the sustain starts (attack + decay) */
+};
+
+
+/**
+ * @brief A short sound with an ADSR envelope and an optional frequency sweep, played by SoundGenerator::playEffect()
+ *
+ * Example (fields in declaration order):
+ *
+ *     // a short click and a falling "laser"
+ *     SoundEffect click = { 2, 1, 127, 3, SoundEffectWave::Square, 127, 12, 977, 0, SoundEffectSweep::None };
+ *     SoundEffect laser = { 0, 1, 127, 8, SoundEffectWave::Square, 127, 75, 392, 10, SoundEffectSweep::ToEnd };
+ *
+ * @ingroup audio
+ */
+struct SoundEffect {
+  int              attack;     /**< Attack time in milliseconds (volume from 0 to "volume") */
+  int              decay;      /**< Decay time in milliseconds (volume from "volume" to the sustain level) */
+  int              sustain;    /**< Sustain level, 0..127 of "volume" */
+  int              release;    /**< Release time in milliseconds, at the end of the effect (volume to 0) */
+  SoundEffectWave  wave;       /**< Waveform */
+  int              volume;     /**< Peak volume, 0..127 */
+  int              duration;   /**< Duration in milliseconds (release included) */
+  int              freqStart;  /**< Frequency in Hertz */
+  int              freqEnd;    /**< Final frequency of the sweep in Hertz */
+  SoundEffectSweep sweep;      /**< Frequency sweep */
+};
+
+
 /**
  * @brief SoundGenerator handles audio output
  *
@@ -526,6 +570,21 @@ public:
     wf->enable(true);
     play(true);
   }
+
+  /**
+   * @brief Plays a sound effect (ADSR envelope and frequency sweep) on a new channel
+   *
+   * The effect is played by a short-lived task that updates volume and frequency every millisecond, so several
+   * effects can overlap. This method returns immediately; the effect is copied. Call play(true) once before.
+   *
+   * @param effect The sound effect.
+   *
+   * Example:
+   *
+   *     soundGen.play(true);
+   *     soundGen.playEffect({ 5, 0, 127, 39, SoundEffectWave::Triangle, 127, 44, 352, 275, SoundEffectSweep::ToEnd });
+   */
+  void playEffect(SoundEffect const & effect);
 
   /**
    * @brief Determines whether the sound generator is playing

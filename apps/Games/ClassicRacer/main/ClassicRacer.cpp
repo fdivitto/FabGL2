@@ -17,7 +17,6 @@ fabgl::PS2Controller PS2Controller;
 SoundGenerator       soundGenerator;
 SquareWaveformGenerator swg;
 
-#include "controllers.h"
 #include "gameimages.h"
 
 #define JOY_LEFT 13
@@ -25,7 +24,7 @@ SquareWaveformGenerator swg;
 #define JOY_DOWN 14
 #define JOY_FIRE 12
 
-GameController           cNone = GameController(0, MODE_NONE);
+GameController           cNone = GameController(0, GameControllerMode::None);
 GameControllerMouse      cMouse;
 GameControllerJoystick   cJoystick;
 GameControllerKeys       cKeysArrows;
@@ -34,8 +33,12 @@ GameControllerKeys       cKeysQAOP;
 
 GameController *gameControllers[] = { &cNone, &cMouse, &cJoystick, &cKeysArrows, &cKeysASTF, &cKeysQAOP };
 
+// sound effects
+static void playSoundPic()  { soundGenerator.playEffect({ 2, 1, 127,  3, SoundEffectWave::Square,   127, 12, 977,   0, SoundEffectSweep::None }); }
+static void playSoundTuc()  { soundGenerator.playEffect({ 5, 0, 127, 39, SoundEffectWave::Triangle, 127, 44, 352, 275, SoundEffectSweep::ToEnd }); }
+static void playSoundPong() { soundGenerator.playEffect({ 0, 1, 127,  8, SoundEffectWave::Square,   127, 21, 392,   0, SoundEffectSweep::None }); }
+
 #include "support.h"
-#include "soundchip.h"
 #include "score.h"
 #include "race.h"
 #include "menu.h"

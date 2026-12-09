@@ -216,7 +216,7 @@ everything on board; otherwise the circuits are simple:
 |---|---|
 | Display | fabgl::VGAController (64 colors), fabgl::VGA2Controller, fabgl::VGA4Controller, fabgl::VGA8Controller, fabgl::VGA16Controller, fabgl::VGATextController, fabgl::VGADirectController, fabgl::CVBS16Controller |
 | Drawing | fabgl::Canvas, fabgl::Bitmap, fabgl::Sprite, fabgl::Scene |
-| Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse |
+| Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse, fabgl::GameController |
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
 | Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI |

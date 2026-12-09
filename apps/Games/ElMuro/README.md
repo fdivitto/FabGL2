@@ -10,8 +10,9 @@ Contributed by Carles Oriol (author of [ClassicRacer](../ClassicRacer)).
 - `fabgl::VGADirectController`: the whole game screen (bricks, ball, paddle, borders, lives) is generated line by
   line inside an `IRAM_ATTR` callback
 - Game logic synchronized to the vertical retrace through a task notification
-- `fabgl::SoundGenerator` with a `SquareWaveformGenerator` for simple sound effects
-- Reusable game controller classes (`controllers.h`) for keyboard, mouse and GPIO joysticks
+- `fabgl::SoundGenerator` with a `SquareWaveformGenerator`, and sound effects with an ADSR envelope and a frequency
+  sweep (`SoundGenerator::playEffect()`)
+- The game controllers of the library (`fabgl::GameControllerKeys`, `fabgl::GameControllerMouse`)
 
 ## Hardware
 
