@@ -139,6 +139,9 @@ Close any serial monitor before running the scripts.
 ## What it demonstrates
 
 - The `fabgl::i8080` and `fabgl::Z80` CPU cores
+- The Altair I/O boards of the library: `fabgl::MITS88Disk` (88-DCDD / minidisk controller with its boot ROM) and
+  `fabgl::MITS88SIO` (serial ports connected to a `fabgl::Stream`); the app keeps only the memory and the I/O bus
+  (`main/src/machine.cpp`)
 - `fabgl::Terminal` emulations (ADM-31, ADM-3A, VT52, ...) used as the console of an emulated computer
 - `fabgl::VGATextController`: 80x25 text with a very small memory footprint. Comment out
   `#define USE_TEXTUAL_DISPLAYCONTROLLER` to use `fabgl::VGA16Controller` instead (enables the CRT mode)

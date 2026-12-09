@@ -34,156 +34,7 @@
 
 #include "emudevs/Z80.h"
 #include "emudevs/i8080.h"
-
-
-// Altair 88-DSK Boot ROM (starts at 0xFF00)
-extern const uint8_t Altair88DiskBootROM[256];
-const int Altair88DiskBootROMAddr = 0xFF00;
-const int Altair88DiskBootROMRun  = 0xFF00;
-
-
-class Machine;
-
-
-
-////////////////////////////////////////////////////////////////////////////////////
-// Device
-
-
-struct Device {
-  Device(Machine * machine) : m_machine(machine) { }
-
-  Device * next = nullptr;
-  virtual bool read(int address, int * result) = 0;   // ret true = handled
-  virtual bool write(int address, int value) = 0;     // ret true = handled
-
-  Machine * machine() { return m_machine; }
-
-  virtual void tick(int ticks) = 0;
-
-private:
-  Machine * m_machine;
-};
-
-
-
-////////////////////////////////////////////////////////////////////////////////////
-// SIO
-
-
-class SIO : public Device {
-
-public:
-
-  SIO(Machine * machine, int address);
-
-  void attachStream(Stream * value);
-
-  void tick(int ticks) { }
-
-private:
-
-  bool read(int address, int * result);
-  bool write(int address, int value);
-
-  int                 m_address;
-  Stream *            m_stream;
-
-};
-
-
-
-////////////////////////////////////////////////////////////////////////////////////
-// Mits88Disk (88-disk)
-//
-// 88-Disk 8'' inches has 77 tracks and 32 sectors (named here as Disk_338K)
-// minidisk has 35 tracks and 16 sectors (naed here as MiniDisk_76K)
-
-
-enum DiskFormat {
-  Disk_338K,
-  MiniDisk_76K,
-};
-
-
-class Mits88Disk : public Device {
-
-private:
-
-  static const int DISKCOUNT                    = 4;
-
-  static const int sectorChangeDurationDisk     = 9500;  // us
-  static const int sectorChangeDurationMiniDisk = 11000; // us
-  static const int sectorChangeShortDuration    = 200;   // us
-  static const int readByteDuration             = 32;    // us
-  static const int sectorTrueDuration           = 90;    // us
-
-  static const int SECTOR_SIZE                  = 137;   // number of bytes per sector
-
-  static const int diskTracksCount              = 77;    // number of tracks (Disk_338K)
-  static const int diskSectorsPerTrack          = 32;    // number of sectors per track (Disk_338K)
-
-  static const int minidiskTracksCount          = 35;    // number of tracks (MiniDisk_76K)
-  static const int minidiskSectorsPerTrack      = 16;    // number of sectors per track (MiniDisk_76K)
-
-
-public:
-
-  Mits88Disk(Machine * machine, DiskFormat diskFormat);
-  ~Mits88Disk();
-
-  DiskFormat diskFormat()    { return m_diskFormat; }
-  size_t diskSize()          { return tracksCount() * sectorsPerTrack() * SECTOR_SIZE; }
-  int sectorsPerTrack()      { return m_trackSize; }
-  int tracksCount()          { return m_tracksCount; }
-
-  void attachReadOnlyBuffer(int drive, uint8_t const * data);
-  void attachFile(int drive, char const * filename);
-  void attachFileFromImage(int drive, char const * filename, uint8_t const * data);
-
-  void detach(int drive);
-
-  void sendDiskImageToStream(int drive, Stream * stream);
-  void receiveDiskImageFromStream(int drive, Stream * stream);
-
-  void setDrive(int value);
-  int  drive() { return m_drive; }
-
-  void flush();
-  void detachAll();
-
-  void tick(int ticks);
-
-private:
-
-  bool read(int address, int * result);
-  bool write(int address, int value);
-
-  int  readByteFromDisk();
-  void writeByteToDisk(int value);
-
-  uint64_t        m_tick;
-  DiskFormat      m_diskFormat;
-  uint8_t const * m_readOnlyBuffer[DISKCOUNT];    // when using attachReadOnlyBuffer
-  FILE *          m_file[DISKCOUNT];              // when using attachFile
-  uint8_t *       m_fileSectorBuffer[DISKCOUNT];  // when using attachFile (sector buffer)
-  int8_t          m_drive;
-  uint8_t         m_track[DISKCOUNT];
-  int8_t          m_sector[DISKCOUNT];
-  uint8_t         m_pos[DISKCOUNT];               // read/write position
-  uint8_t         m_trackSize;                    // number of sectors per track
-  uint8_t         m_tracksCount;                  // number of tracks per disc
-  // status word (0 = active, 1 = inactive)
-  int8_t          m_readByteReady[DISKCOUNT];
-  int8_t          m_sectorTrue[DISKCOUNT];
-  int8_t          m_headLoaded[DISKCOUNT];
-  // state changes timings (in ticks)
-  uint64_t        m_readByteTime[DISKCOUNT];
-  uint64_t        m_sectorChangeTime[DISKCOUNT];
-  bool            m_enabled;
-  int32_t         m_sectorChangeDuration; // us
-};
-
+#include "emudevs/MITS88.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////////
@@ -209,7 +60,7 @@ public:
 
   void load(int address, uint8_t const * data, int length);
 
-  void attachDevice(Device * device);
+  void attachDevice(fabgl::MITS88Device * device);
 
   void attachRAM(int RAMSize);
 
@@ -233,11 +84,11 @@ private:
 
   int nextStep(CPU cpu);
 
-  Device *     m_devices;
-  bool         m_realSpeed;
-  uint8_t *    m_RAM;
-  MenuCallback m_menuCallback;
-  fabgl::Z80   m_Z80;
-  fabgl::i8080 m_i8080;
+  fabgl::MITS88Device * m_devices;
+  bool                  m_realSpeed;
+  uint8_t *             m_RAM;
+  MenuCallback          m_menuCallback;
+  fabgl::Z80            m_Z80;
+  fabgl::i8080          m_i8080;
 };
 

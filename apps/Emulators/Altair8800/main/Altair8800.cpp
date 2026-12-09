@@ -130,10 +130,10 @@ fabgl::UARTStream Console;
 // Disks configuration
 
 // Enable this when using 8'' disk images ("disks" folder)
-#define DISKFORMAT Disk_338K
+#define DISKFORMAT fabgl::MITS88DiskFormat::Disk_338K
 
 // Enable this when using minidisk images ("minidisk" folder)
-//#define DISKFORMAT MiniDisk_76K
+//#define DISKFORMAT fabgl::MITS88DiskFormat::MiniDisk_76K
 
 // Specify which disk image or file name assign to drives
 #define DRIVE_A cpm22_dsk     // A: read only (or read/write using SD Card)
@@ -174,10 +174,10 @@ fabgl::PS2Controller     PS2Controller;
 fabgl::Terminal          Terminal;
 
 Machine              altair;
-Mits88Disk           diskDrive(&altair, DISKFORMAT);
-SIO                  SIO0(&altair, 0x00);
-SIO                  SIO1(&altair, 0x10);
-SIO                  SIO2(&altair, 0x12);
+fabgl::MITS88Disk    diskDrive(DISKFORMAT);
+fabgl::MITS88SIO     SIO0(0x00);
+fabgl::MITS88SIO     SIO1(0x10);
+fabgl::MITS88SIO     SIO2(0x12);
 Preferences          preferences;
 
 
@@ -512,6 +512,12 @@ void loop()
   attachDisk(2, DRIVE_C);
   attachDisk(3, DRIVE_D);
 
+  // I/O boards (attached in the order of the old constructors: the last one is asked first)
+  altair.attachDevice(&diskDrive);
+  altair.attachDevice(&SIO0);
+  altair.attachDevice(&SIO1);
+  altair.attachDevice(&SIO2);
+
   // setup SIOs (Serial I/O)
 
   // TTY
@@ -527,7 +533,7 @@ void loop()
   altair.attachRAM(65536);
 
   // boot ROM
-  altair.load(Altair88DiskBootROMAddr, Altair88DiskBootROM, sizeof(Altair88DiskBootROM));
+  altair.load(fabgl::MITS88Disk::BootROMAddress, fabgl::MITS88Disk::BootROM, sizeof(fabgl::MITS88Disk::BootROM));
 
   // menu callback (pressing PAUSE or F12)
   altair.setMenuCallback(emulator_menu);
@@ -571,7 +577,7 @@ void loop()
   setupRealCPUSpeed();
 
   CPU cpu = (getCPU() == 1 ? CPU::Z80 : CPU::i8080);
-  altair.run(cpu, Altair88DiskBootROMRun);
+  altair.run(cpu, fabgl::MITS88Disk::BootROMAddress);
 }
 
 
