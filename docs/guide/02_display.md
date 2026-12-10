@@ -119,6 +119,7 @@ The price is CPU time and drawing speed. Measured on a TTGO VGA32 (PSRAM at 80 M
 |---|---|---|---|---|
 | 640x480, 16 colors | internal RAM | 23% | 0.5 s | 93 KB |
 | 640x480, 16 colors | PSRAM | 56% | 1.9 s | 251 KB |
+| 640x480, 16 colors, Bluetooth keyboard in use | PSRAM | 60-73% | - | 124 KB |
 | 800x600, 4 colors | PSRAM | 46% | 1.5 s | 244 KB |
 | 1024x768, 4 colors | PSRAM | 72% | 1.7 s | 238 KB |
 | 1024x768, 2 colors | PSRAM | 47% | 1.6 s | 238 KB |
@@ -126,12 +127,18 @@ The price is CPU time and drawing speed. Measured on a TTGO VGA32 (PSRAM at 80 M
 800x600 with 16 colors is too much (the video interrupt takes almost the whole core).
 
 Notes:
+- With the frame buffer in PSRAM the controller uses 32 line buffers instead of 4 (20 KB of internal RAM at 640
+  pixels, VGAPalettedController::PSRAMLinesCount): the video interrupt prepares 16 lines in advance. Reading the
+  PSRAM is much slower at times: while the other core draws into it, and while Bluetooth runs (its code is read from
+  the flash, and flash and PSRAM share the SPI bus). On a TTGO VGA32 some interrupts took twice the average time;
+  with 2 lines of margin those lines came out late and the screen flickered, 8 were still not enough with Bluetooth.
 - While the flash cache is disabled (writes to NVS, SPIFFS or the flash) the PSRAM cannot be read: the video
   interrupt shows blank lines meanwhile.
 - With two cores the PSRAM is split in two 2 MB halves, each cached by a different CPU cache. If the
   application uses a PSRAM buffer heavily from core 0 in the same half as the frame buffer, the video interrupt
   slows down a lot (56% -> 84% of core 1 in the test above; 66% when the buffer was in the other half).
-- Good for user interfaces that need internal RAM for WiFi or Bluetooth; not suited to games or animations
+- Good for user interfaces that need internal RAM for WiFi or Bluetooth (the
+  @ref app_GraphicalUserInterface "GraphicalUserInterface" app uses it); not suited to games or animations
   (slower drawing), nor to the emulators, which already use the PSRAM themselves.
 
 

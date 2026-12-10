@@ -68,6 +68,8 @@ namespace fabgl {
 #define PS2_QUICK_CMD_TIMEOUT             50
 #define PS2_QUICK_CMD_SUBTIMEOUT          (PS2_QUICK_CMD_TIMEOUT / 2)
 
+#define PS2_PROBE_CMD_TIMEOUT             150
+
 
 PS2Device::PS2Device()
 {
@@ -337,7 +339,14 @@ bool PS2Device::send_cmdSetDefaultParams()
 bool PS2Device::send_cmdReset()
 {
   PS2DeviceLock deviceLock(this);
-  if (!sendCommand(PS2_CMD_RESET, PS2_REPLY_ACK))
+  // a device acknowledges within a few ms: while probing for the Bluetooth fallback a missing device must not cost
+  // the whole command timeout at every attempt
+  auto const cmdTimeOut = m_cmdTimeOut;
+  if (PS2Controller::isProbing() && m_cmdTimeOut > PS2_PROBE_CMD_TIMEOUT)
+    m_cmdTimeOut = PS2_PROBE_CMD_TIMEOUT;
+  bool const ack = sendCommand(PS2_CMD_RESET, PS2_REPLY_ACK);
+  m_cmdTimeOut = cmdTimeOut;
+  if (!ack)
     return false;
   return getData(500) == PS2_REPLY_SELFTEST_OK; // timout 500ms should be enough for PS2 device to reset and do self test
 }

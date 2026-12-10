@@ -158,6 +158,33 @@ public:
   static bool bluetoothInput()                { return s_bluetoothInput; }
 
   /**
+   * @brief Uses Bluetooth LE keyboard and mouse when no PS/2 device is connected
+   *
+   * Must be called before begin(PS2Preset, KbdMode). When enabled, begin() first configures the PS/2 ports; if no device
+   * of the preset answers (neither keyboard nor mouse), it switches to Bluetooth input (see setBluetoothInput()).
+   * If at least one PS/2 device answers the PS/2 ports are kept and, on ESP32, the memory reserved by the Bluetooth
+   * controller is given back to the heap (Bluetooth can't be started any more).
+   * The choice is made once, at begin(): a device connected later is not detected. The keyboard and mouse resets
+   * are tried twice instead of three times, with a short acknowledge timeout: without PS/2 devices Bluetooth starts
+   * about 2.5 seconds after begin() is called.
+   *
+   * Requires NimBLE (CONFIG_BT_NIMBLE_ENABLED) configured as central, without CONFIG_FABGL_BLUETOOTH_INPUT: copy the
+   * NimBLE lines of components/fabgl/sdkconfig.bluetooth. Ignored without PS/2 ports (Bluetooth is always used).
+   *
+   * @param value True to fall back to Bluetooth input when no PS/2 device is found.
+   */
+  static void setBluetoothFallback(bool value) { s_bluetoothFallback = value; }
+
+  /**
+   * @brief Determines whether begin() is probing the PS/2 devices for the Bluetooth fallback
+   *
+   * While probing the keyboard and mouse drivers make fewer reset attempts with a shorter acknowledge timeout.
+   *
+   * @return True while probing.
+   */
+  static bool isProbing() { return s_bluetoothFallback; }
+
+  /**
    * @brief Determines whether a port is virtual (fed by a device emulator) or physical
    *
    * @param PS2Port PS/2 port number (0 or 1).
@@ -303,6 +330,8 @@ private:
   static void IRAM_ATTR ULPWakeISR(void * arg);
 
   static void beginVirtual();
+  static void beginPreset(PS2Preset preset, KbdMode keyboardMode);
+  static void stopPhysicalPorts();
 
   static PS2Controller *    s_instance;
 
@@ -332,6 +361,7 @@ private:
 
   // virtual ports (Bluetooth input)
   static bool               s_bluetoothInput;
+  static bool               s_bluetoothFallback;
   static bool               s_portVirtual[2];
   static PS2VirtualDevice * s_virtualDevice[2];
 

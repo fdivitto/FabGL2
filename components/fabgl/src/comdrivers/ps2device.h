@@ -143,6 +143,9 @@ protected:
 
   void begin(int PS2Port);
 
+  // true when the port is fed by a device emulator (Bluetooth): no power-on or reset waits needed
+  bool isVirtual() { return PS2Controller::isVirtualPort(m_PS2Port); }
+
   int dataAvailable();
   int getData(int timeOutMS);
 

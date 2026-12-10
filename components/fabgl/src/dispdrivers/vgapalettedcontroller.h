@@ -69,6 +69,11 @@ class VGAPalettedController : public VGABaseController {
 
 public:
 
+  // line buffers used when the frame buffer is in PSRAM: the video interrupt converts half of them at a time, so
+  // the slow periods of the PSRAM (another core drawing into it, Bluetooth running code from flash: flash and PSRAM
+  // share the SPI bus) are absorbed by the lines prepared in advance. 16 were not enough with Bluetooth.
+  static constexpr int PSRAMLinesCount = 32;
+
   VGAPalettedController(int linesCount, int columnsQuantum, NativePixelFormat nativePixelFormat, int viewPortRatioDiv, int viewPortRatioMul, intr_handler_t isrHandler);
   ~VGAPalettedController();
 
@@ -119,7 +124,8 @@ public:
    * CONFIG_SPIRAM_USE_CAPS_ALLOC): the video DMA still reads only a few line buffers in internal RAM, filled by the
    * video interrupt from the frame buffer, so higher resolutions use almost no internal RAM.
    * Costs: the video interrupt reads the PSRAM (more CPU time on its core, PSRAM at 80 MHz recommended), the drawing
-   * is slower, and the screen is blank while the flash cache is disabled (NVS/SPIFFS writes).
+   * is slower, PSRAMLinesCount line buffers are used instead of the default (more internal RAM, absorb the PSRAM
+   * stalls), and the screen is blank while the flash cache is disabled (NVS/SPIFFS writes).
    * If the PSRAM is not available the frame buffer goes to internal RAM.
    *
    * @param caps Heap capabilities of the frame buffer (see heap_caps_malloc()).
@@ -168,9 +174,26 @@ protected:
 
   static lldesc_t volatile *  s_frameResetDesc;
 
+  // distance (in descriptors) between two consecutive EOF descriptors (every linesCount / 2 visible rows)
+  static volatile int         s_eofStride;
+
+  // sets s_scanLine to the visible row of an EOF descriptor (from its position in the chain), so a lost EOF
+  // interrupt doesn't shift the following lines until the end of the frame
+  static inline __attribute__((always_inline)) void syncScanLine(lldesc_t const volatile * desc, int halfLines) {
+    int const d = desc - s_frameResetDesc;
+    int const stride = s_eofStride;
+    if (d == 0)
+      s_scanLine = 0;
+    else if (stride > 0 && d > 0 && d % stride == 0)
+      s_scanLine = d / stride * halfLines;
+  }
+
   static volatile int         s_scanLine;
 
   RGB222 *                    m_palette;
+
+  // number of line buffers (DMA): the default of the controller, PSRAMLinesCount with the frame buffer in PSRAM
+  int                         m_linesCount;
 
   // frame buffer in PSRAM: the ISR must not read it while the flash cache is disabled
   volatile bool               m_frameBufferExternal;
@@ -199,7 +222,7 @@ private:
   uint8_t                     m_packedRGB222_to_PaletteIndex[64];
 
   // configuration
-  int                         m_linesCount;     // viewport height must be divisible by m_linesCount
+  int                         m_defaultLinesCount;   // viewport height must be divisible by m_linesCount
   int                         m_columnsQuantum; // viewport width must be divisble by m_columnsQuantum
   NativePixelFormat           m_nativePixelFormat;
   int                         m_viewPortRatioDiv;

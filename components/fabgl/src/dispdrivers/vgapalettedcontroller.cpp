@@ -67,6 +67,7 @@ namespace fabgl {
 volatile uint8_t * * VGAPalettedController::s_viewPort;
 volatile uint8_t * * VGAPalettedController::s_viewPortVisible;
 lldesc_t volatile *  VGAPalettedController::s_frameResetDesc;
+volatile int         VGAPalettedController::s_eofStride;
 volatile int         VGAPalettedController::s_scanLine;
 
 
@@ -74,6 +75,7 @@ volatile int         VGAPalettedController::s_scanLine;
 
 VGAPalettedController::VGAPalettedController(int linesCount, int columnsQuantum, NativePixelFormat nativePixelFormat, int viewPortRatioDiv, int viewPortRatioMul, intr_handler_t isrHandler)
   : m_linesCount(linesCount),
+    m_defaultLinesCount(linesCount),
     m_columnsQuantum(columnsQuantum),
     m_nativePixelFormat(nativePixelFormat),
     m_viewPortRatioDiv(viewPortRatioDiv),
@@ -82,7 +84,7 @@ VGAPalettedController::VGAPalettedController(int linesCount, int columnsQuantum,
     m_frameBufferCaps(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL)
 {
   m_frameBufferExternal = false;
-  m_lines   = (volatile uint8_t**) heap_caps_malloc(sizeof(uint8_t*) * m_linesCount, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
+  m_lines   = (volatile uint8_t**) heap_caps_calloc(tmax(linesCount, PSRAMLinesCount), sizeof(uint8_t*), MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
   m_palette = (RGB222*) heap_caps_malloc(sizeof(RGB222) * getPaletteSize(), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 }
 
@@ -154,7 +156,7 @@ void VGAPalettedController::freeViewPort()
   m_frameBufferExternal = false;
   VGABaseController::freeViewPort();
 
-  for (int i = 0; i < m_linesCount; ++i) {
+  for (int i = 0; i < tmax(m_defaultLinesCount, PSRAMLinesCount); ++i) {
     heap_caps_free((void*)m_lines[i]);
     m_lines[i] = nullptr;
   }
@@ -163,6 +165,10 @@ void VGAPalettedController::freeViewPort()
 
 void VGAPalettedController::setResolution(VGATimings const& timings, int viewPortWidth, int viewPortHeight, bool doubleBuffered)
 {
+  // stops the video and its interrupt (they use m_linesCount and m_lines) before changing the line buffers count
+  end();
+  m_linesCount = (m_frameBufferCaps & MALLOC_CAP_SPIRAM) ? PSRAMLinesCount : m_defaultLinesCount;
+
   VGABaseController::setResolution(timings, viewPortWidth, viewPortHeight, doubleBuffered);
 
   s_viewPort        = m_viewPort;
@@ -213,8 +219,11 @@ void VGAPalettedController::onSetupDMABuffer(lldesc_t volatile * buffer, bool is
 
     // generate interrupt every half m_linesCount
     if ((scan == 0 && (visibleRow % (m_linesCount / 2)) == 0)) {
-      if (visibleRow == 0)
+      if (visibleRow == 0) {
         s_frameResetDesc = buffer;
+        s_eofStride      = 0;
+      } else if (visibleRow == m_linesCount / 2 && s_frameResetDesc)
+        s_eofStride = buffer - s_frameResetDesc;
       buffer->eof = 1;
     }
   }

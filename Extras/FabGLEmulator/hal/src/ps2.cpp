@@ -333,6 +333,7 @@ bool               PS2Controller::s_initDone = false;
 
 // virtual ports (Bluetooth input) are not emulated: the Mac keyboard and mouse are the PS/2 devices
 bool               PS2Controller::s_bluetoothInput   = false;
+bool               PS2Controller::s_bluetoothFallback = false;   // emulated PS/2 devices are always present
 bool               PS2Controller::s_portVirtual[2]   = { false, false };
 PS2VirtualDevice * PS2Controller::s_virtualDevice[2] = { nullptr, nullptr };
 

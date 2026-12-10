@@ -94,15 +94,17 @@ bool Mouse::reset()
   if (s_quickCheckHardware) {
     m_mouseAvailable = send_cmdReset();
   } else {
-    // tries up to three times for mouse reset
-    for (int i = 0; i < 3; ++i) {
+    // tries up to three times (two while probing for the Bluetooth fallback) for mouse reset
+    int const attempts = PS2Controller::isProbing() ? 2 : 3;
+    for (int i = 0; i < attempts; ++i) {
       m_mouseAvailable = send_cmdReset();
-      if (m_mouseAvailable)
+      if (m_mouseAvailable || i == attempts - 1)
         break;
       vTaskDelay(500 / portTICK_PERIOD_MS);
     }
     // give the time to the device to be fully initialized
-    vTaskDelay(200 / portTICK_PERIOD_MS);
+    if (m_mouseAvailable && !isVirtual())
+      vTaskDelay(200 / portTICK_PERIOD_MS);
   }
 
   // negotiate compatibility and default parameters

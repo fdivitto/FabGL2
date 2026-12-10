@@ -46,6 +46,9 @@
 #include "devdrivers/keyboard.h"
 #include "devdrivers/mouse.h"
 #include "blehidhost.h"
+#if CONFIG_BT_NIMBLE_ENABLED && CONFIG_IDF_TARGET_ESP32
+  #include "esp_bt.h"
+#endif
 
 
 
@@ -1098,6 +1101,7 @@ bool               PS2Controller::s_bluetoothInput = true;
 #else
 bool               PS2Controller::s_bluetoothInput = false;
 #endif
+bool               PS2Controller::s_bluetoothFallback = false;
 bool               PS2Controller::s_portVirtual[2]   = { false, false };
 PS2VirtualDevice * PS2Controller::s_virtualDevice[2] = { nullptr, nullptr };
 
@@ -1224,8 +1228,16 @@ void PS2Controller::begin(gpio_num_t port0_clkGPIO, gpio_num_t port0_datGPIO, gp
 // by Keyboard::begin() and Mouse::begin(), fed by the Bluetooth LE HID host.
 void PS2Controller::beginVirtual()
 {
-  if (!s_initDone) {
+  if (!s_portVirtual[0]) {
+    #if FABGL_HAS_PS2_PORTS
+    if (s_initDone)
+      stopPhysicalPorts();   // switching from the PS/2 ports (see setBluetoothFallback())
+    #endif
     for (int p = 0; p < 2; ++p) {
+      if (s_dataIn[p])
+        vQueueDelete(s_dataIn[p]);
+      if (s_portLock[p])
+        vSemaphoreDelete(s_portLock[p]);
       s_portEnabled[p] = true;
       s_portVirtual[p] = true;
       s_parityError[p] = s_syncError[p] = s_CLKTimeOutError[p] = false;
@@ -1239,6 +1251,22 @@ void PS2Controller::beginVirtual()
       xQueueReset(s_dataIn[p]);
   }
 }
+
+
+#if FABGL_HAS_PS2_PORTS
+// Detaches the CPU from the ULP PS/2 program (used when switching to Bluetooth input). The ULP program keeps
+// running (an FSM ULP program can't be stopped from the CPU), but its wake interrupts are no longer handled.
+void PS2Controller::stopPhysicalPorts()
+{
+  for (int p = 0; p < 2; ++p)
+    disableRX(p);
+  if (s_ULPWakeISRHandle) {
+    esp_intr_free(s_ULPWakeISRHandle);
+    s_ULPWakeISRHandle = nullptr;
+  }
+  ulp_isr_deregister(ULPWakeISR, nullptr);
+}
+#endif
 
 
 void PS2Controller::attachVirtualDevice(int PS2Port, PS2VirtualDeviceKind kind)
@@ -1309,6 +1337,29 @@ void PS2Controller::virtualPortClear(int PS2Port)
 
 
 void PS2Controller::begin(PS2Preset preset, KbdMode keyboardMode)
+{
+  beginPreset(preset, keyboardMode);
+
+  #if FABGL_HAS_PS2_PORTS
+  if (s_bluetoothFallback && !s_portVirtual[0]) {
+    bool found = (s_keyboard && s_keyboard->isKeyboardAvailable()) || (s_mouse && s_mouse->isMouseAvailable());
+    if (found) {
+      #if CONFIG_BT_NIMBLE_ENABLED && CONFIG_IDF_TARGET_ESP32
+      // Bluetooth won't be used: give back the internal RAM reserved by the controller
+      esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
+      #endif
+    } else {
+      ESP_LOGI("FabGL", "No PS/2 device found: using Bluetooth input");
+      s_bluetoothInput = true;
+      beginPreset(preset, keyboardMode);
+    }
+    s_bluetoothFallback = false;
+  }
+  #endif
+}
+
+
+void PS2Controller::beginPreset(PS2Preset preset, KbdMode keyboardMode)
 {
   end();
 

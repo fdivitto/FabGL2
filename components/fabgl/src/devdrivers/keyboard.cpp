@@ -135,20 +135,27 @@ bool Keyboard::reset()
   // sets default layout
   setLayout(&USLayout);
 
-  // 350ms keyboard poweron delay (look at NXP M68HC08 designer reference manual)
-  vTaskDelay(350 / portTICK_PERIOD_MS);
+  // waits are useless with a device emulator (Bluetooth)
+  bool const physical = !isVirtual();
 
-  // tries up to three times to reset keyboard
-  for (int i = 0; i < 3; ++i) {
+  // 350ms keyboard poweron delay (look at NXP M68HC08 designer reference manual)
+  if (physical)
+    vTaskDelay(350 / portTICK_PERIOD_MS);
+
+  // tries up to three times (two while probing for the Bluetooth fallback) to reset keyboard
+  int const attempts = PS2Controller::isProbing() ? 2 : 3;
+  for (int i = 0; i < attempts; ++i) {
     m_keyboardAvailable = send_cmdReset();
-    if (m_keyboardAvailable)
+    if (m_keyboardAvailable || i == attempts - 1)
       break;
     vTaskDelay(350 / portTICK_PERIOD_MS);
   }
-  // give the time to the device to be fully initialized
-  vTaskDelay(200 / portTICK_PERIOD_MS);
-
-  send_cmdSetScancodeSet(2);
+  if (m_keyboardAvailable) {
+    // give the time to the device to be fully initialized
+    if (physical)
+      vTaskDelay(200 / portTICK_PERIOD_MS);
+    send_cmdSetScancodeSet(2);
+  }
 
   return m_keyboardAvailable;
 }

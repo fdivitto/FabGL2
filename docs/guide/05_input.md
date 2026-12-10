@@ -117,6 +117,20 @@ have Bluetooth input enabled in their `sdkconfig.defaults` (the settings of `sdk
 PS2Controller::setBluetoothInput() selects the input at runtime, before PS2Controller::begin() (NimBLE must be
 configured anyway).
 
+PS2Controller::setBluetoothFallback() lets the board decide at boot: PS2Controller::begin(PS2Preset, KbdMode) first
+configures the PS/2 ports and switches to Bluetooth only when no PS/2 device of the preset answers. Configure NimBLE
+as in `sdkconfig.bluetooth` but without `CONFIG_FABGL_BLUETOOTH_INPUT`. When a PS/2 device is found the memory
+reserved by the Bluetooth controller is given back to the heap. Without PS/2 devices the detection waits for the
+keyboard and mouse reset timeouts (two attempts each, short acknowledge timeout while probing): Bluetooth starts
+about 2.5 seconds after begin().
+@ref app_GraphicalUserInterface "GraphicalUserInterface" works this way (`sdkconfig.defaults.esp32`):
+
+```cpp
+PS2Controller.setBluetoothFallback(true);
+PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
+printf("input: %s\n", PS2Controller.bluetoothInput() ? "Bluetooth" : "PS/2");
+```
+
 Pairing: put the keyboard or mouse in pairing mode. FabGL scans, connects the first HID device that advertises
 in pairing mode, pairs it (Just Works, no passkey) and saves the keys in NVS. Bonded devices reconnect by
 themselves when they are turned on or a key is pressed. A keyboard and a separate mouse can be connected at the
@@ -131,7 +145,8 @@ Notes:
 - Bluetooth needs about 86 KB of internal RAM (measured: 53 KB reserved at boot by the controller and the stack,
   33 KB allocated by NimBLE with a device connected), and the largest free block drops from 176 KB to 107 KB. The
   VGA frame buffers live in internal RAM too: with Bluetooth a 640x480 16 colors screen gets only about half of its
-  lines (check `getViewPortHeight()`), use a smaller resolution such as 512x384.
+  lines (check `getViewPortHeight()`), use a smaller resolution such as 512x384, or put the frame buffer in PSRAM
+  (see @ref display_psram).
 - fabgl::BLEMIDI and Bluetooth input can't run together (both own the NimBLE host).
 
 

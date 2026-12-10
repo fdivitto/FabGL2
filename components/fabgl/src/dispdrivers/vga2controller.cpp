@@ -462,23 +462,28 @@ void IRAM_ATTR VGA2Controller::ISRHandler(void * arg)
 
   auto ctrl = (VGA2Controller *) arg;
 
-  if (I2S1.int_st.out_eof) {
+  // clear the interrupt at once: an EOF arriving while this handler is still running (PSRAM frame buffer stalls)
+  // calls it again, instead of being cleared at the end and lost
+  bool const eof = I2S1.int_st.out_eof;
+  I2S1.int_clr.val = I2S1.int_st.val;
+
+  if (eof) {
 
     auto const desc = (lldesc_t*) I2S1.out_eof_des_addr;
-
-    if (desc == s_frameResetDesc)
-      s_scanLine = 0;
 
     auto const width  = ctrl->m_viewPortWidth;
     auto const height = ctrl->m_viewPortHeight;
     auto const packedPaletteIndexOctet_to_signals = (uint64_t const *) ctrl->m_packedPaletteIndexOctet_to_signals;
     auto const lines  = ctrl->m_lines;
+    int const linesCount = ctrl->m_linesCount;   // VGA2_LinesCount, more with the frame buffer in PSRAM
 
-    int scanLine = (s_scanLine + VGA2_LinesCount / 2) % height;
+    syncScanLine(desc, linesCount / 2);
 
-    auto lineIndex = scanLine & (VGA2_LinesCount - 1);
+    int scanLine = (s_scanLine + linesCount / 2) % height;
 
-    for (int i = 0; i < VGA2_LinesCount / 2; ++i) {
+    auto lineIndex = scanLine & (linesCount - 1);
+
+    for (int i = 0; i < linesCount / 2; ++i) {
 
       if (ctrl->m_frameBufferExternal && !spi_flash_cache_enabled()) {
         // frame buffer in PSRAM, not readable while the flash cache is disabled
@@ -514,7 +519,7 @@ void IRAM_ATTR VGA2Controller::ISRHandler(void * arg)
       ++scanLine;
     }
 
-    s_scanLine += VGA2_LinesCount / 2;
+    s_scanLine += linesCount / 2;
 
     if (scanLine >= height && !ctrl->m_primitiveProcessingSuspended && spi_flash_cache_enabled() && ctrl->m_primitiveExecTask) {
       // vertical sync, unlock primitive execution task
@@ -527,8 +532,6 @@ void IRAM_ATTR VGA2Controller::ISRHandler(void * arg)
   #if FABGLIB_VGAXCONTROLLER_PERFORMANCE_CHECK
   s_vgapalctrlcycles += getCycleCount() - s1;
   #endif
-
-  I2S1.int_clr.val = I2S1.int_st.val;
 }
 
 

@@ -27,6 +27,7 @@
 #include <math.h>
 
 #include "esp_random.h"
+#include "esp_heap_caps.h"
 #include "fabgl.h"
 
 
@@ -49,9 +50,25 @@ fabgl::PS2Controller   PS2Controller;
 
 void setup()
 {
+  // ESP32: PS/2 keyboard and mouse, Bluetooth LE ones when no PS/2 device answers. ESP32-S3: always Bluetooth LE
+  PS2Controller.setBluetoothFallback(true);
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
+  #if !FABGL_DISPLAY16_IS_TFT
+  // VGA: frame buffer in PSRAM when the board has it, so the internal RAM is left to Bluetooth
+  DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  #endif
   fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);
+  printf("Input: %s, frame buffer %dx%d in %s, internal RAM free %u (largest %u)\n",
+         PS2Controller.bluetoothInput() ? "Bluetooth" : "PS/2",
+         DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(),
+         #if FABGL_DISPLAY16_IS_TFT
+         "RAM",
+         #else
+         DisplayController.isFrameBufferInPSRAM() ? "PSRAM" : "internal RAM",
+         #endif
+         heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
+         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
   theme.setupPalette(&DisplayController);   // theme colors (see Theme.h)
 }
 

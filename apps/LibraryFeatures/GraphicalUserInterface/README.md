@@ -55,7 +55,13 @@ directly, and the free memory on the right.
 ## Hardware
 
 - VGA output (default pins)
-- PS/2 keyboard on port 0 and PS/2 mouse on port 1
+- PS/2 keyboard on port 0 and PS/2 mouse on port 1, or a Bluetooth LE keyboard and mouse: at boot the app looks
+  for the PS/2 devices and, when none answers, uses Bluetooth (`PS2Controller::setBluetoothFallback()`, NimBLE
+  settings in `sdkconfig.defaults.esp32`). To pair a Bluetooth device, boot without PS/2 devices and put it in
+  pairing mode. Without PS/2 devices the app starts after about 2.5 seconds (PS/2 detection timeouts).
+- PSRAM (optional): on boards that have it the 640x480 frame buffer goes to PSRAM
+  (`VGA16Controller::setFrameBufferCaps()`, PSRAM at 80 MHz in `sdkconfig.defaults.esp32`), leaving the internal
+  RAM to Bluetooth. Without PSRAM and with Bluetooth the screen gets fewer lines.
 
 ### ESP32-S3
 
@@ -74,4 +80,4 @@ To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#e
 idf.py set-target esp32s3 build flash
 ```
 
-`idf.py set-target esp32 build flash` goes back to the classic ESP32 (VGA, PS/2).
+`idf.py set-target esp32 build flash` goes back to the classic ESP32 (VGA, PS/2 or Bluetooth).
