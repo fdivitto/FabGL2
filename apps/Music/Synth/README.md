@@ -178,8 +178,11 @@ by the OSC/ENV, FILTER and ARP tabs in the header; the piano stays at the bottom
 
 The touch screen is multitouch (two fingers, the limit of the FT6336U controller): two fingers on the piano play two
 notes, and a finger that slides along the keys changes note. While one finger holds a note, the other one works the
-controls (for example the CUTOFF knob in the FILTER page). Outside the piano the touch screen works like a mouse
-with the left button. Input is the touch screen and BLE-MIDI: the Bluetooth
+controls (for example the CUTOFF knob in the FILTER page): there is no pointer, each finger works the control it
+touches. Knobs follow the finger up/right or down/left from where it touched (the value never jumps), a double tap
+restores the default value. Tabs, buttons and selectors react to a tap. The touch controller can't tell apart two
+fingers one above the other (same horizontal position): hold a note away from the knob you turn (for example the
+higher keys while turning a knob on the left). Input is the touch screen and BLE-MIDI: the Bluetooth
 keyboard host can't run together with BLE-MIDI, so there is no keyboard on this board.
 
 ## Build

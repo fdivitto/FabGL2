@@ -218,9 +218,11 @@ The screen is too small for the whole panel, so it is split in pages:
 - EDIT: SAVE / CLEAR / SONG / INIT, length, factory kit, METRO / SONG, TEMPO / SWING / VOLUME; selected voice with
   LOAD WAV, KIT SND, MUTE, TUNE and DECAY
 
-The touch screen works like a mouse with the left button only: a tap on an empty grid cell sets a normal hit, a tap
-on a full cell clears it (velocities need a mouse or the keyboard), the MUTE pad replaces the right click on the
-grid labels. The 16x oversampling is used only with the ESP32 DAC (the codec is 16 bit).
+The touch screen has no pointer, each finger works the control it touches (two pads, or a pad and a fader, at the
+same time): pads play while touched, faders and knobs follow the finger from where it touched (double tap = default).
+In the grid a tap on an empty cell sets a normal hit and sliding the finger fills the other cells, a tap on a full
+cell clears it (sliding clears the others), a long press (half a second) on a full cell changes its velocity. A tap on
+a grid label selects the instrument, a long press mutes it (the MUTE pad too). The 16x oversampling is used only with the ESP32 DAC (the codec is 16 bit).
 
 ## Build
 

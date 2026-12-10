@@ -39,6 +39,7 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 
 #include "fabglconf.h"
 #include "fabutils.h"
@@ -47,6 +48,9 @@
 
 
 namespace fabgl {
+
+
+class uiApp;
 
 
 /**
@@ -116,7 +120,10 @@ struct TouchEvent {
  *
  * A task polls the controller (about 60 times per second while touched) and converts the raw coordinates into display
  * coordinates (setTransform()). A finger can drive a Mouse (attachMouse()): touching moves the pointer there and presses
- * the left button, lifting the finger releases it. This makes uiApp and every Mouse user work with the touch screen.
+ * the left button, lifting the finger releases it. This makes every Mouse user work with the touch screen.
+ *
+ * A running uiApp takes the fingers itself (attachApp(), called by uiApp::run() for the touch screen started by
+ * beginTouchScreen()): the touchable controls get their own fingers, the mouse is not driven (pointer-less input).
  *
  * Multitouch: onTouch receives a TouchEvent for every finger (Down, Move, Up). The handler can claim a finger on Down
  * (TouchEvent::claim): a claimed finger never drives the mouse, so the application handles it while the other finger
@@ -203,6 +210,16 @@ public:
   void attachMouse(Mouse * mouse) { m_mouse = mouse; }
 
   /**
+   * @brief Sends the fingers to a uiApp as touch events (UIEVT_TOUCHDOWN, UIEVT_TOUCHMOVE, UIEVT_TOUCHUP) instead of
+   * driving the mouse
+   *
+   * Called by uiApp::run() (see uiApp::setTouchScreen()). Fingers claimed by onTouch are not sent.
+   *
+   * @param app The application (nullptr detaches it: the mouse is driven again)
+   */
+  void attachApp(uiApp * app);
+
+  /**
    * @brief Touch event delegate: called for every finger that touches, moves or leaves the screen
    *
    * Runs in the touch task (not in the uiApp task): post an event to the application (uiApp::postEvent()) to change
@@ -235,6 +252,8 @@ private:
   I2C *           m_i2c;
   TaskHandle_t    m_task;
   Mouse *         m_mouse;
+  uiApp *         m_app;
+  SemaphoreHandle_t m_appMutex;   // held while posting to m_app (attachApp(nullptr) waits for it)
   int             m_chipID;
 
   // transform
@@ -253,6 +272,7 @@ private:
   struct Finger {
     bool    active;
     bool    claimed;
+    bool    toApp;      // events go to m_app
     uint8_t id;
     int16_t X;
     int16_t Y;
@@ -261,6 +281,7 @@ private:
   int             m_mouseFinger;   // finger slot that drives the mouse, -1 = none
 
   void updateFingers();
+  void postToApp(TouchEventType type, int finger, int x, int y);
 };
 
 

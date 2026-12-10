@@ -925,7 +925,7 @@ private:
     m_sampleInfo = new uiLabel(this, "", Point(vx, top + 22), Size(216, 10), true, STYLE_INFO);
     addButton(vx,       top + 36, 104, "LOAD WAV", [&]() { loadDialog(); }, 22);
     addButton(vx + 112, top + 36, 104, "KIT SND",  [&]() { restoreFactorySound(m_selected); }, 22);
-    // mute: on VGA a right click on the grid label, not available with the touch screen
+    // mute: also a right click (VGA) or a long press (touch screen) on the grid label
     m_mutePad = new uiPad(this, "MUTE", Point(vx, top + 64), Size(104, 22), true, STYLE_MODE);
     m_mutePad->onPress = [&]() { setMute(m_selected, !drums.mute(m_selected)); };
     m_tuneKnob = addKnob(vx + 8, top + 100, "TUNE", -12, 12, 0, [&](uiKnob * k) {
@@ -1987,7 +1987,7 @@ extern "C" void app_main()
   fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);
   setupPalette();
 
-  // touch screen (TFT boards): moves the mouse pointer and presses the left button
+  // touch screen (TFT boards): every finger works its own control (two pads, a pad and a fader...)
   fabgl::beginTouchScreen(&DisplayController);
 
   // adjust this to center screen in your monitor

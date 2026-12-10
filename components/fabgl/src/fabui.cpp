@@ -40,6 +40,12 @@
 #include "devdrivers/mouse.h"
 #include "devdrivers/keyboard.h"
 #include "images/bitmaps.h"
+#if FABGL_HAS_TFT
+#include "devdrivers/ft6336.h"
+#endif
+#if FABGL_HAS_VGA || FABGL_HAS_TFT
+#include "dispdrivers/display16.h"
+#endif
 
 
 
@@ -226,7 +232,15 @@ uiApp::uiApp()
     m_caretTimer(nullptr),
     m_caretInvertState(-1),
     m_lastMouseUpTimeMS(0),
-    m_style(nullptr)
+    m_style(nullptr),
+    m_touchScreen(nullptr),
+    m_touchWindow{ nullptr, nullptr },
+    m_touchDownTimeMS{ 0, 0 },
+    m_mouseFinger(-1),
+    m_pointerHidden(false),
+    m_cursor(CursorName::CursorPointerSimpleReduced),
+    m_lastTapWindow(nullptr),
+    m_lastTapTimeMS(0)
 {
   objectType().uiApp = true;
   setApp(this);
@@ -259,6 +273,20 @@ int uiApp::run(BitmappedDisplayController * displayController, Keyboard * keyboa
 
   m_eventsQueue = xQueueCreate(FABGLIB_UI_EVENTS_QUEUE_SIZE, sizeof(uiEvent));
 
+  // touch screen: started by beginTouchScreen() (or set by setTouchScreen()). The pointer stays hidden until a mouse moves
+  #if FABGL_DISPLAY16_IS_TFT
+  if (m_touchScreen == nullptr)
+    m_touchScreen = touchScreen();
+  #endif
+  m_touchWindow[0] = m_touchWindow[1] = nullptr;
+  m_mouseFinger   = -1;
+  m_lastTapWindow = nullptr;
+  m_pointerHidden = m_touchScreen != nullptr;
+  #if FABGL_HAS_TFT
+  if (m_touchScreen)
+    m_touchScreen->attachApp(this);
+  #endif
+
   // setup absolute events from mouse
   if (m_mouse && m_mouse->isMouseAvailable())
     m_mouse->setupAbsolutePositioner(m_canvas->getWidth(), m_canvas->getHeight(), false, m_displayController, this);
@@ -279,7 +307,7 @@ int uiApp::run(BitmappedDisplayController * displayController, Keyboard * keyboa
 
   // setup mouse cursor (otherwise it has to wait mouse first moving to show mouse pointer)
   if (m_mouse && m_mouse->isMouseAvailable())
-    m_displayController->setMouseCursor(m_rootWindow->windowStyle().defaultCursor);
+    setMouseCursor(m_rootWindow->windowStyle().defaultCursor);
 
   // avoid slow paint on low resolutions
   m_displayController->enableBackgroundPrimitiveTimeout(false);
@@ -321,6 +349,12 @@ int uiApp::run(BitmappedDisplayController * displayController, Keyboard * keyboa
   }
 
   killEvtHandlerTimers(this);
+
+  // stop the touch screen events before the queue is deleted
+  #if FABGL_HAS_TFT
+  if (m_touchScreen)
+    m_touchScreen->attachApp(nullptr);
+  #endif
 
   showCaret(nullptr);
 
@@ -434,6 +468,13 @@ void uiApp::postprocessEvent(uiEvent * event)
 {
   if (m_appProps.holdDrawingWhilePainting && m_displayController && isPaintEvent(*event))
     m_displayController->holdPrimitives(false);
+
+  // a finger acting as the mouse left the screen: the "pointer" is not over the window any more (no hover look)
+  if (event->id == UIEVT_MOUSEBUTTONUP && event->params.mouse.fromTouch && m_freeMouseWindow && !m_capturedMouseWindow) {
+    uiEvent evt = uiEvent(m_freeMouseWindow, UIEVT_MOUSELEAVE);
+    postEvent(&evt);
+    m_freeMouseWindow = nullptr;
+  }
 }
 
 
@@ -454,6 +495,11 @@ void uiApp::preprocessEvent(uiEvent * event)
       case UIEVT_KEYDOWN:
       case UIEVT_KEYUP:
         preprocessKeyboardEvent(event);
+        break;
+      case UIEVT_TOUCHDOWN:
+      case UIEVT_TOUCHMOVE:
+      case UIEVT_TOUCHUP:
+        preprocessTouchEvent(event);
         break;
       default:
         break;
@@ -499,7 +545,7 @@ void uiApp::filterModalEvent(uiEvent * event)
         event->dest = nullptr;
         if (event->id == UIEVT_MOUSEENTER) {
           // a little hack to set the right mouse pointer exiting from modal window
-          m_displayController->setMouseCursor(m_modalWindow->windowStyle().defaultCursor);
+          setMouseCursor(m_modalWindow->windowStyle().defaultCursor);
         }
         break;
 
@@ -522,6 +568,10 @@ void uiApp::preprocessMouseEvent(uiEvent * event)
   }
 
   m_lastUserActionTimeMS = (int) (esp_timer_get_time() / 1000);
+
+  // a real mouse moved: show the pointer hidden by the touch screen
+  if (!event->params.mouse.fromTouch && m_pointerHidden)
+    showPointer(true);
 
   Point mousePos = Point(event->params.mouse.status.X, event->params.mouse.status.Y);
 
@@ -604,6 +654,123 @@ void uiApp::preprocessKeyboardEvent(uiEvent * event)
 }
 
 
+// Touch screen events, posted by the touch driver with screen coordinates. On UIEVT_TOUCHDOWN the finger is given to
+// the touchable window under it (or one of its parents) until UIEVT_TOUCHUP. A finger that touches any other window
+// becomes the mouse (left button), if no other finger is the mouse already
+void uiApp::preprocessTouchEvent(uiEvent * event)
+{
+  int now = (int) (esp_timer_get_time() / 1000);
+  m_lastUserActionTimeMS = now;
+
+  showPointer(false);
+
+  int   finger = event->params.touch.finger & 1;
+  Point pos    = Point(event->params.touch.X, event->params.touch.Y);
+  event->dest  = nullptr;
+
+  if (event->id == UIEVT_TOUCHDOWN) {
+    m_touchWindow[finger] = nullptr;
+    Point winPos = pos;
+    uiWindow * win = screenToWindow(winPos);
+    while (win && !(win->windowProps().touchable && win->state().visible))
+      win = win->parent();
+    // a modal window accepts only its own controls
+    if (win && m_modalWindow && win != m_modalWindow && !m_modalWindow->isChild(win))
+      win = nullptr;
+    if (win) {
+      m_touchWindow[finger]     = win;
+      m_touchDownTimeMS[finger] = now;
+      int tapTime = imax(300, (int) m_appProps.doubleClickTime);
+      bool doubleTap = win == m_lastTapWindow && now - m_lastTapTimeMS <= tapTime &&
+                       abs(pos.X - m_lastTapPos.X) <= 24 && abs(pos.Y - m_lastTapPos.Y) <= 24;
+      m_lastTapWindow = doubleTap ? nullptr : win;
+      m_lastTapTimeMS = now;
+      m_lastTapPos    = pos;
+      event->params.touch.doubleTap = doubleTap;
+    } else if (m_mouseFinger < 0) {
+      // acts as the mouse: move there, then press the left button
+      m_mouseFinger = finger;
+      uiEvent evt = uiEvent(nullptr, UIEVT_MOUSEBUTTONDOWN);
+      evt.params.mouse.status.X            = pos.X;
+      evt.params.mouse.status.Y            = pos.Y;
+      evt.params.mouse.status.buttons.left = 1;
+      evt.params.mouse.changedButton       = 1;
+      evt.params.mouse.fromTouch           = 1;
+      insertEvent(&evt);
+      event->id = UIEVT_MOUSEMOVE;
+      event->params.mouse = uiMouseEventInfo();
+      event->params.mouse.status.X  = pos.X;
+      event->params.mouse.status.Y  = pos.Y;
+      event->params.mouse.fromTouch = 1;
+      preprocessMouseEvent(event);
+      return;
+    } else
+      return;   // dropped: the other finger is the mouse
+  }
+
+  if (finger == m_mouseFinger && m_touchWindow[finger] == nullptr) {
+    // finger acting as the mouse
+    bool up = event->id == UIEVT_TOUCHUP;
+    event->id = up ? UIEVT_MOUSEBUTTONUP : UIEVT_MOUSEMOVE;
+    event->params.mouse = uiMouseEventInfo();
+    event->params.mouse.status.X            = pos.X;
+    event->params.mouse.status.Y            = pos.Y;
+    event->params.mouse.status.buttons.left = !up;
+    event->params.mouse.changedButton       = up ? 1 : 0;
+    event->params.mouse.fromTouch           = 1;
+    if (up)
+      m_mouseFinger = -1;
+    preprocessMouseEvent(event);
+    return;
+  }
+
+  uiWindow * win = m_touchWindow[finger];
+  if (win == nullptr)
+    return;   // the window has been destroyed, or the finger was dropped
+  Point org = win->rect(uiOrigin::Screen).pos();
+  event->dest = win;
+  event->params.touch.X = pos.X - org.X;
+  event->params.touch.Y = pos.Y - org.Y;
+  if (event->id == UIEVT_TOUCHUP) {
+    event->params.touch.duration = (uint16_t) imin(now - m_touchDownTimeMS[finger], 65535);
+    m_touchWindow[finger] = nullptr;
+  }
+}
+
+
+void uiApp::showPointer(bool value)
+{
+  if (value == !m_pointerHidden || !m_displayController)
+    return;
+  m_pointerHidden = !value;
+  if (value) {
+    if (m_mouse && m_mouse->isMouseAvailable())
+      m_displayController->setMouseCursor(m_cursor);
+  } else
+    m_displayController->setMouseCursor(nullptr);
+}
+
+
+void uiApp::setMouseCursor(CursorName cursorName)
+{
+  m_cursor = cursorName;
+  if (!m_pointerHidden && m_displayController)
+    m_displayController->setMouseCursor(cursorName);
+}
+
+
+void uiApp::setTouchScreen(FT6336 * touchScreen)
+{
+  #if FABGL_HAS_TFT
+  if (m_touchScreen && m_eventsQueue)
+    m_touchScreen->attachApp(nullptr);
+  m_touchScreen = touchScreen;
+  if (m_touchScreen && m_eventsQueue)
+    m_touchScreen->attachApp(this);
+  #endif
+}
+
+
 // allow a window to capture mouse. window = nullptr to end mouse capture
 void uiApp::captureMouse(uiWindow * window)
 {
@@ -643,7 +810,7 @@ void uiApp::init()
 
 bool uiApp::postEvent(uiEvent const * event)
 {
-  return xQueueSendToBack(m_eventsQueue, event, 0) == pdTRUE;
+  return m_eventsQueue && xQueueSendToBack(m_eventsQueue, event, 0) == pdTRUE;
 }
 
 
@@ -1116,6 +1283,11 @@ void uiApp::cleanWindowReferences(uiWindow * window)
     m_lastFocusedWindow = nullptr;
   if (m_keyDownHandler == window)
     m_keyDownHandler = nullptr;
+  for (int f = 0; f < 2; ++f)
+    if (m_touchWindow[f] == window)
+      m_touchWindow[f] = nullptr;
+  if (m_lastTapWindow == window)
+    m_lastTapWindow = nullptr;
   purgeEvents(window);
 }
 
@@ -1414,7 +1586,7 @@ void uiApp::enableKeyboardAndMouseEvents(bool value)
       m_keyboard->setUIApp(this);
     if (m_mouse && m_mouse->isMouseAvailable()) {
       m_mouse->setupAbsolutePositioner(m_canvas->getWidth(), m_canvas->getHeight(), false, m_displayController, this);
-      m_displayController->setMouseCursor(m_rootWindow->windowStyle().defaultCursor);
+      setMouseCursor(m_rootWindow->windowStyle().defaultCursor);
     }
   } else {
     if (m_keyboard)
@@ -1750,7 +1922,7 @@ void uiWindow::processEvent(uiEvent * event)
 
     case UIEVT_MOUSEENTER:
       m_isMouseOver = true;
-      app()->displayController()->setMouseCursor(m_windowStyle.defaultCursor);
+      app()->setMouseCursor(m_windowStyle.defaultCursor);
       break;
 
     case UIEVT_MOUSELEAVE:
@@ -2625,7 +2797,7 @@ void uiFrame::movingFreeMouse(int mouseX, int mouseY)
       break;
   }
 
-  app()->displayController()->setMouseCursor(cur);
+  app()->setMouseCursor(cur);
 }
 
 
@@ -5615,11 +5787,14 @@ uiKnob::uiKnob(uiWindow * parent, char const * label, const Point & pos, const S
     m_min(0),
     m_max(99),
     m_default(0),
+    m_dragX(0),
     m_dragY(0),
     m_dragPosition(0),
+    m_touchFinger(-1),
     m_changing(false)
 {
   objectType().uiKnob = true;
+  windowProps().touchable = true;
 
   windowStyle().borderSize = 0;
   windowProps().focusable  = true;
@@ -5698,7 +5873,7 @@ void uiKnob::setValueTextFmt(const char * format, ...)
 
 bool uiKnob::isDragging()
 {
-  return app()->capturedMouseWindow() == this;
+  return app()->capturedMouseWindow() == this || m_touchFinger >= 0;
 }
 
 
@@ -5826,6 +6001,35 @@ void uiKnob::processEvent(uiEvent * event)
 
     case UIEVT_DBLCLICK:
       setPosition(m_default);
+      break;
+
+    case UIEVT_TOUCHDOWN:
+      if (m_touchFinger < 0) {
+        m_touchFinger = event->params.touch.finger;
+        m_dragX       = event->params.touch.X;
+        m_dragY       = event->params.touch.Y;
+        if (event->params.touch.doubleTap)
+          setPosition(m_default);
+        m_dragPosition = m_position;
+        repaint();
+      }
+      break;
+
+    case UIEVT_TOUCHMOVE:
+      if (event->params.touch.finger == m_touchFinger) {
+        // up or right increases: the axis moved the most counts
+        int dx = event->params.touch.X - m_dragX;
+        int dy = m_dragY - event->params.touch.Y;
+        int d  = abs(dy) >= abs(dx) ? dy : dx;
+        setPosition(m_dragPosition + d * (m_max - m_min) / imax(1, (int) m_knobProps.dragPixels));
+      }
+      break;
+
+    case UIEVT_TOUCHUP:
+      if (event->params.touch.finger == m_touchFinger) {
+        m_touchFinger = -1;
+        repaint();
+      }
       break;
 
     case UIEVT_KEYDOWN:
@@ -6607,6 +6811,7 @@ uiPianoKeyboard::uiPianoKeyboard(uiWindow * parent, const Point & pos, const Siz
     m_keyLabels(nullptr)
 {
   objectType().uiPianoKeyboard = true;
+  windowProps().touchable = true;
 
   windowStyle().borderSize = 0;
   windowProps().focusable  = false;
@@ -6701,7 +6906,13 @@ void uiPianoKeyboard::touchPress(int finger, int x, int y)
   if (finger < 0 || finger > 1)
     return;
   Point origin = rect(uiOrigin::Screen).pos();
-  int key = keyAt(x - origin.X, y - origin.Y);
+  touchKey(finger, keyAt(x - origin.X, y - origin.Y));
+}
+
+
+// the finger moved to "key" (-1 = outside the keys): releases the previous key, presses the new one
+void uiPianoKeyboard::touchKey(int finger, int key)
+{
   if (key != m_touchKey[finger]) {
     release(m_touchKey[finger], TouchSource << finger);
     m_touchKey[finger] = key;
@@ -6850,6 +7061,16 @@ void uiPianoKeyboard::processEvent(uiEvent * event)
       }
       break;
 
+    // every finger plays its own key (glissando when it slides)
+    case UIEVT_TOUCHDOWN:
+    case UIEVT_TOUCHMOVE:
+      touchKey(event->params.touch.finger & 1, keyAt(event->params.touch.X, event->params.touch.Y));
+      break;
+
+    case UIEVT_TOUCHUP:
+      touchRelease(event->params.touch.finger & 1);
+      break;
+
     default:
       break;
   }
@@ -6871,9 +7092,13 @@ uiFader::uiFader(uiWindow * parent, const Point & pos, const Size & size, bool v
     m_min(0),
     m_max(100),
     m_default(0),
-    m_dragDelta(0)
+    m_dragDelta(0),
+    m_touchFinger(-1),
+    m_touchStart(0),
+    m_touchOffset(0)
 {
   objectType().uiFader = true;
+  windowProps().touchable = true;
 
   windowStyle().borderSize = 0;
   windowProps().focusable  = true;
@@ -7031,7 +7256,7 @@ void uiFader::paintFader()
   cv->setPenColor(s.capEdgeColor);
   cv->drawLine(cap.X1, cap.Y1, cap.X2, cap.Y1);
   cv->drawLine(cap.X1, cap.Y1, cap.X1, cap.Y2);
-  bool active = app()->capturedMouseWindow() == this || hasFocus();
+  bool active = app()->capturedMouseWindow() == this || m_touchFinger >= 0 || hasFocus();
   cv->setBrushColor(active ? s.activeCapLineColor : s.capLineColor);
   if (vertical) {
     int cy = (cap.Y1 + cap.Y2) / 2;
@@ -7113,6 +7338,34 @@ void uiFader::processEvent(uiEvent * event)
         setPosition(positionAt(mouseOffset(event->params.mouse.status.X, event->params.mouse.status.Y)));
       break;
 
+    // the cap moves by the distance the finger slides (never jumps under the finger)
+    case UIEVT_TOUCHDOWN:
+      if (m_touchFinger < 0) {
+        m_touchFinger = event->params.touch.finger;
+        if (event->params.touch.doubleTap)
+          setPosition(m_default);
+        bool vertical = m_faderProps.orientation == uiOrientation::Vertical;
+        m_touchStart  = vertical ? -event->params.touch.Y : event->params.touch.X;
+        m_touchOffset = capOffset();
+        repaint();
+      }
+      break;
+
+    case UIEVT_TOUCHMOVE:
+      if (event->params.touch.finger == m_touchFinger) {
+        bool vertical = m_faderProps.orientation == uiOrientation::Vertical;
+        int  pos      = vertical ? -event->params.touch.Y : event->params.touch.X;
+        setPosition(positionAt(m_touchOffset + pos - m_touchStart));
+      }
+      break;
+
+    case UIEVT_TOUCHUP:
+      if (event->params.touch.finger == m_touchFinger) {
+        m_touchFinger = -1;
+        repaint();
+      }
+      break;
+
     case UIEVT_MOUSEBUTTONUP:
       repaint();
       break;
@@ -7155,9 +7408,11 @@ uiPad::uiPad(uiWindow * parent, char const * text, const Point & pos, const Size
     m_keyLabel(nullptr),
     m_led(false),
     m_lit(false),
-    m_pressed(false)
+    m_pressed(false),
+    m_touchFingers(0)
 {
   objectType().uiPad = true;
+  windowProps().touchable = true;
 
   windowStyle().borderSize = 0;
   windowProps().focusable  = true;
@@ -7350,6 +7605,18 @@ void uiPad::processEvent(uiEvent * event)
 
     case UIEVT_MOUSEBUTTONUP:
       if (event->params.mouse.changedButton == 1)
+        press(false);
+      break;
+
+    // pressed while at least one finger holds it
+    case UIEVT_TOUCHDOWN:
+      m_touchFingers |= 1 << (event->params.touch.finger & 1);
+      press(true);
+      break;
+
+    case UIEVT_TOUCHUP:
+      m_touchFingers &= ~(1 << (event->params.touch.finger & 1));
+      if (!m_touchFingers)
         press(false);
       break;
 
@@ -7617,9 +7884,13 @@ uiStepGrid::uiStepGrid(uiWindow * parent, const Point & pos, const Size & size, 
     m_activeColumns(imax(1, columns)),
     m_dragValue(-1),
     m_cursorRow(0),
-    m_cursorColumn(0)
+    m_cursorColumn(0),
+    m_touchFinger(-1),
+    m_touchRow(-1),
+    m_touchColumn(-1)
 {
   objectType().uiStepGrid = true;
+  windowProps().touchable = true;
 
   windowStyle().borderSize = 0;
   windowProps().focusable  = true;
@@ -7958,6 +8229,17 @@ void uiStepGrid::handleKeyDown(uiKeyEventInfo const & key)
 }
 
 
+void uiStepGrid::setCursor(int row, int column)
+{
+  if (row != m_cursorRow || column != m_cursorColumn) {
+    int oldRow = m_cursorRow, oldColumn = m_cursorColumn;
+    m_cursorRow    = row;
+    m_cursorColumn = column;
+    uiWindow::repaint(cellRect(oldRow, oldColumn));
+  }
+}
+
+
 void uiStepGrid::processEvent(uiEvent * event)
 {
   uiControl::processEvent(event);
@@ -7986,14 +8268,63 @@ void uiStepGrid::processEvent(uiEvent * event)
         changeCell(row, column, m_dragValue);
       } else if (button == 3 && v)
         changeCell(row, column, v % maxValue + 1);   // cycles 1..maxValue
-      if (row != m_cursorRow || column != m_cursorColumn) {
-        int oldRow = m_cursorRow, oldColumn = m_cursorColumn;
-        m_cursorRow    = row;
-        m_cursorColumn = column;
-        uiWindow::repaint(cellRect(oldRow, oldColumn));
+      setCursor(row, column);
+      break;
+    }
+
+    // An empty cell is filled at once and the finger slides filling. A full cell waits: sliding empties the cells, a
+    // short tap empties it, a long press changes its value (like the right button). Labels: tap = left click, long
+    // press = right click
+    case UIEVT_TOUCHDOWN:
+    {
+      int row, column;
+      if (m_touchFinger >= 0 || !cellAt(event->params.touch.X, event->params.touch.Y, &row, &column) || row < 0)
+        break;
+      m_touchFinger = event->params.touch.finger;
+      m_touchRow    = row;
+      m_touchColumn = column;
+      if (column >= 0) {
+        setCursor(row, column);
+        if (cell(row, column) == 0) {
+          m_dragValue = iclamp(m_stepGridProps.clickValue, 1, imax(1, m_stepGridProps.levels - 1));
+          changeCell(row, column, m_dragValue);
+          m_touchRow = -1;
+        }
       }
       break;
     }
+
+    case UIEVT_TOUCHMOVE:
+    {
+      int row, column;
+      if (event->params.touch.finger != m_touchFinger || !cellAt(event->params.touch.X, event->params.touch.Y, &row, &column) || row < 0 || column < 0)
+        break;
+      if (m_touchRow >= 0 && m_touchColumn >= 0 && (row != m_touchRow || column != m_touchColumn)) {
+        // slid away from a full cell: empty the cells
+        m_dragValue = 0;
+        changeCell(m_touchRow, m_touchColumn, 0);
+        m_touchRow = -1;
+      }
+      if (m_dragValue >= 0)
+        changeCell(row, column, m_dragValue);
+      break;
+    }
+
+    case UIEVT_TOUCHUP:
+      if (event->params.touch.finger == m_touchFinger) {
+        bool longPress = event->params.touch.duration >= 500;
+        if (m_touchRow >= 0 && m_touchColumn < 0)
+          onLabelClick(m_touchRow, longPress ? 3 : 1);
+        else if (m_touchRow >= 0) {
+          int maxValue = imax(1, m_stepGridProps.levels - 1);
+          int v = cell(m_touchRow, m_touchColumn);
+          changeCell(m_touchRow, m_touchColumn, longPress ? v % maxValue + 1 : 0);
+        }
+        m_touchFinger = -1;
+        m_touchRow    = -1;
+        m_dragValue   = -1;
+      }
+      break;
 
     case UIEVT_MOUSEMOVE:
       if (m_dragValue >= 0 && app()->capturedMouseWindow() == this) {

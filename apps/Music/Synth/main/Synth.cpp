@@ -635,27 +635,13 @@ public:
   // set by the Bluetooth task when it posts EVENT_MIDI, cleared before the messages are read
   static std::atomic<bool> midiEventPending;
 
-  // UIEVT_USER code posted by the touch task for the fingers that play the piano (see SynthApp::init()).
-  // data = packTouch(): bit 31 = finger up, bit 30 = finger slot, bits 12..23 = X, bits 0..11 = Y (screen)
-  static constexpr uint32_t EVENT_TOUCH = 2;
-
-  static uint32_t packTouch(bool up, int finger, int x, int y)
-  {
-    return (up ? 0x80000000 : 0) | (finger ? 0x40000000 : 0) | ((x & 0xfff) << 12) | (y & 0xfff);
-  }
-
   void processEvent(uiEvent * event)
   {
     if (event->id == fabgl::UIEVT_USER && event->params.user.code == EVENT_MIDI)
       processMIDI();
-    else if (event->id == fabgl::UIEVT_USER && event->params.user.code == EVENT_TOUCH)
-      processTouch(event->params.user.data);
     else
       uiFrame::processEvent(event);
   }
-
-  // screen rectangle of the on screen keyboard: fingers that touch it play notes (multitouch)
-  fabgl::Rect pianoScreenRect() { return m_piano->rect(fabgl::uiOrigin::Screen); }
 
 private:
 
@@ -690,18 +676,6 @@ private:
           break;
       }
     }
-  }
-
-  //// touch screen ////
-
-  // a finger that touched the piano: presses the key under it, slides to other keys, releases it when lifted
-  void processTouch(uint32_t data)
-  {
-    int finger = (data >> 30) & 1;
-    if (data & 0x80000000)
-      m_piano->touchRelease(finger);
-    else
-      m_piano->touchPress(finger, (data >> 12) & 0xfff, data & 0xfff);
   }
 
   void midiNoteOn(int note)
@@ -1748,25 +1722,6 @@ class SynthApp : public uiApp {
           SynthFrame::midiEventPending = false;   // queue full: the next message posts again
       }
     };
-#if FABGL_DISPLAY16_IS_TFT
-    // touch screen: the fingers that touch the piano play it (two notes at once), the GUI gets only the other
-    // finger through the mouse (it can turn a knob while a note is held). The touch task posts the piano fingers
-    if (auto touch = fabgl::touchScreen()) {
-      fabgl::Rect piano = frame->pianoScreenRect();
-      touch->onTouch = [this, frame, piano](fabgl::TouchEvent & e) {
-        if (e.type == fabgl::TouchEventType::Down)
-          e.claim = piano.contains(e.X, e.Y);
-        if (e.claim) {
-          uiEvent evt(frame, fabgl::UIEVT_USER);
-          evt.params.user.code = SynthFrame::EVENT_TOUCH;
-          evt.params.user.data = SynthFrame::packTouch(e.type == fabgl::TouchEventType::Up, e.finger, e.X, e.Y);
-          // a lost move is harmless, a lost down/up is not (stuck note): retry while the queue is full
-          for (int i = 0; !postEvent(&evt) && e.type != fabgl::TouchEventType::Move && i < 50; ++i)
-            vTaskDelay(pdMS_TO_TICKS(2));
-        }
-      };
-    }
-#endif
 
     static bool midiStarted = false;
     if (!midiStarted)
@@ -1798,7 +1753,7 @@ extern "C" void app_main()
   }
 #endif
   fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz, SCREEN_W, SCREEN_H);
-  // touch screen (TFT boards): plays the piano and moves the controls
+  // touch screen (TFT boards): every finger works its own control (two notes, or a note and a knob)
   fabgl::beginTouchScreen(&DisplayController);
   if (DisplayController.getViewPortHeight() < SCREEN_H)
     ESP_LOGW("Synth", "not enough memory: the frame buffer has %d of %d lines", DisplayController.getViewPortHeight(), SCREEN_H);

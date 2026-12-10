@@ -202,8 +202,8 @@ See @ref app_TFTTest.
 fabgl::Display16Controller is fabgl::VGA16Controller on ESP32 and fabgl::TFT16Controller on targets without VGA
 (ESP32-S3): same drawing functions, palette and frame buffer format. fabgl::beginDisplay16() starts it: the VGA
 modeline and viewport are used on ESP32, the 480x320 TFT on ESP32-S3 (check getViewPortWidth() / getViewPortHeight()
-for the size you got). fabgl::beginTouchScreen() starts the touch screen of a TFT board and lets it drive the mouse
-pointer (@ref input_touch); on VGA it does nothing. `FABGL_DISPLAY16_IS_TFT` tells which one is used.
+for the size you got). fabgl::beginTouchScreen() starts the touch screen of a TFT board: a uiApp then takes its fingers
+(pointer-less, @ref input_touch_gui); on VGA it does nothing. `FABGL_DISPLAY16_IS_TFT` tells which one is used.
 
 ```cpp
 fabgl::Display16Controller DisplayController;
@@ -213,7 +213,7 @@ void app_main()
 {
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
   fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);   // VGA 640x480 or TFT 480x320
-  fabgl::beginTouchScreen(&DisplayController);                   // TFT boards: the finger moves the pointer
+  fabgl::beginTouchScreen(&DisplayController);                   // TFT boards: the GUI is driven by the fingers
   ...
 }
 ```

@@ -36,6 +36,7 @@
 #include "esp_log.h"
 
 #include "ft6336.h"
+#include "fabui.h"
 #if FABGL_HAS_TFT
   #include "dispdrivers/tftbasecontroller.h"
 #endif
@@ -52,6 +53,8 @@ FT6336::FT6336()
   : m_i2c(nullptr),
     m_task(nullptr),
     m_mouse(nullptr),
+    m_app(nullptr),
+    m_appMutex(xSemaphoreCreateMutex()),
     m_chipID(-1),
     m_width(320),
     m_height(480),
@@ -70,6 +73,31 @@ FT6336::FT6336()
 FT6336::~FT6336()
 {
   end();
+  vSemaphoreDelete(m_appMutex);
+}
+
+
+void FT6336::attachApp(uiApp * app)
+{
+  xSemaphoreTake(m_appMutex, portMAX_DELAY);
+  m_app = app;
+  xSemaphoreGive(m_appMutex);
+}
+
+
+void FT6336::postToApp(TouchEventType type, int finger, int x, int y)
+{
+  xSemaphoreTake(m_appMutex, portMAX_DELAY);
+  if (m_app) {
+    uiEvent evt(nullptr, type == TouchEventType::Down ? UIEVT_TOUCHDOWN : (type == TouchEventType::Move ? UIEVT_TOUCHMOVE : UIEVT_TOUCHUP));
+    evt.params.touch.X      = x;
+    evt.params.touch.Y      = y;
+    evt.params.touch.finger = finger;
+    // a lost move is harmless, a lost down/up is not (stuck note, pressed pad): retry while the queue is full
+    for (int i = 0; !m_app->postEvent(&evt) && type != TouchEventType::Move && i < 50; ++i)
+      vTaskDelay(pdMS_TO_TICKS(2));
+  }
+  xSemaphoreGive(m_appMutex);
 }
 
 
@@ -281,6 +309,8 @@ void FT6336::updateFingers()
     TouchEvent e = { TouchEventType::Up, (uint8_t) f, finger.X, finger.Y, finger.claimed };
     if (i == n) {
       finger.active = false;
+      if (finger.toApp)
+        postToApp(TouchEventType::Up, f, finger.X, finger.Y);
       if (f == m_mouseFinger) {
         m_mouseFinger = -1;
         m_mouseDown   = false;
@@ -292,6 +322,8 @@ void FT6336::updateFingers()
       finger.X = e.X = pts[i].X;
       finger.Y = e.Y = pts[i].Y;
       e.type   = TouchEventType::Move;
+      if (finger.toApp)
+        postToApp(TouchEventType::Move, f, finger.X, finger.Y);
       if (f == m_mouseFinger && mouse) {
         MouseButtons buttons;
         buttons.left = 1;
@@ -316,7 +348,10 @@ void FT6336::updateFingers()
     TouchEvent e   = { TouchEventType::Down, (uint8_t) f, finger.X, finger.Y, false };
     onTouch(e);
     finger.claimed = e.claim;
-    if (!finger.claimed && m_mouseFinger < 0 && mouse) {
+    finger.toApp   = !finger.claimed && m_app;
+    if (finger.toApp)
+      postToApp(TouchEventType::Down, f, finger.X, finger.Y);
+    else if (!finger.claimed && m_mouseFinger < 0 && mouse) {
       m_mouseFinger = f;
       m_mouseDown   = true;
       // move the pointer before pressing the button

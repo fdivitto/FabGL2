@@ -191,10 +191,38 @@ many TFT panels (tested on the Freenove ESP32-S3 Display FNK0104S, whose pins ar
 screen is touched. FT6336::setTransform() maps the native panel coordinates to the display orientation: with a
 TFT controller the calibrated mapping of the board is used.
 
-The touch screen can drive the mouse: FT6336::attachMouse() moves the pointer to the touched point and presses the
-left button while the finger is down (Mouse::setAbsoluteStatus()), so the GUI controls work without changes. On
+## Touch GUI (pointer-less) {#input_touch_gui}
+
+A uiApp takes the fingers of the touch screen started by fabgl::beginTouchScreen() (or set with
+uiApp::setTouchScreen()): there is no pointer to move, each finger works the control it touches.
+
+- A finger that touches a *touchable* window (uiWindowProps::touchable) belongs to it until it leaves the screen,
+  even when it slides outside. The window gets UIEVT_TOUCHDOWN, UIEVT_TOUCHMOVE and UIEVT_TOUCHUP
+  (uiEvent::params.touch: window coordinates, finger slot, double tap on down, duration on up). Two fingers work two
+  controls at the same time: two notes, a note and a knob, two pads, two faders.
+- Touchable controls: uiKnob (drag up/right or down/left from where it was touched, the value never jumps; double tap
+  = default), uiFader (the cap moves by the distance the finger slides; double tap = default), uiPad (pressed while a
+  finger holds it), uiStepGrid (tap toggles, slide paints, long press on a full cell changes its value, long press on
+  a label = right click), uiPianoKeyboard (a key per finger, glissando).
+- The first finger that touches any other window (buttons, lists, combo boxes, dialogs) acts as the mouse left
+  button, so every control works. A modal window accepts only its own controls.
+- The mouse pointer is hidden while the touch screen is used and comes back when a mouse moves (uiApp::isPointerHidden(),
+  uiApp::setMouseCursor()).
+
+An application window becomes touchable with `windowProps().touchable = true` and handles the three events in its
+processEvent().
+
+Limit of the FT6336U panels (seen on the FNK0104): two fingers on the same line of the panel sensor (in landscape: about
+the same horizontal position, one above the other) are reported as one touch, whose position slides toward the finger
+that moves, plus short "ghost" points. The second finger is lost: a note on the piano and a knob straight above it
+can't be used together. Fingers about 50 pixels apart horizontally are tracked separately.
+
+## Touch screen as mouse {#input_touch_mouse}
+
+Without a uiApp the touch screen can drive the mouse: FT6336::attachMouse() moves the pointer to the touched point and
+presses the left button while the finger is down (Mouse::setAbsoluteStatus()), so every Mouse user works with it. On
 ESP32-S3 the mouse is the virtual one of PS2Controller (see @ref input_bluetooth): it exists even when no Bluetooth
-device is used.
+device is used. While a uiApp runs it takes the fingers instead (FT6336::attachApp()).
 
 ```cpp
 fabgl::TFT16Controller DisplayController;
@@ -219,29 +247,13 @@ With a fabgl::Display16Controller the same is one call: `fabgl::beginTouchScreen
 
 Without a mouse, FT6336::touched() and FT6336::touches() return the current touch points.
 
-Multitouch: FT6336::onTouch receives a fabgl::TouchEvent for every finger (Down, Move, Up, finger slot 0 or 1 kept
-from Down to Up). On Down the handler can set TouchEvent::claim: a claimed finger never drives the mouse, the mouse
-follows the first unclaimed finger. The delegate runs in the touch task: post the event to the uiApp task
-(uiApp::postEvent() with UIEVT_USER). uiPianoKeyboard::touchPress() and uiPianoKeyboard::touchRelease() play the keys
-under the fingers (glissando included). `fabgl::touchScreen()` returns the controller started by beginTouchScreen().
-@ref app_Synth claims the fingers that touch its piano, so two fingers play two notes, or one holds a note while the
-other turns a knob:
+Raw fingers: FT6336::onTouch receives a fabgl::TouchEvent for every finger (Down, Move, Up, finger slot 0 or 1 kept
+from Down to Up), in the touch task. On Down the handler can set TouchEvent::claim: a claimed finger never reaches the
+uiApp or the mouse, the application handles it (post it to the uiApp task with uiApp::postEvent() and UIEVT_USER).
+`fabgl::touchScreen()` returns the controller started by beginTouchScreen(). Most applications don't need this: the
+touchable controls get their fingers from uiApp.
 
-```cpp
-if (auto touch = fabgl::touchScreen()) {
-  fabgl::Rect piano = pianoKeyboard->rect(fabgl::uiOrigin::Screen);
-  touch->onTouch = [&, piano](fabgl::TouchEvent & e) {
-    if (e.type == fabgl::TouchEventType::Down)
-      e.claim = piano.contains(e.X, e.Y);
-    if (e.claim) {
-      // post e to the application (UIEVT_USER), which calls:
-      //   Up:         pianoKeyboard->touchRelease(e.finger)
-      //   Down, Move: pianoKeyboard->touchPress(e.finger, e.X, e.Y)
-    }
-  };
-}
-```
- The controller shares
-I2C bus 0 with the ES8311 codec of the board: both get it from fabgl::I2C::shared(). A touch screen has no right
-button and no wheel: apps for both VGA and TFT offer another way for those actions (see @ref app_DrumMachine).
+The controller shares I2C bus 0 with the ES8311 codec of the board: both get it from fabgl::I2C::shared(). A touch
+screen has no right button and no wheel: the touchable controls use long presses and double taps instead (see
+@ref app_DrumMachine).
 Apps with touch: @ref app_TFTTest (command `o`), @ref app_Synth, @ref app_DrumMachine.
