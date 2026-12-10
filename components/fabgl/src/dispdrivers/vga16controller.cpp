@@ -477,6 +477,14 @@ void IRAM_ATTR VGA16Controller::ISRHandler(void * arg)
 
     for (int i = 0; i < VGA16_LinesCount / 2; ++i) {
 
+      if (ctrl->m_frameBufferExternal && !spi_flash_cache_enabled()) {
+        // frame buffer in PSRAM, not readable while the flash cache is disabled
+        ctrl->blankLine(lines[lineIndex]);
+        ++lineIndex;
+        ++scanLine;
+        continue;
+      }
+
       auto src  = (uint8_t const *) s_viewPortVisible[scanLine];
       auto dest = (uint16_t*) lines[lineIndex];
 

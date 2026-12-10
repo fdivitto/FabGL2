@@ -42,6 +42,7 @@
 #include "soc/rtc.h"
 #include "esp_private/cache_utils.h"
 #include "esp_heap_caps.h"
+#include "esp_memory_utils.h"
 
 #include "fabutils.h"
 #include "vgapalettedcontroller.h"
@@ -77,8 +78,10 @@ VGAPalettedController::VGAPalettedController(int linesCount, int columnsQuantum,
     m_nativePixelFormat(nativePixelFormat),
     m_viewPortRatioDiv(viewPortRatioDiv),
     m_viewPortRatioMul(viewPortRatioMul),
-    m_isrHandler(isrHandler)
+    m_isrHandler(isrHandler),
+    m_frameBufferCaps(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL)
 {
+  m_frameBufferExternal = false;
   m_lines   = (volatile uint8_t**) heap_caps_malloc(sizeof(uint8_t*) * m_linesCount, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
   m_palette = (RGB222*) heap_caps_malloc(sizeof(RGB222) * getPaletteSize(), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 }
@@ -130,7 +133,16 @@ void VGAPalettedController::checkViewPortSize()
 
 void VGAPalettedController::allocateViewPort()
 {
-  VGABaseController::allocateViewPort(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL, m_viewPortWidth / m_viewPortRatioDiv * m_viewPortRatioMul);
+  int const rowlen    = m_viewPortWidth / m_viewPortRatioDiv * m_viewPortRatioMul;
+  int const requested = m_viewPortHeight;
+  VGABaseController::allocateViewPort(m_frameBufferCaps, rowlen);
+  if (m_viewPortHeight == 0 && (m_frameBufferCaps & MALLOC_CAP_SPIRAM)) {
+    // no PSRAM: internal RAM
+    VGABaseController::freeViewPort();
+    m_viewPortHeight = requested;
+    VGABaseController::allocateViewPort(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL, rowlen);
+  }
+  m_frameBufferExternal = m_viewPortHeight > 0 && esp_ptr_external_ram((void*) m_viewPort[0]);
 
   for (int i = 0; i < m_linesCount; ++i)
     m_lines[i] = (uint8_t*) heap_caps_malloc(m_viewPortWidth, MALLOC_CAP_DMA);
@@ -139,6 +151,7 @@ void VGAPalettedController::allocateViewPort()
 
 void VGAPalettedController::freeViewPort()
 {
+  m_frameBufferExternal = false;
   VGABaseController::freeViewPort();
 
   for (int i = 0; i < m_linesCount; ++i) {
@@ -180,6 +193,16 @@ void VGAPalettedController::setResolution(VGATimings const& timings, int viewPor
   }
 
   resumeBackgroundPrimitiveExecution();
+}
+
+
+// runs in the video ISR while the flash cache is disabled: no flash/PSRAM access
+void IRAM_ATTR VGAPalettedController::blankLine(volatile uint8_t * line)
+{
+  uint32_t const v = m_HVSync * 0x01010101u;
+  auto dest = (volatile uint32_t *) line;
+  for (int i = m_viewPortWidth / 4; i > 0; --i)
+    *dest++ = v;
 }
 
 

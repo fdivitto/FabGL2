@@ -93,6 +93,48 @@ while (true) {
 Double buffering doubles the frame buffer memory, so it is practical only at low resolutions.
 
 
+# Frame buffer in PSRAM {#display_psram}
+
+The palette-based VGA controllers (fabgl::VGA2Controller, fabgl::VGA4Controller, fabgl::VGA8Controller,
+fabgl::VGA16Controller) never let the DMA read the frame buffer: the video interrupt converts a few lines at a
+time into small line buffers in internal RAM, and the DMA sends those. So the frame buffer itself can live in
+PSRAM, freeing most of the internal RAM it would use. This is an option, off by default:
+
+```cpp
+DisplayController.begin();
+DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);   // before setResolution()
+DisplayController.setResolution(VGA_640x480_60Hz);
+if (!DisplayController.isFrameBufferInPSRAM())
+  printf("no PSRAM: frame buffer in internal RAM\n");
+```
+
+Requirements: a board with PSRAM, `CONFIG_SPIRAM_USE_CAPS_ALLOC=y` or `CONFIG_SPIRAM_USE_MALLOC=y` in
+sdkconfig.defaults (not `CONFIG_SPIRAM_USE_MEMMAP`), and PSRAM at 80 MHz (`CONFIG_SPIRAM_SPEED_80M=y`, with
+`CONFIG_ESPTOOLPY_FLASHMODE_QIO=y` and `CONFIG_ESPTOOLPY_FLASHFREQ_80M=y`). At 40 MHz the PSRAM is too slow
+for 640x480 with 16 colors. Without PSRAM the frame buffer is allocated in internal RAM as usual.
+
+The price is CPU time and drawing speed. Measured on a TTGO VGA32 (PSRAM at 80 MHz):
+
+| Mode | Frame buffer | Video interrupt (% of core 1) | 2000 filled rectangles | Internal RAM free |
+|---|---|---|---|---|
+| 640x480, 16 colors | internal RAM | 23% | 0.5 s | 93 KB |
+| 640x480, 16 colors | PSRAM | 56% | 1.9 s | 251 KB |
+| 800x600, 4 colors | PSRAM | 46% | 1.5 s | 244 KB |
+| 1024x768, 4 colors | PSRAM | 72% | 1.7 s | 238 KB |
+| 1024x768, 2 colors | PSRAM | 47% | 1.6 s | 238 KB |
+
+800x600 with 16 colors is too much (the video interrupt takes almost the whole core).
+
+Notes:
+- While the flash cache is disabled (writes to NVS, SPIFFS or the flash) the PSRAM cannot be read: the video
+  interrupt shows blank lines meanwhile.
+- With two cores the PSRAM is split in two 2 MB halves, each cached by a different CPU cache. If the
+  application uses a PSRAM buffer heavily from core 0 in the same half as the frame buffer, the video interrupt
+  slows down a lot (56% -> 84% of core 1 in the test above; 66% when the buffer was in the other half).
+- Good for user interfaces that need internal RAM for WiFi or Bluetooth; not suited to games or animations
+  (slower drawing), nor to the emulators, which already use the PSRAM themselves.
+
+
 # Palettes {#display_palette}
 
 Palette-based controllers (VGA2/4/8/16 and CVBS16) map each pixel to a palette entry. Drawing with an RGB888

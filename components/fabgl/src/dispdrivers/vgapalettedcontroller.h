@@ -111,6 +111,26 @@ public:
   
   virtual bool suspendDoubleBuffering(bool value);
 
+  /**
+   * @brief Sets the memory where the frame buffer is allocated
+   *
+   * Must be called before setResolution(). The default is internal RAM (MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL).
+   * MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT puts the frame buffer in PSRAM (requires CONFIG_SPIRAM_USE_MALLOC or
+   * CONFIG_SPIRAM_USE_CAPS_ALLOC): the video DMA still reads only a few line buffers in internal RAM, filled by the
+   * video interrupt from the frame buffer, so higher resolutions use almost no internal RAM.
+   * Costs: the video interrupt reads the PSRAM (more CPU time on its core, PSRAM at 80 MHz recommended), the drawing
+   * is slower, and the screen is blank while the flash cache is disabled (NVS/SPIFFS writes).
+   * If the PSRAM is not available the frame buffer goes to internal RAM.
+   *
+   * @param caps Heap capabilities of the frame buffer (see heap_caps_malloc()).
+   */
+  void setFrameBufferCaps(uint32_t caps)                { m_frameBufferCaps = caps; }
+
+  /**
+   * @brief Returns true when the frame buffer has been allocated in PSRAM
+   */
+  bool isFrameBufferInPSRAM()                           { return m_frameBufferExternal; }
+
 
 protected:
 
@@ -152,6 +172,12 @@ protected:
 
   RGB222 *                    m_palette;
 
+  // frame buffer in PSRAM: the ISR must not read it while the flash cache is disabled
+  volatile bool               m_frameBufferExternal;
+
+  // fills a DMA line with blank pixels (frame buffer in PSRAM not readable)
+  void blankLine(volatile uint8_t * line);
+
 
 private:
 
@@ -179,6 +205,7 @@ private:
   int                         m_viewPortRatioDiv;
   int                         m_viewPortRatioMul;
   intr_handler_t              m_isrHandler;
+  uint32_t                    m_frameBufferCaps;
 
 
 };
