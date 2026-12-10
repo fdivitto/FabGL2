@@ -60,8 +60,10 @@ FT6336::FT6336()
     m_mirrorY(false),
     m_lock(portMUX_INITIALIZER_UNLOCKED),
     m_count(0),
-    m_mouseDown(false)
+    m_mouseDown(false),
+    m_mouseFinger(-1)
 {
+  memset(m_fingers, 0, sizeof(m_fingers));
 }
 
 
@@ -201,13 +203,20 @@ bool FT6336::readPoints()
   if (n > 2)
     n = 0;
   TouchPoint pts[2];
+  int count = 0;
   for (int i = 0; i < n; ++i) {
     uint8_t const * p = buf + 1 + 6 * i;
+    int event = p[0] >> 6;    // 0 = press down, 1 = lift up, 2 = contact, 3 = no event
+    int id    = p[2] >> 4;
+    if (event == 1 || id > 1)
+      continue;
     int rx = ((p[0] & 0x0f) << 8) | p[1];
     int ry = ((p[2] & 0x0f) << 8) | p[3];
-    pts[i].id = p[2] >> 4;
-    transform(rx, ry, &pts[i].X, &pts[i].Y);
+    pts[count].id = id;
+    transform(rx, ry, &pts[count].X, &pts[count].Y);
+    ++count;
   }
+  n = count;
   portENTER_CRITICAL(&m_lock);
   memcpy(m_points, pts, sizeof(TouchPoint) * n);
   m_count = n;
@@ -245,25 +254,76 @@ void FT6336::pollTask(void * arg)
   while (true) {
     vTaskDelay(pdMS_TO_TICKS(FT6336_POLL_MS));
     // INT stays high while not touched: no I2C traffic
-    if (ts->m_config.INT >= 0 && ts->m_count == 0 && !ts->m_mouseDown && gpio_get_level((gpio_num_t) ts->m_config.INT))
+    if (ts->m_config.INT >= 0 && ts->m_count == 0 && gpio_get_level((gpio_num_t) ts->m_config.INT))
       continue;
     if (!ts->readPoints())
       continue;
-    auto mouse = ts->m_mouse;
-    if (mouse) {
-      MouseButtons buttons;
-      if (ts->m_count > 0) {
-        if (!ts->m_mouseDown) {
-          // move the pointer before pressing the button
-          mouse->setAbsoluteStatus(ts->m_points[0].X, ts->m_points[0].Y, buttons);
-          ts->m_mouseDown = true;
-        }
-        buttons.left = 1;
-        mouse->setAbsoluteStatus(ts->m_points[0].X, ts->m_points[0].Y, buttons);
-      } else if (ts->m_mouseDown) {
-        ts->m_mouseDown = false;
-        mouse->setAbsoluteStatus(mouse->status().X, mouse->status().Y, buttons);
+    ts->updateFingers();
+  }
+}
+
+
+// matches the points just read with the fingers (by controller ID), generates the touch events and drives the mouse
+void FT6336::updateFingers()
+{
+  TouchPoint pts[2];
+  int n = touches(pts);
+  auto mouse = m_mouse;
+
+  // fingers that left the screen or moved
+  for (int f = 0; f < 2; ++f) {
+    auto & finger = m_fingers[f];
+    if (!finger.active)
+      continue;
+    int i = 0;
+    while (i < n && pts[i].id != finger.id)
+      ++i;
+    TouchEvent e = { TouchEventType::Up, (uint8_t) f, finger.X, finger.Y, finger.claimed };
+    if (i == n) {
+      finger.active = false;
+      if (f == m_mouseFinger) {
+        m_mouseFinger = -1;
+        m_mouseDown   = false;
+        if (mouse)
+          mouse->setAbsoluteStatus(finger.X, finger.Y, MouseButtons());
       }
+      onTouch(e);
+    } else if (pts[i].X != finger.X || pts[i].Y != finger.Y) {
+      finger.X = e.X = pts[i].X;
+      finger.Y = e.Y = pts[i].Y;
+      e.type   = TouchEventType::Move;
+      if (f == m_mouseFinger && mouse) {
+        MouseButtons buttons;
+        buttons.left = 1;
+        mouse->setAbsoluteStatus(finger.X, finger.Y, buttons);
+      }
+      onTouch(e);
+    }
+  }
+
+  // new fingers
+  for (int i = 0; i < n; ++i) {
+    if ((m_fingers[0].active && m_fingers[0].id == pts[i].id) || (m_fingers[1].active && m_fingers[1].id == pts[i].id))
+      continue;
+    int f = m_fingers[0].active ? 1 : 0;
+    if (m_fingers[f].active)
+      continue;
+    auto & finger  = m_fingers[f];
+    finger.active  = true;
+    finger.id      = pts[i].id;
+    finger.X       = pts[i].X;
+    finger.Y       = pts[i].Y;
+    TouchEvent e   = { TouchEventType::Down, (uint8_t) f, finger.X, finger.Y, false };
+    onTouch(e);
+    finger.claimed = e.claim;
+    if (!finger.claimed && m_mouseFinger < 0 && mouse) {
+      m_mouseFinger = f;
+      m_mouseDown   = true;
+      // move the pointer before pressing the button
+      MouseButtons buttons;
+      mouse->setAbsoluteStatus(finger.X, finger.Y, buttons);
+      buttons.left = 1;
+      mouse->setAbsoluteStatus(finger.X, finger.Y, buttons);
     }
   }
 }

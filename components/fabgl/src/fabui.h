@@ -4062,8 +4062,11 @@ public:
   /** @brief Source of key presses: the mouse (used internally) */
   static constexpr uint8_t MouseSource    = 1;
 
-  /** @brief Source of key presses: suggested value for the keyboard. Applications can use bits 1..7 */
+  /** @brief Source of key presses: suggested value for the keyboard. Applications can use bits 1..5 */
   static constexpr uint8_t KeyboardSource = 2;
+
+  /** @brief Source of key presses: first touch screen finger (touchPress()). The second finger is TouchSource << 1 */
+  static constexpr uint8_t TouchSource    = 0x40;
 
   /**
    * @brief Creates an instance of the object
@@ -4140,6 +4143,26 @@ public:
   void releaseAll();
 
   /**
+   * @brief Presses the key under a touch screen finger, or slides to another key (glissando)
+   *
+   * Call it when the finger touches the screen and when it moves (see fabgl::FT6336::onTouch), from the uiApp task.
+   * Each finger presses its key with its own source (TouchSource << finger), so two fingers play two notes. A finger
+   * that leaves the keyboard area releases its key.
+   *
+   * @param finger Finger slot, 0 or 1
+   * @param x Horizontal position, screen coordinates
+   * @param y Vertical position, screen coordinates
+   */
+  void touchPress(int finger, int x, int y);
+
+  /**
+   * @brief Releases the key held by a touch screen finger (the finger left the screen)
+   *
+   * @param finger Finger slot, 0 or 1
+   */
+  void touchRelease(int finger);
+
+  /**
    * @brief Determines whether a key is pressed
    *
    * @param index Key index (0 = leftmost key)
@@ -4184,6 +4207,7 @@ private:
   uint8_t *            m_whitesBefore;  // number of white keys before each key
   int                  m_whiteKeys;
   int                  m_mouseKey;
+  int                  m_touchKey[2];   // key held by each touch finger, -1 = none
   char const * const * m_keyLabels;
 };
 

@@ -6603,6 +6603,7 @@ uiPianoKeyboard::uiPianoKeyboard(uiWindow * parent, const Point & pos, const Siz
     m_baseNote(60),
     m_whiteKeys(1),
     m_mouseKey(-1),
+    m_touchKey{ -1, -1 },
     m_keyLabels(nullptr)
 {
   objectType().uiPianoKeyboard = true;
@@ -6689,8 +6690,32 @@ void uiPianoKeyboard::releaseAll()
       m_pressed[i] = 0;
       onNoteOff(m_baseNote + i);
     }
-  m_mouseKey = -1;
+  m_mouseKey    = -1;
+  m_touchKey[0] = m_touchKey[1] = -1;
   repaint();
+}
+
+
+void uiPianoKeyboard::touchPress(int finger, int x, int y)
+{
+  if (finger < 0 || finger > 1)
+    return;
+  Point origin = rect(uiOrigin::Screen).pos();
+  int key = keyAt(x - origin.X, y - origin.Y);
+  if (key != m_touchKey[finger]) {
+    release(m_touchKey[finger], TouchSource << finger);
+    m_touchKey[finger] = key;
+    press(key, TouchSource << finger);
+  }
+}
+
+
+void uiPianoKeyboard::touchRelease(int finger)
+{
+  if (finger < 0 || finger > 1)
+    return;
+  release(m_touchKey[finger], TouchSource << finger);
+  m_touchKey[finger] = -1;
 }
 
 

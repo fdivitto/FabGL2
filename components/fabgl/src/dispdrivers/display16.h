@@ -49,6 +49,7 @@ namespace fabgl {
 
 
 class Mouse;
+class FT6336;
 
 
 #if FABGL_HAS_VGA
@@ -109,6 +110,15 @@ void beginDisplay16(Display16Controller * display, char const * vgaModeline = VG
  * @return True if the touch screen has been found
  */
 bool beginTouchScreen(Display16Controller * display, Mouse * mouse = nullptr);
+
+/**
+ * @brief Gets the touch screen started by beginTouchScreen()
+ *
+ * Use it for multitouch (FT6336::onTouch): for example a piano keyboard played with two fingers.
+ *
+ * @return The touch controller, nullptr if there is none (VGA, or not found)
+ */
+FT6336 * touchScreen();
 
 #endif
 

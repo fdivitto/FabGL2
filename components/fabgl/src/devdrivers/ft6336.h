@@ -41,6 +41,7 @@
 #include "freertos/task.h"
 
 #include "fabglconf.h"
+#include "fabutils.h"
 #include "comdrivers/tsi2c.h"
 #include "devdrivers/mouse.h"
 
@@ -85,12 +86,42 @@ struct TouchPoint {
 
 
 /**
+ * @brief Kind of a touch event (see FT6336::onTouch)
+ *
+ * @ingroup input
+ */
+enum class TouchEventType : uint8_t {
+  Down,   /**< A finger touched the screen */
+  Move,   /**< A finger moved */
+  Up,     /**< A finger left the screen (X and Y = last position) */
+};
+
+
+/**
+ * @brief A touch event: one finger touched, moved or left the screen (see FT6336::onTouch)
+ *
+ * @ingroup input
+ */
+struct TouchEvent {
+  TouchEventType type;    /**< Down, Move or Up */
+  uint8_t        finger;  /**< Finger slot, 0 or 1: stays the same from Down to Up */
+  int16_t        X;       /**< Horizontal position in display coordinates */
+  int16_t        Y;       /**< Vertical position in display coordinates */
+  bool           claim;   /**< Down only: set to true by the handler to keep this finger away from the mouse */
+};
+
+
+/**
  * @brief FocalTech FT6336 (FT6336U, FT6236...) capacitive touch controller, up to two touch points
  *
  * A task polls the controller (about 60 times per second while touched) and converts the raw coordinates into display
- * coordinates (setTransform()). The first touch point can drive a Mouse (attachMouse()): touching moves the pointer
- * there and presses the left button, lifting the finger releases it. This makes uiApp and every Mouse user work with the
- * touch screen.
+ * coordinates (setTransform()). A finger can drive a Mouse (attachMouse()): touching moves the pointer there and presses
+ * the left button, lifting the finger releases it. This makes uiApp and every Mouse user work with the touch screen.
+ *
+ * Multitouch: onTouch receives a TouchEvent for every finger (Down, Move, Up). The handler can claim a finger on Down
+ * (TouchEvent::claim): a claimed finger never drives the mouse, so the application handles it while the other finger
+ * still works the GUI (for example: one finger holds a note on a piano keyboard, the other turns a knob). The mouse
+ * follows the first unclaimed finger until it leaves the screen.
  *
  * Example:
  *
@@ -171,6 +202,22 @@ public:
    */
   void attachMouse(Mouse * mouse) { m_mouse = mouse; }
 
+  /**
+   * @brief Touch event delegate: called for every finger that touches, moves or leaves the screen
+   *
+   * Runs in the touch task (not in the uiApp task): post an event to the application (uiApp::postEvent()) to change
+   * the GUI. Set TouchEvent::claim on Down to keep the finger away from the mouse.
+   *
+   * Example (fingers starting inside a rectangle are handled by the application):
+   *
+   *     touch.onTouch = [&](fabgl::TouchEvent & e) {
+   *       if (e.type == fabgl::TouchEventType::Down)
+   *         e.claim = area.contains(e.X, e.Y);
+   *       ...
+   *     };
+   */
+  Delegate<TouchEvent &> onTouch;
+
   /** @brief Reads the raw registers of the first point (for calibration). Returns false when not touched */
   bool readRaw(int * rawX, int * rawY);
 
@@ -201,6 +248,19 @@ private:
   TouchPoint      m_points[2];
   int             m_count;
   bool            m_mouseDown;
+
+  // fingers (indexed by finger slot): controller ID, last position, claimed by onTouch
+  struct Finger {
+    bool    active;
+    bool    claimed;
+    uint8_t id;
+    int16_t X;
+    int16_t Y;
+  };
+  Finger          m_fingers[2];
+  int             m_mouseFinger;   // finger slot that drives the mouse, -1 = none
+
+  void updateFingers();
 };
 
 

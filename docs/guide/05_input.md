@@ -217,7 +217,31 @@ void app_main()
 With a fabgl::Display16Controller the same is one call: `fabgl::beginTouchScreen(&DisplayController)` (see
 @ref display_16).
 
-Without a mouse, FT6336::touched() and FT6336::touches() return the current touch points. The controller shares
+Without a mouse, FT6336::touched() and FT6336::touches() return the current touch points.
+
+Multitouch: FT6336::onTouch receives a fabgl::TouchEvent for every finger (Down, Move, Up, finger slot 0 or 1 kept
+from Down to Up). On Down the handler can set TouchEvent::claim: a claimed finger never drives the mouse, the mouse
+follows the first unclaimed finger. The delegate runs in the touch task: post the event to the uiApp task
+(uiApp::postEvent() with UIEVT_USER). uiPianoKeyboard::touchPress() and uiPianoKeyboard::touchRelease() play the keys
+under the fingers (glissando included). `fabgl::touchScreen()` returns the controller started by beginTouchScreen().
+@ref app_Synth claims the fingers that touch its piano, so two fingers play two notes, or one holds a note while the
+other turns a knob:
+
+```cpp
+if (auto touch = fabgl::touchScreen()) {
+  fabgl::Rect piano = pianoKeyboard->rect(fabgl::uiOrigin::Screen);
+  touch->onTouch = [&, piano](fabgl::TouchEvent & e) {
+    if (e.type == fabgl::TouchEventType::Down)
+      e.claim = piano.contains(e.X, e.Y);
+    if (e.claim) {
+      // post e to the application (UIEVT_USER), which calls:
+      //   Up:         pianoKeyboard->touchRelease(e.finger)
+      //   Down, Move: pianoKeyboard->touchPress(e.finger, e.X, e.Y)
+    }
+  };
+}
+```
+ The controller shares
 I2C bus 0 with the ES8311 codec of the board: both get it from fabgl::I2C::shared(). A touch screen has no right
 button and no wheel: apps for both VGA and TFT offer another way for those actions (see @ref app_DrumMachine).
 Apps with touch: @ref app_TFTTest (command `o`), @ref app_Synth, @ref app_DrumMachine.

@@ -45,10 +45,25 @@ void beginDisplay16(Display16Controller * display, char const * vgaModeline, int
 }
 
 
+#if FABGL_DISPLAY16_IS_TFT
+static FT6336 * s_touchScreen = nullptr;
+#endif
+
+
+FT6336 * touchScreen()
+{
+  #if FABGL_DISPLAY16_IS_TFT
+  return s_touchScreen;
+  #else
+  return nullptr;
+  #endif
+}
+
+
 bool beginTouchScreen(Display16Controller * display, Mouse * mouse)
 {
   #if FABGL_DISPLAY16_IS_TFT
-  static FT6336 * touch = nullptr;
+  auto & touch = s_touchScreen;
   if (!touch) {
     touch = new FT6336;
     if (!touch->begin()) {
