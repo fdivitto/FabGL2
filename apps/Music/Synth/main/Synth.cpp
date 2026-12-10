@@ -82,10 +82,11 @@ fabgl::BLEMIDI         midi;
 
 
 #if FABGL_HAS_VGA
-// Bluetooth needs about 80 KB of internal RAM: the frame buffer has 400 lines (128 KB) instead of 480. The video mode
-// stays 640x480 (square pixels), the screen is centered with black bands at the top and at the bottom
+// Bluetooth needs about 80 KB of internal RAM: in internal RAM the frame buffer has 400 lines (128 KB) instead of 480.
+// The video mode stays 640x480 (square pixels), the screen is centered with black bands at the top and at the bottom.
+// With PSRAM (sdkconfig.defaults.esp32) the frame buffer goes there and has all the 480 lines (taller piano).
 static constexpr int SCREEN_W = 640;
-static constexpr int SCREEN_H = 400;
+static int           SCREEN_H = 400;
 #else
 // TFT 480x320: the panels are shown two at a time (pages selected in the header), the piano is always visible
 static constexpr int SCREEN_W = 480;
@@ -1744,6 +1745,12 @@ extern "C" void app_main()
   // default queue (1024 primitives, 11 bytes each): uiGraph draws a whole graph in about 100-300 primitives
   fabgl::BitmappedDisplayController::queueSize = 1024;
 
+#if FABGL_HAS_VGA
+  if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > 256 * 1024) {
+    DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    SCREEN_H = 480;
+  }
+#endif
   fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz, SCREEN_W, SCREEN_H);
   // touch screen (TFT boards): plays the piano and moves the controls
   fabgl::beginTouchScreen(&DisplayController);

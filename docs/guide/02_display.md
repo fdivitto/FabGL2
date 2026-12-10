@@ -126,19 +126,33 @@ The price is CPU time and drawing speed. Measured on a TTGO VGA32 (PSRAM at 80 M
 
 800x600 with 16 colors is too much (the video interrupt takes almost the whole core).
 
+The rectangles were drawn on core 0 (see below: now the drawing runs on core 1, sharing it with the video interrupt).
+
+What the controller does with the frame buffer in PSRAM:
+- **Half of the PSRAM.** With two cores and more than 2 MB of PSRAM the cache works in low/high mode: each 2 MB
+  half is cached by a different CPU cache. The frame buffer is allocated in the half cached together with the video
+  core (core 1: the high half), the free part of the low half being reserved for a moment. In the low half the
+  video interrupt was slowed down by everything core 0 does: with WiFi connected (WiFi code is read from the flash,
+  and flash and PSRAM share the SPI bus) the longest interrupt calls went from 87K to 200K cycles, the lines came
+  out late and the screen flickered (measured on an ESP32-SBC-FabGL).
+- **Drawing on the video core.** Primitives are drawn by a task on the video core instead of the other core:
+  writes into the PSRAM from core 0 while the interrupt read it made the screen flicker whenever the UI was repainted.
+  On the same core the interrupt simply preempts the drawing.
+- **32 line buffers** instead of 4 (20 KB of internal RAM at 640 pixels, VGAPalettedController::PSRAMLinesCount):
+  the video interrupt prepares 16 lines in advance, absorbing the slower periods of the PSRAM.
+- **Flash accesses.** While the flash cache is disabled (reads and writes of NVS, SPIFFS or the flash) the PSRAM
+  cannot be read. The video interrupt is allocated without `ESP_INTR_FLAG_IRAM`, so IDF holds it off before
+  disabling the cache (as an IRAM interrupt it could be reading the PSRAM at that moment: crash "Cache disabled but
+  cached memory region accessed"). Meanwhile the DMA shows the last prepared lines again: many flash accesses in a
+  row (mounting SPIFFS, formatting it) make the screen flicker until they end. Do them before the video starts when
+  possible (@ref app_FileBrowser "FileBrowser" mounts the SD card and SPIFFS before setResolution()).
+
 Notes:
-- With the frame buffer in PSRAM the controller uses 32 line buffers instead of 4 (20 KB of internal RAM at 640
-  pixels, VGAPalettedController::PSRAMLinesCount): the video interrupt prepares 16 lines in advance. Reading the
-  PSRAM is much slower at times: while the other core draws into it, and while Bluetooth runs (its code is read from
-  the flash, and flash and PSRAM share the SPI bus). On a TTGO VGA32 some interrupts took twice the average time;
-  with 2 lines of margin those lines came out late and the screen flickered, 8 were still not enough with Bluetooth.
-- While the flash cache is disabled (writes to NVS, SPIFFS or the flash) the PSRAM cannot be read: the video
-  interrupt shows blank lines meanwhile.
-- With two cores the PSRAM is split in two 2 MB halves, each cached by a different CPU cache. If the
-  application uses a PSRAM buffer heavily from core 0 in the same half as the frame buffer, the video interrupt
-  slows down a lot (56% -> 84% of core 1 in the test above; 66% when the buffer was in the other half).
+- If the application uses a PSRAM buffer heavily from core 0 in the same half as the frame buffer, the video
+  interrupt slows down (56% -> 84% of core 1 in a test; 66% when the buffer was in the other half).
 - Good for user interfaces that need internal RAM for WiFi or Bluetooth (the
-  @ref app_GraphicalUserInterface "GraphicalUserInterface" app uses it); not suited to games or animations
+  @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_FileBrowser "FileBrowser" and
+  @ref app_Synth "Synth" apps use it when the board has PSRAM); not suited to games or animations
   (slower drawing), nor to the emulators, which already use the PSRAM themselves.
 
 

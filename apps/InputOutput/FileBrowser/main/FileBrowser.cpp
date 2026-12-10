@@ -39,6 +39,7 @@
 
 
 
+#include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <stdio.h>
@@ -76,9 +77,12 @@ class MyApp : public uiApp {
     // the theme styles every window and control, message boxes and input boxes included
     theme.apply(this);
 
-    // centered (at 400x300: x = 4, y = 12)
+    // centered (at 400x300: x = 4, y = 12); larger at 640x480 (frame buffer in PSRAM)
     auto rootSize = rootWindow()->size();
-    auto frame = new uiFrame(rootWindow(), "FileBrowser Example", Point((rootSize.width - 392) / 2, (rootSize.height - 276) / 2), Size(392, 276));
+    bool const large = rootSize.width >= 640 && rootSize.height >= 480;
+    int const frameW = large ? 600 : 392;
+    int const frameH = large ? 440 : 276;
+    auto frame = new uiFrame(rootWindow(), "FileBrowser Example", Point((rootSize.width - frameW) / 2, (rootSize.height - frameH) / 2), Size(frameW, frameH));
     frame->frameProps().hasCloseButton = false;
 
     int cx = frame->clientPos().X;
@@ -86,11 +90,13 @@ class MyApp : public uiApp {
 
     // buttons column on the right of the browser
     constexpr int BtnW = 142, BtnH = 24, BtnStep = 28;
-    int bx = cx + 236;
+    int const browserW = frameW - 392 + 220;
+    int const browserH = frameH - 276 + 7 * BtnStep - 4;
+    int bx = cx + 8 + browserW + 8;
     int by = cy + 8;
 
     // file browser
-    fileBrowser = new uiFileBrowser(frame, Point(cx + 8, cy + 8), Size(220, 7 * BtnStep - 4));
+    fileBrowser = new uiFileBrowser(frame, Point(cx + 8, cy + 8), Size(browserW, browserH));
     fileBrowser->setDirectory("/");
     fileBrowser->onChange = [&]() {
       updateFreeSpaceLabel();
@@ -200,11 +206,11 @@ class MyApp : public uiApp {
     };
 
     // free space label
-    freeSpaceLbl = new uiLabel(frame, "", Point(cx + 8, cy + 212));
+    freeSpaceLbl = new uiLabel(frame, "", Point(cx + 8, cy + 8 + browserH + 12));
     updateFreeSpaceLabel();
 
     // wifi status label
-    WiFiStatusLbl = new uiLabel(frame, "", Point(cx + 8, cy + 232));
+    WiFiStatusLbl = new uiLabel(frame, "", Point(cx + 8, cy + 8 + browserH + 32));
     wifi.connect();   // saved credentials, if any
     updateWiFiStatus();
 
@@ -252,25 +258,8 @@ class MyApp : public uiApp {
 } app;
 
 
-void setup()
+static void mountStorage()
 {
-
-  preferences.begin("FileBrowser", false);
-
-  PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
-
-  // VGA: keep LOW!!! otherwise there isn't enough memory for WiFi!!!
-  fabgl::beginDisplay16(&DisplayController, VGA_400x300_60Hz);
-  theme.setupPalette(&DisplayController);
-
-  // adjust this to center screen in your monitor
-  //DisplayController.moveScreen(-6, 0);
-
-  Canvas cv(&DisplayController);
-  cv.clear();
-  cv.drawText(50, 170, "Initializing...");
-  cv.waitCompletion();
-
   #if FABGL_HAS_SDMMC
   // SDMMC (default pins: Freenove ESP32-S3 Display). Not formatted on failure: use the Format button
   FileBrowser::mountSDCard(false, SDCARD_MOUNT_PATH);
@@ -278,6 +267,46 @@ void setup()
   FileBrowser::mountSDCard(FORMAT_ON_FAIL, SDCARD_MOUNT_PATH);
   #endif
   FileBrowser::mountSPIFFS(FORMAT_ON_FAIL, SPIFFS_MOUNT_PATH);
+}
+
+
+void setup()
+{
+
+  preferences.begin("FileBrowser", false);
+
+  PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
+
+  // VGA: the frame buffer in internal RAM must stay small (400x300), otherwise there isn't enough memory for WiFi and
+  // HTTPS. With PSRAM (sdkconfig.defaults.esp32) it goes there and the resolution is 640x480.
+  #if FABGL_DISPLAY16_IS_TFT
+  bool const psram = false;
+  fabgl::beginDisplay16(&DisplayController);
+  #else
+  bool const psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > 256 * 1024;
+  if (psram) {
+    // the PSRAM can't be read while the flash is accessed: mounting SPIFFS (thousands of flash reads) would make the
+    // screen flicker, so the storage is mounted before the video starts
+    mountStorage();
+    DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  }
+  fabgl::beginDisplay16(&DisplayController, psram ? VGA_640x480_60Hz : VGA_400x300_60Hz);
+  printf("Frame buffer %dx%d in %s, internal RAM free %u (largest %u)\n", DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(),
+         DisplayController.isFrameBufferInPSRAM() ? "PSRAM" : "internal RAM",
+         heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
+  #endif
+  theme.setupPalette(&DisplayController);
+
+  // adjust this to center screen in your monitor
+  //DisplayController.moveScreen(-6, 0);
+
+  if (!psram) {
+    Canvas cv(&DisplayController);
+    cv.clear();
+    cv.drawText(50, 170, "Initializing...");
+    cv.waitCompletion();
+    mountStorage();
+  }
 }
 
 

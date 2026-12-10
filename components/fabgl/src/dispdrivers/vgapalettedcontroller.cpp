@@ -36,6 +36,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "soc/soc.h"
 #include "soc/i2s_struct.h"
 #include "soc/i2s_reg.h"
 #include "esp_private/periph_ctrl.h"
@@ -133,11 +134,42 @@ void VGAPalettedController::checkViewPortSize()
 }
 
 
+// ESP32 dual core, PSRAM larger than 2 MB: the cache works in low/high mode and the half of the PSRAM cached together
+// with the video core is read much faster by the video interrupt. Measured on an ESP32-SBC-FabGL (640x480x16, WiFi
+// connected): frame buffer in the low half max 200K cycles per interrupt call (late lines, flickering), in the high
+// half 87K. Returns a block that fills the free space of the other half below the right one (to be freed after the
+// frame buffer allocation), or nullptr.
+static void * reservePSRAMBelowVideoHalf(size_t frameBufferSize, uint32_t caps)
+{
+  #if CONFIG_IDF_TARGET_ESP32 && !CONFIG_FREERTOS_UNICORE
+  constexpr uintptr_t HALF = 2 * 1024 * 1024;
+  uintptr_t const mid = SOC_EXTRAM_DATA_LOW + HALF;
+  if (FABGLIB_VIDEO_CPUINTENSIVE_TASKS_CORE != 1 || heap_caps_get_total_size(MALLOC_CAP_SPIRAM) <= HALF)
+    return nullptr;
+  // where would the frame buffer go?
+  auto probe = (uintptr_t) heap_caps_malloc(frameBufferSize, caps);
+  if (probe == 0)
+    return nullptr;
+  heap_caps_free((void*) probe);
+  if (probe >= mid)
+    return nullptr;   // already in the high half
+  // fill the low half from there: the next allocation goes above
+  return heap_caps_malloc(mid - probe, caps);
+  #else
+  return nullptr;
+  #endif
+}
+
+
 void VGAPalettedController::allocateViewPort()
 {
   int const rowlen    = m_viewPortWidth / m_viewPortRatioDiv * m_viewPortRatioMul;
   int const requested = m_viewPortHeight;
+  void * reserved = nullptr;
+  if (m_frameBufferCaps & MALLOC_CAP_SPIRAM)
+    reserved = reservePSRAMBelowVideoHalf(rowlen * requested * (isDoubleBuffered() ? 2 : 1), m_frameBufferCaps);
   VGABaseController::allocateViewPort(m_frameBufferCaps, rowlen);
+  heap_caps_free(reserved);
   if (m_viewPortHeight == 0 && (m_frameBufferCaps & MALLOC_CAP_SPIRAM)) {
     // no PSRAM: internal RAM
     VGABaseController::freeViewPort();
@@ -187,28 +219,32 @@ void VGAPalettedController::setResolution(VGATimings const& timings, int viewPor
   startGPIOStream();
 
   // ESP_INTR_FLAG_LEVEL1: should be less than PS2Controller interrupt level, necessary when running on the same core
+  // ESP_INTR_FLAG_IRAM: the video keeps running while the flash cache is disabled (flash writes). Not with the frame
+  // buffer in PSRAM: an IRAM interrupt may be reading the PSRAM just when the other core disables the cache (crash
+  // "Cache disabled but cached memory region accessed"); a normal interrupt is held off by IDF before the cache is
+  // disabled. Meanwhile the DMA shows the last prepared lines again.
   if (m_isr_handle == nullptr) {
     CoreUsage::setBusiestCore(FABGLIB_VIDEO_CPUINTENSIVE_TASKS_CORE);
-    esp_intr_alloc_pinnedToCore(ETS_I2S1_INTR_SOURCE, ESP_INTR_FLAG_LEVEL1 | ESP_INTR_FLAG_IRAM, m_isrHandler, this, &m_isr_handle, FABGLIB_VIDEO_CPUINTENSIVE_TASKS_CORE);
+    int const flags = ESP_INTR_FLAG_LEVEL1 | (m_frameBufferExternal ? 0 : ESP_INTR_FLAG_IRAM);
+    esp_intr_alloc_pinnedToCore(ETS_I2S1_INTR_SOURCE, flags, m_isrHandler, this, &m_isr_handle, FABGLIB_VIDEO_CPUINTENSIVE_TASKS_CORE);
     I2S1.int_clr.val     = 0xFFFFFFFF;
     I2S1.int_ena.out_eof = 1;
   }
 
+  // primitives are drawn on the quiet core. With the frame buffer in PSRAM they are drawn on the video core instead:
+  // writes into the PSRAM from the other core slowed down the reads of the video interrupt (late lines, flickering
+  // while the UI was repainted); on the same core the interrupt simply preempts the drawing
+  int const primitiveCore = m_frameBufferExternal ? FABGLIB_VIDEO_CPUINTENSIVE_TASKS_CORE : CoreUsage::quietCore();
+  if (m_primitiveExecTask && xTaskGetCoreID(m_primitiveExecTask) != primitiveCore) {
+    // frame buffer moved (setFrameBufferCaps() between two setResolution()): the drawing is suspended by end()
+    vTaskDelete(m_primitiveExecTask);
+    m_primitiveExecTask = nullptr;
+  }
   if (m_primitiveExecTask == nullptr) {
-    xTaskCreatePinnedToCore(primitiveExecTask, "" , FABGLIB_VGAPALETTEDCONTROLLER_PRIMTASK_STACK_SIZE, this, FABGLIB_VGAPALETTEDCONTROLLER_PRIMTASK_PRIORITY, &m_primitiveExecTask, CoreUsage::quietCore());
+    xTaskCreatePinnedToCore(primitiveExecTask, "" , FABGLIB_VGAPALETTEDCONTROLLER_PRIMTASK_STACK_SIZE, this, FABGLIB_VGAPALETTEDCONTROLLER_PRIMTASK_PRIORITY, &m_primitiveExecTask, primitiveCore);
   }
 
   resumeBackgroundPrimitiveExecution();
-}
-
-
-// runs in the video ISR while the flash cache is disabled: no flash/PSRAM access
-void IRAM_ATTR VGAPalettedController::blankLine(volatile uint8_t * line)
-{
-  uint32_t const v = m_HVSync * 0x01010101u;
-  auto dest = (volatile uint32_t *) line;
-  for (int i = m_viewPortWidth / 4; i > 0; --i)
-    *dest++ = v;
 }
 
 

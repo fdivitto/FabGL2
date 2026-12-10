@@ -125,7 +125,10 @@ public:
    * video interrupt from the frame buffer, so higher resolutions use almost no internal RAM.
    * Costs: the video interrupt reads the PSRAM (more CPU time on its core, PSRAM at 80 MHz recommended), the drawing
    * is slower, PSRAMLinesCount line buffers are used instead of the default (more internal RAM, absorb the PSRAM
-   * stalls), and the screen is blank while the flash cache is disabled (NVS/SPIFFS writes).
+   * stalls), and while the flash cache is disabled (NVS/SPIFFS accesses) the video interrupt doesn't run: the last
+   * prepared lines are shown again (flickering during many flash accesses in a row: do them before setResolution()).
+   * On ESP32 with two cores the frame buffer goes to the PSRAM half cached with the video core, and the primitives
+   * are drawn on the video core (accesses to the PSRAM from the other core slowed down the video interrupt).
    * If the PSRAM is not available the frame buffer goes to internal RAM.
    *
    * @param caps Heap capabilities of the frame buffer (see heap_caps_malloc()).
@@ -195,11 +198,8 @@ protected:
   // number of line buffers (DMA): the default of the controller, PSRAMLinesCount with the frame buffer in PSRAM
   int                         m_linesCount;
 
-  // frame buffer in PSRAM: the ISR must not read it while the flash cache is disabled
+  // frame buffer in PSRAM: the video interrupt is not an IRAM interrupt (it must not run while the flash cache is disabled)
   volatile bool               m_frameBufferExternal;
-
-  // fills a DMA line with blank pixels (frame buffer in PSRAM not readable)
-  void blankLine(volatile uint8_t * line);
 
 
 private:

@@ -3,7 +3,7 @@
 A small **file manager** with a graphical user interface. It browses the internal flash (SPIFFS) and the SD card,
 manages files and directories and **downloads files from the Internet** (HTTP and HTTPS).
 
-The window (400x300, 16 colors, dark theme) contains the file browser on the left, the command buttons on the
+The window (640x480 with PSRAM, 400x300 without; 16 colors, dark theme) contains the file browser on the left, the command buttons on the
 right and, at the bottom, the used/free space of the current drive and the WiFi status.
 
 ## Screenshots
@@ -46,6 +46,11 @@ Both drives are formatted automatically if they cannot be mounted.
 - PS/2 keyboard on port 0 and PS/2 mouse on port 1
 - Optional SD card. Default connections (TTGO VGA32 slot): MISO = GPIO16 (2 on PICO-D4 boards),
   MOSI = GPIO17 (12 on PICO-D4), CLK = GPIO14, CS = GPIO13
+- Optional PSRAM (TTGO VGA32 v1.4, ESP32-SBC-FabGL...): the frame buffer goes there and the screen is 640x480
+  (`sdkconfig.defaults.esp32`, see the User Guide section "Frame buffer in PSRAM"); without PSRAM it stays in internal
+  RAM at 400x300, leaving enough memory for WiFi and HTTPS. With PSRAM the SD card and SPIFFS are mounted before the
+  video starts (the PSRAM can't be read during the many flash accesses of the SPIFFS mount); formatting SPIFFS makes
+  the screen flicker until it ends.
 
 ### ESP32-S3
 

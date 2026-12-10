@@ -13,8 +13,9 @@ fixed point inside the sound generator interrupt. An arpeggiator with latch play
 
 ## Screen
 
-A dark "hardware synth" panel with a custom 16-color palette, 640x400 pixels centered in a 640x480 video mode
-(black bands at the top and at the bottom: Bluetooth doesn't leave enough memory for 480 lines):
+A dark "hardware synth" panel with a custom 16-color palette in a 640x480 video mode. With PSRAM the frame buffer
+goes there and has all the 480 lines (taller piano). Without PSRAM it has 400 lines, centered (black bands at the top
+and at the bottom: Bluetooth doesn't leave enough internal memory for 480 lines):
 
 - **Header**: the MIDI led is green while a BLE-MIDI device is connected; eight leds show the voices activity
   (green = playing, amber = releasing)
@@ -154,12 +155,15 @@ sounds use the filter resonance instead of noise.
 - A viewport smaller than the video mode (`setResolution(VGA_640x480_60Hz, 640, 400)`) and the memory settings for
   Bluetooth with a VGA frame buffer (`BLEMIDI::releaseClassicBTMemory()` before the display, reduced NimBLE pools in
   `sdkconfig.defaults`, drawing queue of 1024 primitives): about 18 KB of internal RAM stay free
+- The frame buffer in PSRAM when the board has it (`setFrameBufferCaps()`, `sdkconfig.defaults.esp32`): 640x480 and
+  about 130 KB of internal RAM free
 
 ## Hardware
 
 - VGA output (default pins)
 - Audio output on GPIO25
 - PS/2 keyboard on port 0 and PS/2 mouse on port 1
+- Optional PSRAM (TTGO VGA32 v1.4, ESP32-SBC-FabGL...): full 640x480 screen
 - Optional: a BLE-MIDI central (the ESP32 Bluetooth is used, no extra hardware on the board)
 
 ### ESP32-S3
