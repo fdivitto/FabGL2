@@ -27,7 +27,8 @@ It runs MS-DOS, FreeDOS, CP/M-86, Linux ELKS, Windows 3.0, Windows 3.1 (VGA), GE
 
 1. Insert the SD card and flash the app.
 2. If the date and time are not known yet (cold boot) the emulator asks to configure the WiFi: choose a network and
-   type the password. The time is taken from an NTP server (`pool.ntp.org`) and the board restarts.
+   type the password. The time is taken from an NTP server (`pool.ntp.org`), then the WiFi is turned off
+   (set `RESTART_AFTER_TIME_SET` to 1 in `main/PCEmulator.cpp` to restart the board instead, as older versions did).
    Without WiFi the date is set to 14 August 1984.
 3. The **launcher** appears. Choose a machine and press **Run** (if you do nothing, the last used machine starts
    after 6 seconds).

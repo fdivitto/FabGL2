@@ -54,6 +54,11 @@ extern "C" {
 #include "machine.h"
 
 
+// 1 = restart the board after the date and time are taken from SNTP (the old behavior: the WiFi memory is given
+//     back completely). 0 = turn the WiFi off and go on (about 6 KB of internal RAM stay in use: the lwIP task).
+#define RESTART_AFTER_TIME_SET 0
+
+
 
 // UART Pins for USB serial
 #define UART_URX 3
@@ -159,10 +164,15 @@ void updateDateTime()
         vTaskDelay(pdMS_TO_TICKS(500));
       }
       esp_sntp_stop();
+      #if RESTART_AFTER_TIME_SET
       ibox.setAutoOK(2);
       ibox.message("", "Date and Time updated. Restarting...");
       esp_restart();
+      #endif
     });
+    // WiFi deinitialized (its memory goes back to the heap, except the lwIP task)
+    wifi.disconnect();
+    wifiConnected = false;
 
   } else {
 
