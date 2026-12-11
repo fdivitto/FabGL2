@@ -104,7 +104,7 @@ enum class MachineImageState : uint8_t {
 struct MachineImageInfo {
   MachineImageState state;   /**< Where the image is */
   int64_t           size;    /**< Bytes on the storage (Ready, Resume), -1 otherwise */
-  char const *      name;    /**< File name: the last part of a URL, otherwise the path. Points inside the value */
+  char              name[128]; /**< File name: the last part of a URL (percent-decoded, see Downloader::fileNameFromURL()), otherwise the path */
   bool              remote;  /**< The value is a URL (http:// or https://) */
 };
 

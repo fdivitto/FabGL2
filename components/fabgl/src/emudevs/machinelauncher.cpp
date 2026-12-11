@@ -37,6 +37,7 @@
 
 #include "fabutils.h"
 #include "machinelauncher.h"
+#include "network/downloader.h"
 
 
 
@@ -377,11 +378,14 @@ bool MachineConf::isURL(char const * value)
 
 MachineImageInfo MachineConf::imageInfo(char const * value) const
 {
-  MachineImageInfo info = { MachineImageState::None, -1, nullptr, false };
+  MachineImageInfo info = { MachineImageState::None, -1, "", false };
   if (!value || !value[0])
     return info;
   info.remote = isURL(value);
-  info.name   = info.remote ? strrchr(value, '/') + 1 : value;
+  if (info.remote)
+    Downloader::fileNameFromURL(value, info.name, sizeof(info.name));
+  else
+    snprintf(info.name, sizeof(info.name), "%s", value);
   info.size   = fileSize(info.name);
   if (info.size >= 0) {
     info.state = MachineImageState::Ready;

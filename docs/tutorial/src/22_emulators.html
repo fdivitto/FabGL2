@@ -55,9 +55,10 @@ change the floppy in drive A or B, continue. The PS/2 mouse is seen as a PS/2 mo
 <p>A Macintosh 128K, 512K or Plus: Motorola 68000 at 7.83 MHz, up to 2 MB of RAM, the 512x342 black and white display,
 sound, keyboard, mouse, real-time clock with parameter RAM and two floppy drives. The chips are emulated at register
 level (VIA 6522, SCC 8530, IWM with the Sony drives, RTC, keyboard protocol): the original ROM and System software run
-unmodified. It needs PSRAM, an SD card and a ROM image of a Macintosh you own (not included); disk images (400K and
-800K) are files on the SD card. A launcher lists the machine configurations; <kbd>F12</kbd> opens a menu to insert,
-eject and swap disks while the system runs.</p>
+unmodified. It needs PSRAM, an SD card and a Macintosh ROM image; disk images (400K and 800K) are files on the SD
+card. ROM and disks given as URLs in a configuration are downloaded the first time the machine starts: the
+predefined Macintosh Plus machines get a Plus ROM and System 3.2 from www.fabglib.org. A launcher lists the machine
+configurations; <kbd>F12</kbd> opens a menu to insert, eject and swap disks while the system runs.</p>
 
 <p>It teaches a 68000 system with a memory map of RAM, ROM and I/O pages, built from the emulated chips of the library
 (<code>Z8530</code>, <code>MacIWM</code>, <code>MacRTC</code>, <code>MacKeyboard</code>) wired through a VIA, and how to keep

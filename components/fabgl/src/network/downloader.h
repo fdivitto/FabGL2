@@ -207,9 +207,22 @@ public:
   static bool isURL(char const * str);
 
   /**
-   * @brief The last part of the URL (after the last "/")
+   * @brief The last part of the URL (after the last "/"), as it is in the URL
    */
   static char const * fileNameFromURL(char const * URL);
+
+  /**
+   * @brief The local file name of a URL: its last part, percent-decoded ("%20" -> space), without query or fragment
+   *
+   * For example "https://www.fabglib.org/downloads/mac/System%203.2.dsk" gives "System 3.2.dsk".
+   *
+   * @param URL The URL
+   * @param dest Destination buffer
+   * @param destSize Size of dest (the name is truncated to fit)
+   *
+   * @return dest
+   */
+  static char * fileNameFromURL(char const * URL, char * dest, size_t destSize);
 
 private:
 

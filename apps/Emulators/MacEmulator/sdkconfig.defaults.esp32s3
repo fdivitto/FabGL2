@@ -17,6 +17,9 @@ CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y
 CONFIG_SPIRAM_USE_MALLOC=y
+# TLS buffers and WiFi/lwIP buffers of the image downloads in PSRAM, leaving internal RAM free
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 
 # Bluetooth LE keyboard and mouse (see components/fabgl/sdkconfig.bluetooth)
 CONFIG_FABGL_BLUETOOTH_INPUT=y

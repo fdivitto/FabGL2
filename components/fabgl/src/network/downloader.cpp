@@ -95,6 +95,34 @@ char const * Downloader::fileNameFromURL(char const * URL)
 }
 
 
+static int hexDigit(char c)
+{
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+
+char * Downloader::fileNameFromURL(char const * URL, char * dest, size_t destSize)
+{
+  if (destSize == 0)
+    return dest;
+  char const * s = fileNameFromURL(URL);
+  size_t len = 0;
+  for (; *s && *s != '?' && *s != '#' && len + 1 < destSize; ++s) {
+    int h, l;
+    if (s[0] == '%' && (h = hexDigit(s[1])) >= 0 && (l = hexDigit(s[2])) >= 0) {
+      dest[len++] = (char) (h * 16 + l);
+      s += 2;
+    } else
+      dest[len++] = *s;
+  }
+  dest[len] = 0;
+  return dest;
+}
+
+
 char const * Downloader::resultText(DownloadResult result)
 {
   switch (result) {
@@ -461,7 +489,8 @@ static void progressText(Downloader * downloader, char const * filename, char * 
 
 DownloadResult Downloader::download(InputBox * inputBox, char const * URL, char const * path, bool showError)
 {
-  auto filename = fileNameFromURL(URL);
+  char filename[64];
+  fileNameFromURL(URL, filename, sizeof(filename));
   DownloadResult result = DownloadResult::Aborted;
   inputBox->progressBox("", "Abort", true, 380, [&](ProgressForm * form) {
     form->update(0, "Preparing to download %s", filename);
@@ -488,7 +517,8 @@ DownloadResult Downloader::download(InputBox * inputBox, char const * URL, char 
 DownloadResult Downloader::download(uiApp * app, char const * URL, char const * path, char const * title, bool showError)
 {
   auto const & styles = app->appProps().dialogStyleClasses;
-  auto filename = fileNameFromURL(URL);
+  char filename[64];
+  fileNameFromURL(URL, filename, sizeof(filename));
   auto root = app->rootWindow();
 
   int width  = imin(320, root->clientSize().width - 8);

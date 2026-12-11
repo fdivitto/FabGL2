@@ -191,15 +191,16 @@ void updateDateTime()
 
 
 // returns the file name of a disk image. When url is an URL the image is downloaded to the SD card, unless it is
-// already there (fabgl::Downloader: "<name>.part" renamed when complete, resumed after a failure, an abort or a reset)
-char const * getDisk(char const * url)
+// already there (fabgl::Downloader: "<name>.part" renamed when complete, resumed after a failure, an abort or a reset).
+// The name of a downloaded image is its decoded last part of the URL, stored in filename
+char const * getDisk(char const * url, char * filename, size_t filenameSize)
 {
   if (!url)
     return nullptr;
   FileBrowser fb(SD_MOUNT_PATH);
   if (!fabgl::Downloader::isURL(url))
     return fb.filePathExists(url) ? url : nullptr;
-  char const * filename = fabgl::Downloader::fileNameFromURL(url);
+  fabgl::Downloader::fileNameFromURL(url, filename, filenameSize);
   if (!fb.exists(filename, false)) {
     if (!checkWiFi())
       return nullptr;
@@ -345,10 +346,11 @@ void setup()
   preferences.putInt("dconf", launcher.selectedIndex());
 
   // setup selected configuration
-  char const * diskFilename[DISKCOUNT];
+  char const * diskFilename[DISKCOUNT] = { };
+  static char  downloadedName[DISKCOUNT][128];
   downloadOK = true;
   for (int i = 0; i < DISKCOUNT && downloadOK; ++i)
-    diskFilename[i] = getDisk(conf->get(DriveTag[i]));
+    diskFilename[i] = getDisk(conf->get(DriveTag[i]), downloadedName[i], sizeof(downloadedName[i]));
 
   if (!downloadOK || (!diskFilename[0] && !diskFilename[2])) {
     // unable to get boot disks

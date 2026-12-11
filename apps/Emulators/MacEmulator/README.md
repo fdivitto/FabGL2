@@ -27,32 +27,40 @@ and nothing in the ROM or in the System is patched.
 - An **SD card** (FAT32) containing, in its root folder:
   - one or more **ROM images**: files with extension `.rom`. 64 KB for a Macintosh 128K/512K, 128 KB for a
     Macintosh 512Ke/Plus (a bigger file is accepted: its first 128 KB are used). The ROM is copyrighted by Apple and
-    is not included: use the image of a machine you own
+    is not part of the app
   - **disk images**: raw 400K/800K images (`.dsk`, `.img`, `.image`) or Disk Copy 4.2 images. The System must match
     the ROM (System 3.x/6.x for the Plus ROM, System 1.x/2.x for the 128K/512K ROM)
+
+  ROM and disk images given as URLs in a configuration are downloaded to the SD card the first time the machine is
+  started (see Downloads below): the predefined Macintosh Plus and 512Ke machines download a Plus ROM and
+  System 3.2 from www.fabglib.org.
 - VGA monitor, PS/2 keyboard, PS/2 mouse, audio on GPIO25
+- WiFi, only to download images
 
 ## Getting started
 
-1. Copy the ROM and a bootable disk image into the root folder of the SD card.
-2. Insert the SD card and flash the app.
-3. The **launcher** appears with the machine configurations. Choose one and press **Run** (if you do nothing, the
+1. Insert an SD card and flash the app. To use your own files, copy the ROM and a bootable disk image into the root
+   folder of the SD card.
+2. The **launcher** appears with the machine configurations. Choose one and press **Run** (if you do nothing, the
    last used machine starts after 6 seconds). The details panel shows the model, the RAM, the ROM that will be used
-   and the state of the disk images (found, missing, wrong size).
+   and the state of the disk images (found, missing, wrong size, to download).
+3. The first time, "Macintosh Plus - System 3.2" downloads its ROM and disk (the WiFi network is asked if not
+   configured yet), then the board restarts and the machine boots.
 
 ### Machine configurations
 
 The configurations are stored in `macconfs.txt` in the root of the SD card. The first time it is created with
-these predefined machines (copy the disk images with these names, or change the configurations):
+these predefined machines ("download" = given as URL, downloaded at the first start; copy the other disk images with
+these names, or change the configurations):
 
-| Machine | Model | RAM | Disks |
-|---|---|---|---|
-| Macintosh Plus - System 3.2 | Plus | 1 MB | `System 3.2.dsk` |
-| Macintosh Plus 2 MB - System 6.0.8 | Plus | 2 MB | `System 6.0.8.dsk` |
-| Macintosh Plus - two drives | Plus | 1 MB | `System 3.2.dsk`, `Data.dsk` |
-| Macintosh 512Ke - System 3.2 | 512Ke | 512 KB | `System 3.2.dsk` |
-| Macintosh 512K - System 2.0 | 512K | 512 KB | `System 2.0.dsk` (400K) |
-| Macintosh 128K - System 1.1 | 128K | 128 KB | `System 1.1.dsk` (400K) |
+| Machine | Model | RAM | ROM | Disks |
+|---|---|---|---|---|
+| Macintosh Plus - System 3.2 | Plus | 1 MB | download | `System 3.2.dsk` (download) |
+| Macintosh Plus 2 MB - System 6.0.8 | Plus | 2 MB | download | `System 6.0.8.dsk` |
+| Macintosh Plus - two drives | Plus | 1 MB | download | `System 3.2.dsk` (download), `Data.dsk` |
+| Macintosh 512Ke - System 3.2 | 512Ke | 512 KB | download | `System 3.2.dsk` (download) |
+| Macintosh 512K - System 2.0 | 512K | 512 KB | by checksum | `System 2.0.dsk` (400K) |
+| Macintosh 128K - System 1.1 | 128K | 128 KB | by checksum | `System 1.1.dsk` (400K) |
 
 Each line of the file is a machine, made of tags:
 
@@ -65,10 +73,12 @@ Each line of the file is a machine, made of tags:
 | `fd0` | Disk image of the internal drive |
 | `fd1` | Disk image of the external drive |
 
-File names are relative to the root of the SD card and may contain a folder. Example:
+File names are relative to the root of the SD card and may contain a folder. `rom`, `fd0` and `fd1` may also be
+`http://` or `https://` URLs (see Downloads below). Examples:
 
 ```
 desc "Macintosh 512K"  model 512k  rom "Mac512K.rom"  fd0 "System 2.0.dsk"  fd1 "MacWrite.dsk"
+desc "Macintosh Plus"  model plus  rom https://www.fabglib.org/downloads/mac/4D1F8172%20-%20MacPlus%20v3.ROM
 ```
 
 An SD card prepared by an older version keeps its `macconfs.txt`: delete it to get the predefined machines again.
@@ -82,6 +92,18 @@ An SD card prepared by an older version keeps its `macconfs.txt`: delete it to g
 | New | `Ins` | Adds a configuration after the selected one |
 | Remove | `Del` | Removes the selected configuration |
 | Files | `F3` | Copies, renames and deletes files on the SD card |
+| WiFi | `F4` | Selects the WiFi network used for the downloads and saves its password |
+
+### Downloads
+
+When the selected machine has a ROM or a disk image given as URL and the file is not on the SD card yet, **Run**
+downloads it to the root of the SD card, then restarts the board (the WiFi memory goes back to the emulator) and the
+launcher starts the machine. The file name is the last part of the URL, decoded (`System%203.2.dsk` ->
+`System 3.2.dsk`); from then on the local file is used. The launcher shows "Download needed" for such a machine. If
+the WiFi network is not configured yet it is asked before the first download (or use **WiFi**, `F4`).
+
+A download in progress can be aborted; an interrupted download (abort, error, reset) is kept as `<name>.part` and
+resumed at the next Run.
 
 ## Keys
 
@@ -163,7 +185,10 @@ To build it see the Build section below.
 ## Build
 
 The app ships a `partitions.csv` with a 3 MB application partition, and an `sdkconfig.defaults` that enables
-PSRAM and runs flash (QIO) and PSRAM at 80 MHz. `main/linker.lf` puts the 68000 core in IRAM: from flash it is about 30% slower. See [Building the apps](../../../README.md#building-the-apps) in the main README.
+PSRAM and runs flash (QIO) and PSRAM at 80 MHz. `main/linker.lf` puts the 68000 core in IRAM: from flash it is about 30% slower.
+On ESP32 the IRAM is then full: `sdkconfig.defaults.esp32` keeps the WiFi receive path in IRAM (downloads about 2.5
+times faster) and moves to flash what the app doesn't need there (WiFi transmit path, heap functions, SPI and I2C
+interrupts). See [Building the apps](../../../README.md#building-the-apps) in the main README.
 
 To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)), select the target in the build command; `sdkconfig.defaults.esp32s3` is then applied automatically:
 

@@ -235,10 +235,11 @@ class MyApp : public uiApp {
     WiFiStatusLbl->update();
   }
 
-  // download from URL into the current directory. The file name is the last part of the URL
+  // download from URL into the current directory. The file name is the last part of the URL ("%20" -> space)
   void download(char const * URL)
   {
-    char const * filename = fabgl::Downloader::fileNameFromURL(URL);
+    char filename[128];
+    fabgl::Downloader::fileNameFromURL(URL, filename, sizeof(filename));
     int fullpathLen = fileBrowser->content().getFullPath(filename);
     char fullpath[fullpathLen];
     fileBrowser->content().getFullPath(filename, fullpath, fullpathLen);

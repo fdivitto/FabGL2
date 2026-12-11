@@ -614,7 +614,12 @@ void SelectForm::addControls()
 
   y += font->height + 6;
 
-  listBox = new uiListBox(mainFrame, Point(x, y), Size(mainFrame->clientSize().width - 10, listBoxHeight));
+  // the list box fills the client area: a style (uiDarkTheme) may make the title bar, the borders or the items
+  // taller than calcRequiredSize() estimated. The frame is enlarged below to show all items (up to the screen height)
+  int clientBottom = mainFrame->clientPos().Y + mainFrame->clientSize().height;
+  int listHeight   = imax(1, clientBottom - 4 - y);
+
+  listBox = new uiListBox(mainFrame, Point(x, y), Size(mainFrame->clientSize().width - 10, listHeight));
   listBox->anchors().right = true;
   listBox->anchors().bottom = true;
   if (items) {
@@ -622,6 +627,14 @@ void SelectForm::addControls()
   } else {
     listBox->items().copyFrom(*itemsList);
     listBox->items().copySelectionMapFrom(*itemsList);
+  }
+
+  int neededHeight = listBox->listBoxStyle().itemHeight * listBox->items().count() + 2 * listBox->windowStyle().borderSize;
+  int frameHeight  = mainFrame->size().height;
+  int newHeight    = imin(frameHeight + neededHeight - listHeight, app->canvas()->getHeight());
+  if (newHeight > frameHeight) {
+    int newY = (app->canvas()->getHeight() - newHeight) / 2;
+    app->reshapeWindow(mainFrame, Rect(mainFrame->pos().X, newY, mainFrame->pos().X + mainFrame->size().width - 1, newY + newHeight - 1));
   }
   if (menuMode) {
     listBox->listBoxProps().allowMultiSelect  = false;

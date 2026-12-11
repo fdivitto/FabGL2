@@ -30,11 +30,13 @@
   Requirements:
     - a board with PSRAM (TTGO VGA32 v1.4 or newer, ESP32-SBC-FabGL...)
     - a SD card containing, in its root folder:
-        * the ROM image (not included, copyright Apple): a file with extension ".rom", 64 KB (Macintosh 128K/512K,
-          400K disks) or 128 KB (Macintosh 512Ke/Plus, 800K disks). Bigger files: the first 128 KB are used.
+        * the ROM image: a file with extension ".rom", 64 KB (Macintosh 128K/512K, 400K disks) or 128 KB
+          (Macintosh 512Ke/Plus, 800K disks). Bigger files: the first 128 KB are used.
           The ROM of each machine is found by its checksum, or named in the configuration.
         * disk images: raw 400K/800K images (".dsk", ".img", ".image") or Disk Copy 4.2 images
         * "macconfs.txt", the machine configurations (created with some predefined machines, see mconf.h)
+      ROM and disk images given as URLs in the configuration are downloaded to the SD card when the machine is
+      started (WiFi: F4 in the launcher, or asked at the first download)
     - PS/2 keyboard and mouse
 
   Keys:
@@ -69,6 +71,7 @@
 #include <dirent.h>
 
 #include "fabgl.h"
+#include "network/downloader.h"
 #if FABGL_HAS_VGA
 #include "emudevs/graphicsadapter.h"
 #endif
@@ -117,6 +120,9 @@ GraphicsAdapter  graphicsAdapter;
 #endif
 SoundGenerator * soundGenerator;
 fabgl::uiDarkTheme theme(fabgl::uiThemeAccent::Orange);
+
+// WiFi credentials in the app preferences ("SSID", "WiFiPsw"), used to download ROM and disk images
+static fabgl::WiFiManager wifi(&preferences);
 
 static char      romFile[MAXPATH];
 static char      diskFile[mac::DRIVES][MAXPATH];
@@ -395,28 +401,107 @@ static void beginUI(int width, int height, int colors)
 }
 
 
-// the launcher: select a machine configuration, edit them, browse files. Sets romFile, diskFile and RAMSize
+// WiFi network shown by the launcher
+static void setWiFiStatus(fabgl::MachineLauncher * launcher)
+{
+  char SSID[33];
+  char status[48] = "WiFi: not configured";
+  if (wifi.getSSID(SSID, sizeof(SSID)))
+    snprintf(status, sizeof(status), "WiFi: %s", SSID);
+  launcher->setStatusText(status);
+}
+
+
+// true when an image (ROM, disk) is a URL not downloaded yet, or downloaded partially
+static bool needsDownload(fabgl::MachineConfItem * conf, char const * value)
+{
+  auto state = conf->conf()->imageInfo(value).state;
+  return state == fabgl::MachineImageState::Download || state == fabgl::MachineImageState::Resume;
+}
+
+
+// downloads an image (ROM, disk) given as URL to the SD card, unless it is already there (fabgl::Downloader:
+// "<name>.part" renamed when complete, resumed after a failure, an abort or a reset). Returns false on failure
+static bool getImage(fabgl::MachineConfItem * conf, char const * value, bool * downloaded)
+{
+  if (!needsDownload(conf, value))
+    return true;
+  auto info = conf->conf()->imageInfo(value);
+  if (!wifi.check(&ibox))
+    return false;
+  char path[MAXPATH];
+  conf->conf()->fullPath(info.name, path, MAXPATH);
+  fabgl::Downloader downloader;
+  if (downloader.download(&ibox, value, path) != fabgl::DownloadResult::OK)   // shows the error
+    return false;
+  *downloaded = true;
+  return true;
+}
+
+
+// the launcher: select a machine configuration, edit them, browse files, configure WiFi. Downloads the images given
+// as URLs (then restarts: the WiFi memory goes back to the heap). Sets romFile, diskFile and RAMSize
 static void selectMachine()
 {
+  static char const * DriveTag[mac::DRIVES] = { "fd0", "fd1" };
+
   fabgl::MachineConf mconf(MachineConfFields, MachineConfFieldsCount, SD_MOUNT_PATH, MACHINE_CONF_FILENAME, DefaultConfFile);
   fabgl::MachineLauncher launcher(&ibox, &theme, &mconf, "Macintosh Emulator", "www.fabgl.com - Fabrizio Di Vittorio");
   launcher.setListWidth(250);
-  launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  (F12 menu while running)");
+  launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  F4 WiFi");
   launcher.setDiskImageFormats(DiskImageFormats, DiskImageFormatsCount, "Blank.dsk");
   launcher.onLoadItem     = describeMachine;
   launcher.onEditorChange = editorChange;
+  launcher.addCommand("WiFi", fabgl::VirtualKey::VK_F4, "F4", [&]() {
+    // only to save the credentials: the network is used when an image must be downloaded
+    wifi.configure(&ibox);
+    wifi.disconnect();
+    setWiFiStatus(&launcher);
+  });
+  setWiFiStatus(&launcher);
 
-  auto conf = launcher.run(preferences.getInt("dconf", 0));
-  preferences.putInt("dconf", launcher.selectedIndex());
+  fabgl::MachineConfItem * conf;
+  int selected = preferences.getInt("dconf", 0);
+  while (true) {
+    conf = launcher.run(selected);
+    selected = launcher.selectedIndex();
+    preferences.putInt("dconf", selected);
+
+    // ROM and disks given as URLs
+    bool download = needsDownload(conf, conf->get("rom"));
+    for (int i = 0; i < mac::DRIVES; ++i)
+      download = download || needsDownload(conf, conf->get(DriveTag[i]));
+    if (!download)
+      break;
+#if FABGL_HAS_VGA
+    // the 16 color frame buffer (96 KB) leaves too little internal RAM for WiFi + TLS (handshake failed with
+    // 42 KB free): 4 colors while downloading (same video mode, like the F12 menu). ESP32-S3: TLS and WiFi in PSRAM
+    ibox.end();
+    beginUI(UI_WIDTH, UI_HEIGHT, MENU_COLORS);
+#endif
+    bool downloaded = false;
+    bool ok = getImage(conf, conf->get("rom"), &downloaded);
+    for (int i = 0; i < mac::DRIVES && ok; ++i)
+      ok = getImage(conf, conf->get(DriveTag[i]), &downloaded);
+    if (ok && downloaded) {
+      ibox.setAutoOK(2);
+      ibox.message("", "Images downloaded. Restarting...");
+      esp_restart();
+    }
+    wifi.disconnect();
+    if (ok)
+      break;
+    // back to the launcher, without the countdown
+#if FABGL_HAS_VGA
+    ibox.end();
+    beginUI(UI_WIDTH, UI_HEIGHT, UI_COLORS);
+#endif
+    launcher.setAutoRun(0);
+  }
 
   findROM(conf, romFile);
-  static char const * DriveTag[mac::DRIVES] = { "fd0", "fd1" };
-  for (int i = 0; i < mac::DRIVES; ++i) {
-    if (auto disk = conf->get(DriveTag[i]))
-      mconf.fullPath(disk, diskFile[i], MAXPATH);
-    else
-      diskFile[i][0] = 0;
-  }
+  for (int i = 0; i < mac::DRIVES; ++i)
+    imagePath(conf, conf->get(DriveTag[i]), diskFile[i]);
   RAMSize = machineRAMKB(conf) * 1024;
 }
 

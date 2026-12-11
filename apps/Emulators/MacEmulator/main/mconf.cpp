@@ -38,23 +38,26 @@ const fabgl::MachineConfField MachineConfFields[] = {
   { "desc",  "Description",    fabgl::MachineConfFieldType::Text },
   { "model", "Model",          fabgl::MachineConfFieldType::Choice, "128k=Macintosh 128K;512k=Macintosh 512K;512ke=Macintosh 512Ke;plus=Macintosh Plus", "plus", nullptr, nullptr, 170 },
   { "ram",   "RAM",            fabgl::MachineConfFieldType::Choice, "128=128 KB;512=512 KB;1024=1 MB;2048=2 MB",                                  nullptr, nullptr, nullptr, 0, true },
-  { "rom",   "ROM",            fabgl::MachineConfFieldType::File,   nullptr, nullptr, nullptr, "Empty: search the .rom files of the SD card by checksum" },
+  { "rom",   "ROM",            fabgl::MachineConfFieldType::File,   nullptr, nullptr, nullptr, "Empty: search the .rom files of the SD card by checksum. Files or URLs" },
   { "fd0",   "Internal Drive", fabgl::MachineConfFieldType::File },
   { "fd1",   "External Drive", fabgl::MachineConfFieldType::File,   nullptr, nullptr, nullptr, "400K disks need a 128K/512K or newer, 800K disks a 512Ke/Plus" },
 };
 const int MachineConfFieldsCount = sizeof(MachineConfFields) / sizeof(MachineConfFields[0]);
 
 
-// proposed configurations, written when the SD card has no configuration file. Disk names are examples: copy the
-// images to the SD card with these names, or edit the configurations
+// proposed configurations, written when the SD card has no configuration file. URLs are downloaded to the SD card
+// when the machine is started. The other disk names are examples: copy the images to the SD card with these names, or
+// edit the configurations
 #define NL "\r\n"
+#define MACPLUS_ROM_URL "https://www.fabglib.org/downloads/mac/4D1F8172%20-%20MacPlus%20v3.ROM"
+#define SYSTEM32_URL    "https://www.fabglib.org/downloads/mac/System%203.2.dsk"
 const char DefaultConfFile[] =
-  "desc \"Macintosh Plus - System 3.2\"           model plus   ram 1024  fd0 \"System 3.2.dsk\""                     NL
-  "desc \"Macintosh Plus 2 MB - System 6.0.8\"    model plus   ram 2048  fd0 \"System 6.0.8.dsk\""                   NL
-  "desc \"Macintosh Plus - two drives\"           model plus   ram 1024  fd0 \"System 3.2.dsk\"  fd1 \"Data.dsk\""   NL
-  "desc \"Macintosh 512Ke - System 3.2\"          model 512ke  ram 512   fd0 \"System 3.2.dsk\""                     NL
-  "desc \"Macintosh 512K - System 2.0\"           model 512k   ram 512   fd0 \"System 2.0.dsk\""                     NL
-  "desc \"Macintosh 128K - System 1.1\"           model 128k   ram 128   fd0 \"System 1.1.dsk\""                     NL;
+  "desc \"Macintosh Plus - System 3.2\"           model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                    NL
+  "desc \"Macintosh Plus 2 MB - System 6.0.8\"    model plus   ram 2048  rom " MACPLUS_ROM_URL "  fd0 \"System 6.0.8.dsk\""            NL
+  "desc \"Macintosh Plus - two drives\"           model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL "  fd1 \"Data.dsk\"" NL
+  "desc \"Macintosh 512Ke - System 3.2\"          model 512ke  ram 512   rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                    NL
+  "desc \"Macintosh 512K - System 2.0\"           model 512k   ram 512   fd0 \"System 2.0.dsk\""                                       NL
+  "desc \"Macintosh 128K - System 1.1\"           model 128k   ram 128   fd0 \"System 1.1.dsk\""                                       NL;
 
 
 // blank disks: the Macintosh asks to initialize them
@@ -162,10 +165,18 @@ static uint32_t ROMChecksum(char const * fullpath)
 }
 
 
+void imagePath(fabgl::MachineConfItem * conf, char const * value, char * path)
+{
+  path[0] = 0;
+  if (value)
+    conf->conf()->fullPath(conf->conf()->imageInfo(value).name, path, MAXPATH);
+}
+
+
 bool findROM(fabgl::MachineConfItem * conf, char * path)
 {
   if (auto rom = conf->get("rom")) {
-    conf->conf()->fullPath(rom, path, MAXPATH);
+    imagePath(conf, rom, path);
     struct stat st;
     return stat(path, &st) == 0 && st.st_size >= 65536;
   }
@@ -216,10 +227,12 @@ void describeMachine(fabgl::MachineLauncherItem * item)
   auto conf  = item->conf;
   auto model = machineModel(conf);
 
-  // ROM
+  // ROM (a URL not downloaded yet: its checksum is not known)
   char ROMPath[MAXPATH];
   int  ROMSize = 0;
   bool hasROM  = findROM(conf, ROMPath);
+  auto ROMInfo = conf->conf()->imageInfo(conf->get("rom"));
+  bool ROMDownload = ROMInfo.state == fabgl::MachineImageState::Download || ROMInfo.state == fabgl::MachineImageState::Resume;
   char ROMDesc[40] = "";
   if (hasROM) {
     struct stat st;
@@ -238,11 +251,15 @@ void describeMachine(fabgl::MachineLauncherItem * item)
   if (hasROM) {
     item->addField("ROM", ROMDesc);
     item->addField("", ROMPath + strlen(SD_MOUNT_PATH) + 1, LauncherColor::Dim);
+  } else if (ROMDownload) {
+    item->addField("ROM", ROMInfo.state == fabgl::MachineImageState::Resume ? "Partial, resumed at start" : "Downloaded at start",
+                   ROMInfo.state == fabgl::MachineImageState::Resume ? LauncherColor::Warning : LauncherColor::Accent);
+    item->addField("", ROMInfo.name, LauncherColor::Dim);
   } else
-    item->addField("ROM", conf->get("rom") ? conf->get("rom") : "not found on the SD card", LauncherColor::Error);
+    item->addField("ROM", conf->get("rom") ? ROMInfo.name : "not found on the SD card", LauncherColor::Error);
 
   // disks
-  enum { Ready, NoDisk, DiskMissing, DiskInvalid } state = Ready;
+  enum { Ready, Download, NoDisk, DiskMissing, DiskInvalid } state = ROMDownload ? Download : Ready;
   static char const * DriveTag[mac::DRIVES]  = { "fd0", "fd1" };
   static char const * DriveName[mac::DRIVES] = { "INT", "EXT" };
   for (int i = 0; i < mac::DRIVES; ++i) {
@@ -253,12 +270,20 @@ void describeMachine(fabgl::MachineLauncherItem * item)
       item->addDrive(DriveName[i], i == 0, nullptr, nullptr, LauncherColor::Dim);
       continue;
     }
+    auto info = conf->conf()->imageInfo(name);
+    if (info.state == fabgl::MachineImageState::Download || info.state == fabgl::MachineImageState::Resume) {
+      // a URL: downloaded when the machine is started
+      item->addImage(DriveName[i], i == 0, name);
+      if (state < Download)
+        state = Download;
+      continue;
+    }
     char const * status;
     LauncherColor color = LauncherColor::Good;
     int size = -1;
-    if (conf->conf()->fileSize(name) >= 0) {
+    if (info.state == fabgl::MachineImageState::Ready) {
       char path[MAXPATH];
-      conf->conf()->fullPath(name, path, MAXPATH);
+      conf->conf()->fullPath(info.name, path, MAXPATH);
       size = mac::Machine::diskImageSize(path);
     }
     if (size == -1) {
@@ -272,11 +297,11 @@ void describeMachine(fabgl::MachineLauncherItem * item)
       state  = DiskInvalid;
     } else
       status = size == 819200 ? "On SD card, 800K" : "On SD card, 400K";
-    item->addDrive(DriveName[i], i == 0, name, status, color);
+    item->addDrive(DriveName[i], i == 0, info.name, status, color);
   }
 
   // state, and why it can't start
-  if (!hasROM) {
+  if (!hasROM && !ROMDownload) {
     item->setState(LauncherColor::Error, "ROM missing");
     item->setCannotRun(modelHas64KROM(model) ? "ROM not found: copy a 64 KB Macintosh 128K/512K ROM (.rom) to the SD card"
                                              : "ROM not found: copy a 128 KB Macintosh Plus ROM (.rom) to the SD card");
@@ -288,6 +313,8 @@ void describeMachine(fabgl::MachineLauncherItem * item)
     item->setCannotRun("A disk image is not on the SD card: copy it or edit the configuration");
   } else if (state == NoDisk)
     item->setState(LauncherColor::Warning, "Ready, no startup disk");
+  else if (state == Download)
+    item->setState(LauncherColor::Accent, "Download needed");
   else
     item->setState(LauncherColor::Good, "Ready");
 }

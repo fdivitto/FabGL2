@@ -40,11 +40,14 @@ Each line contains a machine configuration. Allowed tags:
 "fd1"   : External floppy drive, disk image filename
 
 Filenames are relative to the root of the SD card and may contain a path (for example "mac/System 6.0.8.dsk").
+A "http://..." or "https://..." value is downloaded once to the root of the SD card when the machine is started, then
+used locally: the file name is the last part of the URL, decoded ("System%203.2.dsk" -> "System 3.2.dsk").
 
 Examples:
 
     desc "Macintosh Plus - System 3.2"  model plus ram 1024 fd0 "System 3.2.dsk"
     desc "Macintosh 512K"  model 512k  rom "Mac512K.rom"  fd0 "System 2.0.dsk"  fd1 "MacWrite.dsk"
+    desc "Macintosh Plus"  model plus  rom https://www.fabglib.org/downloads/mac/4D1F8172%20-%20MacPlus%20v3.ROM
 
 */
 
@@ -104,7 +107,11 @@ MacModel machineModel(fabgl::MachineConfItem * conf);
 int machineRAMKB(fabgl::MachineConfItem * conf);
 
 // full path of the ROM of the configuration (searched on the SD card when not specified). Returns false if not found
+// (also when it is a URL not downloaded yet)
 bool findROM(fabgl::MachineConfItem * conf, char * path);
+
+// full path (MAXPATH) of an image (ROM, disk) given as path or URL (local name of the download). Empty for nullptr
+void imagePath(fabgl::MachineConfItem * conf, char const * value, char * path);
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
