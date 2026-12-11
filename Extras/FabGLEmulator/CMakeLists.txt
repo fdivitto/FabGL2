@@ -132,6 +132,12 @@ foreach(defaults ${app_defaults})
   set(target "app_${name}")
   add_executable(${target} ${app_sources} $<TARGET_OBJECTS:fabgl_hal>)
   target_include_directories(${target} PRIVATE "${dir}/main")
+  # main/src: third party C code of the app (e.g. the PrBoom engine of Freedoom), built with its own options
+  if(IS_DIRECTORY "${dir}/main/src")
+    target_include_directories(${target} PRIVATE "${dir}/main/src")
+    file(GLOB app_c_sources "${dir}/main/*.c" "${dir}/main/src/*.c")
+    set_source_files_properties(${app_c_sources} PROPERTIES COMPILE_OPTIONS "-DHAVE_CONFIG_H;-std=gnu17;-w")
+  endif()
   target_link_libraries(${target} PRIVATE fabgl fabgl_hal)
   target_link_options(${target} PRIVATE -Wl,-stack_size,0x1000000)
   set_target_properties(${target} PROPERTIES

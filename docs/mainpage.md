@@ -77,8 +77,8 @@ IBM PC/XT with DOS and Windows 3.x, Macintosh, Commodore VIC-20, Altair 8800, mu
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_games "Games"</b><br>
-Arcade and retro games with sprites, collision detection, sampled sounds and scanline rendering.<br>
-@ref app_SpaceInvaders "Space Invaders" &middot; @ref app_ClassicRacer "Classic Racer" &middot; @ref app_ElMuro "El Muro"
+Arcade and retro games with sprites, collision detection, sampled sounds and scanline rendering, and Doom.<br>
+@ref app_SpaceInvaders "Space Invaders" &middot; @ref app_ClassicRacer "Classic Racer" &middot; @ref app_ElMuro "El Muro" &middot; @ref app_Freedoom "Freedoom"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_music "Music"</b><br>

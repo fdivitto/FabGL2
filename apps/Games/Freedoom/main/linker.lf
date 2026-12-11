@@ -1,0 +1,18 @@
+# Static variables (BSS) of the PrBoom objects outside the rendering and sound paths go to PSRAM
+# (CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY): internal RAM is needed by the frame buffers, the OPL music emulation,
+# task stacks and the SD card driver
+[mapping:freedoom_extram]
+archive: libmain.a
+entries:
+  hu_stuff (extram_bss)
+  p_mobj (extram_bss)
+  f_wipe (extram_bss)
+  am_map (extram_bss)
+  wi_stuff (extram_bss)
+  st_stuff (extram_bss)
+  m_menu (extram_bss)
+  m_cheat (extram_bss)
+  g_game (extram_bss)
+  f_finale (extram_bss)
+  p_saveg (extram_bss)
+  p_setup (extram_bss)

@@ -251,12 +251,13 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 
 ### [Games](apps/Games)
 
-Complete games: sprites and collision detection, sampled sounds, joystick and mouse input, and a game drawn line by line without a frame buffer.
+Complete games: sprites and collision detection, sampled sounds, joystick and mouse input, a game drawn line by line without a frame buffer, and Doom.
 
 | App | Description |
 |---|---|
 | [ClassicRacer](apps/Games/ClassicRacer) | Two-player retro racing game (keyboard, mouse or joystick) |
 | [ElMuro](apps/Games/ElMuro) | Brick-breaker game rendered line by line with `VGADirectController` |
+| [Freedoom](apps/Games/Freedoom) | Doom (PrBoom engine) with the Freedoom game data: VGA, PS/2 keyboard and mouse, sound effects and OPL2 music |
 | [SpaceInvaders](apps/Games/SpaceInvaders) | Arcade shoot-'em-up game with sprites and sampled sounds |
 
 ### [Music](apps/Music)

@@ -420,6 +420,7 @@ extern "C" size_t heap_caps_get_free_size(uint32_t caps)
 
 extern "C" size_t heap_caps_get_total_size(uint32_t caps)           { return heap_caps_get_free_size(caps) + 65536; }
 extern "C" size_t heap_caps_get_largest_free_block(uint32_t caps)   { return heap_caps_get_free_size(caps); }
+extern "C" void   heap_caps_malloc_extmem_enable(size_t limit)       { }
 extern "C" size_t heap_caps_get_minimum_free_size(uint32_t caps)    { return heap_caps_get_free_size(caps); }
 extern "C" void   heap_caps_dump_all(void)                          { }
 extern "C" bool   heap_caps_check_integrity_all(bool print_errors)  { return true; }

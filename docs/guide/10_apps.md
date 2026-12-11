@@ -9,7 +9,7 @@ use it (commands, keys, disk images...). The page of each app ends with its sour
 | Category | Folder | Apps |
 |---|---|---|
 | @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_MacEmulator "MacEmulator", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20" |
-| @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_SpaceInvaders "SpaceInvaders" |
+| @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_Freedoom "Freedoom", @ref app_SpaceInvaders "SpaceInvaders" |
 | @ref apps_music "Music" | `apps/Music` | @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
 | @ref apps_libraryfeatures "Library features" | `apps/LibraryFeatures` | @ref app_Audio "Audio", @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes", @ref app_BTMouseStudio "BTMouseStudio", @ref app_CollisionDetection "CollisionDetection", @ref app_CompositeBaseExample "CompositeBaseExample", @ref app_DirectVGA "DirectVGA", @ref app_DoubleBuffer "DoubleBuffer", @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_HardwareTest "HardwareTest", @ref app_InputBox "InputBox", @ref app_KeyboardScanCodes "KeyboardScanCodes", @ref app_KeyboardVirtualKeys "KeyboardVirtualKeys", @ref app_LoopbackTerminal "LoopbackTerminal", @ref app_ModelineStudio "ModelineStudio", @ref app_MouseOnScreen "MouseOnScreen", @ref app_MouseStudio "MouseStudio", @ref app_SimpleTerminalOut "SimpleTerminalOut", @ref app_SimpleTextTerminalOut "SimpleTextTerminalOut", @ref app_Sprites "Sprites", @ref app_TerminalCharSet "TerminalCharSet", @ref app_TFTTest "TFTTest" |
@@ -101,12 +101,13 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 
 # Games {#apps_games}
 
-Complete games: sprites and collision detection, sampled sounds, joystick and mouse input, and a game drawn line by line without a frame buffer. Folder `apps/Games`.
+Complete games: sprites and collision detection, sampled sounds, joystick and mouse input, a game drawn line by line without a frame buffer, and Doom. Folder `apps/Games`.
 
 | App | Description |
 |---|---|
 | @subpage app_ClassicRacer "ClassicRacer" | Two-player retro racing game (keyboard, mouse or joystick) |
 | @subpage app_ElMuro "ElMuro" | Brick-breaker game rendered line by line with `VGADirectController` |
+| @subpage app_Freedoom "Freedoom" | Doom (PrBoom engine) with the Freedoom game data: VGA, PS/2 keyboard and mouse, sound effects and OPL2 music |
 | @subpage app_SpaceInvaders "SpaceInvaders" | Arcade shoot-'em-up game with sprites and sampled sounds |
 
 # Music {#apps_music}

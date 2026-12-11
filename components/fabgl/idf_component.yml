@@ -37,6 +37,7 @@ examples:
   # Games
   - path: ../../apps/Games/ClassicRacer
   - path: ../../apps/Games/ElMuro
+  - path: ../../apps/Games/Freedoom
   - path: ../../apps/Games/SpaceInvaders
   # Music
   - path: ../../apps/Music/DrumMachine

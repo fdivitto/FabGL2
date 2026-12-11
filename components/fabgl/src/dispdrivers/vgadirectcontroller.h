@@ -238,6 +238,8 @@ private:
   static VGADirectController * s_instance;
   static volatile int          s_scanLine;
   static lldesc_t volatile *   s_frameResetDesc;
+  // descriptors between two EOF descriptors (row of an EOF = distance from s_frameResetDesc / s_eofStride)
+  static volatile int          s_eofStride;
   static bool                  s_VSync;
   static lldesc_t volatile * * s_DMALines;
 

@@ -799,6 +799,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/Emulators/VIC20/README.md \
                          ../apps/Games/ClassicRacer/README.md \
                          ../apps/Games/ElMuro/README.md \
+                         ../apps/Games/Freedoom/README.md \
                          ../apps/Games/SpaceInvaders/README.md \
                          ../apps/Music/DrumMachine/README.md \
                          ../apps/Music/Songs/README.md \

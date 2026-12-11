@@ -11,6 +11,11 @@ programmer. The games in <code>apps/Games</code> use each of them.</p>
   <li><b>ClassicRacer</b> (by Carles Oriol): a two-player retro racing game with 8 sprites, a hall of fame in flash and
     an ADSR "sound chip"; it can be played with the keyboard, the mouse or an Atari-style joystick on the GPIOs.</li>
   <li><b>ElMuro</b>: a brick-breaker game drawn entirely by a scanline callback, without a frame buffer.</li>
+  <li><b>Freedoom</b>: the complete Doom engine (PrBoom, GPL v2 or later) playing the free Freedoom game data. It needs
+    an ESP32 with PSRAM and an SD card with <code>freedoom1.wad</code> in the folder <code>freedoom</code>. Doom draws
+    320x200 pixels with 256 colors: a <code>VGADirectController</code> callback shows each Doom pixel as two VGA pixels
+    whose 64 colors mix to the nearest shade. Sound effects are mixed in a <code>SoundGenerator</code> waveform, the
+    music is an emulated OPL2 chip rendered by a task on the second core. Keyboard and mouse work as on a PC.</li>
 </ul>
 
 <figure><img src="apps/Games/ClassicRacer/fotos.jpg"><figcaption>ClassicRacer</figcaption></figure>

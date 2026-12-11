@@ -65,6 +65,7 @@ namespace fabgl {
 VGADirectController *    VGADirectController::s_instance = nullptr;
 volatile int             VGADirectController::s_scanLine;
 lldesc_t volatile *      VGADirectController::s_frameResetDesc;
+volatile int             VGADirectController::s_eofStride;
 bool                     VGADirectController::s_VSync;
 lldesc_t volatile * *    VGADirectController::s_DMALines = nullptr;
 
@@ -147,8 +148,11 @@ void VGADirectController::onSetupDMABuffer(lldesc_t volatile * buffer, bool isSt
 
     // generate interrupt every half m_linesCount
     if ((scan == 0 && (visibleRow % (m_linesCount / 2)) == 0)) {
-      if (visibleRow == 0)
+      if (visibleRow == 0) {
         s_frameResetDesc = buffer;
+        s_eofStride      = 0;
+      } else if (visibleRow == m_linesCount / 2 && s_frameResetDesc)
+        s_eofStride = buffer - s_frameResetDesc;
       buffer->eof = 1;
     }
   }
@@ -279,20 +283,29 @@ void IRAM_ATTR VGADirectController::ISRHandler(void * arg)
   auto s1 = getCycleCount();
   #endif
 
-  if (I2S1.int_st.out_eof) {
+  // clear the interrupt at once: an EOF arriving while the callback is still running (or while a higher priority
+  // interrupt delays this one) calls this handler again, instead of being cleared at the end and lost
+  bool const eof = I2S1.int_st.out_eof;
+  I2S1.int_clr.val = I2S1.int_st.val;
+
+  if (eof) {
 
     auto ctrl = (VGADirectController *) arg;
 
     auto viewPortHeight = ctrl->m_viewPortHeight;
 
-    auto desc = (volatile lldesc_t*) I2S1.out_eof_des_addr;
+    int linesCount = ctrl->m_linesCount;
 
-    if (desc == s_frameResetDesc) {
+    // the row comes from the descriptor that raised the interrupt: a late or lost call does not shift the rest of the frame
+    auto desc = (volatile lldesc_t*) I2S1.out_eof_des_addr;
+    int const d      = desc - s_frameResetDesc;
+    int const stride = s_eofStride;
+    if (d == 0) {
       s_scanLine = 0;
       s_VSync = false;
-    }
+    } else if (stride > 0 && d > 0 && d % stride == 0)
+      s_scanLine = d / stride * (linesCount / 2);
 
-    int linesCount = ctrl->m_linesCount;
     int scanLine = (s_scanLine + linesCount / 2) % viewPortHeight;
 
     const auto lineIndex = scanLine & (linesCount - 1);
@@ -309,8 +322,6 @@ void IRAM_ATTR VGADirectController::ISRHandler(void * arg)
   #if FABGLIB_VGAXCONTROLLER_PERFORMANCE_CHECK
   s_vgapalctrlcycles += getCycleCount() - s1;
   #endif
-
-  I2S1.int_clr.val = I2S1.int_st.val;
 }
 
 
