@@ -40,7 +40,7 @@ const fabgl::MachineConfField MachineConfFields[] = {
   { "ram",   "RAM",            fabgl::MachineConfFieldType::Choice, "128=128 KB;512=512 KB;1024=1 MB;2048=2 MB",                                  nullptr, nullptr, nullptr, 0, true },
   { "rom",   "ROM",            fabgl::MachineConfFieldType::File,   nullptr, nullptr, nullptr, "Empty: search the .rom files of the SD card by checksum. Files or URLs" },
   { "fd0",   "Internal Drive", fabgl::MachineConfFieldType::File },
-  { "fd1",   "External Drive", fabgl::MachineConfFieldType::File,   nullptr, nullptr, nullptr, "400K disks need a 128K/512K or newer, 800K disks a 512Ke/Plus" },
+  { "fd1",   "External Drive", fabgl::MachineConfFieldType::File,   nullptr, nullptr, nullptr, "128K/512K: 400K disks only. 512Ke/Plus: any size (floppies, hard disks)" },
 };
 const int MachineConfFieldsCount = sizeof(MachineConfFields) / sizeof(MachineConfFields[0]);
 
@@ -51,9 +51,10 @@ const int MachineConfFieldsCount = sizeof(MachineConfFields) / sizeof(MachineCon
 #define NL "\r\n"
 #define MACPLUS_ROM_URL "https://www.fabglib.org/downloads/mac/4D1F8172%20-%20MacPlus%20v3.ROM"
 #define SYSTEM32_URL    "https://www.fabglib.org/downloads/mac/System%203.2.dsk"
+#define SYSTEM608HD_URL "https://www.fabglib.org/downloads/mac/System%206.0.8%20HD.dsk"
 const char DefaultConfFile[] =
   "desc \"Macintosh Plus - System 3.2\"           model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                    NL
-  "desc \"Macintosh Plus 2 MB - System 6.0.8\"    model plus   ram 2048  rom " MACPLUS_ROM_URL "  fd0 \"System 6.0.8.dsk\""            NL
+  "desc \"Macintosh Plus 2 MB - System 6.0.8\"    model plus   ram 2048  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM608HD_URL              NL
   "desc \"Macintosh Plus - two drives\"           model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL "  fd1 \"Data.dsk\"" NL
   "desc \"Macintosh 512Ke - System 3.2\"          model 512ke  ram 512   rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                    NL
   "desc \"Macintosh 512K - System 2.0\"           model 512k   ram 512   fd0 \"System 2.0.dsk\""                                       NL
@@ -280,7 +281,8 @@ void describeMachine(fabgl::MachineLauncherItem * item)
     }
     char const * status;
     LauncherColor color = LauncherColor::Good;
-    int size = -1;
+    int64_t size = -1;
+    char sizeStatus[40];
     if (info.state == fabgl::MachineImageState::Ready) {
       char path[MAXPATH];
       conf->conf()->fullPath(info.name, path, MAXPATH);
@@ -291,12 +293,19 @@ void describeMachine(fabgl::MachineLauncherItem * item)
       color  = LauncherColor::Error;
       if (state < DiskMissing)
         state = DiskMissing;
-    } else if (size == 0 || (size == 819200 && ROMSize == 65536)) {
-      status = size == 0 ? "Not a 400K/800K disk image" : "800K disk: needs a 512Ke/Plus";
+    } else if (size == 0 || (size != 409600 && ROMSize == 65536)) {
+      status = size == 0 ? "Not a disk image" : "Not a 400K disk: needs a 512Ke/Plus";
       color  = LauncherColor::Error;
       state  = DiskInvalid;
-    } else
-      status = size == 819200 ? "On SD card, 800K" : "On SD card, 400K";
+    } else {
+      if (size == 409600 || size == 819200)
+        snprintf(sizeStatus, sizeof(sizeStatus), "On SD card, %dK", (int) (size / 1024));
+      else if (size == 1474560)
+        snprintf(sizeStatus, sizeof(sizeStatus), "On SD card, 1.4 MB");
+      else
+        snprintf(sizeStatus, sizeof(sizeStatus), "On SD card, %d MB", (int) ((size + 524288) / 1048576));
+      status = sizeStatus;
+    }
     item->addDrive(DriveName[i], i == 0, info.name, status, color);
   }
 

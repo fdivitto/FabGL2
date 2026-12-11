@@ -94,8 +94,8 @@ uint8_t Z8530::read(int channel, bool data)
   ch.ptr = 0;
   switch (reg) {
     case 0:
-      // Tx buffer empty, DCD, CTS
-      return 0x04 | (ch.DCD ? 0x08 : 0) | 0x20;
+      // Tx buffer empty, DCD, sync/hunt (hunting: no carrier on the AppleTalk line), CTS, Tx underrun/EOM
+      return 0x04 | (ch.DCD ? 0x08 : 0) | 0x10 | 0x20 | 0x40;
     case 1:
       return 0x07;
     case 2:

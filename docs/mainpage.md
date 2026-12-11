@@ -220,7 +220,7 @@ everything on board; otherwise the circuits are simple:
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
 | Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI |
-| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::i8086, fabgl::i80286, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::Z8530, fabgl::MacIWM, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
+| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::i8086, fabgl::i80286, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
 | System | fabgl::FileBrowser, fabgl::Preferences, fabgl::PresetBank, fabgl::SerialPort, fabgl::UARTStream, fabgl::I2C, fabgl::DS3231, fabgl::MCP23S17 |
 | Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |
 

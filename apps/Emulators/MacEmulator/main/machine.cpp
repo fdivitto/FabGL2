@@ -62,6 +62,7 @@ Machine::Machine()
 {
   m_rom[0] = m_rom[1] = nullptr;
   m_CPU.setCallbacks(this, readByte, readWord, writeByte, writeWord, resetInstruction);
+  m_CPU.setExceptionCallback(exceptionCallback);
 }
 
 
@@ -76,6 +77,33 @@ void Machine::setROM(uint8_t * romPage0, uint8_t * romPage1, int size)
   m_rom[1]  = romPage1 ? romPage1 : romPage0;
   m_romSize = size;
   updateRAMSize();
+  // 128 KB ROM: disks through the replacement of the ".Sony" driver (any size)
+  if (size >= 0x20000)
+    m_disk.install(m_rom[0], m_rom[1]);
+}
+
+
+bool Machine::insertDisk(int drive, char const * filename, bool writeProtected)
+{
+  if (m_disk.installed())
+    return m_disk.insertDisk(drive, filename, writeProtected);
+  return m_IWM.insertDisk(drive, filename, writeProtected);
+}
+
+
+bool Machine::diskImageSupported(char const * filename, int ROMSize)
+{
+  if (ROMSize >= 0x20000)
+    return diskImageSize(filename) > 0;
+  return fabgl::MacIWM::diskImageSize(filename) == 409600;
+}
+
+
+// line F instructions of the disk driver
+bool Machine::exceptionCallback(void * context, int vector)
+{
+  auto m = (Machine *) context;
+  return vector == 11 && m->m_disk.handleTrap(&m->m_CPU);
 }
 
 
@@ -124,6 +152,7 @@ void Machine::reset()
   m_overlay = true;
   m_IWM.setDoubleSidedDrives(isPlus());
   m_IWM.reset();
+  m_disk.reset();
   m_SCC.reset();
   VIAReset();
 

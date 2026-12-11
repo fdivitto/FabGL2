@@ -244,7 +244,7 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 | App | Description |
 |---|---|
 | [Altair8800](apps/Emulators/Altair8800) | Altair 8800 emulator (i8080/Z80) running CP/M 1.4, 2.2, 3, Altair BASIC and DOS from the included disk images |
-| [MacEmulator](apps/Emulators/MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, IWM floppy drives with disk swap, sound, mouse) running the original System software (requires PSRAM, SD card and a Macintosh ROM image) |
+| [MacEmulator](apps/Emulators/MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, floppy and hard disk images with disk swap, sound, mouse) running the original System software up to 6.0.8 (requires PSRAM, SD card and a Macintosh ROM image) |
 | [MultitaskingCPM](apps/Emulators/MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
 | [PCEmulator](apps/Emulators/PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
 | [VIC20](apps/Emulators/VIC20) | Commodore VIC-20 emulator with included games, cartridges and Internet downloads |

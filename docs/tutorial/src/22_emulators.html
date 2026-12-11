@@ -53,15 +53,17 @@ change the floppy in drive A or B, continue. The PS/2 mouse is seen as a PS/2 mo
 </dl>
 
 <p>A Macintosh 128K, 512K or Plus: Motorola 68000 at 7.83 MHz, up to 2 MB of RAM, the 512x342 black and white display,
-sound, keyboard, mouse, real-time clock with parameter RAM and two floppy drives. The chips are emulated at register
-level (VIA 6522, SCC 8530, IWM with the Sony drives, RTC, keyboard protocol): the original ROM and System software run
-unmodified. It needs PSRAM, an SD card and a Macintosh ROM image; disk images (400K and 800K) are files on the SD
-card. ROM and disks given as URLs in a configuration are downloaded the first time the machine starts: the
-predefined Macintosh Plus machines get a Plus ROM and System 3.2 from www.fabglib.org. A launcher lists the machine
+sound, keyboard, mouse, real-time clock with parameter RAM and two disk drives. The chips are emulated at register
+level (VIA 6522, SCC 8530, IWM with the Sony drives, RTC, keyboard protocol) and the original ROM and System software
+run on them; only with the Plus ROM the floppy driver of the ROM is replaced by one that hands the disk accesses to
+the emulator, so the drives take images of any size (800K and 1.4 MB floppies, hard disks). It needs PSRAM, an SD card
+and a Macintosh ROM image; disk images are files on the SD card. ROM and disks given as URLs in a configuration are
+downloaded the first time the machine starts: the predefined Macintosh Plus machines get a Plus ROM and System 3.2
+or System 6.0.8 (on a 30 MB hard disk) from www.fabglib.org. A launcher lists the machine
 configurations; <kbd>F12</kbd> opens a menu to insert, eject and swap disks while the system runs.</p>
 
 <p>It teaches a 68000 system with a memory map of RAM, ROM and I/O pages, built from the emulated chips of the library
-(<code>Z8530</code>, <code>MacIWM</code>, <code>MacRTC</code>, <code>MacKeyboard</code>) wired through a VIA, and how to keep
+(<code>Z8530</code>, <code>MacIWM</code>, <code>MacDiskDriver</code>, <code>MacRTC</code>, <code>MacKeyboard</code>) wired through a VIA, and how to keep
 a fast CPU core in IRAM.</p>
 
 <h2>Commodore VIC-20 emulator</h2>

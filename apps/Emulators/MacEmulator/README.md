@@ -1,20 +1,21 @@
 # MacEmulator
 
 **Apple Macintosh emulator**: Motorola 68000 CPU at 7.83 MHz, 512 KB, 1 MB or 2 MB of RAM, the 512x342
-black and white display, sound, keyboard, mouse, real-time clock with parameter RAM, and two 3.5" floppy drives
-(internal and external). Depending on the ROM image it behaves as a Macintosh 128K/512K (64 KB ROM, 400K disks) or as
-a Macintosh 512Ke/Plus (128 KB ROM, 400K and 800K disks).
+black and white display, sound, keyboard, mouse, real-time clock with parameter RAM, and two disk drives (internal
+and external). Depending on the ROM image it behaves as a Macintosh 128K/512K (64 KB ROM, 400K floppies) or as a
+Macintosh 512Ke/Plus (128 KB ROM, disk images of any size: 400K, 800K and 1.4 MB floppies, hard disks).
 Disks can be inserted, ejected and swapped while the system runs.
 
-The hardware is emulated at chip level, like on the real machine: the system software talks to the emulated chips
-and nothing in the ROM or in the System is patched.
+The hardware is emulated at chip level, like on the real machine: the system software talks to the emulated chips.
+The only exception is the disk driver with a 128 KB ROM (see Disks below).
 
 | Chip | Emulation |
 |---|---|
 | MC68000 | `fabgl::MC68000`: complete instruction set, supervisor/user modes, exceptions, autovectored interrupts |
 | VIA 6522 | timers, interrupts (vertical blanking, one second), shift register (keyboard), ports (RTC, sound, video page, mouse) |
-| SCC 8530 | mouse quadrature inputs (DCD) and their interrupts; serial ports appear without devices |
-| IWM + Sony drives | GCR encoded tracks, 5 speed zones, 2:1 interleave, read and write, eject, disk change |
+| SCC 8530 | mouse quadrature inputs (DCD) and their interrupts; serial ports appear without devices (AppleTalk finds an empty network) |
+| IWM + Sony drives | 64 KB ROM: GCR encoded tracks, 5 speed zones, 2:1 interleave, read and write, eject, disk change |
+| Disk driver | 128 KB ROM: `fabgl::MacDiskDriver` replaces the ".Sony" driver of the ROM, the images are read and written by the emulator |
 | RTC | seconds counter, 20 or 256 bytes of parameter RAM, write protect |
 | Keyboard | Macintosh Plus keyboard protocol (Inquiry, Instant, Model, Test), keypad and arrow keys |
 | NCR 5380 | present for the Plus ROM, without SCSI devices |
@@ -28,12 +29,14 @@ and nothing in the ROM or in the System is patched.
   - one or more **ROM images**: files with extension `.rom`. 64 KB for a Macintosh 128K/512K, 128 KB for a
     Macintosh 512Ke/Plus (a bigger file is accepted: its first 128 KB are used). The ROM is copyrighted by Apple and
     is not part of the app
-  - **disk images**: raw 400K/800K images (`.dsk`, `.img`, `.image`) or Disk Copy 4.2 images. The System must match
-    the ROM (System 3.x/6.x for the Plus ROM, System 1.x/2.x for the 128K/512K ROM)
+  - **disk images**: raw images (`.dsk`, `.img`, `.image`) or Disk Copy 4.2 images: 400K floppies for the 128K/512K,
+    any size for the 512Ke/Plus (400K, 800K, 1.4 MB floppies and hard disk volumes, like the `.dsk` hard disks of
+    other emulators). The System must match the ROM (System 3.x-6.0.8 for the Plus ROM, System 1.x/2.x for the
+    128K/512K ROM)
 
   ROM and disk images given as URLs in a configuration are downloaded to the SD card the first time the machine is
   started (see Downloads below): the predefined Macintosh Plus and 512Ke machines download a Plus ROM and
-  System 3.2 from www.fabglib.org.
+  System 3.2 or System 6.0.8 from www.fabglib.org.
 - VGA monitor, PS/2 keyboard, PS/2 mouse, audio on GPIO25
 - WiFi, only to download images
 
@@ -43,7 +46,7 @@ and nothing in the ROM or in the System is patched.
    folder of the SD card.
 2. The **launcher** appears with the machine configurations. Choose one and press **Run** (if you do nothing, the
    last used machine starts after 6 seconds). The details panel shows the model, the RAM, the ROM that will be used
-   and the state of the disk images (found, missing, wrong size, to download).
+   and the state of the disk images (found with their size, missing, not valid, to download).
 3. The first time, "Macintosh Plus - System 3.2" downloads its ROM and disk (the WiFi network is asked if not
    configured yet), then the board restarts and the machine boots.
 
@@ -56,7 +59,7 @@ these names, or change the configurations):
 | Machine | Model | RAM | ROM | Disks |
 |---|---|---|---|---|
 | Macintosh Plus - System 3.2 | Plus | 1 MB | download | `System 3.2.dsk` (download) |
-| Macintosh Plus 2 MB - System 6.0.8 | Plus | 2 MB | download | `System 6.0.8.dsk` |
+| Macintosh Plus 2 MB - System 6.0.8 | Plus | 2 MB | download | `System 6.0.8 HD.dsk` (download, 30 MB hard disk, MultiFinder) |
 | Macintosh Plus - two drives | Plus | 1 MB | download | `System 3.2.dsk` (download), `Data.dsk` |
 | Macintosh 512Ke - System 3.2 | 512Ke | 512 KB | download | `System 3.2.dsk` (download) |
 | Macintosh 512K - System 2.0 | 512K | 512 KB | by checksum | `System 2.0.dsk` (400K) |
@@ -67,7 +70,7 @@ Each line of the file is a machine, made of tags:
 | Tag | Value |
 |---|---|
 | `desc` | Description shown in the launcher |
-| `model` | `128k`, `512k` (64 KB ROM, 400K drives), `512ke`, `plus` (128 KB ROM, 400K and 800K drives). Default `plus` |
+| `model` | `128k`, `512k` (64 KB ROM, 400K floppies), `512ke`, `plus` (128 KB ROM, disks of any size). Default `plus` |
 | `rom` | ROM image. When missing, the `.rom` files of the root are checked: the first 4 bytes of a Macintosh ROM are its checksum, which identifies the model |
 | `ram` | RAM in KB: 128 or 512 for the 128K/512K, 512, 1024 or 2048 for the 512Ke/Plus |
 | `fd0` | Disk image of the internal drive |
@@ -104,6 +107,22 @@ the WiFi network is not configured yet it is asked before the first download (or
 
 A download in progress can be aborted; an interrupted download (abort, error, reset) is kept as `<name>.part` and
 resumed at the next Run.
+
+### Disks
+
+With a 128 KB ROM (512Ke/Plus) the ".Sony" floppy driver of the ROM is replaced, in the emulator memory, by a small
+driver that passes every read and write to the emulator (`fabgl::MacDiskDriver`): the image file is read and written
+directly, without the floppy controller. The two drives accept images of any size: 400K and 800K floppies, 1.4 MB
+floppies (which a real Plus can't read) and hard disk volumes (tested with 30 MB). A hard disk image is a
+plain HFS volume (no partition map), like the `.dsk` hard disks made for other Macintosh emulators; the Finder
+shows it with a hard disk icon. Disks are ejected from the Finder (drag to the Trash, Eject) or from the emulator
+menu, and a disk inserted from the menu appears on the desktop.
+With a 64 KB ROM (128K/512K) the disks go through the emulated IWM floppy controller: 400K floppies only.
+
+The system writes to its startup disk while it runs (System 6 updates its System file, the Finder its Desktop file):
+choose Special -> Shut Down before switching the board off or resetting it, like on a real Macintosh. Turning it off
+in the middle of a write can damage the disk ("The Finder file on this startup disk is missing or damaged"): copy or
+download the image again.
 
 ## Keys
 
@@ -142,11 +161,11 @@ configuration.
   few seconds.
   The ESP32 has no battery backed clock: the time continues from the last saved value.
 - Disk images are written directly: keep a copy of the original images.
-- Disk images must be 400K or 800K: 1.4 MB (HD) disks and hard disks are not supported. With a 64 KB ROM the drives
-  are single sided (400K): 800K disks are refused (the launcher says so).
+- With a 64 KB ROM (128K/512K) the floppies go through the emulated IWM and its single sided drives: only 400K disks
+  (the launcher says so for the others).
 - The emulation runs at the speed of a real Macintosh when the ESP32 is fast enough, otherwise as fast as it can
   (the speed is printed on the serial console every 5 seconds). On a TTGO VGA32 the desktop runs at full speed;
-  while booting from a floppy it is slower (60-75%).
+  while booting it is slower (60-85%).
 
 ### ESP32-S3
 
@@ -169,8 +188,8 @@ To build it see the Build section below.
 
 - The `fabgl::MC68000` CPU core and a complete machine built around it (`main/machine.h`, independent of the display
   and of the input devices) with the emulated chips of the library: `fabgl::Z8530` (SCC, mouse), `fabgl::MacIWM`
-  (floppy controller and Sony drives), `fabgl::MacRTC` (clock and parameter RAM), `fabgl::MacKeyboard`; the VIA
-  that wires them is in the app
+  (floppy controller and Sony drives), `fabgl::MacDiskDriver` (disk driver for images of any size),
+  `fabgl::MacRTC` (clock and parameter RAM), `fabgl::MacKeyboard`; the VIA that wires them is in the app
 - `fabgl::GraphicsAdapter` with the `Mac_512x342` emulation (512x384 VGA mode, the Macintosh screen in the middle)
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
 - A custom `WaveformGenerator` playing the sound buffer of the emulated machine through `SoundGenerator`

@@ -40,6 +40,7 @@
 #include "emudevs/MC68000.h"
 #include "emudevs/Z8530.h"
 #include "emudevs/MacIWM.h"
+#include "emudevs/MacDiskDriver.h"
 #include "emudevs/MacRTC.h"
 #include "emudevs/MacKeyboard.h"
 
@@ -105,14 +106,17 @@ public:
   // runs one video frame (CYCLES_PER_FRAME cycles)
   void runFrame();
 
-  // disks
-  // returns false if the image is not valid, or if it is a 800K disk and the ROM is 64 KB (400K drives only)
-  bool insertDisk(int drive, char const * filename, bool writeProtected = false) { return m_IWM.insertDisk(drive, filename, writeProtected); }
-  // size of the disk data (409600 or 819200), 0 = not a valid disk image
-  static int diskImageSize(char const * filename) { return fabgl::MacIWM::diskImageSize(filename); }
-  void ejectDisk(int drive)                      { m_IWM.ejectDisk(drive); }
-  bool diskInserted(int drive)                   { return m_IWM.diskInserted(drive); }
-  char const * diskFilename(int drive)           { return m_IWM.diskFilename(drive); }
+  // disks. With a 128 KB ROM (512Ke/Plus) the ".Sony" driver of the ROM is replaced by fabgl::MacDiskDriver: images
+  // of any size (floppies, hard disk volumes). With a 64 KB ROM the disks go through the IWM floppy controller: 400K only
+  // returns false if the image is not valid, or if it is not a 400K disk and the ROM is 64 KB
+  bool insertDisk(int drive, char const * filename, bool writeProtected = false);
+  // size of the disk data (multiple of 512 bytes), 0 = not a valid disk image
+  static uint32_t diskImageSize(char const * filename) { return fabgl::MacDiskDriver::diskImageSize(filename); }
+  // true if the image can be used with this ROM size (64 KB ROM: 400K disks only)
+  static bool diskImageSupported(char const * filename, int ROMSize);
+  void ejectDisk(int drive)                      { if (m_disk.installed()) m_disk.ejectDisk(drive); else m_IWM.ejectDisk(drive); }
+  bool diskInserted(int drive)                   { return m_disk.installed() ? m_disk.diskInserted(drive) : m_IWM.diskInserted(drive); }
+  char const * diskFilename(int drive)           { return m_disk.installed() ? m_disk.diskFilename(drive) : m_IWM.diskFilename(drive); }
 
   // keyboard: Macintosh key code (0x00..0x3a main keys, 0x41..0x5c keypad and arrows)
   void keyEvent(uint8_t keyCode, bool down)      { m_keyboard.keyEvent(keyCode, down); }
@@ -128,7 +132,7 @@ public:
   uint8_t const * frameBuffer()                  { return m_ram + (m_ramSize - (m_mainScreen ? 0x5900 : 0xd900)); }
 
   void setSoundCallback(void * context, SoundCallback value)   { m_soundContext = context; m_soundCallback = value; }
-  void setDiskEjectCallback(void * context, DiskEjectCallback value) { m_IWM.setDiskEjectCallback(context, value); }
+  void setDiskEjectCallback(void * context, DiskEjectCallback value) { m_IWM.setDiskEjectCallback(context, value); m_disk.setDiskEjectCallback(context, value); }
 
   // parameter RAM (256 bytes), to save and restore it
   uint8_t * PRAM()                               { return m_RTC.PRAM(); }
@@ -164,6 +168,7 @@ private:
   static void writeByte(void * context, uint32_t address, uint8_t value);
   static void writeWord(void * context, uint32_t address, uint16_t value);
   static void resetInstruction(void * context);
+  static bool exceptionCallback(void * context, int vector);
   uint8_t readIO(uint32_t address);
   void writeIO(uint32_t address, uint8_t value);
 
@@ -226,6 +231,7 @@ private:
 
   fabgl::Z8530     m_SCC;
   fabgl::MacIWM    m_IWM;
+  fabgl::MacDiskDriver m_disk;
   fabgl::MacRTC    m_RTC;
   fabgl::MacKeyboard m_keyboard;
 

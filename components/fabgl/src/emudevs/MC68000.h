@@ -89,6 +89,12 @@ public:
    */
   void setPage(int page, uint8_t * readPtr, uint8_t * writePtr) { m_rdPage[page] = readPtr; m_wrPage[page] = writePtr; }
 
+  /** @brief Memory of a page for reads (nullptr = callbacks) */
+  uint8_t * readPage(int page)      { return m_rdPage[page]; }
+
+  /** @brief Memory of a page for writes (nullptr = callbacks or read only) */
+  uint8_t * writePage(int page)     { return m_wrPage[page]; }
+
   // loads SSP and PC from the vectors 0 and 4
   void reset();
 

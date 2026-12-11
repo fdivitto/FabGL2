@@ -31,13 +31,14 @@
 Each line contains a machine configuration. Allowed tags:
 
 "desc"  : Textual description of the configuration
-"model" : Macintosh model. Values: 128k, 512k (64 KB ROM, 400K drives), 512ke, plus (128 KB ROM, 800K drives).
+"model" : Macintosh model. Values: 128k, 512k (64 KB ROM, 400K disks), 512ke, plus (128 KB ROM, disks of any size).
           Default is plus
 "rom"   : ROM image filename. When not specified, the ROM is searched among the ".rom" files of the SD card: the first
           4 bytes of a Macintosh ROM are its checksum, which identifies the model
 "ram"   : RAM size in KB: 128 or 512 for the 128K/512K, 512, 1024 or 2048 for the 512Ke/Plus. Default depends on the model
-"fd0"   : Internal floppy drive, disk image filename (raw 400K/800K image or Disk Copy 4.2)
-"fd1"   : External floppy drive, disk image filename
+"fd0"   : Internal drive, disk image filename: raw image or Disk Copy 4.2. 128K/512K: 400K floppies. 512Ke/Plus: any
+          size (400K/800K/1.4 MB floppies, hard disk volumes like "System 6.0.8 HD.dsk")
+"fd1"   : External drive, disk image filename
 
 Filenames are relative to the root of the SD card and may contain a path (for example "mac/System 6.0.8.dsk").
 A "http://..." or "https://..." value is downloaded once to the root of the SD card when the machine is started, then

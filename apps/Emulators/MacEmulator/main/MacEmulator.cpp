@@ -550,10 +550,10 @@ static void emulatorMenu()
         }
         if (machine->insertDisk(drive, path))
           strcpy(diskFile[drive], path);
-        else if (mac::Machine::diskImageSize(path) == 819200 && !machine->isPlus())
-          ibox.message("Error", "800K disk: needs a 512Ke/Plus");
+        else if (mac::Machine::diskImageSize(path) > 0 && !machine->isPlus())
+          ibox.message("Error", "Not a 400K disk: needs a 512Ke/Plus");
         else
-          ibox.message("Error", "Unable to open the disk image (supported: 400K/800K raw images, Disk Copy 4.2)");
+          ibox.message("Error", "Unable to open the disk image (supported: raw images, Disk Copy 4.2)");
       }
       break;
     }

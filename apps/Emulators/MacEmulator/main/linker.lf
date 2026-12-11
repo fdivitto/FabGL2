@@ -1,5 +1,6 @@
 # The 68000 core runs from IRAM: from flash the cache misses of its big switch statements slow it down.
-# Cold functions stay in flash (IRAM is full: the WiFi receive path is in IRAM too, CONFIG_ESP_WIFI_RX_IRAM_OPT)
+# Cold functions stay in flash (IRAM is full: the WiFi receive path is in IRAM too, CONFIG_ESP_WIFI_RX_IRAM_OPT), and
+# so do peek/poke (memory access from the host: disk driver)
 [mapping:mac68000]
 archive: libfabgl.a
 entries:
@@ -7,3 +8,7 @@ entries:
   MC68000:_ZN5fabgl7MC6800018groupZeroExceptionEimbb (default)
   MC68000:_ZN5fabgl7MC680005resetEv (default)
   MC68000:_ZN5fabgl7MC68000C2Ev (default)
+  MC68000:_ZN5fabgl7MC680005peek8Em (default)
+  MC68000:_ZN5fabgl7MC680006peek16Em (default)
+  MC68000:_ZN5fabgl7MC680005poke8Emh (default)
+  MC68000:_ZN5fabgl7MC680006poke16Emt (default)
