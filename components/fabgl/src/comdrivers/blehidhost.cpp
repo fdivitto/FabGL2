@@ -68,6 +68,8 @@ namespace fabgl {
 
 static const char * TAG = "BLEHID";
 
+bool BLEHIDHost::s_gamepadEnabled = false;
+
 
 #if BLEHID_ENABLED
 
@@ -89,15 +91,35 @@ static const char * TAG = "BLEHID";
 #define HID_FIELD_VARIABLE    0x01
 #define HID_FIELD_RELATIVE    0x02
 #define HID_FIELD_CONSTANT    0x04
+#define HID_FIELD_GAMEPAD     0x08    // inside a Joystick or Game Pad application collection
 
 #define HID_PAGE_GENERICDESKTOP 0x01
 #define HID_PAGE_KEYBOARD       0x07
 #define HID_PAGE_LED            0x08
+#define HID_PAGE_SIMULATION     0x02
 #define HID_PAGE_BUTTON         0x09
+#define HID_PAGE_CONSUMER       0x0C
 
+#define HID_USAGE_JOYSTICK    0x04
+#define HID_USAGE_GAMEPAD     0x05
 #define HID_USAGE_X           0x30
 #define HID_USAGE_Y           0x31
+#define HID_USAGE_Z           0x32
+#define HID_USAGE_RX          0x33
+#define HID_USAGE_RY          0x34
+#define HID_USAGE_RZ          0x35
 #define HID_USAGE_WHEEL       0x38
+#define HID_USAGE_HAT         0x39
+#define HID_USAGE_DPAD_UP     0x90
+#define HID_USAGE_DPAD_DOWN   0x91
+#define HID_USAGE_DPAD_RIGHT  0x92
+#define HID_USAGE_DPAD_LEFT   0x93
+
+#define HID_USAGE_ACCELERATOR 0xC4    // simulation page: right trigger
+#define HID_USAGE_BRAKE       0xC5    // simulation page: left trigger
+
+#define HID_USAGE_AC_HOME     0x0223  // consumer page
+#define HID_USAGE_AC_BACK     0x0224
 
 
 // a main item (Input or Output) of the report descriptor
@@ -115,12 +137,23 @@ struct HIDField {
   uint8_t  usageCount;    // usages listed one by one
   uint16_t usages[HID_MAX_FIELD_USAGES];
   int32_t  logicalMin;
+  int32_t  logicalMax;
 
   // usage of the item 'index' (variable fields) or of the value 'value' (array fields)
   uint16_t usage(int index) const {
     if (usageCount)
       return usages[index < usageCount ? index : usageCount - 1];
     return usageMin + index;
+  }
+
+  // the field lists usage 'u'
+  bool hasUsage(uint16_t u) const {
+    if (usageCount == 0)
+      return u >= usageMin && u <= usageMax;
+    for (int i = 0; i < usageCount; ++i)
+      if (usages[i] == u)
+        return true;
+    return false;
   }
 };
 
@@ -147,6 +180,8 @@ struct HIDConnection {
   int        reportCount;
   bool       hasKeyboard;
   bool       hasMouse;
+  bool       hasGamepad;
+  bool       gamepadRightZ;   // right stick on Z/Rz (Rx/Ry are then the triggers), else on Rx/Ry
   int        ledReport;       // index of the LED output report in reports[], -1 = none
 };
 
@@ -157,6 +192,8 @@ static void parseReportMap(HIDConnection * conn, int service, uint8_t const * ma
   struct Globals {
     uint16_t usagePage;
     int32_t  logicalMin;
+    int32_t  logicalMax;
+    uint32_t logicalMaxU;   // logical maximum read as unsigned
     uint8_t  reportSize;
     uint8_t  reportCount;
     uint8_t  reportID;
@@ -171,6 +208,10 @@ static void parseReportMap(HIDConnection * conn, int service, uint8_t const * ma
   int      usageCount = 0;
   uint32_t usageMin = 0, usageMax = 0;
   bool     hasRange = false;
+
+  // collections: depth and depth of the Joystick/Game Pad application collection (0 = outside)
+  int collectionDepth = 0;
+  int gamepadDepth    = 0;
 
   // bit position of each report ID / type
   struct Pos { uint8_t reportID, type; uint16_t bits; };
@@ -207,7 +248,22 @@ static void parseReportMap(HIDConnection * conn, int service, uint8_t const * ma
 
     if (type == 0) {
       // main item
-      if (tag == 0x8 || tag == 0x9) {
+      if (tag == 0xA) {
+        // Collection
+        ++collectionDepth;
+        if (udata == 0x01 && !gamepadDepth && usageCount) {
+          // application collection: a joystick or a game pad?
+          uint32_t page = usagePages[0] ? usagePages[0] : g.usagePage;
+          if (page == HID_PAGE_GENERICDESKTOP && (usages[0] == HID_USAGE_JOYSTICK || usages[0] == HID_USAGE_GAMEPAD))
+            gamepadDepth = collectionDepth;
+        }
+      } else if (tag == 0xC) {
+        // End Collection
+        if (collectionDepth == gamepadDepth)
+          gamepadDepth = 0;
+        if (collectionDepth > 0)
+          --collectionDepth;
+      } else if (tag == 0x8 || tag == 0x9) {
         // Input or Output
         uint8_t rtype = (tag == 0x8 ? HID_REPORTTYPE_INPUT : HID_REPORTTYPE_OUTPUT);
         Pos * p = nullptr;
@@ -228,11 +284,14 @@ static void parseReportMap(HIDConnection * conn, int service, uint8_t const * ma
             f->service    = service;
             f->reportID   = g.reportID;
             f->type       = rtype;
-            f->flags      = ((udata & 2) ? HID_FIELD_VARIABLE : 0) | ((udata & 4) ? HID_FIELD_RELATIVE : 0);
+            f->flags      = ((udata & 2) ? HID_FIELD_VARIABLE : 0) | ((udata & 4) ? HID_FIELD_RELATIVE : 0) |
+                            (gamepadDepth ? HID_FIELD_GAMEPAD : 0);
             f->size       = g.reportSize;
             f->count      = g.reportCount;
             f->bitPos     = p->bits;
             f->logicalMin = g.logicalMin;
+            // a positive range written with the high bit set (e.g. 0..65535 as 16 bits) is unsigned
+            f->logicalMax = (g.logicalMin >= 0 && g.logicalMax < 0) ? (int32_t) g.logicalMaxU : g.logicalMax;
             f->usagePage  = g.usagePage;
             if (hasRange) {
               if (usageMin >> 16)
@@ -257,6 +316,7 @@ static void parseReportMap(HIDConnection * conn, int service, uint8_t const * ma
       switch (tag) {
         case 0x0: g.usagePage   = udata; break;
         case 0x1: g.logicalMin  = sdata; break;
+        case 0x2: g.logicalMax  = sdata; g.logicalMaxU = udata; break;
         case 0x7: g.reportSize  = udata; break;
         case 0x8: g.reportID    = udata; break;
         case 0x9: g.reportCount = udata; break;
@@ -325,6 +385,8 @@ static uint8_t           s_ownAddrType;
 static volatile bool     s_scanning  = false;
 static volatile bool     s_connecting = false;
 static volatile uint8_t  s_LEDs      = 0;     // bit 0 num, 1 caps, 2 scroll
+static BLEGamepadState   s_gamepad;            // state of the gamepad (protected by s_mutex)
+static uint16_t          s_gamepadConn = 0xFFFF;  // connection that feeds s_gamepad
 
 // blocking GATT procedures (used only by the worker task)
 static SemaphoreHandle_t s_gattDone  = nullptr;
@@ -376,19 +438,31 @@ static int activeConnections()
 }
 
 
-// true when the connected devices already give everything the emulators need
-static bool needMoreDevices()
+// devices still needed: a keyboard and a mouse for the emulators, a gamepad when enabled (a connection still in setup
+// counts as each kind)
+static void neededDevices(bool * needKeyboard, bool * needMouse, bool * needGamepad)
 {
-  bool needKeyboard = PS2Controller::virtualKeyboard() != nullptr;
-  bool needMouse    = PS2Controller::virtualMouse() != nullptr;
+  *needKeyboard = PS2Controller::virtualKeyboard() != nullptr;
+  *needMouse    = PS2Controller::virtualMouse() != nullptr;
+  *needGamepad  = BLEHIDHost::gamepadEnabled();
   for (int i = 0; i < MAX_CONNECTIONS; ++i)
     if (s_conns[i].active) {
       if (s_conns[i].hasKeyboard || !s_conns[i].ready)
-        needKeyboard = false;
+        *needKeyboard = false;
       if (s_conns[i].hasMouse || !s_conns[i].ready)
-        needMouse = false;
+        *needMouse = false;
+      if (s_conns[i].hasGamepad || !s_conns[i].ready)
+        *needGamepad = false;
     }
-  return (needKeyboard || needMouse) && activeConnections() < MAX_CONNECTIONS;
+}
+
+
+// true when the connected devices don't give yet everything needed
+static bool needMoreDevices()
+{
+  bool needKeyboard, needMouse, needGamepad;
+  neededDevices(&needKeyboard, &needMouse, &needGamepad);
+  return (needKeyboard || needMouse || needGamepad) && activeConnections() < MAX_CONNECTIONS;
 }
 
 
@@ -404,7 +478,7 @@ static void startScan()
   int rc = ble_gap_disc(s_ownAddrType, BLE_HS_FOREVER, &params, gapEvent, nullptr);
   if (rc == 0 || rc == BLE_HS_EALREADY) {
     if (!s_scanning)
-      ESP_LOGI(TAG, "scanning for keyboards and mice");
+      ESP_LOGI(TAG, "scanning for HID devices");
     s_scanning = true;
   } else
     ESP_LOGE(TAG, "ble_gap_disc failed (%d)", rc);
@@ -463,10 +537,18 @@ static void advertisingReceived(ble_gap_disc_desc const * desc)
     if (isBonded(&desc->addr)) {
       connect = true;
     } else {
-      bool isHID = fields.appearance_is_present && fields.appearance >= 0x03C0 && fields.appearance <= 0x03C2;
+      // appearance: 0x03C0 generic HID, 0x03C1 keyboard, 0x03C2 mouse, 0x03C3 joystick, 0x03C4 gamepad
+      bool isHID = fields.appearance_is_present && fields.appearance >= 0x03C0 && fields.appearance <= 0x03C4;
       for (int i = 0; i < fields.num_uuids16; ++i)
         if (ble_uuid_u16(&fields.uuids16[i].u) == 0x1812)
           isHID = true;
+      if (fields.appearance_is_present && (fields.appearance == 0x03C3 || fields.appearance == 0x03C4)) {
+        // a joystick or gamepad in pairing mode takes a connection only when a gamepad is needed
+        bool needKeyboard, needMouse, needGamepad;
+        neededDevices(&needKeyboard, &needMouse, &needGamepad);
+        if (!needGamepad)
+          isHID = false;
+      }
       bool discoverable = fields.flags & (BLE_HS_ADV_F_DISC_LTD | BLE_HS_ADV_F_DISC_GEN);
       connect = isHID && discoverable;
     }
@@ -495,7 +577,146 @@ static void advertisingReceived(ble_gap_disc_desc const * desc)
 }
 
 
-// an input report: decoded and sent to the keyboard and/or mouse emulator
+// raw value in [lo, hi] -> -32767..32767
+static int16_t normalizeAxis(int32_t v, int32_t lo, int32_t hi)
+{
+  if (hi <= lo)
+    return 0;
+  if (v <= lo)
+    return -32767;
+  if (v >= hi)
+    return 32767;
+  return (int16_t) (((int64_t) (v - lo) * 65534) / ((int64_t) hi - lo) - 32767);
+}
+
+
+// raw value in [lo, hi] -> 0..32767
+static uint16_t normalizeTrigger(int32_t v, int32_t lo, int32_t hi)
+{
+  if (hi <= lo || v <= lo)
+    return 0;
+  if (v >= hi)
+    return 32767;
+  return (uint16_t) (((int64_t) (v - lo) * 32767) / ((int64_t) hi - lo));
+}
+
+
+// hat switch value -> BLEGamepadState::dpad bits (8 or 4 positions clockwise from up, out of range = centered)
+static uint8_t hatToDPad(int32_t v, int32_t lo, int32_t hi)
+{
+  static const uint8_t hat8[8] = { GamepadUp, GamepadUp | GamepadRight, GamepadRight, GamepadDown | GamepadRight,
+                                   GamepadDown, GamepadDown | GamepadLeft, GamepadLeft, GamepadUp | GamepadLeft };
+  static const uint8_t hat4[4] = { GamepadUp, GamepadRight, GamepadDown, GamepadLeft };
+  if (v < lo || v > hi)
+    return 0;
+  if (hi - lo == 3)
+    return hat4[v - lo];
+  return v - lo < 8 ? hat8[v - lo] : 0;
+}
+
+
+static void gamepadConsumerField(HIDField const * f, uint8_t const * data, int len, BLEGamepadState * state);
+
+
+// a field of a Joystick/Game Pad collection: updates 'state' (only the values the report contains)
+static void gamepadField(HIDConnection const * conn, HIDField const * f, uint8_t const * data, int len, BLEGamepadState * state)
+{
+  bool isSigned = f->logicalMin < 0;
+  if (f->usagePage == HID_PAGE_CONSUMER) {
+    gamepadConsumerField(f, data, len, state);
+    return;
+  }
+  if (!(f->flags & HID_FIELD_VARIABLE))
+    return;
+  if (f->usagePage == HID_PAGE_BUTTON) {
+    for (int k = 0; k < f->count; ++k) {
+      int b = f->usage(k);
+      if (b >= 1 && b <= 32) {
+        uint32_t mask = 1u << (b - 1);
+        if (getBits(data, len, f->bitPos + k * f->size, f->size, false))
+          state->buttons |= mask;
+        else
+          state->buttons &= ~mask;
+      }
+    }
+  } else if (f->usagePage == HID_PAGE_GENERICDESKTOP) {
+    for (int k = 0; k < f->count; ++k) {
+      int32_t v = getBits(data, len, f->bitPos + k * f->size, f->size, isSigned);
+      int32_t lo = f->logicalMin, hi = f->logicalMax;
+      switch (f->usage(k)) {
+        case HID_USAGE_X:  state->x = normalizeAxis(v, lo, hi); break;
+        case HID_USAGE_Y:  state->y = normalizeAxis(v, lo, hi); break;
+        case HID_USAGE_Z:  if (conn->gamepadRightZ) state->rx = normalizeAxis(v, lo, hi); break;
+        case HID_USAGE_RZ: if (conn->gamepadRightZ) state->ry = normalizeAxis(v, lo, hi); break;
+        case HID_USAGE_RX:
+          if (conn->gamepadRightZ)
+            state->leftTrigger = normalizeTrigger(v, lo, hi);
+          else
+            state->rx = normalizeAxis(v, lo, hi);
+          break;
+        case HID_USAGE_RY:
+          if (conn->gamepadRightZ)
+            state->rightTrigger = normalizeTrigger(v, lo, hi);
+          else
+            state->ry = normalizeAxis(v, lo, hi);
+          break;
+        case HID_USAGE_HAT:
+          state->dpad = hatToDPad(v, lo, hi);
+          break;
+        case HID_USAGE_DPAD_UP:    state->dpad = v ? (state->dpad | GamepadUp)    : (state->dpad & ~GamepadUp);    break;
+        case HID_USAGE_DPAD_DOWN:  state->dpad = v ? (state->dpad | GamepadDown)  : (state->dpad & ~GamepadDown);  break;
+        case HID_USAGE_DPAD_RIGHT: state->dpad = v ? (state->dpad | GamepadRight) : (state->dpad & ~GamepadRight); break;
+        case HID_USAGE_DPAD_LEFT:  state->dpad = v ? (state->dpad | GamepadLeft)  : (state->dpad & ~GamepadLeft);  break;
+      }
+    }
+  } else if (f->usagePage == HID_PAGE_SIMULATION) {
+    for (int k = 0; k < f->count; ++k) {
+      int32_t v = getBits(data, len, f->bitPos + k * f->size, f->size, isSigned);
+      switch (f->usage(k)) {
+        case HID_USAGE_BRAKE:       state->leftTrigger  = normalizeTrigger(v, f->logicalMin, f->logicalMax); break;
+        case HID_USAGE_ACCELERATOR: state->rightTrigger = normalizeTrigger(v, f->logicalMin, f->logicalMax); break;
+      }
+    }
+  }
+}
+
+
+// a consumer page field of a gamepad (Home, Back): variable (one bit per usage) or array (usage indexes)
+static void gamepadConsumerField(HIDField const * f, uint8_t const * data, int len, BLEGamepadState * state)
+{
+  bool hasHome = false, hasBack = false, home = false, back = false;
+  for (int k = 0; k < f->count; ++k) {
+    int32_t v = getBits(data, len, f->bitPos + k * f->size, f->size, f->logicalMin < 0);
+    if (f->flags & HID_FIELD_VARIABLE) {
+      uint16_t u = f->usage(k);
+      if (u == HID_USAGE_AC_HOME) {
+        hasHome = true;
+        home    = v != 0;
+      } else if (u == HID_USAGE_AC_BACK) {
+        hasBack = true;
+        back    = v != 0;
+      }
+    } else {
+      if (v >= f->logicalMin && v <= f->logicalMax) {
+        uint16_t u = f->usage(v - f->logicalMin);
+        home = home || u == HID_USAGE_AC_HOME;
+        back = back || u == HID_USAGE_AC_BACK;
+      }
+    }
+  }
+  if (!(f->flags & HID_FIELD_VARIABLE)) {
+    // an array field reports only the usages it can contain
+    hasHome = f->hasUsage(HID_USAGE_AC_HOME);
+    hasBack = f->hasUsage(HID_USAGE_AC_BACK);
+  }
+  if (hasHome)
+    state->home = home;
+  if (hasBack)
+    state->back = back;
+}
+
+
+// an input report: decoded and sent to the keyboard and/or mouse emulator, gamepad fields update s_gamepad
 static void inputReport(HIDConnection * conn, HIDReport const * report, uint8_t const * data, int len)
 {
   uint8_t modifiers = 0;
@@ -513,6 +734,15 @@ static void inputReport(HIDConnection * conn, HIDReport const * report, uint8_t 
     if (f->service != report->service || f->reportID != report->reportID || f->type != HID_REPORTTYPE_INPUT)
       continue;
     bool isSigned = f->logicalMin < 0;
+    if (f->flags & HID_FIELD_GAMEPAD) {
+      if (conn->connHandle == s_gamepadConn)
+        gamepadField(conn, f, data, len, &s_gamepad);
+      continue;
+    }
+    if (f->usagePage == HID_PAGE_CONSUMER && conn->connHandle == s_gamepadConn) {
+      gamepadConsumerField(f, data, len, &s_gamepad);
+      continue;
+    }
     if (f->usagePage == HID_PAGE_KEYBOARD) {
       isKeyboard = true;
       for (int k = 0; k < f->count; ++k) {
@@ -633,6 +863,8 @@ static int gapEvent(ble_gap_event * event, void * arg)
             conn->reportCount = 0;
             conn->hasKeyboard = false;
             conn->hasMouse    = false;
+            conn->hasGamepad  = false;
+            conn->gamepadRightZ = false;
             conn->ledReport   = -1;
             break;
           }
@@ -648,6 +880,10 @@ static int gapEvent(ble_gap_event * event, void * arg)
     case BLE_GAP_EVENT_DISCONNECT:
     {
       ESP_LOGI(TAG, "disconnected, reason 0x%03X", event->disconnect.reason);
+      // NimBLE reports a link that fails while it reads the remote features/version (e.g. 0x23E) only with this
+      // event, without BLE_GAP_EVENT_CONNECT: end the connection attempt here, or scanning never restarts
+      if (!ble_gap_conn_active())
+        s_connecting = false;
       BLEHIDHost::lock();
       HIDConnection * conn = findConnection(event->disconnect.conn.conn_handle);
       if (conn) {
@@ -658,6 +894,10 @@ static int gapEvent(ble_gap_event * event, void * arg)
         if (conn->hasMouse)
           if (auto mouse = PS2Controller::virtualMouse())
             mouse->releaseAll();
+        if (conn->connHandle == s_gamepadConn) {
+          memset(&s_gamepad, 0, sizeof(s_gamepad));
+          s_gamepadConn = 0xFFFF;
+        }
         conn->active = false;
         if (conn->ready) {
           // during the setup the worker task owns the fields
@@ -989,6 +1229,14 @@ static bool setupConnection(uint16_t connHandle)
       HIDField const * f = &conn->fields[fi];
       if (f->service != report->service || f->reportID != report->reportID || f->type != report->type)
         continue;
+      if (report->type == HID_REPORTTYPE_INPUT && (f->flags & HID_FIELD_GAMEPAD)) {
+        conn->hasGamepad = true;
+        if (f->usagePage == HID_PAGE_GENERICDESKTOP)
+          for (int k = 0; k < f->count; ++k)
+            if (f->usage(k) == HID_USAGE_Z || f->usage(k) == HID_USAGE_RZ)
+              conn->gamepadRightZ = true;
+        continue;
+      }
       if (report->type == HID_REPORTTYPE_INPUT && f->usagePage == HID_PAGE_KEYBOARD)
         conn->hasKeyboard = true;
       if (report->type == HID_REPORTTYPE_INPUT && f->usagePage == HID_PAGE_GENERICDESKTOP && (f->flags & HID_FIELD_RELATIVE))
@@ -997,11 +1245,17 @@ static bool setupConnection(uint16_t connHandle)
         conn->ledReport = r;
     }
   }
+  if (conn->hasGamepad && s_gamepadConn == 0xFFFF) {
+    // the first gamepad feeds the state
+    s_gamepadConn = connHandle;
+    memset(&s_gamepad, 0, sizeof(s_gamepad));
+    s_gamepad.connected = true;
+  }
   conn->ready = true;
   BLEHIDHost::unlock();
 
-  ESP_LOGI(TAG, "%s ready:%s%s, %d reports, %d fields", conn->name, conn->hasKeyboard ? " keyboard" : "",
-           conn->hasMouse ? " mouse" : "", conn->reportCount, conn->fieldCount);
+  ESP_LOGI(TAG, "%s ready:%s%s%s, %d reports, %d fields", conn->name, conn->hasKeyboard ? " keyboard" : "",
+           conn->hasMouse ? " mouse" : "", conn->hasGamepad ? " gamepad" : "", conn->reportCount, conn->fieldCount);
   ESP_LOGI(TAG, "free internal RAM %d bytes, largest block %d", heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
            heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
 
@@ -1181,6 +1435,30 @@ void BLEHIDHost::setKeyboardLEDs(bool numLock, bool capsLock, bool scrollLock)
   if (s_events)
     postEvent(EVT_LEDS);
   #endif
+}
+
+
+void BLEHIDHost::setGamepadEnabled(bool value)
+{
+  s_gamepadEnabled = value;
+  #if BLEHID_ENABLED
+  if (s_events && value)
+    postEvent(EVT_SCAN);   // the host is running: look for a gamepad
+  #endif
+}
+
+
+bool BLEHIDHost::getGamepadState(BLEGamepadState * state)
+{
+  memset(state, 0, sizeof(BLEGamepadState));
+  #if BLEHID_ENABLED
+  if (s_mutex) {
+    lock();
+    *state = s_gamepad;
+    unlock();
+  }
+  #endif
+  return state->connected;
 }
 
 

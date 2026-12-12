@@ -1344,10 +1344,15 @@ void PS2Controller::begin(PS2Preset preset, KbdMode keyboardMode)
   if (s_bluetoothFallback && !s_portVirtual[0]) {
     bool found = (s_keyboard && s_keyboard->isKeyboardAvailable()) || (s_mouse && s_mouse->isMouseAvailable());
     if (found) {
-      #if CONFIG_BT_NIMBLE_ENABLED && CONFIG_IDF_TARGET_ESP32
-      // Bluetooth won't be used: give back the internal RAM reserved by the controller
-      esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
-      #endif
+      if (BLEHIDHost::gamepadEnabled()) {
+        // PS/2 keyboard and mouse, Bluetooth only for the gamepad
+        BLEHIDHost::begin();
+      } else {
+        #if CONFIG_BT_NIMBLE_ENABLED && CONFIG_IDF_TARGET_ESP32
+        // Bluetooth won't be used: give back the internal RAM reserved by the controller
+        esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
+        #endif
+      }
     } else {
       ESP_LOGI("FabGL", "No PS/2 device found: using Bluetooth input");
       s_bluetoothInput = true;

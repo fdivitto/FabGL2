@@ -134,4 +134,23 @@ void GameControllerMouse::update()
 }
 
 
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// GameControllerBLE
+
+
+GameControllerBLE::GameControllerBLE(int id, int buttonA, int buttonB)
+  : GameController(id, GameControllerMode::Directional),
+    m_buttonA(buttonA),
+    m_buttonB(buttonB)
+{
+  BLEHIDHost::setGamepadEnabled(true);
+}
+
+
+void GameControllerBLE::update()
+{
+  active = BLEHIDHost::getGamepadState(&m_state);
+}
+
+
 } // end of namespace

@@ -7,12 +7,13 @@ The application code is the same as with a PS/2 keyboard: Bluetooth input is ena
 (`CONFIG_FABGL_BLUETOOTH_INPUT` and the NimBLE settings), and `fabgl::PS2Controller` turns the PS/2 port into a
 virtual port fed by the keyboard emulator, which converts the HID reports of the Bluetooth keyboard into PS/2
 scancode set 2. Every key event is printed in hexadecimal, one per line, on the VGA screen (80x25 text mode) and
-on the serial console.
+on the serial console. A Bluetooth LE gamepad can be connected too: its state is printed when it changes.
 
 ## What it demonstrates
 
 - Bluetooth LE (HID over GATT) keyboards through the unchanged `fabgl::PS2Controller` / `fabgl::Keyboard` API
 - `fabgl::BLEHIDHost`: automatic pairing and reconnection, `connectedDevices()`, `forgetDevices()`
+- Bluetooth LE gamepads: `BLEHIDHost::setGamepadEnabled()`, `BLEHIDHost::getGamepadState()`
 - The PS/2 keyboard emulator: make/break codes, `E0` extended keys, typematic repeat, replies to the keyboard
   commands (identification, reset, scancode set, LEDs)
 - `fabgl::VGATextController` with a `fabgl::Terminal`, `fabgl::UARTStream` for the serial commands
@@ -22,6 +23,7 @@ on the serial console.
 - VGA output (default pins)
 - A Bluetooth LE keyboard (a keyboard with touchpad works too). Bluetooth Classic (BR/EDR) keyboards are not
   supported.
+- Optional: a Bluetooth LE gamepad (for example an Xbox Wireless Controller with Bluetooth LE firmware)
 - USB serial connection (115200 baud) to send commands
 
 ## Usage
@@ -35,7 +37,7 @@ single-character commands (no Enter needed):
 
 | Key | Command |
 |---|---|
-| `h` | Print the help, chip info, connected Bluetooth devices and keyboard identification |
+| `h` | Print the help, chip info, connected Bluetooth devices, gamepad and keyboard identification |
 | `q` | Select scancode set 1 |
 | `w` | Select scancode set 2 |
 | `l` | Test the keyboard LEDs (cycles through all 8 combinations, one per second, then turns them off) |
@@ -45,6 +47,11 @@ single-character commands (no Enter needed):
 Then press keys on the keyboard: pressing and releasing `A` prints `1C` and `F0 1C`. Holding a key repeats its
 make code (500 ms delay, about 11 per second). Many compact Bluetooth keyboards have no status LEDs: the `l`
 command is sent to them anyway.
+
+Gamepad: put it in pairing mode (the log shows `BLEHID: ... ready: gamepad`). Every change is printed as one line
+with the left and right sticks (-32767..32767), the triggers (0..32767), the D-pad, the pressed buttons as a
+bit mask (bit 0 = HID button 1) and Home/Back. Use it to find the button numbers of your gamepad for
+`fabgl::GameControllerBLE`. The keyboard and the gamepad take the two Bluetooth connections of `sdkconfig.defaults`.
 
 ## Build
 

@@ -24,6 +24,8 @@
  */
 
 
+#include <string.h>
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "fabgl.h"
@@ -73,6 +75,10 @@ void xprintf(const char * format, ...)
 void printInfo();
 
 
+// last printed gamepad state
+fabgl::BLEGamepadState gamepad;
+
+
 void printHelp()
 {
   xprintf("\e[93m\n\nBluetooth Keyboard Scancodes\r\n");
@@ -94,7 +100,8 @@ void printInfo()
 {
   auto keyboard = PS2Controller.keyboard();
 
-  xprintf("Connected Bluetooth devices: %d (put the keyboard in pairing mode to pair it)\r\n", fabgl::BLEHIDHost::connectedDevices());
+  xprintf("Connected Bluetooth devices: %d (put the keyboard or the gamepad in pairing mode to pair it)\r\n", fabgl::BLEHIDHost::connectedDevices());
+  xprintf("Gamepad: %s\r\n", fabgl::BLEHIDHost::getGamepadState(&gamepad) ? "connected" : "not connected");
 
   if (keyboard->isKeyboardAvailable()) {
     xprintf("Device Id = ");
@@ -143,6 +150,9 @@ void setup()
   Terminal.enableCursor(true);
   #endif
 
+  // a Bluetooth gamepad too (keyboard + gamepad = the two connections of sdkconfig.defaults)
+  fabgl::BLEHIDHost::setGamepadEnabled(true);
+
   PS2Controller.begin(PS2Preset::KeyboardPort0, KbdMode::NoVirtualKeys);
 
   printHelp();
@@ -188,6 +198,26 @@ void loop()
         xprintf("Scancode Set = %d\r\n", keyboard->scancodeSet());
         break;
     }
+  }
+
+  // gamepad: checked every 20 ms, the state is printed when it changes
+  static TickType_t lastGamepadCheck = 0;
+  fabgl::BLEGamepadState state;
+  if (xTaskGetTickCount() - lastGamepadCheck >= pdMS_TO_TICKS(20)) {
+    lastGamepadCheck = xTaskGetTickCount();
+    fabgl::BLEHIDHost::getGamepadState(&state);
+  } else
+    state = gamepad;
+  if (memcmp(&state, &gamepad, sizeof(state)) != 0) {
+    gamepad = state;
+    if (state.connected)
+      xprintf("Gamepad L(%6d,%6d) R(%6d,%6d) LT %5d RT %5d DPad %c%c%c%c Buttons %08lX%s%s\r\n",
+              state.x, state.y, state.rx, state.ry, state.leftTrigger, state.rightTrigger,
+              state.dpad & fabgl::GamepadUp ? 'U' : '-', state.dpad & fabgl::GamepadDown ? 'D' : '-',
+              state.dpad & fabgl::GamepadLeft ? 'L' : '-', state.dpad & fabgl::GamepadRight ? 'R' : '-',
+              (unsigned long) state.buttons, state.home ? " HOME" : "", state.back ? " BACK" : "");
+    else
+      xprintf("Gamepad disconnected\r\n");
   }
 
   if (keyboard->scancodeAvailable()) {

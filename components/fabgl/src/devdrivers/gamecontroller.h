@@ -36,7 +36,7 @@
 /**
  * @file
  *
- * @brief This file contains fabgl::GameController and the keyboard, joystick and mouse controllers
+ * @brief This file contains fabgl::GameController and the keyboard, joystick, mouse and Bluetooth gamepad controllers
  */
 
 
@@ -44,6 +44,7 @@
 
 #include "fabglconf.h"
 #include "fabutils.h"
+#include "comdrivers/blehidhost.h"
 
 
 namespace fabgl {
@@ -247,6 +248,69 @@ private:
   bool m_down         = false;
   int  m_dx           = 0;
   int  m_dy           = 0;
+};
+
+
+/**
+ * @brief Game controller on a Bluetooth LE gamepad: D-pad or left stick, two configurable buttons
+ *
+ * The constructor enables gamepads in fabgl::BLEHIDHost (BLEHIDHost::setGamepadEnabled()); the Bluetooth host must be
+ * running: Bluetooth input of PS2Controller, PS2Controller::setBluetoothFallback(), or BLEHIDHost::begin() called by
+ * the application (create the controller, or call setGamepadEnabled(true), before starting it).
+ * Directions come from the D-pad and from the left stick beyond stickThreshold. update() reads the gamepad and sets
+ * 'active' when it is connected; state() gives everything else (right stick, triggers, all the buttons).
+ *
+ * Example:
+ *
+ *     fabgl::GameControllerBLE gamepad(1);   // A = button 1, B = button 2
+ *     PS2Controller.begin(PS2Preset::KeyboardPort0);
+ *     ...
+ *     gamepad.update();
+ *     if (gamepad.isLeft())
+ *       x -= 4;
+ *
+ * @ingroup input
+ */
+class GameControllerBLE : public GameController {
+
+public:
+
+  /**
+   * @brief Creates a Bluetooth LE gamepad controller
+   *
+   * @param id Number assigned by the application
+   * @param buttonA HID button number (1..32) of button A
+   * @param buttonB HID button number (1..32) of button B
+   */
+  GameControllerBLE(int id = 0, int buttonA = 1, int buttonB = 2);
+
+  void update() override;
+
+  bool isLeft()    override { return (m_state.dpad & GamepadLeft)  || m_state.x < -stickThreshold; }
+  bool isRight()   override { return (m_state.dpad & GamepadRight) || m_state.x >  stickThreshold; }
+  bool isUp()      override { return (m_state.dpad & GamepadUp)    || m_state.y < -stickThreshold; }
+  bool isDown()    override { return (m_state.dpad & GamepadDown)  || m_state.y >  stickThreshold; }
+  bool isButtonA() override { return isButton(m_buttonA); }
+  bool isButtonB() override { return isButton(m_buttonB); }
+
+  /**
+   * @brief HID button pressed (state read by the last update())
+   *
+   * @param button HID button number (1..32)
+   */
+  bool isButton(int button) const { return button >= 1 && button <= 32 && (m_state.buttons & (1u << (button - 1))); }
+
+  /** @brief Complete gamepad state read by the last update() */
+  BLEGamepadState const & state() const { return m_state; }
+
+  /** @brief Left stick deflection (of 32767) reported as a direction */
+  static constexpr int stickThreshold = 16384;
+
+private:
+
+  BLEGamepadState m_state = { };
+  int             m_buttonA;
+  int             m_buttonB;
 };
 
 

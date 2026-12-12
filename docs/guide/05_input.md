@@ -149,6 +149,40 @@ Notes:
   (see @ref display_psram).
 - fabgl::BLEMIDI and Bluetooth input can't run together (both own the NimBLE host).
 
+## Bluetooth gamepads {#input_bluetooth_gamepad}
+
+BLEHIDHost also reads Bluetooth LE gamepads and joysticks (HID Game Pad or Joystick, for example the Xbox Wireless
+Controller with its Bluetooth LE firmware). They are opt-in: call BLEHIDHost::setGamepadEnabled(true) before
+PS2Controller::begin(), or create a fabgl::GameControllerBLE (see @ref input_games), which enables them. Put the
+gamepad in pairing mode the first time; like keyboards and mice it is bonded and reconnects by itself. Without the
+option a gamepad in pairing mode is not connected.
+
+```cpp
+fabgl::BLEHIDHost::setGamepadEnabled(true);
+PS2Controller.begin(PS2Preset::KeyboardPort0, KbdMode::GenerateVirtualKeys);
+...
+fabgl::BLEGamepadState gp;
+if (fabgl::BLEHIDHost::getGamepadState(&gp)) {
+  // gp.x, gp.y: left stick (-32767..32767), gp.dpad: GamepadUp/Down/Left/Right, gp.buttons: bit 0 = button 1
+}
+```
+
+fabgl::BLEGamepadState holds both sticks, the two triggers, the D-pad (hat switch or D-pad usages), buttons 1..32
+and the Home / Back buttons (consumer AC Home / AC Back). The right stick is read from the Z/Rz axes (the triggers
+then come from Rx/Ry or from the Brake/Accelerator usages) or, when the gamepad has no Z/Rz, from Rx/Ry. Button
+numbers are those of the HID descriptor: their position on the gamepad depends on the model (the
+@ref app_BTKeyboardScanCodes "BTKeyboardScanCodes" app prints the state, useful to find them). Only the first
+gamepad is read.
+
+Connections: the gamepad takes one of the `CONFIG_BT_NIMBLE_MAX_CONNECTIONS` connections (2 in
+`sdkconfig.bluetooth`). A keyboard and a gamepad fit; a keyboard, a mouse and a gamepad need 3
+(`CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3` and `CONFIG_BTDM_CTRL_BLE_MAX_CONN=3`, more internal RAM).
+
+With the PS/2 ports the gamepad can still use Bluetooth: with PS2Controller::setBluetoothFallback() and gamepads
+enabled, begin() starts the Bluetooth host for the gamepad when PS/2 devices are found (instead of giving back the
+Bluetooth memory); with plain PS/2 input call BLEHIDHost::begin() after PS2Controller::begin(). NimBLE must be
+configured as in `sdkconfig.bluetooth`, without `CONFIG_FABGL_BLUETOOTH_INPUT`.
+
 
 # Game controllers {#input_games}
 
@@ -160,6 +194,7 @@ isDown(), isButtonA(), isButtonB() and, for relative devices, getDX() / getDY().
 | fabgl::GameControllerKeys | keyboard: one virtual key per direction and button (PS/2 or Bluetooth) |
 | fabgl::GameControllerJoystick | GPIOs, active high with the internal pull-down |
 | fabgl::GameControllerMouse | mouse: relative movements (mode RelativePos), left button = A, right button = B |
+| fabgl::GameControllerBLE | Bluetooth LE gamepad: D-pad or left stick, buttons A and B chosen by HID number (see @ref input_bluetooth_gamepad) |
 | fabgl::GameController | no device ("no player") when created with GameControllerMode::None |
 
 ```cpp
@@ -180,7 +215,8 @@ for (auto c : controllers) {
 }
 ```
 
-`active` says whether the device was found (keyboard or mouse present). See @ref app_ClassicRacer (each player
+`active` says whether the device was found (keyboard or mouse present, Bluetooth gamepad connected: updated by
+GameControllerBLE::update()). See @ref app_ClassicRacer (each player
 picks a controller in the menu) and @ref app_ElMuro.
 
 

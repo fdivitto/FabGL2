@@ -163,7 +163,8 @@ public:
    * Must be called before begin(PS2Preset, KbdMode). When enabled, begin() first configures the PS/2 ports; if no device
    * of the preset answers (neither keyboard nor mouse), it switches to Bluetooth input (see setBluetoothInput()).
    * If at least one PS/2 device answers the PS/2 ports are kept and, on ESP32, the memory reserved by the Bluetooth
-   * controller is given back to the heap (Bluetooth can't be started any more).
+   * controller is given back to the heap (Bluetooth can't be started any more), unless gamepads are enabled
+   * (BLEHIDHost::setGamepadEnabled()): then the Bluetooth host is started for the gamepad only.
    * The choice is made once, at begin(): a device connected later is not detected. The keyboard and mouse resets
    * are tried twice instead of three times, with a short acknowledge timeout: without PS/2 devices Bluetooth starts
    * about 2.5 seconds after begin() is called.
