@@ -84,8 +84,12 @@ void fg_sleepUS(uint32_t us);
 // memory
 
 // allocator of the Doom zone blocks (PSRAM)
-void * fg_zoneMalloc(size_t size);
+void * fg_zoneMalloc(size_t size, int tag, void ** user);
 void fg_zoneFree(void * ptr);
+
+// second level cache of the lumps read from the SD card (upper 4 MB of an 8 MB PSRAM, when present)
+int fg_lumpCacheRead(int lump, void * dest, size_t size);
+void fg_lumpCacheStore(int lump, size_t lumpCount, void const * src, size_t size);
 
 
 // stops the program showing a message

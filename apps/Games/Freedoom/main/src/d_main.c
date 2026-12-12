@@ -710,6 +710,11 @@ static void D_DoomMainSetup(void)
 
   lprintf(LO_INFO, "M_LoadDefaults: Load system defaults.\n");
   M_LoadDefaults(); // load before initing other systems
+#ifdef FABGL
+  // FabGL2: no translucency at startup (like the original Doom): the 64 KB filter map stays in the PSRAM cache.
+  // It can still be enabled from the options menu
+  default_translucency = 0;
+#endif
 
   // Try loading iwad specified as parameter
   if ((p = M_CheckParm("-iwad")) && (++p < myargc))

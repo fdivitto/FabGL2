@@ -87,6 +87,12 @@ void I_Error(const char *error, ...)
   char buffer[256];
   vsnprintf(buffer, sizeof(buffer), error, arg);
   RG_PANIC(buffer);
+#elif defined(FABGL)
+  // FabGL2: the message goes to the serial console and on the screen (vprintf without newline was lost by abort())
+  char buffer[256];
+  vsnprintf(buffer, sizeof(buffer), error, arg);
+  extern void fg_fatal(char const * message);
+  fg_fatal(buffer);
 #else
   vprintf(error, arg);
   abort();

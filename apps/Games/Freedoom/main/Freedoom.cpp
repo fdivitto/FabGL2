@@ -25,6 +25,7 @@
 
 
 #include <stdio.h>
+#include <algorithm>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -34,9 +35,20 @@
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "esp_psram.h"
+#if !FABGL_EMULATED
+#include "multi_heap.h"
+#else
+// FabGL Emulator: no separate area (the host heap is not limited)
+typedef void * multi_heap_handle_t;
+static multi_heap_handle_t multi_heap_register(void *, size_t) { return nullptr; }
+static void * multi_heap_malloc(multi_heap_handle_t, size_t) { return nullptr; }
+static void multi_heap_free(multi_heap_handle_t, void *) { }
+#endif
+#include "esp_system.h"
 #include "rom/ets_sys.h"
 
 #include "fabgl.h"
+#include "network/downloader.h"
 
 #include "doomfabgl.h"
 
@@ -116,6 +128,8 @@ uint8_t * fg_frameBuffer()
   return s_drawBuffer;
 }
 
+static void printStaticAreaInfo();
+
 
 void fg_present()
 {
@@ -131,12 +145,14 @@ void fg_present()
     statStart  = now;
     statFrames = 0;
   } else if (now - statStart >= 5000000) {
-    printf("Freedoom: %.1f fps, music %.1f%% of core 1, internal free %d KB (largest %d KB), PSRAM free %d KB\n",
+    printf("Freedoom: %.1f fps, music %.1f%% of core 1, internal free %d KB (largest %d KB), PSRAM free %d KB (largest %d KB)\n",
            statFrames * 1000000.0 / (now - statStart),
            s_musicTimeUS * 100.0 / (now - statStart),
            (int)(heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024),
            (int)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024),
-           (int)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+           (int)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+           (int)(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
+    printStaticAreaInfo();
     statStart  = now;
     statFrames = 0;
     s_musicTimeUS = 0;
@@ -215,12 +231,22 @@ static void initVideo()
 
 
 // draws a text in the shown frame buffer (before Doom starts or on fatal errors)
+// long lines are wrapped at the spaces (the screen has room for 40 characters)
 static void drawText(int x, int y, char const * text, uint8_t color)
 {
   auto font = &fabgl::FONT_8x8;
+  int const left = x;
   for (; *text; ++text, x += 8) {
+    if (*text == ' ' && x > left) {
+      int wordLen = strcspn(text + 1, " \n");
+      if (x + 8 + wordLen * 8 > FG_SCREEN_WIDTH - left) {
+        x = left - 8;
+        y += 10;
+        continue;
+      }
+    }
     if (*text == '\n') {
-      x = -8;
+      x = left - 8;
       y += 10;
       continue;
     }
@@ -552,18 +578,222 @@ static void initSound()
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
+// second level lump cache
+
+
+// The ESP32 maps only 4 MB of PSRAM: with 8 MB the upper half (himem, bank switched in 32 KB blocks) keeps a copy of
+// the lumps read from the SD card. On the largest levels the zone cache is short and evicted lumps were read again
+// and again from the SD card (500-900 KB every 5 s): from himem it's a copy. FIFO ring, the oldest lumps are
+// overwritten. Converted patches are not kept here: every bank switch writes back and empties the whole PSRAM cache
+// (esp_himem_unmap()), done for every patch it slowed down the game.
+
+#if !FABGL_EMULATED
+
+#include "esp32/himem.h"
+
+#define CACHE_MAXITEM  (256 * 1024)   // larger lumps (demos, music) are not kept
+#define CACHE_LOGSIZE  4096           // max lumps in the ring
+
+struct CacheEntry {
+  uint32_t offset;
+  uint32_t size;
+  uint16_t key;                           // lump
+};
+
+static esp_himem_handle_t      s_cacheMem;
+static esp_himem_rangehandle_t s_cacheRange;
+static uint32_t                s_cacheSize;         // 0 = no cache
+static uint16_t *              s_cacheIndex;        // per lump: ring slot + 1, 0 = not cached
+static size_t                  s_cacheKeys;
+static CacheEntry *            s_cacheLog;          // ring of the cached lumps, oldest first
+static int                     s_cacheLogHead;      // oldest
+static int                     s_cacheLogCount;
+static uint32_t                s_cacheWritePos;
+
+
+static void initLumpCache()
+{
+  size_t size = esp_himem_get_free_size() & ~(ESP_HIMEM_BLKSZ - 1);
+  if (size < 1024 * 1024)
+    return;
+  if (esp_himem_alloc(size, &s_cacheMem) != ESP_OK)
+    return;
+  if (esp_himem_alloc_map_range(ESP_HIMEM_BLKSZ, &s_cacheRange) != ESP_OK) {
+    esp_himem_free(s_cacheMem);
+    return;
+  }
+  s_cacheSize = size;
+  printf("Freedoom: lump cache of %d KB in the upper PSRAM\n", (int)(size / 1024));
+}
+
+
+// copies through a window of one 32 KB block
+static void cacheCopy(uint32_t offset, uint8_t * buf, uint32_t size, bool write)
+{
+  while (size) {
+    uint32_t block = offset & ~(ESP_HIMEM_BLKSZ - 1);
+    uint32_t pos   = offset - block;
+    uint32_t len   = std::min<uint32_t>(size, ESP_HIMEM_BLKSZ - pos);
+    void *   win;
+    if (esp_himem_map(s_cacheMem, s_cacheRange, block, 0, ESP_HIMEM_BLKSZ, 0, &win) != ESP_OK)
+      return;
+    if (write)
+      memcpy((uint8_t *) win + pos, buf, len);
+    else
+      memcpy(buf, (uint8_t *) win + pos, len);
+    esp_himem_unmap(s_cacheRange, win, ESP_HIMEM_BLKSZ);
+    offset += len;
+    buf    += len;
+    size   -= len;
+  }
+}
+
+
+static void cacheEvictOldest()
+{
+  s_cacheIndex[s_cacheLog[s_cacheLogHead].key] = 0;
+  s_cacheLogHead = (s_cacheLogHead + 1) % CACHE_LOGSIZE;
+  --s_cacheLogCount;
+}
+
+
+int fg_lumpCacheRead(int lump, void * dest, size_t size)
+{
+  if (!s_cacheIndex || lump < 0 || (size_t) lump >= s_cacheKeys || !s_cacheIndex[lump])
+    return 0;
+  CacheEntry const & e = s_cacheLog[s_cacheIndex[lump] - 1];
+  if (size != e.size)
+    return 0;
+  cacheCopy(e.offset, (uint8_t *) dest, size, false);
+  return 1;
+}
+
+
+void fg_lumpCacheStore(int lump, size_t lumpCount, void const * src, size_t size)
+{
+  if (!s_cacheSize || size == 0 || size > CACHE_MAXITEM)
+    return;
+  if (!s_cacheIndex) {
+    s_cacheKeys  = std::min<size_t>(lumpCount, 65535);
+    s_cacheIndex = (uint16_t *) heap_caps_calloc(s_cacheKeys, sizeof(uint16_t), MALLOC_CAP_SPIRAM);
+    s_cacheLog   = (CacheEntry *) heap_caps_malloc(CACHE_LOGSIZE * sizeof(CacheEntry), MALLOC_CAP_SPIRAM);
+    if (!s_cacheIndex || !s_cacheLog) {
+      free(s_cacheIndex);
+      free(s_cacheLog);
+      s_cacheIndex = nullptr;
+      s_cacheSize  = 0;
+      return;
+    }
+  }
+  if (lump < 0 || (size_t) lump >= s_cacheKeys || s_cacheIndex[lump])
+    return;
+  uint32_t asize = (size + 15) & ~15;
+  if (s_cacheWritePos + asize > s_cacheSize) {
+    // wrap around: the lumps after the write position are the oldest ones
+    while (s_cacheLogCount && s_cacheLog[s_cacheLogHead].offset >= s_cacheWritePos)
+      cacheEvictOldest();
+    s_cacheWritePos = 0;
+  }
+  // the oldest lumps start at the write position: drop those overwritten
+  while (s_cacheLogCount && (s_cacheLogCount == CACHE_LOGSIZE ||
+                             (s_cacheLog[s_cacheLogHead].offset >= s_cacheWritePos &&
+                              s_cacheLog[s_cacheLogHead].offset < s_cacheWritePos + asize)))
+    cacheEvictOldest();
+  cacheCopy(s_cacheWritePos, (uint8_t *) src, size, true);
+  int slot = (s_cacheLogHead + s_cacheLogCount++) % CACHE_LOGSIZE;
+  CacheEntry & e = s_cacheLog[slot];
+  e.offset = s_cacheWritePos;
+  e.size   = size;
+  e.key    = lump;
+  s_cacheIndex[lump] = slot + 1;
+  s_cacheWritePos += asize;
+}
+
+
+#else  // FABGL_EMULATED
+
+static void initLumpCache() { }
+int fg_lumpCacheRead(int, void *, size_t) { return 0; }
+void fg_lumpCacheStore(int, size_t, void const *, size_t) { }
+
+#endif
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////
 // memory
 
 
-void * fg_zoneMalloc(size_t size)
+// PSRAM left to the allocations outside the zone (music, C library): when PSRAM is full they fall back to the
+// internal RAM, needed by the SD card driver
+#define ZONE_PSRAM_RESERVE  (64 * 1024)
+
+// Ownerless static zone blocks allocated while the game runs (visplanes, arrays grown by Z_Realloc) live in a separate
+// area. In the main heap they ended up scattered among the cached lumps: at the next level the free PSRAM was split
+// (a level needing a 491 KB block failed with 2.2 MB free). Blocks with an owner are lumps (static while locked, then
+// cache): they stay in the main heap, where they are freed when a level is loaded.
+#define STATIC_AREA_SIZE    (768 * 1024)   // measured: up to 653 KB used in 8 levels of demos
+
+// zone tags (z_zone.h)
+enum { ZONE_TAG_STATIC = 1, ZONE_TAG_LEVEL = 4 };
+
+static uint8_t *           s_staticArea;
+static multi_heap_handle_t s_staticHeap;
+static int                 s_staticFallbacks;    // static blocks that didn't fit the area
+
+
+static void initZoneMemory()
 {
+  // reserved before Doom starts: one block at the start of the PSRAM heap
+#if !FABGL_EMULATED
+  s_staticArea = (uint8_t *) heap_caps_malloc(STATIC_AREA_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#endif
+}
+
+
+static bool inStaticArea(void * ptr)
+{
+  return s_staticArea && (uint8_t *) ptr >= s_staticArea && (uint8_t *) ptr < s_staticArea + STATIC_AREA_SIZE;
+}
+
+
+static void printStaticAreaInfo()
+{
+#if !FABGL_EMULATED
+  if (s_staticHeap) {
+    multi_heap_info_t info;
+    multi_heap_get_info(s_staticHeap, &info);
+    printf("Freedoom: static area free %d KB (largest %d KB), %d blocks outside\n",
+           (int)(info.total_free_bytes / 1024), (int)(info.largest_free_block / 1024), s_staticFallbacks);
+  }
+#endif
+}
+
+
+void * fg_zoneMalloc(size_t size, int tag, void ** user)
+{
+  // the first level block marks the end of the startup: from now on static blocks go to their area
+  if (tag == ZONE_TAG_LEVEL && s_staticArea && !s_staticHeap)
+    s_staticHeap = multi_heap_register(s_staticArea, STATIC_AREA_SIZE);
+
+  if (s_staticHeap && tag < ZONE_TAG_LEVEL && !user) {
+    void * ptr = multi_heap_malloc(s_staticHeap, size);
+    if (ptr)
+      return ptr;
+    ++s_staticFallbacks;
+  }
+  // a failure makes Z_Malloc() free cached lumps and retry
+  if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) < size + ZONE_PSRAM_RESERVE)
+    return nullptr;
   return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
 
 void fg_zoneFree(void * ptr)
 {
-  free(ptr);
+  if (inStaticArea(ptr))
+    multi_heap_free(s_staticHeap, ptr);
+  else
+    free(ptr);
 }
 
 
@@ -592,6 +822,7 @@ void fg_sleepUS(uint32_t us)
 // main
 
 
+// path of the IWAD on the SD card
 static char s_iwad[64];
 
 
@@ -602,19 +833,72 @@ static void doomTask(void * arg)
 }
 
 
+////////////////////////////////////////////////////////////////////////////////////////////////
+// IWAD download
+
+
+// the game data (Freedoom 0.13.0, Phase 1), downloaded to FG_DOOM_DIR when the SD card doesn't have it
+#ifndef FG_IWAD_URL
+#define FG_IWAD_URL "https://www.fabglib.org/downloads/freedoom/freedoom1.wad"
+#endif
+
+
+// the IWAD is missing: asks to download it (WiFi network chosen in a dialog, credentials kept in NVS). The download
+// can be interrupted and resumed ("<name>.part"). After a complete download the board restarts: the WiFi memory goes
+// back to the heap. Returns when the user cancels (or the download fails and is not retried)
+static void downloadIWAD()
+{
+  fabgl::Preferences   preferences;
+  preferences.begin("Freedoom", false);
+  fabgl::WiFiManager   wifi(&preferences);
+  fabgl::InputBox      ibox;
+  fabgl::uiDarkTheme   theme(fabgl::uiThemeAccent::Orange);
+
+  // 4 colors: the frame buffer must leave enough internal RAM to WiFi and TLS
+  ibox.begin(VGA_640x480_60Hz, 512, 384, 4);
+  theme.setupPalette(static_cast<fabgl::VGA4Controller *>(ibox.getDisplayController()));
+  ibox.setBackgroundColor(theme.ink(fabgl::uiThemeInk::Desktop));
+  theme.apply(&ibox);
+
+  while (ibox.message("Freedoom", "Game data not on the SD card: download " FG_IWAD_NAME " (28 MB)?", "Cancel", "Download")
+         == fabgl::InputResult::Enter) {
+    if (!wifi.check(&ibox))
+      continue;
+    mkdir(FG_DOOM_DIR, 0777);
+    printf("Freedoom: download, internal RAM free %d KB (largest block %d KB)\n",
+           (int)(heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024),
+           (int)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024));
+    fabgl::Downloader downloader;
+    if (downloader.download(&ibox, FG_IWAD_URL, s_iwad) == fabgl::DownloadResult::OK) {   // shows the errors
+      ibox.setAutoOK(2);
+      ibox.message("Freedoom", "Download complete. Restarting...");
+      esp_restart();
+    }
+    wifi.disconnect();
+  }
+
+  wifi.disconnect();
+  ibox.end();
+}
+
+
+
 extern "C" void app_main()
 {
   PS2Controller.begin(fabgl::PS2Preset::KeyboardPort0_MousePort1, fabgl::KbdMode::CreateVirtualKeysQueue);
 
   bool sdOK = fabgl::FileBrowser::mountSDCard(false, "/SD", 8);
 
+  snprintf(s_iwad, sizeof(s_iwad), "%s/%s", FG_DOOM_DIR, FG_IWAD_NAME);
+  struct stat st;
+  if (sdOK && stat(s_iwad, &st) != 0)
+    downloadIWAD();
+
   initVideo();
 
   if (!sdOK)
     fg_fatal("Freedoom\n\nSD card not found.\n\nInsert an SD card with\n" FG_DOOM_DIR "/" FG_IWAD_NAME);
 
-  snprintf(s_iwad, sizeof(s_iwad), "%s/%s", FG_DOOM_DIR, FG_IWAD_NAME);
-  struct stat st;
   if (stat(s_iwad, &st) != 0)
     fg_fatal("Freedoom\n\nIWAD not found.\n\nCopy freedoom1.wad into the\nfolder \"freedoom\" of the SD card.");
 
@@ -626,6 +910,9 @@ extern "C" void app_main()
          (int)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024));
 
   // from now on every allocation goes to PSRAM first: Doom fills the heap with its lump cache
+  initZoneMemory();
+  initLumpCache();
+
   heap_caps_malloc_extmem_enable(0);
 
   // Doom runs on core 0: core 1 has the VGA interrupt

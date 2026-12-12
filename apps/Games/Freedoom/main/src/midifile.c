@@ -38,6 +38,9 @@ typedef unsigned char byte;
 #endif
 #include "lprintf.h"
 #include "midifile.h"
+// FabGL2: the MIDI data of the song go to the zone too (malloc/free macros), like the rest of the music player: with
+// the C library malloc they were left among the level data in PSRAM for the whole level (fragmentation)
+#include "z_zone.h"
 
 #define HEADER_CHUNK_ID "MThd"
 #define TRACK_CHUNK_ID  "MTrk"

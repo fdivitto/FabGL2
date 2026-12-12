@@ -8,7 +8,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 |---|---|---|
 | [ClassicRacer](ClassicRacer) | Two-player retro racing game (keyboard, mouse or joystick) | - |
 | [ElMuro](ElMuro) | Brick-breaker game rendered line by line with `VGADirectController` | - |
-| [Freedoom](Freedoom) | Doom (PrBoom engine) with the Freedoom game data: VGA, PS/2 keyboard and mouse, sound effects and OPL2 music | PSRAM, SD card |
+| [Freedoom](Freedoom) | Doom (PrBoom engine) with the Freedoom game data: VGA, PS/2 keyboard and mouse, sound effects and OPL2 music | PSRAM, SD card, WiFi (download) |
 | [SpaceInvaders](SpaceInvaders) | Arcade shoot-'em-up game with sprites and sampled sounds | - |
 
 The games show the tools of a game programmer: sprites over a frame buffer, pixel-precise collision detection
@@ -20,6 +20,6 @@ keyboard and mouse or from a joystick wired to the GPIOs.
   SPIFFS partition (`partitions.csv`).
 - ElMuro draws the whole screen line by line with `VGADirectController`, without a frame buffer.
 - Freedoom runs the complete Doom engine (PrBoom, GPL) on the ESP32 with PSRAM: the game data (`freedoom1.wad`)
-  is read from the SD card, the picture goes through `VGADirectController`, the music is an emulated OPL2 chip.
+  is read from the SD card (downloaded from www.fabglib.org when missing), the picture goes through `VGADirectController`, the music is an emulated OPL2 chip.
 
 See [the list of all the apps](../README.md) and [Building the apps](../../README.md#building-the-apps) in the main README.

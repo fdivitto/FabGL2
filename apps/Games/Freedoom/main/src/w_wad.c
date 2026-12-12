@@ -428,6 +428,10 @@ int W_LumpLength(int lump)
 // Loads the lump into the given buffer,
 //  which must be >= W_LumpLength().
 //
+#ifdef FABGL
+#include "../doomfabgl.h"   // FabGL2: second level cache
+#endif
+
 void W_ReadLump(void *dest, int lump)
 {
   if ((unsigned)lump >= numlumps)
@@ -436,7 +440,15 @@ void W_ReadLump(void *dest, int lump)
   lumpinfo_t *l = lumpinfo + lump;
   if (l->wadfile)
   {
+#ifdef FABGL
+    // FabGL2: second level cache of the lumps (upper PSRAM)
+    if (fg_lumpCacheRead(lump, dest, l->size))
+      return;
+#endif
     W_Read(dest, l->size, l->position, l->wadfile);
+#ifdef FABGL
+    fg_lumpCacheStore(lump, numlumps, dest, l->size);
+#endif
   }
 }
 
@@ -479,4 +491,17 @@ void W_UnlockLumpNum(int lump)
   lumpinfo_t *l = &lumpinfo[lump];
   if (l->ptr && l->locks && --l->locks == 0)
     Z_ChangeTag(l->ptr, PU_CACHE);
+}
+
+//
+// W_ReleaseLumpNum
+// FabGL2: unlocks the lump and frees it when nobody else holds it. For lumps converted to another cached form (the
+// patches): keeping the raw lump in the cache too took memory from the converted ones
+//
+void W_ReleaseLumpNum(int lump)
+{
+  W_UnlockLumpNum(lump);
+  lumpinfo_t *l = &lumpinfo[lump];
+  if (l->ptr && !l->locks)
+    Z_Free(l->ptr);   // clears l->ptr
 }

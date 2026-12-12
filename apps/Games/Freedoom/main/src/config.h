@@ -53,3 +53,6 @@
 
 /* FabGL2: mouse support (disabled in prboom-go, restored in g_game.c) */
 #define HAVE_MOUSE
+
+/* FabGL2: I_Error() shows the message through fg_fatal() */
+#define FABGL

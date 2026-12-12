@@ -311,7 +311,7 @@ static void createPatch(int id) {
     // this determines tiling later on
   }
 
-  W_UnlockLumpNum(patchNum);
+  W_ReleaseLumpNum(patchNum);   // FabGL2: converted, the raw lump is not needed
 }
 
 typedef struct {
@@ -544,7 +544,7 @@ static void createTextureCompositePatch(int id) {
       }
     }
 
-    W_UnlockLumpNum(patchNum);
+    W_ReleaseLumpNum(patchNum);   // FabGL2: converted, the raw lump is not needed
   }
 
   for (x=0; x<texture->width; x++) {

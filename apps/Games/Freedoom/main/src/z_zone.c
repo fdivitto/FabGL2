@@ -53,10 +53,11 @@
 #include "lprintf.h"
 #include "z_zone.h"
 
-// FabGL2: the system allocator used for the zone blocks can be replaced (Freedoom: PSRAM only)
+// FabGL2: the system allocator used for the zone blocks can be replaced: Z_SYSMALLOC(size, tag, user) (Freedoom:
+// PSRAM only, ownerless static blocks of the running game in a separate area)
 #ifndef Z_SYSMALLOC
-#define Z_SYSMALLOC malloc
-#define Z_SYSFREE   free
+#define Z_SYSMALLOC(size, tag, user) (malloc)(size)   // (malloc): not the Z_Malloc macro of z_zone.h
+#define Z_SYSFREE              free
 #endif
 
 #define CHUNK_SIZE 4        // Minimum chunk size at which blocks are allocated
@@ -208,7 +209,7 @@ void *(Z_Malloc)(size_t size, int tag, void **user DA(const char *file, int line
 
   size = (size+CHUNK_SIZE-1) & ~(CHUNK_SIZE-1);  // round to chunk size
 
-  while (!(block = (Z_SYSMALLOC)(size + HEADER_SIZE))) {
+  while (!(block = Z_SYSMALLOC(size + HEADER_SIZE, tag, user))) {
     if (!blockbytag[PU_CACHE])
       I_Error ("Z_Malloc: Failure trying to allocate %lu bytes"
 #ifdef INSTRUMENTED
