@@ -38,6 +38,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
 </div>
 <div class="fabgl-shot">
+@image html freedoom_3.webp
+<b>@ref app_Freedoom "Freedoom"</b><br>The complete Doom engine with the free Freedoom game data, sound effects and OPL2 music
+</div>
+<div class="fabgl-shot">
 @image html vic20_1.webp
 <b>@ref app_VIC20 "Commodore VIC-20 emulator"</b><br>Games and cartridges included, many more downloaded from the Internet
 </div>

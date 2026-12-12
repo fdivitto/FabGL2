@@ -971,6 +971,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/Emulators/MultitaskingCPM/screenshots \
                          ../apps/Emulators/PCEmulator/screenshots \
                          ../apps/Emulators/VIC20/screenshots \
+                         ../apps/Games/Freedoom/screenshots \
                          ../apps/Music/DrumMachine/screenshots \
                          ../apps/Music/Synth/screenshots \
                          ../apps/InputOutput/AnsiTerminal/screenshots \

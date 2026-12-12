@@ -12,6 +12,13 @@ shows fatal errors on the screen.
 Needs an ESP32 with PSRAM (tested on the TTGO VGA32): the game data, the zone memory and the textures cache live
 in PSRAM. It takes about 15 seconds from power on to the title screen and runs at 15-35 frames per second.
 
+## Screenshots
+
+| | |
+|:---:|:---:|
+| ![Title screen](screenshots/freedoom_1.webp)<br>Title screen | ![Main menu over the demo](screenshots/freedoom_2.webp)<br>Main menu over the demo |
+| ![Playing the first level](screenshots/freedoom_3.webp)<br>Playing the first level | |
+
 ## Hardware
 
 - ESP32 with PSRAM (TTGO VGA32 v1.4 or similar)

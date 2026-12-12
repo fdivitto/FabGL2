@@ -32,6 +32,7 @@ All the pictures are taken from the apps included in this repository, running on
 
 | | |
 |:---:|:---:|
+| [![Freedoom: the Doom engine with the free game data](apps/Games/Freedoom/screenshots/freedoom_1.webp)](apps/Games/Freedoom)<br>**Freedoom**: the Doom engine with the free game data | [![Freedoom: playing the first level](apps/Games/Freedoom/screenshots/freedoom_3.webp)](apps/Games/Freedoom)<br>Freedoom: playing the first level |
 | [![IBM PC/XT emulator: Windows 3.0](apps/Emulators/PCEmulator/screenshots/pcemulator_4.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: Windows 3.0 | [![IBM PC/XT emulator: the launcher](apps/Emulators/PCEmulator/screenshots/pcemulator_1.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: the launcher |
 | [![IBM PC/XT emulator: GEOS 2.0](apps/Emulators/PCEmulator/screenshots/pcemulator_6.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: GEOS 2.0 | [![IBM PC/XT emulator: Flight Simulator in CGA](apps/Emulators/PCEmulator/screenshots/pcemulator_7.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: Flight Simulator in CGA |
 | [![Commodore VIC-20 emulator: configuration screen](apps/Emulators/VIC20/screenshots/vic20_1.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: configuration screen | [![Commodore VIC-20 emulator: Popeye](apps/Emulators/VIC20/screenshots/vic20_2.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: Popeye |
