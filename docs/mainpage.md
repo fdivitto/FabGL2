@@ -38,6 +38,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
 </div>
 <div class="fabgl-shot">
+@image html macemulator_1.webp
+<b>@ref app_MacEmulator "Macintosh emulator"</b><br>Macintosh 128K, 512K or Plus running the original System software up to 6.0.8, MacWrite, MacPaint
+</div>
+<div class="fabgl-shot">
 @image html freedoom_3.webp
 <b>@ref app_Freedoom "Freedoom"</b><br>The complete Doom engine with the free Freedoom game data, sound effects and OPL2 music
 </div>

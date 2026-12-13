@@ -58,9 +58,19 @@ level (VIA 6522, SCC 8530, IWM with the Sony drives, RTC, keyboard protocol) and
 run on them; only with the Plus ROM the floppy driver of the ROM is replaced by one that hands the disk accesses to
 the emulator, so the drives take images of any size (800K and 1.4 MB floppies, hard disks). It needs PSRAM, an SD card
 and a Macintosh ROM image; disk images are files on the SD card. ROM and disks given as URLs in a configuration are
-downloaded the first time the machine starts: the predefined Macintosh Plus machines get a Plus ROM and System 3.2
-or System 6.0.8 (on a 30 MB hard disk) from www.fabglib.org. A launcher lists the machine
+downloaded the first time the machine starts: the predefined machines get a Plus ROM, System 3.2 or System 6.0.8 (on
+a 30 MB hard disk) and the disks of MacWrite, MacPaint, Microsoft BASIC and II in a Mac from www.fabglib.org. A launcher
+lists the machine
 configurations; <kbd>F12</kbd> opens a menu to insert, eject and swap disks while the system runs.</p>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/Emulators/MacEmulator/screenshots/macemulator_1.webp"><figcaption>System 6.0.8
+  on the 30 MB hard disk</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/MacEmulator/screenshots/macemulator_3.webp"><figcaption>MacWrite 4.5</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/MacEmulator/screenshots/macemulator_4.webp"><figcaption>MacPaint 2.0</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/MacEmulator/screenshots/macemulator_5.webp"><figcaption>II in a Mac:
+  an Apple II emulator running ProDOS</figcaption></figure>
+</div>
 
 <p>It teaches a 68000 system with a memory map of RAM, ROM and I/O pages, built from the emulated chips of the library
 (<code>Z8530</code>, <code>MacIWM</code>, <code>MacDiskDriver</code>, <code>MacRTC</code>, <code>MacKeyboard</code>) wired through a VIA, and how to keep

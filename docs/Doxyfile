@@ -968,6 +968,7 @@ EXAMPLE_RECURSIVE      = YES
 IMAGE_PATH             = ../images/ \
                          ../apps/Games/ClassicRacer \
                          ../apps/Emulators/Altair8800/screenshots \
+                         ../apps/Emulators/MacEmulator/screenshots \
                          ../apps/Emulators/MultitaskingCPM/screenshots \
                          ../apps/Emulators/PCEmulator/screenshots \
                          ../apps/Emulators/VIC20/screenshots \

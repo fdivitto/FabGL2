@@ -379,6 +379,7 @@ bool MacDiskDriver::handleTrap(MC68000 * cpu)
             poke32(cpu, cpu->peek32(q + 6), tm);
           poke32(cpu, q + 6, tm);
         }
+        cpu->setA(0, a0 + VarsVBL);   // the driver code passes A0 to _VInstall
       }
       break;
 

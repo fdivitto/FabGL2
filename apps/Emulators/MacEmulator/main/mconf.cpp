@@ -46,19 +46,24 @@ const int MachineConfFieldsCount = sizeof(MachineConfFields) / sizeof(MachineCon
 
 
 // proposed configurations, written when the SD card has no configuration file. URLs are downloaded to the SD card
-// when the machine is started. The other disk names are examples: copy the images to the SD card with these names, or
-// edit the configurations
+// when the machine is started
 #define NL "\r\n"
-#define MACPLUS_ROM_URL "https://www.fabglib.org/downloads/mac/4D1F8172%20-%20MacPlus%20v3.ROM"
-#define SYSTEM32_URL    "https://www.fabglib.org/downloads/mac/System%203.2.dsk"
-#define SYSTEM608HD_URL "https://www.fabglib.org/downloads/mac/System%206.0.8%20HD.dsk"
+#define DOWNLOADS_URL   "https://www.fabglib.org/downloads/mac/"
+#define MACPLUS_ROM_URL DOWNLOADS_URL "4D1F8172%20-%20MacPlus%20v3.ROM"
+#define SYSTEM32_URL    DOWNLOADS_URL "System%203.2.dsk"
+#define SYSTEM608HD_URL DOWNLOADS_URL "System%206.0.8%20HD.dsk"
+#define MSBASIC_URL     DOWNLOADS_URL "MSBASIC_2.dsk"
+#define MACWRITE_URL    DOWNLOADS_URL "MacWrite%204.5.dsk"
+#define MACPAINT_URL    DOWNLOADS_URL "MacPaint.img"
+#define IIINAMAC_URL    DOWNLOADS_URL "IIinaMac.img"
 const char DefaultConfFile[] =
-  "desc \"Macintosh Plus - System 3.2\"           model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                    NL
-  "desc \"Macintosh Plus 2 MB - System 6.0.8\"    model plus   ram 2048  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM608HD_URL              NL
-  "desc \"Macintosh Plus - two drives\"           model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL "  fd1 \"Data.dsk\"" NL
-  "desc \"Macintosh 512Ke - System 3.2\"          model 512ke  ram 512   rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                    NL
-  "desc \"Macintosh 512K - System 2.0\"           model 512k   ram 512   fd0 \"System 2.0.dsk\""                                       NL
-  "desc \"Macintosh 128K - System 1.1\"           model 128k   ram 128   fd0 \"System 1.1.dsk\""                                       NL;
+  "desc \"Macintosh Plus - System 3.2\"                 model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                       NL
+  "desc \"Macintosh Plus 2 MB - System 6.0.8\"          model plus   ram 2048  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM608HD_URL                    NL
+  "desc \"Macintosh Plus - MacWrite 4.5\"               model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " MACWRITE_URL                       NL
+  "desc \"Macintosh Plus - MacPaint\"                   model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL "  fd1 " MACPAINT_URL  NL
+  "desc \"Macintosh Plus - Microsoft BASIC 2\"          model plus   ram 1024  rom " MACPLUS_ROM_URL "  fd0 " MSBASIC_URL                        NL
+  "desc \"Macintosh Plus 2 MB - II in a Mac (Apple II)\" model plus   ram 2048  rom " MACPLUS_ROM_URL "  fd0 " SYSTEM608HD_URL "  fd1 " IIINAMAC_URL NL
+  "desc \"Macintosh 512Ke - System 3.2\"                model 512ke  ram 512   rom " MACPLUS_ROM_URL "  fd0 " SYSTEM32_URL                       NL;
 
 
 // blank disks: the Macintosh asks to initialize them

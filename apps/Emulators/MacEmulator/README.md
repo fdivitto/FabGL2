@@ -21,6 +21,14 @@ The only exception is the disk driver with a 128 KB ROM (see Disks below).
 | NCR 5380 | present for the Plus ROM, without SCSI devices |
 | Video and sound | main/alternate screen and sound buffers, 22255 Hz sound with volume |
 
+## Screenshots
+
+| | |
+|:---:|:---:|
+| ![System 6.0.8 on the 30 MB hard disk, 2 MB of RAM](screenshots/macemulator_1.webp)<br>System 6.0.8 on the 30 MB hard disk, 2 MB of RAM | ![Microsoft BASIC 2: the Music sample program](screenshots/macemulator_2.webp)<br>Microsoft BASIC 2: the Music sample program |
+| ![MacWrite 4.5](screenshots/macemulator_3.webp)<br>MacWrite 4.5 | ![MacPaint 2.0](screenshots/macemulator_4.webp)<br>MacPaint 2.0 |
+| ![II in a Mac: an Apple II emulator running ProDOS inside the emulated Macintosh](screenshots/macemulator_5.webp)<br>II in a Mac: an Apple II emulator running ProDOS inside the emulated Macintosh | |
+
 ## Requirements
 
 - An ESP32 board **with PSRAM** (the Macintosh RAM lives in PSRAM), for example TTGO VGA32 v1.4 or the Olimex
@@ -35,8 +43,8 @@ The only exception is the disk driver with a 128 KB ROM (see Disks below).
     128K/512K ROM)
 
   ROM and disk images given as URLs in a configuration are downloaded to the SD card the first time the machine is
-  started (see Downloads below): the predefined Macintosh Plus and 512Ke machines download a Plus ROM and
-  System 3.2 or System 6.0.8 from www.fabglib.org.
+  started (see Downloads below): the predefined machines download a Plus ROM, System 3.2 or System 6.0.8 and the
+  disks of MacWrite, MacPaint, Microsoft BASIC and II in a Mac from www.fabglib.org.
 - VGA monitor, PS/2 keyboard, PS/2 mouse, audio on GPIO25
 - WiFi, only to download images
 
@@ -53,17 +61,20 @@ The only exception is the disk driver with a 128 KB ROM (see Disks below).
 ### Machine configurations
 
 The configurations are stored in `macconfs.txt` in the root of the SD card. The first time it is created with
-these predefined machines ("download" = given as URL, downloaded at the first start; copy the other disk images with
-these names, or change the configurations):
+these predefined machines (ROM and disks are given as URLs and downloaded at the first start):
 
-| Machine | Model | RAM | ROM | Disks |
-|---|---|---|---|---|
-| Macintosh Plus - System 3.2 | Plus | 1 MB | download | `System 3.2.dsk` (download) |
-| Macintosh Plus 2 MB - System 6.0.8 | Plus | 2 MB | download | `System 6.0.8 HD.dsk` (download, 30 MB hard disk, MultiFinder) |
-| Macintosh Plus - two drives | Plus | 1 MB | download | `System 3.2.dsk` (download), `Data.dsk` |
-| Macintosh 512Ke - System 3.2 | 512Ke | 512 KB | download | `System 3.2.dsk` (download) |
-| Macintosh 512K - System 2.0 | 512K | 512 KB | by checksum | `System 2.0.dsk` (400K) |
-| Macintosh 128K - System 1.1 | 128K | 128 KB | by checksum | `System 1.1.dsk` (400K) |
+| Machine | Model | RAM | Disks |
+|---|---|---|---|
+| Macintosh Plus - System 3.2 | Plus | 1 MB | `System 3.2.dsk` (800K) |
+| Macintosh Plus 2 MB - System 6.0.8 | Plus | 2 MB | `System 6.0.8 HD.dsk` (30 MB hard disk, MultiFinder) |
+| Macintosh Plus - MacWrite 4.5 | Plus | 1 MB | `MacWrite 4.5.dsk` (400K, boots with its own System) |
+| Macintosh Plus - MacPaint | Plus | 1 MB | `System 3.2.dsk`, `MacPaint.img` (MacPaint 1.0, 1.3, 1.4, 1.5 and 2.0, one folder each) |
+| Macintosh Plus - Microsoft BASIC 2 | Plus | 1 MB | `MSBASIC_2.dsk` (400K, boots with its own System; sample programs) |
+| Macintosh Plus 2 MB - II in a Mac (Apple II) | Plus | 2 MB | `System 6.0.8 HD.dsk`, `IIinaMac.img` (1.4 MB, II in a Mac Apple II emulator and Apple II disk images) |
+| Macintosh 512Ke - System 3.2 | 512Ke | 512 KB | `System 3.2.dsk` |
+
+All of them use the Macintosh Plus ROM (`4D1F8172 - MacPlus v3.ROM`). The 128K and 512K need their own 64 KB ROM
+(found by checksum when the `rom` tag is missing) and 400K disks: add a configuration for them.
 
 Each line of the file is a machine, made of tags:
 
@@ -145,7 +156,7 @@ Both mouse buttons are the Macintosh mouse button.
 | Command | Action |
 |---|---|
 | Continue | Returns to the Macintosh |
-| Insert Disk (Internal / External) | Inserts a disk image into the drive. If a disk is already there, it is pulled out first (like the paper clip in the eject hole): eject it from the Finder before, when possible |
+| Insert Disk (Internal / External) | Inserts a disk image into an empty drive. A drive that holds a disk is refused: eject the disk from the Macintosh first (drag it to the Trash), otherwise the Macintosh would write the data of the old disk into the new image |
 | Eject Disk (Internal / External) | Pulls the disk out of the drive |
 | Interrupt Switch | Presses the interrupt switch of the programmer's key (a debugger must be installed) |
 | Restart Macintosh | Resets the Macintosh (like the reset switch) |

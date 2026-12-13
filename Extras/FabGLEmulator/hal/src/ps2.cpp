@@ -471,6 +471,10 @@ void PS2Controller::begin(PS2Preset preset, KbdMode keyboardMode)
       s_mouseAllocated = true;
       break;
   };
+
+  // setBluetoothFallback(): the emulated PS/2 devices always answer, the probe is over (like the library, which
+  // clears it after probing: isProbing() would keep the short reset/ACK timeouts forever)
+  s_bluetoothFallback = false;
 }
 
 

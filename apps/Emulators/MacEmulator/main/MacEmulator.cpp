@@ -541,13 +541,15 @@ static void emulatorMenu()
     case 2:
     {
       int drive = s - 1;
+      if (machine->diskInserted(drive)) {
+        // replacing a mounted disk would make the Macintosh write its volume data (cached blocks, directory) into
+        // the new image and damage it: the Macintosh must eject it first
+        ibox.message("Insert Disk", "The drive is in use: eject the disk from the Macintosh first (drag it to the Trash)");
+        break;
+      }
       char path[MAXPATH];
       strcpy(path, diskFile[drive]);
       if (selectFile("Insert Disk", path)) {
-        if (machine->diskInserted(drive)) {
-          // the Macintosh should eject it first: swap it anyway (like pulling the disk with a clip)
-          machine->ejectDisk(drive);
-        }
         if (machine->insertDisk(drive, path))
           strcpy(diskFile[drive], path);
         else if (mac::Machine::diskImageSize(path) > 0 && !machine->isPlus())
