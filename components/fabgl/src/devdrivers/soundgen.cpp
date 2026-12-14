@@ -47,6 +47,7 @@
 
 
 #include "soundgen.h"
+#include "boards.h"
 
 
 #pragma GCC optimize ("O2")
@@ -456,7 +457,24 @@ int SamplesGenerator::getSample() {
 
 
 #if FABGL_HAS_I2S_CODEC
-SoundI2SConfig SoundGenerator::s_I2SConfig = SoundI2SConfig::FreenoveFNK0104();
+SoundI2SConfig SoundGenerator::s_I2SConfig;
+bool           SoundGenerator::s_I2SConfigSet = false;
+
+
+SoundI2SConfig SoundI2SConfig::board()
+{
+  return Board::model() == BoardModel::FreenoveFNK0115 ? FreenoveFNK0115() : FreenoveFNK0104();
+}
+
+
+SoundI2SConfig const & SoundGenerator::I2SConfig()
+{
+  if (!s_I2SConfigSet) {
+    s_I2SConfig    = SoundI2SConfig::board();
+    s_I2SConfigSet = true;
+  }
+  return s_I2SConfig;
+}
 #endif
 
 
@@ -651,7 +669,7 @@ void SoundGenerator::init()
     // no DAC on this target: I2S codec (SoundI2SConfig) or sigma-delta on a GPIO chosen by the application
     #if FABGL_HAS_I2S_CODEC
     if (m_genMethod == SoundGenMethod::Auto)
-      m_genMethod = (m_gpio == GPIO_AUTO && s_I2SConfig.DOUT >= 0) ? SoundGenMethod::I2S : SoundGenMethod::SigmaDelta;
+      m_genMethod = (m_gpio == GPIO_AUTO && I2SConfig().DOUT >= 0) ? SoundGenMethod::I2S : SoundGenMethod::SigmaDelta;
     if (m_genMethod == SoundGenMethod::I2S) {
       if (!i2s_init())
         ESP_LOGE("FabGL", "SoundGenerator: unable to start the I2S output");
@@ -901,7 +919,7 @@ void IRAM_ATTR SoundGenerator::ISRHandlerOversampled(void * arg)
 // I2S output: 16 bit stereo, MCLK = 256 x sample rate. The mix runs in a task (not in an interrupt)
 bool SoundGenerator::i2s_init()
 {
-  auto const & cfg = s_I2SConfig;
+  auto const & cfg = I2SConfig();
 
   i2s_chan_config_t chanConfig = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
   chanConfig.dma_desc_num  = 4;
@@ -980,6 +998,7 @@ void SoundGenerator::i2s_end()
 
 void SoundGenerator::setCodecVolume(int value)
 {
+  I2SConfig();
   s_I2SConfig.codecVolume = value;
   if (m_codec)
     m_codec->setVolume(value);

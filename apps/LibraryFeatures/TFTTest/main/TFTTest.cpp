@@ -40,13 +40,14 @@
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 
+#include <dirent.h>
+
 #include "fabgl.h"
 
 
 fabgl::UARTStream      Console;
 fabgl::TFT16Controller DisplayController;
 fabgl::PS2Controller   PS2Controller;
-fabgl::FT6336          Touch;
 
 
 static const char * ColorNames[16] = { "Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White",
@@ -77,6 +78,7 @@ static void printHelp()
   printf("  b = backlight 255/128/32/0         p = palette rotation (5 s)\r\n");
   printf("  s = scroll test                    x = text speed\r\n");
   printf("  o = touch test (draw with the finger, 30 s)\r\n");
+  printf("  m = sound test (I2S codec or amplifier of the board)   d = SD card test\r\n");
   printf("Mouse: the pointer follows a Bluetooth mouse (or the touchpad of a BLE keyboard)\r\n\r\n");
 }
 
@@ -310,10 +312,55 @@ static void testScroll()
 }
 
 
+// plays a scale with the sound output of the board (FNK0104: ES8311 codec, FNK0115: NS4168 amplifier)
+static void testSound()
+{
+  static fabgl::SoundGenerator * soundGenerator = nullptr;
+  if (!soundGenerator) {
+    soundGenerator = new fabgl::SoundGenerator;
+    soundGenerator->setVolume(127);
+  }
+  auto const & cfg = fabgl::SoundGenerator::I2SConfig();
+  printf("Sound: I2S BCLK %d, WS %d, DOUT %d, MCLK %d, %s\r\n", cfg.BCLK, cfg.WS, cfg.DOUT, cfg.MCLK,
+         cfg.codec == fabgl::SoundCodec::ES8311 ? "ES8311 codec" : "no codec");
+  static const int Notes[] = { 262, 294, 330, 349, 392, 440, 494, 523 };
+  for (int f : Notes) {
+    soundGenerator->playSound(fabgl::SineWaveformGenerator(), f, 250, 100);
+    vTaskDelay(pdMS_TO_TICKS(300));
+  }
+  printf("Sound test done\r\n");
+}
+
+
+// mounts the SD card (pins of the board) and lists the root directory
+static void testSD()
+{
+  if (!fabgl::FileBrowser::mountSDCard(false, "/SD", 4)) {
+    printf("SD card: mount failed\r\n");
+    return;
+  }
+  int64_t total = 0, used = 0;
+  fabgl::FileBrowser::getFSInfo(fabgl::DriveType::SDCard, 0, &total, &used);
+  printf("SD card: %lld MB, %lld MB used\r\n", total / 1048576, used / 1048576);
+  auto dir = opendir("/SD");
+  if (dir) {
+    int n = 0;
+    while (auto e = readdir(dir)) {
+      if (n++ < 20)
+        printf("  %s%s\r\n", e->d_name, e->d_type == DT_DIR ? "/" : "");
+    }
+    closedir(dir);
+    printf("  (%d entries)\r\n", n);
+  }
+  fabgl::FileBrowser::unmountSDCard();
+}
+
+
 // draws where the screen is touched and prints raw and display coordinates
 static void testTouch()
 {
-  if (Touch.chipID() < 0) {
+  auto touch = fabgl::touchScreen();
+  if (!touch) {
     printf("Touch controller not found\r\n");
     return;
   }
@@ -327,14 +374,14 @@ static void testTouch()
   cv.drawText(4, cv.getHeight() - 12, "BL");
   cv.drawText(cv.getWidth() - 20, cv.getHeight() - 12, "BR");
   cv.drawText(cv.getWidth() / 2 - 64, cv.getHeight() / 2, "Touch test (30 s)");
-  printf("Touch test: touch the corners. Chip ID 0x%02x\r\n", Touch.chipID());
+  printf("Touch test: touch the corners. %s, chip ID 0x%02x\r\n", touch->name(), touch->chipID());
   int64_t end = esp_timer_get_time() + 30000000;
   int lastX = -1, lastY = -1;
   int color = 0;
   bool wasTouched = false;
   while (esp_timer_get_time() < end) {
     int x, y;
-    bool t = Touch.touched(&x, &y);
+    bool t = touch->touched(&x, &y);
     if (t) {
       if (!wasTouched)
         color = (color + 1) % 6;
@@ -342,7 +389,7 @@ static void testTouch()
       cv.fillEllipse(x, y, 7, 7);
       if (x != lastX || y != lastY) {
         int rx = -1, ry = -1;
-        Touch.readRaw(&rx, &ry);
+        touch->readRaw(&rx, &ry);
         printf("raw %4d %4d -> %3d %3d\r\n", rx, ry, x, y);
         lastX = x;
         lastY = y;
@@ -361,8 +408,11 @@ extern "C" void app_main()
   vTaskDelay(pdMS_TO_TICKS(500));
   printf("\r\n\nReset\r\n");
 
+  printf("Board: %s\r\n", fabgl::Board::name());
+
+  // FNK0104: ST7796 480x320, FNK0115: RGB panel 800x480
   DisplayController.begin();
-  DisplayController.setResolution(TFT_480x320);
+  DisplayController.setResolution(nullptr);
 
   drawTestScreen();
 
@@ -371,12 +421,9 @@ extern "C" void app_main()
   mouse->setupAbsolutePositioner(DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(), false, &DisplayController);
   DisplayController.setMouseCursor(CursorName::CursorPointerShadowed);
 
-  // touch screen: moves the mouse pointer
-  if (Touch.begin(fabgl::FT6336Config::FreenoveFNK0104())) {
-    Touch.setTransform(&DisplayController);
-    Touch.attachMouse(mouse);
-    printf("Touch: FT6336 chip ID 0x%02x\r\n", Touch.chipID());
-  }
+  // touch screen of the board (FT6336 or GT911): moves the mouse pointer
+  if (fabgl::beginTouchScreen(&DisplayController, mouse))
+    printf("Touch: %s, chip ID 0x%02x\r\n", fabgl::touchScreen()->name(), fabgl::touchScreen()->chipID());
 
   printHelp();
   printInfo();
@@ -398,10 +445,13 @@ extern "C" void app_main()
         case 'p': testPalette();       break;
         case 's': testScroll();        break;
         case 'o': testTouch();         break;
+        case 'm': testSound();         break;
+        case 'd': testSD();            break;
         case 'u':
           upsideDown = !upsideDown;
           DisplayController.setUpsideDown(upsideDown);
-          Touch.setTransform(&DisplayController);
+          if (fabgl::touchScreen())
+            fabgl::touchScreen()->setTransform(&DisplayController);
           drawTestScreen();
           printf("Upside down: %s\r\n", upsideDown ? "on" : "off");
           break;

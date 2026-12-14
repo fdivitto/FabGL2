@@ -76,6 +76,13 @@
   #define FABGL_HAS_I2S_CODEC     0
 #endif
 
+/** 1 when the TFT controllers can drive RGB parallel panels (ESP32-S3 LCD peripheral, not in the FabGL Emulator). */
+#if CONFIG_IDF_TARGET_ESP32S3 && !defined(FABGL_EMULATED)
+  #define FABGL_HAS_RGB_PANEL     1
+#else
+  #define FABGL_HAS_RGB_PANEL     0
+#endif
+
 /** 1 when the TFT display controllers (SPI panels) are available (not in the FabGL Emulator). */
 #if defined(FABGL_EMULATED)
   #define FABGL_HAS_TFT           0

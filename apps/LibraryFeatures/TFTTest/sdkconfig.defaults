@@ -1,5 +1,6 @@
 # FabGL2 app - ESP-IDF configuration defaults
-# Board: Freenove ESP32-S3 Display (FNK0104): ESP32-S3R8, 16 MB flash, native USB (no USB-UART chip)
+# Boards: Freenove ESP32-S3 Display FNK0104 (native USB) and FNK0115 (CH340 USB-UART on UART0): ESP32-S3R8,
+# 16 MB flash. The board is detected at runtime (fabgl::Board)
 CONFIG_IDF_TARGET="esp32s3"
 
 # Flash / partitions
@@ -16,8 +17,10 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y
 CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
 
-# console on the USB-Serial/JTAG port (the USB-C connector of the board): printf() and fabgl::UARTStream port 0
-CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# console on UART0 (FNK0115: CH340), output copied to the USB-Serial/JTAG port (FNK0104: USB-C connector).
+# fabgl::UARTStream port 0 reads from the USB-Serial/JTAG port when a USB host is connected to it
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 
 # no PS/2 ports on ESP32-S3 (Bluetooth input only): the ULP coprocessor is not needed
 CONFIG_ULP_COPROC_ENABLED=n

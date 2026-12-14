@@ -50,9 +50,10 @@ The chip an app is built for is the ESP-IDF *target*; display, input and sound f
 @ref start_esp32s3). The `sdkconfig.defaults` of every app sets `CONFIG_IDF_TARGET="esp32"`, so a plain
 `idf.py build flash` builds for the classic ESP32 (VGA, PS/2, DAC: TTGO VGA32, Olimex ESP32-SBC-FabGL...).
 
-The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards with a 480x320 TFT, touch screen,
-I2S codec, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
-touch display, ES8311 codec), whose pins are the ESP32-S3 defaults, as the TTGO VGA32 pins are the ESP32 defaults:
+The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards with a TFT, touch screen,
+I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
+480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
+both, the board is detected at startup (fabgl::Board) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults:
 @ref app_TFTTest (ESP32-S3 only),
 @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator, @ref app_ZXSpectrum,
 @ref app_Synth and @ref app_DrumMachine. With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then

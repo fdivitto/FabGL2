@@ -16,7 +16,7 @@ original demos and games (graphics, sound, AY music, games), ready to run from t
 
 - ESP32 board with VGA output, PS/2 keyboard (a PS/2 mouse is optional: it drives the emulator menu), SD card and audio on GPIO 25 (TTGO VGA32 pins). PSRAM is not needed:
   the Spectrum memory (48 KB or 128 KB) is in the internal RAM and the ROMs are in flash.
-- ESP32-S3 with a 480x320 TFT, I2S audio codec and a Bluetooth keyboard (see the ESP32-S3 section below).
+- ESP32-S3 with a TFT display (480x320 or 800x480), I2S audio and a Bluetooth keyboard (see the ESP32-S3 section below).
 
 Copy the programs (`.tap`, `.tzx`, `.sna`, `.z80`) to the SD card (FAT). Without an SD card the emulator still runs
 BASIC.
@@ -124,11 +124,12 @@ keywords typed letter by letter. On the 128K the start menu is driven with the c
 
 ## ESP32-S3
 
-The same app runs on an ESP32-S3 with the 4" 480x320 TFT, the ES8311 codec and a Bluetooth (BLE) keyboard (tested on
-the Freenove ESP32-S3 Display FNK0104S): select the target in the build command (see
+The same app runs on an ESP32-S3 with a TFT display, I2S audio and a Bluetooth (BLE) keyboard (tested on the Freenove
+ESP32-S3 Display FNK0104S, 480x320 with ES8311 codec, and FNK0115Q, 800x480 with NS4168 amplifier; same build): select
+the target in the build command (see
 [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)); `sdkconfig.defaults.esp32s3` is then applied
-automatically. The Spectrum screen is shown enlarged 1.5 times (the whole
-picture with part of the border) or 1:1 with the full border: `F11` (or the **Display** menu item) switches between
+automatically. The Spectrum screen is shown enlarged (2 times with the full border on the FNK0115Q, 1.5 times with
+part of the border on the FNK0104S) or 1:1 with the full border: `F11` (or the **Display** menu item) switches between
 the two. A BLE gamepad drives the joystick (D-pad or left stick, buttons A/B = fire).
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.

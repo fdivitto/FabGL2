@@ -81,27 +81,35 @@ Include the single header `fabgl.h` to access the whole library. All classes are
 # ESP32-S3 {#start_esp32s3}
 
 The library is made for the classic ESP32. It also builds for ESP32-S3 (work in progress, for boards with a TFT
-display; tested on the Freenove ESP32-S3 Display FNK0104S, whose pins are the ESP32-S3 defaults), with these differences:
+display; tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q), with these differences:
 
 - no VGA and composite display controllers (the ESP32-S3 I2S has no LCD mode, there is no APLL): use a TFT
   display with fabgl::TFT16Controller (@ref display_tft);
 - no PS/2 ports (the PS/2 controller runs on the ESP32 ULP): keyboard and mouse are always Bluetooth LE
   devices (@ref input_bluetooth), with the same `fabgl::Keyboard` / `fabgl::Mouse` API;
-- no internal DAC: `fabgl::SoundGenerator` plays through an external I2S codec (default: an ES8311 with the
-  pins of the FNK0104S, see @ref sound_i2s), or with sigma-delta modulation on a GPIO given by the application;
-- the SD card uses the SDMMC peripheral (4 bit bus, any pins: see `FileBrowser::setSDMMCPins()`, default
-  pins of the FNK0104S) instead of SPI, which is taken by the TFT display;
-- no `fabgl::SerialPort` (`fabgl::UARTStream` works; with `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG` its port 0 is
-  the USB-Serial/JTAG console).
+- no internal DAC: `fabgl::SoundGenerator` plays through I2S (an ES8311 codec on the FNK0104S, an NS4168 amplifier
+  on the FNK0115Q, see @ref sound_i2s), or with sigma-delta modulation on a GPIO given by the application;
+- the SD card uses the SDMMC peripheral on the FNK0104S (4 bit bus, any pins: see `FileBrowser::setSDMMCPins()`), SPI
+  on the FNK0115Q;
+- no `fabgl::SerialPort` (`fabgl::UARTStream` works; its port 0 is the console: UART0, or the USB-Serial/JTAG port
+  when a USB host is connected to it, see below).
+
+One build runs on both Freenove boards: fabgl::Board detects the board at startup (I2C probes of the touch and
+codec chips) and the drivers take its pins: the TFT controller (SPI ST7796 480x320 on the FNK0104S, 16 bit RGB panel
+800x480 on the FNK0115Q), the touch screen (FT6336 or GT911), the sound output and the SD card. Other boards get the
+FNK0104S pins unless the application passes its own. The apps write the console to UART0 (the USB-UART chip of the
+FNK0115Q) with a copy on the USB-Serial/JTAG port (the native USB of the FNK0104S):
+`CONFIG_ESP_CONSOLE_UART_DEFAULT=y` + `CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y`.
 
 The macros `FABGL_HAS_VGA`, `FABGL_HAS_PS2_PORTS`, `FABGL_HAS_DAC`, `FABGL_HAS_I2S_CODEC` and `FABGL_HAS_SERIALPORT` (`fabglconf.h`)
 tell what is available. Graphics, GUI, terminal, emulated CPUs and network work on both targets. The ESP32-S3
 settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.defaults` when the target is
-`esp32s3` (see @ref app_BTKeyboardScanCodes). Apps that run on ESP32-S3 (tested on the FNK0104S):
+`esp32s3` (see @ref app_BTKeyboardScanCodes). Apps that run on ESP32-S3 (tested on the FNK0104S and FNK0115Q):
 @ref app_TFTTest, @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes,
-@ref app_MacEmulator (scaled or 1:1 Macintosh screen on the 480x320 TFT, sound through the ES8311),
-@ref app_ZXSpectrum (Spectrum screen enlarged 1.5 times or 1:1, AY and beeper sound through the ES8311), and
-@ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, touch screen, see @ref input_touch).
+@ref app_MacEmulator (Macintosh screen scaled or 1:1 on 480x320, 1:1 on 800x480),
+@ref app_ZXSpectrum (Spectrum screen enlarged 1.5 times on 480x320, 2 times on 800x480, or 1:1), and
+@ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, the VGA layout at 640x480 on the 800x480
+panel; touch screen, see @ref input_touch).
 
 To build for ESP32-S3, run `idf.py set-target esp32s3 build flash` inside the project folder;
 `idf.py set-target esp32 build flash` goes back to the classic ESP32 (see @ref apps_build_s3).

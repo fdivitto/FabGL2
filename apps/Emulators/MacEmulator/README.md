@@ -180,11 +180,12 @@ configuration.
 
 ### ESP32-S3
 
-On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S) the app uses a 480x320 TFT display
-(`fabgl::TFT16Controller`), Bluetooth LE keyboard and mouse, SD card on the SDMMC peripheral (4 bit bus, the default
-of `FileBrowser::setSDMMCPins()` on ESP32-S3), 8 MB octal PSRAM. Sound goes to the ES8311 codec and the amplifier of the board
-(the default I2S output of `fabgl::SoundGenerator` on ESP32-S3). The 512x342 Macintosh screen is shown in one of two modes, selected with `F11` or from
-the emulator menu and saved in NVS:
+On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q, same build) the app uses the TFT display of
+the board (`fabgl::TFT16Controller`), Bluetooth LE keyboard and mouse, the SD card of the board (SDMMC on the FNK0104S,
+SPI on the FNK0115Q), 8 MB octal PSRAM. Sound goes to the I2S output of the board (ES8311 codec or NS4168 amplifier,
+the default of `fabgl::SoundGenerator` on ESP32-S3). On the 800x480 panel of the FNK0115Q the 512x342 Macintosh
+screen is shown 1:1, centered. On the 480x320 display of the FNK0104S it is shown in one of two modes, selected with
+`F11` or from the emulator menu and saved in NVS:
 
 - **fit**: the whole screen scaled to 480x320 with 16 gray levels (each display pixel is the average of the
   Macintosh pixels it covers): everything is visible, small text is a bit blurred

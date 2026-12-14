@@ -1,8 +1,10 @@
 # FabGL2 example - ESP-IDF configuration defaults for ESP32-S3 (applied after sdkconfig.defaults)
-# Tested board: Freenove ESP32-S3 Display (FNK0104S): ESP32-S3R8, native USB (no USB-UART chip)
+# Tested boards: Freenove ESP32-S3 Display FNK0104S (native USB) and FNK0115Q (CH340 USB-UART on UART0), ESP32-S3R8
 
-# console on the USB-Serial/JTAG port (the USB-C connector of the board): printf() and fabgl::UARTStream port 0
-CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# console on UART0 (FNK0115: CH340 USB-UART), output copied to the USB-Serial/JTAG port (FNK0104: native USB).
+# fabgl::UARTStream port 0 reads from the USB-Serial/JTAG port when a USB host is connected to it
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 
 # no PS/2 ports on ESP32-S3 (Bluetooth input only): the ULP coprocessor is not needed
 CONFIG_ULP_COPROC_ENABLED=n

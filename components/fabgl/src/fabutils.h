@@ -955,17 +955,21 @@ public:
 
     /** @brief Freenove ESP32-S3 Display (FNK0104): 4 bit, CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47 */
     static SDMMCPins FreenoveFNK0104() { return { 4, 38, 40, 39, 41, 48, 47 }; }
+
+    /** @brief SDMMC not used (the SD card is on SPI) */
+    static SDMMCPins none() { return { 0, -1, -1, -1, -1, -1, -1 }; }
   };
 
   /**
    * @brief Selects the SDMMC peripheral for the SD card (only when FABGL_HAS_SDMMC is 1)
    *
-   * Call it before mountSDCard(): mountSDCard() then ignores its SPI pin parameters. On ESP32-S3 the default is
-   * SDMMCPins::FreenoveFNK0104() (the SPI bus is used by the TFT display); pass a width of 0 to use SPI.
+   * Call it before mountSDCard(): mountSDCard() then ignores its SPI pin parameters. On ESP32-S3 the default depends on
+   * the board (fabgl::Board): SDMMCPins::FreenoveFNK0104() (the SPI bus is used by the TFT display), on the Freenove
+   * FNK0115 SPI (MISO 13, MOSI 11, CLK 12, CS 10). Pass a width of 0 to use SPI.
    *
    * @param pins SD card pins
    */
-  static void setSDMMCPins(SDMMCPins const & pins) { s_SDMMCPins = pins; }
+  static void setSDMMCPins(SDMMCPins const & pins) { s_SDMMCPins = pins; s_SDMMCPinsSet = true; }
 
   /**
    * @brief Mounts the filesystem of the SD Card
@@ -980,7 +984,8 @@ public:
    * @param CS Pin for CS signal (default 13).
    *
    * The SD card is connected to SPI2. On ESP32-S3 (FABGL_HAS_SDMMC) it uses the SDMMC peripheral with the pins given by
-   * setSDMMCPins() (default: Freenove ESP32-S3 Display) and the SPI pin parameters are ignored.
+   * setSDMMCPins() (default: Freenove FNK0104) and the SPI pin parameters are ignored. On the Freenove FNK0115 the card
+   * is on SPI2 with the pins of the board (MISO 13, MOSI 11, CLK 12, CS 10) unless setSDMMCPins() has been called.
    *
    * @return True on success.
    *
@@ -1078,6 +1083,7 @@ private:
   static int8_t         s_SDCardCS;
   static sdmmc_card_t * s_SDCard;
   static SDMMCPins      s_SDMMCPins;
+  static bool           s_SDMMCPinsSet;   // false = default of the board
   static int            s_SDCardMaxFreqKHz;
 
   char *    m_dir;

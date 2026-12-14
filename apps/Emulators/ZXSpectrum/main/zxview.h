@@ -42,13 +42,15 @@ namespace zx {
 
 
 enum class ViewMode {
-  Large,       // 256x192 scaled 1.5x (384x288, the even pixels doubled), border around
+  Large,       // 256x192 scaled 2x (512x384) when the view is at least 512x384 (FNK0115), else 1.5x (384x288, the
+               // even pixels doubled), border around
   OneToOne,    // 256x192 1:1, wide border
 };
 
 
 // TFT display (ESP32-S3): converts the changed character cells and border lines of the Spectrum screen into the 16
-// color frame buffer of the TFT controller (480x320). Runs in its own task, notified after every frame
+// color frame buffer of the TFT controller (480x320 on the FNK0104, 640x480 on the FNK0115). Runs in its own task,
+// notified after every frame
 class ZXView {
 
 public:
@@ -88,15 +90,21 @@ private:
 
   // what is shown
   uint8_t                  m_shown[SCREEN_SIZE];
-  uint8_t                  m_shownRow[320];      // border color of each display row
+  static constexpr int     MAX_VIEW_W = 800;
+  static constexpr int     MAX_VIEW_H = 480;
+
+  int                      m_viewW;
+  int                      m_viewH;
+  uint8_t                  m_shownRow[MAX_VIEW_H];   // border color of each display row
   bool                     m_shownFlash;
 
-  int                      m_scale;              // 2 = 1:1, 3 = 1.5x (output pixels per 2 Spectrum pixels)
+  int                      m_scale;              // 2 = 1:1, 3 = 1.5x, 4 = 2x (output pixels per 2 Spectrum pixels)
   int                      m_offX;
   int                      m_offY;
 
   uint8_t                  m_lut3[256][6];       // 8 pixels -> 12 output pixels (nibble 0xf = ink)
   uint8_t                  m_lut2[256][4];       // 8 pixels -> 8 output pixels
+  uint8_t                  m_lut4[256][8];       // 8 pixels -> 16 output pixels
 };
 
 

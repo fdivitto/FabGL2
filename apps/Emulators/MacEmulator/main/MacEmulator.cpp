@@ -853,7 +853,7 @@ extern "C" void app_main()
 #if !FABGL_HAS_VGA
   // frame buffer in PSRAM: the emulator needs the internal RAM (Bluetooth, disk buffers, menus)
   tft.setFrameBufferCaps(MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
-  fabgl::beginDisplay16(&tft);
+  fabgl::beginDisplay16(&tft, nullptr);   // the whole panel: 480x320 (FNK0104) or 800x480 (FNK0115, Mac screen 1:1)
   macView.begin(&tft, 512, mac::VISIBLE_LINES, true, (fabgl::MonoFrameViewMode) preferences.getInt("display", (int) fabgl::MonoFrameViewMode::Fit));
 #endif
 

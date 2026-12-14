@@ -1,0 +1,6 @@
+# The VGA scanline function of the Spectrum screen runs in the video interrupt, also while the flash cache is
+# disabled (NVS writes): it must be in IRAM. The library leaves it in flash (the other emulators don't need it)
+[mapping:zxvideo]
+archive: libfabgl.a
+entries:
+  graphicsadapter:_ZN5fabgl15GraphicsAdapter24drawScanline_ZX_SpectrumEPvPhi (noflash)

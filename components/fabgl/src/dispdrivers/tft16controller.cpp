@@ -103,6 +103,8 @@ void TFT16Controller::setPaletteItem(int index, RGB888 const & color)
   index %= 16;
   m_palette[index] = color;
   auto c = RGB888toRGB565BE(color);
+  if (!rgb565BigEndian())
+    c = (c >> 8) | (c << 8);
   for (int i = 0; i < 16; ++i) {
     // byte (index << 4) | i: first pixel = index
     m_pairLUT[(index << 4) | i] = (m_pairLUT[(index << 4) | i] & 0xffff0000) | c;

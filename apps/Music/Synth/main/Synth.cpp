@@ -81,20 +81,18 @@ PolySynth              synth;
 fabgl::BLEMIDI         midi;
 
 
-#if FABGL_HAS_VGA
-// Bluetooth needs about 80 KB of internal RAM: in internal RAM the frame buffer has 400 lines (128 KB) instead of 480.
-// The video mode stays 640x480 (square pixels), the screen is centered with black bands at the top and at the bottom.
-// With PSRAM (sdkconfig.defaults.esp32) the frame buffer goes there and has all the 480 lines (taller piano).
-static constexpr int SCREEN_W = 640;
-static int           SCREEN_H = 400;
-#else
-// TFT 480x320: the panels are shown two at a time (pages selected in the header), the piano is always visible
-static constexpr int SCREEN_W = 480;
-static constexpr int SCREEN_H = 320;
-#endif
+// Screen size and layout, set in app_main() from the display:
+// - VGA: 640x480 timing with a 640x400 frame buffer in internal RAM (Bluetooth needs about 80 KB of it), black bands
+//   at the top and at the bottom; with PSRAM (sdkconfig.defaults.esp32) the frame buffer has all the 480 lines
+//   (taller piano).
+// - TFT panels of at least 640x480 (Freenove FNK0115, 800x480): 640x480, centered.
+// - Smaller TFT panels (Freenove FNK0104, 480x320): the panels are shown two at a time (pages selected in the
+//   header), the piano is always visible.
+static int  SCREEN_W = 640;
+static int  SCREEN_H = 400;
 
 // true when the panels are split into pages (small displays)
-static constexpr bool PAGED = SCREEN_W < 640;
+static bool PAGED = false;
 
 
 
@@ -541,8 +539,7 @@ public:
     };
 
 
-#if !FABGL_HAS_VGA
-    {
+    if (PAGED) {
       // page selector in the header, then the windows of each page
       m_pageTiles = new uiTileSelector(this, Point(PAGE_TILES_X, 4), Size(PAGE_TILES_W, 18), true, STYLE_TILES);
       m_pageTiles->tileSelectorStyle().backgroundColor = ink(Ink::Background);
@@ -567,21 +564,19 @@ public:
       m_pages->setSelector(m_pageTiles);
       // page 0: OSC or LFO controls
       m_pages->onPageChange = [&](int page) { if (page == 0) selectOscillatorPage(m_oscSelector->selectedItem()); };
+    } else {
+      createOscillatorPanel(panelRect(0));
+      createEnvelopePanel(panelRect(1));
+      createFilterPanel(panelRect(2));
+      createStrip(stripRect());
+      createArpeggiator(arpRect());
     }
-#else
-    createOscillatorPanel(panelRect(0));
-    createEnvelopePanel(panelRect(1));
-    createFilterPanel(panelRect(2));
-    createStrip(stripRect());
-    createArpeggiator(arpRect());
-#endif
 
     // on screen keyboard
     m_piano = new uiPianoKeyboard(this, Point(12, PIANO_Y), Size(SCREEN_W - 24, SCREEN_H - (PAGED ? 4 : 8) - PIANO_Y), PIANO_KEYS, true, STYLE_PIANO);
     m_piano->setKeyLabels(KeyLabels);
-#if !FABGL_HAS_VGA
-    m_pages->showPage(0);
-#endif
+    if (PAGED)
+      m_pages->showPage(0);
     // MIDI notes are played by processMIDI(): the keys it presses only show them. A key released by the piano
     // itself (octave change) doesn't stop a note still held on the MIDI keyboard
     m_piano->onNoteOn  = [&](int note) { if (!m_midiInput) synth.noteOn(note); };
@@ -702,53 +697,67 @@ private:
   }
 
 
-#if FABGL_HAS_VGA
-  // layout (640x400): header, panels, strip, arpeggiator, piano
-  static constexpr int HEADER_LINE_Y = 36;                        // line below the logo
-  static constexpr int HEADER_LEDS_Y = 15;
-  static constexpr int PANEL_Y = 42;
-  static constexpr int PANEL_W = 204;
-  static constexpr int PANEL_H = 166;
-  static constexpr int GRAPH_H = 52;
-  static constexpr int PanelCols[3] = { 8, 218, 428 };
-  static constexpr int StripCols[3] = { 18, 350, 504 };
-  static constexpr int STRIP_Y = PANEL_Y + PANEL_H + 5;
-  static constexpr int STRIP_H = 48;
-  static constexpr int STRIP_CTRL_H = 26;
-  static constexpr int ARP_Y   = STRIP_Y + STRIP_H + 5;
-  static constexpr int ARP_H   = 58;
-  static constexpr int PIANO_Y = ARP_Y + ARP_H + 6;
-  static constexpr int ARP_CTRL_H  = 20;
-  static constexpr int ARP_ROW_GAP = 6;
-
-  static Rect panelRect(int index)          { return Rect(PanelCols[index], PANEL_Y, PanelCols[index] + PANEL_W - 1, PANEL_Y + PANEL_H - 1); }
-  static Rect stripRect()                   { return Rect(8, STRIP_Y, 631, STRIP_Y + STRIP_H - 1); }
-  static Rect arpRect()                     { return Rect(8, ARP_Y, 631, ARP_Y + ARP_H - 1); }
-  static int  arpFirstRowY()                { return ARP_Y + 6; }
-#else
-  // layout (480x320): header with the page selector, one page (two panels or the arpeggiator), piano.
-  //   page 0: oscillator/LFO + envelope, page 1: filter + presets/octave/volume, page 2: arpeggiator
-  static constexpr int HEADER_LINE_Y = 26;
-  static constexpr int HEADER_LEDS_Y = 9;
-  static constexpr int PANEL_Y = 32;
-  static constexpr int PANEL_W = 228;
-  static constexpr int PANEL_H = 166;
-  static constexpr int GRAPH_H = 52;
-  static constexpr int PanelCols[3] = { 8, 244, 8 };
-  static constexpr int STRIP_CTRL_H = 26;
-  static constexpr int PIANO_Y = PANEL_Y + PANEL_H + 6;
-  static constexpr int ARP_CTRL_H  = 24;
-  static constexpr int ARP_ROW_GAP = 10;
-  static constexpr int PAGE_TILES_X = 130;
+  // layout, set by setupLayout()
+  //   full (640 columns): header, panels, strip, arpeggiator, piano
+  //   paged (480x320): header with the page selector, one page (two panels or the arpeggiator), piano.
+  //     page 0: oscillator/LFO + envelope, page 1: filter + presets/octave/volume, page 2: arpeggiator
+  static inline int HEADER_LINE_Y, HEADER_LEDS_Y;                 // line below the logo, voice leds
+  static inline int PANEL_Y, PANEL_W, PANEL_H, GRAPH_H;
+  static inline int PanelCols[3];
+  static inline int StripCols[3];                                 // full layout only
+  static inline int STRIP_Y, STRIP_H, STRIP_CTRL_H;
+  static inline int ARP_Y, ARP_H, ARP_CTRL_H, ARP_ROW_GAP;
+  static inline int PIANO_Y;
+  static constexpr int PAGE_TILES_X = 130;                        // paged layout only
   static constexpr int PAGE_TILES_W = 186;
   static constexpr int PAGES = 3;
   static constexpr char const * PageNames[PAGES] = { "OSC/ENV", "FILTER", "ARP" };
 
+public:
+
+  static void setupLayout()
+  {
+    GRAPH_H      = 52;
+    PANEL_H      = 166;
+    STRIP_CTRL_H = 26;
+    if (!PAGED) {
+      HEADER_LINE_Y = 36;
+      HEADER_LEDS_Y = 15;
+      PANEL_Y       = 42;
+      PANEL_W       = 204;
+      PanelCols[0] = 8;   PanelCols[1] = 218; PanelCols[2] = 428;
+      StripCols[0] = 18;  StripCols[1] = 350; StripCols[2] = 504;
+      STRIP_Y       = PANEL_Y + PANEL_H + 5;
+      STRIP_H       = 48;
+      ARP_Y         = STRIP_Y + STRIP_H + 5;
+      ARP_H         = 58;
+      PIANO_Y       = ARP_Y + ARP_H + 6;
+      ARP_CTRL_H    = 20;
+      ARP_ROW_GAP   = 6;
+    } else {
+      HEADER_LINE_Y = 26;
+      HEADER_LEDS_Y = 9;
+      PANEL_Y       = 32;
+      PANEL_W       = 228;
+      PanelCols[0] = 8;   PanelCols[1] = 244; PanelCols[2] = 8;
+      STRIP_Y       = PANEL_Y;
+      STRIP_H       = PANEL_H;
+      ARP_Y         = PANEL_Y;
+      ARP_H         = PANEL_H;
+      PIANO_Y       = PANEL_Y + PANEL_H + 6;
+      ARP_CTRL_H    = 24;
+      ARP_ROW_GAP   = 10;
+    }
+  }
+
+private:
+
   static Rect panelRect(int index)          { return Rect(PanelCols[index], PANEL_Y, PanelCols[index] + PANEL_W - 1, PANEL_Y + PANEL_H - 1); }
-  static Rect stripRect()                   { return Rect(244, PANEL_Y, 244 + PANEL_W - 1, PANEL_Y + PANEL_H - 1); }   // presets panel
-  static Rect arpRect()                     { return Rect(8, PANEL_Y, SCREEN_W - 9, PANEL_Y + PANEL_H - 1); }
-  static int  arpFirstRowY()                { return PANEL_Y + 26; }
-#endif
+  static Rect stripRect()                   { return PAGED ? Rect(244, PANEL_Y, 244 + PANEL_W - 1, PANEL_Y + PANEL_H - 1)    // presets panel
+                                                           : Rect(8, STRIP_Y, 631, STRIP_Y + STRIP_H - 1); }
+  static Rect arpRect()                     { return PAGED ? Rect(8, PANEL_Y, SCREEN_W - 9, PANEL_Y + PANEL_H - 1)
+                                                           : Rect(8, ARP_Y, 631, ARP_Y + ARP_H - 1); }
+  static int  arpFirstRowY()                { return PAGED ? PANEL_Y + 26 : ARP_Y + 6; }
   static int  controlsY()                   { return PANEL_Y + 24 + GRAPH_H + 6; }
 
   // width of a text drawn by drawText() in bold
@@ -1124,46 +1133,46 @@ private:
 
   void createStrip(Rect const & strip)
   {
-#if !FABGL_HAS_VGA
-    // presets panel (page 1): preset, SAVE / RESET, octave, master volume
-    int x = strip.X1 + 8, w = PANEL_W - 16;
+    if (PAGED) {
+      // presets panel (page 1): preset, SAVE / RESET, octave, master volume
+      int x = strip.X1 + 8, w = PANEL_W - 16;
 
-    m_presetStepper = new uiStepper(this, Point(x, strip.Y1 + 22), Size(w, STRIP_CTRL_H), true, STYLE_PRESET);
-    m_presetStepper->onStep = [&](int delta) { selectPreset(m_presetIndex + delta); };
+      m_presetStepper = new uiStepper(this, Point(x, strip.Y1 + 22), Size(w, STRIP_CTRL_H), true, STYLE_PRESET);
+      m_presetStepper->onStep = [&](int delta) { selectPreset(m_presetIndex + delta); };
 
-    auto save = new uiButton(this, "SAVE", Point(x, strip.Y1 + 54), Size((w - 6) / 2, 24), uiButtonKind::Button, true, STYLE_BUTTON);
-    save->onClick = [&]() { savePresetDialog(); };
+      auto save = new uiButton(this, "SAVE", Point(x, strip.Y1 + 54), Size((w - 6) / 2, 24), uiButtonKind::Button, true, STYLE_BUTTON);
+      save->onClick = [&]() { savePresetDialog(); };
 
-    auto reset = new uiButton(this, "RESET", Point(x + (w + 6) / 2, strip.Y1 + 54), Size((w - 6) / 2, 24), uiButtonKind::Button, true, STYLE_BUTTON);
-    reset->onClick = [&]() { applyPreset(FactoryPresets[m_presetIndex]); };
+      auto reset = new uiButton(this, "RESET", Point(x + (w + 6) / 2, strip.Y1 + 54), Size((w - 6) / 2, 24), uiButtonKind::Button, true, STYLE_BUTTON);
+      reset->onClick = [&]() { applyPreset(FactoryPresets[m_presetIndex]); };
 
-    m_octave = new uiStepper(this, Point(x + 80, strip.Y1 + 88), Size(w - 80, 24), true, STYLE_STEPPER);
-    m_octave->onStep = [&](int delta) { changeOctave(delta); };
+      m_octave = new uiStepper(this, Point(x + 80, strip.Y1 + 88), Size(w - 80, 24), true, STYLE_STEPPER);
+      m_octave->onStep = [&](int delta) { changeOctave(delta); };
 
-    auto volume = new uiLevelBar(this, Point(x, strip.Y1 + 138), Size(w, 20), true, STYLE_LEVELBAR);
-    volume->setRange(0, 127);
-    volume->onChange = [=]() { soundGenerator.setVolume(volume->position()); };
-    volume->setPosition(100);
-#else
-    int y = strip.Y1 + 17;
+      auto volume = new uiLevelBar(this, Point(x, strip.Y1 + 138), Size(w, 20), true, STYLE_LEVELBAR);
+      volume->setRange(0, 127);
+      volume->onChange = [=]() { soundGenerator.setVolume(volume->position()); };
+      volume->setPosition(100);
+    } else {
+      int y = strip.Y1 + 17;
 
-    m_presetStepper = new uiStepper(this, Point(StripCols[0], y), Size(PRESET_W, STRIP_CTRL_H), true, STYLE_PRESET);
-    m_presetStepper->onStep = [&](int delta) { selectPreset(m_presetIndex + delta); };
+      m_presetStepper = new uiStepper(this, Point(StripCols[0], y), Size(PRESET_W, STRIP_CTRL_H), true, STYLE_PRESET);
+      m_presetStepper->onStep = [&](int delta) { selectPreset(m_presetIndex + delta); };
 
-    auto save = new uiButton(this, "SAVE", Point(StripCols[0] + PRESET_W + 6, y), Size(44, STRIP_CTRL_H), uiButtonKind::Button, true, STYLE_BUTTON);
-    save->onClick = [&]() { savePresetDialog(); };
+      auto save = new uiButton(this, "SAVE", Point(StripCols[0] + PRESET_W + 6, y), Size(44, STRIP_CTRL_H), uiButtonKind::Button, true, STYLE_BUTTON);
+      save->onClick = [&]() { savePresetDialog(); };
 
-    auto reset = new uiButton(this, "RESET", Point(StripCols[0] + PRESET_W + 54, y), Size(44, STRIP_CTRL_H), uiButtonKind::Button, true, STYLE_BUTTON);
-    reset->onClick = [&]() { applyPreset(FactoryPresets[m_presetIndex]); };
+      auto reset = new uiButton(this, "RESET", Point(StripCols[0] + PRESET_W + 54, y), Size(44, STRIP_CTRL_H), uiButtonKind::Button, true, STYLE_BUTTON);
+      reset->onClick = [&]() { applyPreset(FactoryPresets[m_presetIndex]); };
 
-    m_octave = new uiStepper(this, Point(StripCols[1], y), Size(134, STRIP_CTRL_H), true, STYLE_STEPPER);
-    m_octave->onStep = [&](int delta) { changeOctave(delta); };
+      m_octave = new uiStepper(this, Point(StripCols[1], y), Size(134, STRIP_CTRL_H), true, STYLE_STEPPER);
+      m_octave->onStep = [&](int delta) { changeOctave(delta); };
 
-    auto volume = new uiLevelBar(this, Point(StripCols[2], y + 3), Size(strip.X2 - 10 - StripCols[2], 20), true, STYLE_LEVELBAR);
-    volume->setRange(0, 127);
-    volume->onChange = [=]() { soundGenerator.setVolume(volume->position()); };
-    volume->setPosition(100);
-#endif
+      auto volume = new uiLevelBar(this, Point(StripCols[2], y + 3), Size(strip.X2 - 10 - StripCols[2], 20), true, STYLE_LEVELBAR);
+      volume->setRange(0, 127);
+      volume->onChange = [=]() { soundGenerator.setVolume(volume->position()); };
+      volume->setPosition(100);
+    }
   }
 
 
@@ -1564,53 +1573,51 @@ private:
     drawLine(cv, Ink::Edge, 8, HEADER_LINE_Y, SCREEN_W - 9, HEADER_LINE_Y);
     fillRect(cv, Ink::Amber, Rect(16, HEADER_LINE_Y - 1, logoEnd, HEADER_LINE_Y + 1));
 
-#if !FABGL_HAS_VGA
-    // the panels of the current page
-    if (m_pages->currentPage() == 0) {
+    if (PAGED) {
+      // the panels of the current page
+      if (m_pages->currentPage() == 0) {
+        drawPanel(cv, panelRect(0), "OSCILLATOR");
+        drawPanel(cv, panelRect(1), "ENVELOPE");
+      } else if (m_pages->currentPage() == 1) {
+        drawPanel(cv, panelRect(2), "LOW-PASS");
+        Rect r = stripRect();
+        drawPanel(cv, r, "PRESET", "PGUP/PGDN");
+        drawText(cv, SmallFont, Ink::Text, r.X1 + 8, r.Y1 + 94, "OCTAVE", Align::Left, true);
+        drawText(cv, SmallFont, Ink::Dim,  r.X1 + 8, r.Y1 + 108 - 2, "Z / X", Align::Left);
+        drawText(cv, SmallFont, Ink::Text, r.X1 + 8, r.Y1 + 122, "MASTER VOLUME", Align::Left, true);
+      } else {
+        drawPanel(cv, arpRect(), "ARPEGGIATOR", "F1 ARP  F2 LATCH");
+        for (int i = 0; i < m_arpLabelsCount; ++i)
+          drawText(cv, SmallFont, Ink::Text, m_arpLabels[i].x, m_arpLabels[i].y, m_arpLabels[i].text, Align::Left, true);
+      }
+    } else {
+      // panels
       drawPanel(cv, panelRect(0), "OSCILLATOR");
       drawPanel(cv, panelRect(1), "ENVELOPE");
-    } else if (m_pages->currentPage() == 1) {
       drawPanel(cv, panelRect(2), "LOW-PASS");
+
+      // strip
       Rect r = stripRect();
-      drawPanel(cv, r, "PRESET", "PGUP/PGDN");
-      drawText(cv, SmallFont, Ink::Text, r.X1 + 8, r.Y1 + 94, "OCTAVE", Align::Left, true);
-      drawText(cv, SmallFont, Ink::Dim,  r.X1 + 8, r.Y1 + 108 - 2, "Z / X", Align::Left);
-      drawText(cv, SmallFont, Ink::Text, r.X1 + 8, r.Y1 + 122, "MASTER VOLUME", Align::Left, true);
-    } else {
-      drawPanel(cv, arpRect(), "ARPEGGIATOR", "F1 ARP  F2 LATCH");
+      drawPanel(cv, r, nullptr);
+      drawText(cv, SmallFont, Ink::Text, StripCols[0], r.Y1 + 3, "PRESET", Align::Left, true);
+      drawText(cv, SmallFont, Ink::Dim,  StripCols[0] + PRESET_W + 98, r.Y1 + 3, "PGUP / PGDN", Align::Right);
+      drawText(cv, SmallFont, Ink::Text, StripCols[1], r.Y1 + 3, "OCTAVE", Align::Left, true);
+      drawText(cv, SmallFont, Ink::Dim,  StripCols[1] + 134, r.Y1 + 3, "Z / X", Align::Right);
+      drawText(cv, SmallFont, Ink::Text, StripCols[2], r.Y1 + 3, "MASTER VOLUME", Align::Left, true);
+      for (int i = 1; i < 3; ++i)
+        drawLine(cv, Ink::Edge, StripCols[i] - 10, r.Y1 + 6, StripCols[i] - 10, r.Y2 - 6);
+
+      // arpeggiator
+      drawPanel(cv, arpRect(), nullptr);
       for (int i = 0; i < m_arpLabelsCount; ++i)
         drawText(cv, SmallFont, Ink::Text, m_arpLabels[i].x, m_arpLabels[i].y, m_arpLabels[i].text, Align::Left, true);
     }
-#else
-    // panels
-    drawPanel(cv, panelRect(0), "OSCILLATOR");
-    drawPanel(cv, panelRect(1), "ENVELOPE");
-    drawPanel(cv, panelRect(2), "LOW-PASS");
-
-    // strip
-    Rect r = stripRect();
-    drawPanel(cv, r, nullptr);
-    drawText(cv, SmallFont, Ink::Text, StripCols[0], r.Y1 + 3, "PRESET", Align::Left, true);
-    drawText(cv, SmallFont, Ink::Dim,  StripCols[0] + PRESET_W + 98, r.Y1 + 3, "PGUP / PGDN", Align::Right);
-    drawText(cv, SmallFont, Ink::Text, StripCols[1], r.Y1 + 3, "OCTAVE", Align::Left, true);
-    drawText(cv, SmallFont, Ink::Dim,  StripCols[1] + 134, r.Y1 + 3, "Z / X", Align::Right);
-    drawText(cv, SmallFont, Ink::Text, StripCols[2], r.Y1 + 3, "MASTER VOLUME", Align::Left, true);
-    for (int i = 1; i < 3; ++i)
-      drawLine(cv, Ink::Edge, StripCols[i] - 10, r.Y1 + 6, StripCols[i] - 10, r.Y2 - 6);
-
-    // arpeggiator
-    drawPanel(cv, arpRect(), nullptr);
-    for (int i = 0; i < m_arpLabelsCount; ++i)
-      drawText(cv, SmallFont, Ink::Text, m_arpLabels[i].x, m_arpLabels[i].y, m_arpLabels[i].text, Align::Left, true);
-#endif
   }
 
-#if !FABGL_HAS_VGA
   //// pages (small displays) ////
 
-  uiTileSelector *  m_pageTiles;
-  uiPageSet *       m_pages;
-#endif
+  uiTileSelector *  m_pageTiles = nullptr;
+  uiPageSet *       m_pages = nullptr;
 
   void updateVoiceLeds()
   {
@@ -1751,12 +1758,19 @@ extern "C" void app_main()
     DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     SCREEN_H = 480;
   }
-#endif
   fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz, SCREEN_W, SCREEN_H);
-  // touch screen (TFT boards): every finger works its own control (two notes, or a note and a knob)
-  fabgl::beginTouchScreen(&DisplayController);
   if (DisplayController.getViewPortHeight() < SCREEN_H)
     ESP_LOGW("Synth", "not enough memory: the frame buffer has %d of %d lines", DisplayController.getViewPortHeight(), SCREEN_H);
+#else
+  // 640x480 on panels large enough (centered), else the whole panel (480x320) with pages
+  fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);
+  SCREEN_W = DisplayController.getViewPortWidth();
+  SCREEN_H = DisplayController.getViewPortHeight();
+  PAGED    = SCREEN_W < 640;
+#endif
+  SynthFrame::setupLayout();
+  // touch screen (TFT boards): every finger works its own control (two notes, or a note and a knob)
+  fabgl::beginTouchScreen(&DisplayController);
   setupPalette();
 
   // adjust this to center screen in your monitor

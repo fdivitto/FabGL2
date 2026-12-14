@@ -26,9 +26,15 @@
 
 #include "uartstream.h"
 
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#include "boards.h"
+
+// the console is (or may be, CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG) the USB-Serial/JTAG port
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG || CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG
+  #define UARTSTREAM_USJ 1
   #include "driver/usb_serial_jtag.h"
   #include "driver/usb_serial_jtag_vfs.h"
+#else
+  #define UARTSTREAM_USJ 0
 #endif
 
 
@@ -56,9 +62,16 @@ bool UARTStream::begin(int port, int baud, int rxPin, int txPin, int rxBufferSiz
   m_port = (uart_port_t) port;
   m_peek = -1;
 
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
-  // the console is the USB-Serial/JTAG port: port 0 without pins is the console (baud ignored)
-  if (port == 0 && rxPin < 0 && txPin < 0) {
+#if UARTSTREAM_USJ
+  // the console is the USB-Serial/JTAG port: port 0 without pins is the console (baud ignored). With the
+  // USB-Serial/JTAG as secondary console (UART0 primary, one firmware for boards with and without a USB-UART chip)
+  // the USB port is used when a USB host is connected to it
+  #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+  bool useUSJ = true;
+  #else
+  bool useUSJ = Board::USBHostConnected();
+  #endif
+  if (port == 0 && rxPin < 0 && txPin < 0 && useUSJ) {
     m_usb = true;
     if (!usb_serial_jtag_is_driver_installed()) {
       usb_serial_jtag_driver_config_t config = { };
@@ -101,7 +114,7 @@ bool UARTStream::begin(int port, int baud, int rxPin, int txPin, int rxBufferSiz
 void UARTStream::end()
 {
   if (m_installed) {
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#if UARTSTREAM_USJ
     if (m_usb) {
       usb_serial_jtag_vfs_use_nonblocking();
       usb_serial_jtag_driver_uninstall();
@@ -117,7 +130,7 @@ void UARTStream::end()
 int UARTStream::readByte()
 {
   uint8_t c;
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#if UARTSTREAM_USJ
   if (m_usb)
     return usb_serial_jtag_read_bytes(&c, 1, 0) == 1 ? c : -1;
 #endif
@@ -162,7 +175,7 @@ size_t UARTStream::write(uint8_t c)
 
 size_t UARTStream::write(const uint8_t * buffer, size_t size)
 {
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#if UARTSTREAM_USJ
   if (m_usb) {
     int r = usb_serial_jtag_write_bytes(buffer, size, portMAX_DELAY);
     return r > 0 ? r : 0;
@@ -175,7 +188,7 @@ size_t UARTStream::write(const uint8_t * buffer, size_t size)
 
 void UARTStream::flush()
 {
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#if UARTSTREAM_USJ
   if (m_usb) {
     usb_serial_jtag_wait_tx_done(portMAX_DELAY);
     return;

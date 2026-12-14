@@ -109,6 +109,7 @@
 
 
 #include "fabutils.h"
+#include "boards.h"
 #include "fabfonts.h"
 #include "terminal.h"
 #include "displaycontroller.h"
@@ -124,7 +125,9 @@
 #endif
 #if FABGL_HAS_TFT
 #include "dispdrivers/tft16controller.h"
+#include "devdrivers/touchscreen.h"
 #include "devdrivers/ft6336.h"
+#include "devdrivers/gt911.h"
 #endif
 #include "dispdrivers/display16.h"
 #if FABGL_HAS_TFT

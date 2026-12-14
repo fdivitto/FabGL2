@@ -19,7 +19,7 @@ buffer and in the CPU time needed to generate the signal.
 | fabgl::VGATextController | VGA | 16, text only | character map | less than 50 KB in total | up to 30% of one core |
 | fabgl::VGADirectController | VGA | 64 | none: you draw each scanline | a few scanline buffers | depends on your callback |
 | fabgl::CVBS16Controller | PAL/NTSC composite | 16 from a palette | 4 bits per pixel | depends on the mode | depends on the mode |
-| fabgl::TFT16Controller | SPI TFT panel | 16 from a 65536-color palette | 4 bits per pixel | 75 KB at 480x320 | only for the changed areas (see @ref display_tft) |
+| fabgl::TFT16Controller | SPI TFT panel or 16 bit RGB panel | 16 from a 65536-color palette | 4 bits per pixel | 75 KB at 480x320, 188 KB at 800x480 (PSRAM) | SPI: only for the changed areas (see @ref display_tft) |
 
 How to choose:
 - **Many colors at low resolution** (games, 320x200, 400x300): fabgl::VGAController.
@@ -171,7 +171,9 @@ Changing a palette entry immediately changes all the pixels that use it.
 # TFT displays {#display_tft}
 
 fabgl::TFT16Controller drives SPI TFT panels with a MIPI DCS command set (currently the ST7796, 320x480; tested on
-the Freenove ESP32-S3 Display FNK0104S, whose pins are the defaults). The frame buffer is in the ESP32 memory, 4 bits per pixel like
+the Freenove ESP32-S3 Display FNK0104S) and 16 bit parallel RGB panels of the ESP32-S3 LCD peripheral (tested on the
+800x480 panel of the Freenove FNK0115Q). begin() without parameters takes the display of the board detected by
+fabgl::Board. The frame buffer is in the ESP32 memory, 4 bits per pixel like
 fabgl::VGA16Controller, and drawing works the same way (Canvas, Terminal, uiApp, sprites, mouse pointer).
 A background task draws the queued primitives and sends to the panel only the changed areas (blocks of 16 columns of
 each row, grouped in rectangles), converted to 16 bit RGB565 with DMA; it goes on drawing while the DMA sends, so
@@ -180,20 +182,28 @@ many small changes (text, scrolling) end up in one update.
 ```cpp
 fabgl::TFT16Controller DisplayController;
 
-DisplayController.begin();                       // default pins (FNK0104S): ST7796, MOSI 11, SCLK 12, CS 10, DC 46
-DisplayController.setResolution(TFT_480x320);    // landscape (TFT_320x480 = portrait)
+DisplayController.begin();                       // display of the board (FNK0104S: ST7796, FNK0115Q: RGB 800x480)
+DisplayController.setResolution(TFT_480x320);    // SPI panels: landscape (TFT_320x480 = portrait)
+DisplayController.setResolution(nullptr);        // the whole panel, landscape
 ```
 
-Other boards: `begin(fabgl::TFTPanel_ST7796, bus)` with a fabgl::TFTBusConfig (SPI host, pins, clock, backlight).
+Other boards: `begin(fabgl::TFTPanel_ST7796, bus)` with a fabgl::TFTBusConfig (SPI host, pins, clock, backlight), or
+`begin(rgbConfig)` with a fabgl::TFTRGBPanelConfig (size, timings, pins). RGB panels:
+- the panel is refreshed continuously (13 MHz pixel clock on the FNK0115Q): two bounce buffers of 10 lines are
+  converted from the 4 bit frame buffer in the LCD interrupt, so there is no full 16 bit frame in memory and every
+  change shows at the next refresh;
+- the frame buffer goes in PSRAM by default (188 KB at 800x480; setFrameBufferCaps() to change it);
+- the size is the panel size (landscape only, no setUpsideDown()); a smaller viewport is centered;
+- swapBuffers() (double buffering) waits for the vertical sync.
 Differences from the VGA controllers:
 - there is no vertical retrace: fast animations can show some tearing. TFTBaseController::waitUpdate() waits
   until the changes are on the panel;
 - the palette items can have any RGB color (65536 colors), but drawing colors keep selecting the items of the
   default palette, like VGA16Controller (Color::Red draws with item 1, whatever its color);
-- the speed depends on the SPI clock: at 80 MHz (the maximum of the ESP32-S3 SPI, already above the ST7796
+- SPI panels: the speed depends on the SPI clock: at 80 MHz (the maximum of the ESP32-S3 SPI, already above the ST7796
   specification) a full 480x320 screen takes 31.5 ms (31 fps), small changes much less (8 moving balls: 255 fps);
 - TFTBaseController::setUpsideDown() rotates by 180 degrees, TFTBaseController::setBacklight() dims the backlight;
-- code that writes the frame buffer directly (getScanline()) must call TFTBaseController::markDirty().
+- code that writes the frame buffer directly (getScanline()) must call TFTBaseController::markDirty() (SPI panels).
 
 See @ref app_TFTTest.
 
@@ -201,8 +211,10 @@ See @ref app_TFTTest.
 
 fabgl::Display16Controller is fabgl::VGA16Controller on ESP32 and fabgl::TFT16Controller on targets without VGA
 (ESP32-S3): same drawing functions, palette and frame buffer format. fabgl::beginDisplay16() starts it: the VGA
-modeline and viewport are used on ESP32, the 480x320 TFT on ESP32-S3 (check getViewPortWidth() / getViewPortHeight()
-for the size you got). fabgl::beginTouchScreen() starts the touch screen of a TFT board: a uiApp then takes its fingers
+modeline and viewport are used on ESP32; on ESP32-S3 a panel that contains the VGA size (the 800x480 of the FNK0115Q)
+shows that size centered, so the VGA layout of the application is kept, a smaller panel (the 480x320 of the
+FNK0104S) is used whole; a null modeline asks for the whole panel. Check getViewPortWidth() / getViewPortHeight()
+for the size you got and choose the layout at runtime. fabgl::beginTouchScreen() starts the touch screen of a TFT board: a uiApp then takes its fingers
 (pointer-less, @ref input_touch_gui); on VGA it does nothing. `FABGL_DISPLAY16_IS_TFT` tells which one is used.
 
 ```cpp
@@ -212,7 +224,7 @@ fabgl::PS2Controller       PS2Controller;
 void app_main()
 {
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
-  fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);   // VGA 640x480 or TFT 480x320
+  fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);   // VGA 640x480, TFT 640x480 (800x480 panel) or 480x320
   fabgl::beginTouchScreen(&DisplayController);                   // TFT boards: the GUI is driven by the fingers
   ...
 }
@@ -226,7 +238,8 @@ fabgl::MonoFrameView shows a 1 bit per pixel frame buffer, such as the screen of
 fabgl::TFT16Controller. Its task compares each frame with the last one shown and converts only the changed lines.
 In MonoFrameViewMode::Fit a frame larger than the display (up to twice its size) is scaled down with gray levels
 (box filter), in MonoFrameViewMode::OneToOne a window of the display size follows a point of interest such as the
-mouse pointer. disable() / enable() let other code (a menu) use the display meanwhile.
+mouse pointer; a display larger than the frame shows it 1:1, centered (Macintosh screen on the 800x480 panel).
+disable() / enable() let other code (a menu) use the display meanwhile.
 
 ```cpp
 fabgl::MonoFrameView view;

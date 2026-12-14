@@ -207,9 +207,11 @@ restores the sound of the selected kit.
 
 ### ESP32-S3
 
-The app also runs on ESP32-S3 boards (tested on the Freenove ESP32-S3 Display FNK0104S): 480x320 TFT with touch screen, sound through the
-ES8311 codec and the board amplifier, micro SD card on SDMMC, optional Bluetooth LE keyboard (`sdkconfig.defaults.esp32s3`).
-The screen is too small for the whole panel, so it is split in pages:
+The app also runs on ESP32-S3 boards (tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q, same build): TFT
+with touch screen, sound through the I2S output of the board (ES8311 codec or NS4168 amplifier), micro SD card,
+optional Bluetooth LE keyboard (`sdkconfig.defaults.esp32s3`). On the 800x480 panel of the FNK0115Q the VGA layout
+(640x480) is shown centered. The 480x320 screen of the FNK0104S is too small for the whole panel, so it is split in
+pages:
 
 - Header (always visible): logo, PADS / GRID / EDIT page selector, PATTERN / TEMPO / STEP displays, status line,
   steps 1-16 / 17-32, pattern selector, PLAY / STOP / REC

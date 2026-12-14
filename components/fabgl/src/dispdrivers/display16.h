@@ -49,7 +49,7 @@ namespace fabgl {
 
 
 class Mouse;
-class FT6336;
+class TouchScreen;
 
 
 #if FABGL_HAS_VGA
@@ -81,13 +81,18 @@ typedef TFT16Controller Display16Controller;
  * @brief Starts the 16 color display of the target
  *
  * On ESP32 calls begin() (default VGA pins) and setResolution() with the VGA modeline and the viewport size.
- * On ESP32-S3 calls begin() (default panel and bus, see fabgl::TFTBusConfig) and setResolution(TFT_480x320): the VGA
- * parameters are ignored, the screen is 480x320. Check getViewPortWidth() / getViewPortHeight() for the actual size.
+ * On ESP32-S3 calls begin() (display of the board, see fabgl::Board) and then:
+ * - panels that contain the size of the VGA mode (Freenove FNK0115, 800x480): that size (or the viewport size, if
+ *   smaller), centered on the panel. The application keeps its VGA layout.
+ * - smaller panels (Freenove FNK0104, 480x320): TFT_480x320, the VGA parameters are ignored.
+ * - vgaModeline = nullptr: the whole panel (on ESP32: VGA_640x480_60Hz).
+ *
+ * Check getViewPortWidth() / getViewPortHeight() for the actual size.
  *
  * @param display The controller
- * @param vgaModeline VGA modeline (ESP32 only)
- * @param viewPortWidth VGA viewport width (-1 = screen width, ESP32 only)
- * @param viewPortHeight VGA viewport height (-1 = screen height, ESP32 only)
+ * @param vgaModeline VGA modeline (nullptr = whole panel on ESP32-S3)
+ * @param viewPortWidth Viewport width (-1 = screen width)
+ * @param viewPortHeight Viewport height (-1 = screen height)
  *
  * Example:
  *
@@ -100,7 +105,8 @@ void beginDisplay16(Display16Controller * display, char const * vgaModeline = VG
 /**
  * @brief Starts the touch screen of the board, if there is one, and lets it drive the mouse pointer
  *
- * On a TFT target the FT6336 touch controller (default pins, see fabgl::FT6336Config) is started with the size and
+ * On a TFT target the touch controller of the board (fabgl::FT6336 on the Freenove FNK0104, fabgl::GT911 on the
+ * FNK0115, pins from fabgl::TouchScreenConfig::board()) is started with the size and
  * orientation of the display: the first touch point moves the pointer and presses the left button, so uiApp works
  * with the finger. Does nothing (returns false) when fabgl::Display16Controller is the VGA controller.
  *
@@ -114,11 +120,11 @@ bool beginTouchScreen(Display16Controller * display, Mouse * mouse = nullptr);
 /**
  * @brief Gets the touch screen started by beginTouchScreen()
  *
- * Use it for multitouch (FT6336::onTouch): for example a piano keyboard played with two fingers.
+ * Use it for multitouch (TouchScreen::onTouch): for example a piano keyboard played with two fingers.
  *
  * @return The touch controller, nullptr if there is none (VGA, or not found)
  */
-FT6336 * touchScreen();
+TouchScreen * touchScreen();
 
 #endif
 

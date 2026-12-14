@@ -39,9 +39,14 @@
 #include "esp_log.h"
 #include "hal/gpio_ll.h"
 #include "driver/ledc.h"
+#if FABGL_HAS_RGB_PANEL
+  #include "esp_lcd_panel_ops.h"
+  #include "esp_lcd_panel_rgb.h"
+#endif
 
 #include "fabutils.h"
 #include "tftbasecontroller.h"
+#include "boards.h"
 
 
 
@@ -102,6 +107,36 @@ TFTBusConfig TFTBusConfig::FreenoveFNK0104()
 
 
 
+TFTRGBPanelConfig TFTRGBPanelConfig::FreenoveFNK0115()
+{
+  TFTRGBPanelConfig cfg;
+  cfg.width       = 800;
+  cfg.height      = 480;
+  cfg.pixelClock  = 13000000;
+  cfg.HSyncPulse  = 4;
+  cfg.HBackPorch  = 8;
+  cfg.HFrontPorch = 4;
+  cfg.VSyncPulse  = 4;
+  cfg.VBackPorch  = 8;
+  cfg.VFrontPorch = 4;
+  cfg.pixelClockActiveNeg = true;
+  cfg.HSYNC = (gpio_num_t) 39;
+  cfg.VSYNC = (gpio_num_t) 41;
+  cfg.DE    = (gpio_num_t) 40;
+  cfg.PCLK  = (gpio_num_t) 42;
+  static const uint8_t data[16] = { 8, 3, 46, 9, 1,          // B0..B4
+                                    5, 6, 7, 15, 16, 4,      // G0..G5
+                                    45, 48, 47, 21, 14 };    // R0..R4
+  for (int i = 0; i < 16; ++i)
+    cfg.data[i] = (gpio_num_t) data[i];
+  cfg.backlight = (gpio_num_t) 2;
+  cfg.backlightActiveHigh = true;
+  cfg.bounceLines = 10;
+  return cfg;
+}
+
+
+
 TFTBaseController::TFTBaseController(int bitsPerPixel)
   : m_viewPort(nullptr),
     m_viewPortVisible(nullptr),
@@ -113,7 +148,7 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_upsideDown(false),
     m_bitsPerPixel(bitsPerPixel),
     m_rowBytes(0),
-    m_frameBufferCaps(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
+    m_frameBufferCaps(0),
     m_backlightReady(false),
     m_viewPortX(0),
     m_viewPortY(0),
@@ -131,7 +166,9 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_renderTask(nullptr),
     m_drawMutex(nullptr),
     m_drawingBudgetUS(12000),
-    m_stats { }
+    m_stats { },
+    m_rgbPanel(nullptr),
+    m_vsync(nullptr)
 {
 }
 
@@ -144,7 +181,150 @@ TFTBaseController::~TFTBaseController()
 
 void TFTBaseController::begin()
 {
+  #if FABGL_HAS_RGB_PANEL
+  if (Board::model() == BoardModel::FreenoveFNK0115) {
+    begin(TFTRGBPanelConfig::FreenoveFNK0115());
+    return;
+  }
+  #endif
   begin(TFTPanel_ST7796, TFTBusConfig::FreenoveFNK0104());
+}
+
+
+void TFTBaseController::getPanelSize(int * width, int * height)
+{
+  if (m_rgbPanel) {
+    *width  = m_rgbConfig.width;
+    *height = m_rgbConfig.height;
+  } else if (m_panel) {
+    *width  = imax(m_panel->width, m_panel->height);
+    *height = imin(m_panel->width, m_panel->height);
+  } else
+    *width = *height = 0;
+}
+
+
+#if FABGL_HAS_RGB_PANEL
+
+// LCD interrupt: fills a bounce buffer (whole lines) converting the visible frame buffer
+bool TFTBaseController::RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buffer, int posPixels, int bytes, void * ctx)
+{
+  auto ctrl = (TFTBaseController *) ctx;
+  int W     = ctrl->m_rgbConfig.width;
+  int y     = posPixels / W;
+  int lines = bytes / (W * 2);
+  auto dest = (uint16_t *) buffer;
+  auto rows = ctrl->m_viewPortVisible;
+  int vpX   = ctrl->m_viewPortX, vpY = ctrl->m_viewPortY;
+  int vpW   = ctrl->m_viewPortWidth, vpH = ctrl->m_viewPortHeight;
+  for (int i = 0; i < lines; ++i, ++y, dest += W) {
+    int ry = y - vpY;
+    if (!rows || ry < 0 || ry >= vpH) {
+      memset(dest, 0, W * 2);
+      continue;
+    }
+    if (vpX > 0) {
+      memset(dest, 0, vpX * 2);
+      memset(dest + vpX + vpW, 0, (W - vpX - vpW) * 2);
+    }
+    ctrl->convertRow(rows[ry], 0, vpW - 1, dest + vpX);
+  }
+  return false;
+}
+
+
+bool TFTBaseController::RGBVSync(esp_lcd_panel_handle_t panel, esp_lcd_rgb_panel_event_data_t const * edata, void * ctx)
+{
+  auto ctrl = (TFTBaseController *) ctx;
+  BaseType_t woken = pdFALSE;
+  xSemaphoreGiveFromISR(ctrl->m_vsync, &woken);
+  return woken == pdTRUE;
+}
+
+
+// runs esp_lcd_new_rgb_panel() on the video core (the LCD interrupt is allocated on the calling core)
+struct RGBPanelCreate {
+  esp_lcd_rgb_panel_config_t const * config;
+  esp_lcd_panel_handle_t             panel;
+  esp_err_t                          result;
+  TaskHandle_t                       caller;
+};
+
+static void RGBPanelCreateTask(void * arg)
+{
+  auto c = (RGBPanelCreate *) arg;
+  c->result = esp_lcd_new_rgb_panel(c->config, &c->panel);
+  xTaskNotifyGive(c->caller);
+  vTaskDelete(nullptr);
+}
+
+#endif
+
+
+void TFTBaseController::begin(TFTRGBPanelConfig const & panel)
+{
+  #if FABGL_HAS_RGB_PANEL
+  m_rgbConfig = panel;
+  m_panel     = nullptr;
+  m_bus       = TFTBusConfig();
+  m_bus.backlight           = panel.backlight;
+  m_bus.backlightActiveHigh = panel.backlightActiveHigh;
+
+  // backlight off until setResolution()
+  if (m_bus.backlight != GPIO_NUM_NC) {
+    gpio_reset_pin(m_bus.backlight);
+    gpio_set_direction(m_bus.backlight, GPIO_MODE_OUTPUT);
+    gpio_set_level(m_bus.backlight, m_bus.backlightActiveHigh ? 0 : 1);
+  }
+
+  m_drawMutex = xSemaphoreCreateRecursiveMutex();
+  m_vsync     = xSemaphoreCreateBinary();
+
+  int bounceLines = panel.bounceLines;
+  while (bounceLines > 1 && panel.height % bounceLines)
+    --bounceLines;
+
+  esp_lcd_rgb_panel_config_t cfg = { };
+  cfg.clk_src                    = LCD_CLK_SRC_DEFAULT;
+  cfg.timings.pclk_hz            = panel.pixelClock;
+  cfg.timings.h_res              = panel.width;
+  cfg.timings.v_res              = panel.height;
+  cfg.timings.hsync_pulse_width  = panel.HSyncPulse;
+  cfg.timings.hsync_back_porch   = panel.HBackPorch;
+  cfg.timings.hsync_front_porch  = panel.HFrontPorch;
+  cfg.timings.vsync_pulse_width  = panel.VSyncPulse;
+  cfg.timings.vsync_back_porch   = panel.VBackPorch;
+  cfg.timings.vsync_front_porch  = panel.VFrontPorch;
+  cfg.timings.flags.pclk_active_neg = panel.pixelClockActiveNeg;
+  cfg.data_width                 = 16;
+  cfg.in_color_format            = LCD_COLOR_FMT_RGB565;
+  cfg.bounce_buffer_size_px      = panel.width * bounceLines;
+  cfg.hsync_gpio_num             = panel.HSYNC;
+  cfg.vsync_gpio_num             = panel.VSYNC;
+  cfg.de_gpio_num                = panel.DE;
+  cfg.pclk_gpio_num              = panel.PCLK;
+  cfg.disp_gpio_num              = GPIO_NUM_NC;
+  for (int i = 0; i < 16; ++i)
+    cfg.data_gpio_nums[i] = panel.data[i];
+  cfg.flags.no_fb                = 1;   // the bounce buffers are filled from our frame buffer
+
+  RGBPanelCreate create = { &cfg, nullptr, ESP_FAIL, xTaskGetCurrentTaskHandle() };
+  xTaskCreatePinnedToCore(RGBPanelCreateTask, "", 3072, &create, uxTaskPriorityGet(nullptr), nullptr, FABGLIB_VIDEO_CPUINTENSIVE_TASKS_CORE);
+  ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+  ESP_ERROR_CHECK(create.result);
+  m_rgbPanel = create.panel;
+
+  esp_lcd_rgb_panel_event_callbacks_t cbs = { };
+  cbs.on_bounce_empty = RGBBounceEmpty;
+  cbs.on_vsync        = RGBVSync;
+  ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(m_rgbPanel, &cbs, this));
+  ESP_ERROR_CHECK(esp_lcd_panel_reset(m_rgbPanel));
+  ESP_ERROR_CHECK(esp_lcd_panel_init(m_rgbPanel));
+  ESP_LOGI(TAG, "RGB panel %dx%d, pixel clock %d KHz, bounce buffers 2 x %d lines", panel.width, panel.height,
+           (int) (panel.pixelClock / 1000), bounceLines);
+  #else
+  ESP_LOGE(TAG, "RGB panels are not supported on this target");
+  #endif
 }
 
 
@@ -238,6 +418,17 @@ void TFTBaseController::end()
     m_spi = nullptr;
     spi_bus_free(m_bus.host);
   }
+  #if FABGL_HAS_RGB_PANEL
+  if (m_rgbPanel) {
+    setBacklight(0);
+    esp_lcd_panel_del(m_rgbPanel);
+    m_rgbPanel = nullptr;
+  }
+  if (m_vsync) {
+    vSemaphoreDelete(m_vsync);
+    m_vsync = nullptr;
+  }
+  #endif
   if (m_backlightReady) {
     ledc_stop(BACKLIGHT_MODE, BACKLIGHT_CHANNEL, m_bus.backlightActiveHigh ? 0 : 1);
     m_backlightReady = false;
@@ -321,6 +512,8 @@ void TFTBaseController::sendCommand(uint8_t cmd, uint8_t const * data, int len)
 
 void TFTBaseController::setupOrientation()
 {
+  if (m_rgbPanel)
+    return;
   int o = (int) m_orientation;
   uint8_t madctl = m_panel->madctl[o];
   sendCommand(TFT_MADCTL, &madctl, 1);
@@ -329,16 +522,24 @@ void TFTBaseController::setupOrientation()
 
 void TFTBaseController::setResolution(char const * modeline, int viewPortWidth, int viewPortHeight, bool doubleBuffered)
 {
-  if (!m_spi) {
+  if (!m_spi && !m_rgbPanel) {
     ESP_LOGE(TAG, "setResolution() called before begin()");
     return;
   }
 
-  int width = m_panel->height, height = m_panel->width;   // default: landscape
+  int width, height;
+  getPanelSize(&width, &height);     // default: landscape
   if (modeline)
     sscanf(modeline, "%dx%d", &width, &height);
   bool landscape = width > height;
-  if ((landscape ? height : width) != m_panel->width || (landscape ? width : height) != m_panel->height) {
+  if (m_rgbPanel) {
+    // RGB panels: always the native size (no rotation)
+    if (width != m_rgbConfig.width || height != m_rgbConfig.height)
+      ESP_LOGI(TAG, "resolution %dx%d: the RGB panel is %dx%d", width, height, m_rgbConfig.width, m_rgbConfig.height);
+    width     = m_rgbConfig.width;
+    height    = m_rgbConfig.height;
+    landscape = true;
+  } else if ((landscape ? height : width) != m_panel->width || (landscape ? width : height) != m_panel->height) {
     ESP_LOGW(TAG, "resolution %dx%d doesn't match the panel %dx%d", width, height, m_panel->width, m_panel->height);
     width  = landscape ? m_panel->height : m_panel->width;
     height = landscape ? m_panel->width  : m_panel->height;
@@ -353,6 +554,8 @@ void TFTBaseController::setResolution(char const * modeline, int viewPortWidth, 
   }
   freeViewPort();
 
+  if (m_rgbPanel)
+    m_upsideDown = false;
   m_orientation = landscape ? (m_upsideDown ? TFTOrientation::LandscapeInverted : TFTOrientation::Landscape)
                             : (m_upsideDown ? TFTOrientation::PortraitInverted  : TFTOrientation::Portrait);
   setupOrientation();
@@ -369,19 +572,35 @@ void TFTBaseController::setResolution(char const * modeline, int viewPortWidth, 
   resetPaintState();
   setupDefaultPalette();
 
-  // black screen (the area outside the viewport stays black), then display on
-  fillScreen();
-  markAllDirty();
-  sendDirtyRows();
-  sendCommand(TFT_DISPON);
+  if (!m_rgbPanel) {
+    // black screen (the area outside the viewport stays black), then display on
+    fillScreen();
+    markAllDirty();
+    sendDirtyRows();
+    sendCommand(TFT_DISPON);
+  } else {
+    // RGB panel: the bounce buffers are already filled from the new frame buffer, wait one frame
+    xSemaphoreTake(m_vsync, 0);
+    xSemaphoreTake(m_vsync, pdMS_TO_TICKS(100));
+  }
   setBacklight(255);
 
+  createRenderTask();
+}
+
+
+void TFTBaseController::createRenderTask()
+{
   xTaskCreatePinnedToCore(renderTask, "TFT", RENDERTASK_STACK_SIZE, this, RENDERTASK_PRIORITY, &m_renderTask, CoreUsage::quietCore());
 }
 
 
 void TFTBaseController::setUpsideDown(bool value)
 {
+  if (m_rgbPanel) {
+    ESP_LOGW(TAG, "upside down not supported on RGB panels");
+    return;
+  }
   if (value != m_upsideDown) {
     m_upsideDown = value;
     if (m_renderTask) {
@@ -435,10 +654,12 @@ void TFTBaseController::allocateViewPort(bool doubleBuffered)
   int buffers = doubleBuffered ? 2 : 1;
   for (int b = 0; b < buffers; ++b) {
     auto rows = (uint8_t**) heap_caps_malloc(sizeof(uint8_t*) * m_viewPortHeight, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
-    auto mem  = (uint8_t*) heap_caps_malloc(m_rowBytes * m_viewPortHeight, m_frameBufferCaps);
+    uint32_t caps = m_frameBufferCaps ? m_frameBufferCaps
+                                      : (m_rgbPanel ? MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM : MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    auto mem  = (uint8_t*) heap_caps_malloc(m_rowBytes * m_viewPortHeight, caps);
     if (!mem) {
-      ESP_LOGW(TAG, "not enough memory for the frame buffer (%d bytes), trying PSRAM", m_rowBytes * m_viewPortHeight);
-      mem = (uint8_t*) heap_caps_malloc(m_rowBytes * m_viewPortHeight, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+      ESP_LOGW(TAG, "not enough memory for the frame buffer (%d bytes), trying another memory", m_rowBytes * m_viewPortHeight);
+      mem = (uint8_t*) heap_caps_malloc(m_rowBytes * m_viewPortHeight, MALLOC_CAP_8BIT);
     }
     if (!mem) {
       ESP_LOGE(TAG, "no memory for the frame buffer");
@@ -453,6 +674,10 @@ void TFTBaseController::allocateViewPort(bool doubleBuffered)
   m_viewPort        = m_viewPorts[0];
   m_viewPortVisible = doubleBuffered ? m_viewPorts[1] : m_viewPorts[0];
 
+  // RGB panels are refreshed continuously: no changed areas to track
+  if (m_rgbPanel)
+    return;
+
   // blocks of at least 16 columns, at most 32 blocks per row
   m_dirtyShift = 4;
   while (((m_viewPortWidth - 1) >> m_dirtyShift) >= 32)
@@ -465,6 +690,11 @@ void TFTBaseController::allocateViewPort(bool doubleBuffered)
 
 void TFTBaseController::freeViewPort()
 {
+  if (m_rgbPanel && m_viewPortVisible) {
+    // the LCD interrupt converts black lines from now on: let it finish the bounce buffer in progress
+    m_viewPortVisible = nullptr;
+    vTaskDelay(pdMS_TO_TICKS(2) + 1);
+  }
   for (int b = 0; b < 2; ++b) {
     // the row pointers may have been swapped (VScroll): free the blocks
     heap_caps_free(m_frameMem[b]);
@@ -742,6 +972,11 @@ void TFTBaseController::waitUpdate()
 
 void TFTBaseController::swapBuffers()
 {
+  if (m_rgbPanel) {
+    // swap at the vertical sync. The first lines of the next frame may be already converted (bounce buffers)
+    xSemaphoreTake(m_vsync, 0);
+    xSemaphoreTake(m_vsync, pdMS_TO_TICKS(100));
+  }
   tswap(m_viewPort, m_viewPortVisible);
   markAllDirty();
 }

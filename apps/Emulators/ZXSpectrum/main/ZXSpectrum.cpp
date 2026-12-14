@@ -33,7 +33,7 @@
 
   Keys:
     F12              emulator menu: load programs, tape, snapshots, model, joystick, keyboard layout, reset
-    F11              (ESP32-S3) display: 1.5x or 1:1
+    F11              (ESP32-S3) display: large (2x on the FNK0115, 1.5x on the FNK0104) or 1:1
     SHIFT            CAPS SHIFT
     CTRL             SYMBOL SHIFT (also ALT when the cursor keys are not a joystick)
     symbols          typed as on the PC keyboard (" is SYMBOL SHIFT + P...)
@@ -765,7 +765,7 @@ static void beginUI()
   ibox.begin(VGA_640x480_60Hz, MENU_WIDTH, MENU_HEIGHT, MENU_COLORS);
   theme.setupPalette(static_cast<fabgl::VGA4Controller *>(ibox.getDisplayController()));
 #else
-  // the TFT controller is shared by the menu and the Spectrum screen (480x320, 16 colors)
+  // the TFT controller is shared by the menu and the Spectrum screen (16 colors)
   ibox.begin(&tft);
   theme.setupPalette(&tft);
 #endif

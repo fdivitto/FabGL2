@@ -1,12 +1,15 @@
 # FabGL2 app - ESP-IDF configuration defaults for ESP32-S3 (applied after sdkconfig.defaults)
-# Board: Freenove ESP32-S3 Display (FNK0104): 4" ST7796 TFT 480x320, SD card on SDMMC (4 bit), ESP32-S3R8,
+# Boards (detected at runtime, see fabgl::Board): Freenove ESP32-S3 Display FNK0115 (RGB 800x480, GT911 touch,
+# NS4168 amplifier, CH340 USB-UART) and FNK0104: 4" ST7796 TFT 480x320, SD card on SDMMC (4 bit), ESP32-S3R8,
 # 16 MB flash, native USB (no USB-UART chip). Keyboard and mouse: Bluetooth LE (no PS/2 ports on ESP32-S3).
 # Sound: ES8311 codec + amplifier of the board (SoundI2SConfig::FreenoveFNK0104(), the default on ESP32-S3)
 
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 
-# console on the USB-Serial/JTAG port (the USB-C connector of the board)
-CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# console on UART0 (FNK0115: CH340 USB-UART), output copied to the USB-Serial/JTAG port (FNK0104: native USB).
+# fabgl::UARTStream port 0 reads from the USB-Serial/JTAG port when a USB host is connected to it
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 
 # no PS/2 ports on ESP32-S3: the ULP coprocessor is not needed
 CONFIG_ULP_COPROC_ENABLED=n

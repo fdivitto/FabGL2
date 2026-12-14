@@ -41,6 +41,7 @@ extern "C" {
 #include "esp_task_wdt.h"
 #include "driver/sdspi_host.h"
 #include "fabglconf.h"
+#include "boards.h"
 #if FABGL_HAS_SDMMC
   #include "driver/sdmmc_host.h"
 #endif
@@ -781,11 +782,8 @@ static bool s_SDCardSPIBusOwned = false;
 // slow down SD card. Using ESP32 core 2.0.0 may crash SD subsystem, having VGA output and WiFi enabled
 // @TODO: check again next versions
 int            FileBrowser::s_SDCardMaxFreqKHz = 19000;
-#if FABGL_HAS_SDMMC
-FileBrowser::SDMMCPins FileBrowser::s_SDMMCPins = FileBrowser::SDMMCPins::FreenoveFNK0104();
-#else
 FileBrowser::SDMMCPins FileBrowser::s_SDMMCPins = { };
-#endif
+bool                   FileBrowser::s_SDMMCPinsSet = false;
 
 
 
@@ -1377,6 +1375,20 @@ bool FileBrowser::mountSDCard(bool formatOnFail, char const * mountPath, size_t 
     default:
       break;
   }
+
+  #if FABGL_HAS_SDMMC
+  // default of the board: FNK0115 SD card on SPI (pins of the board), others SDMMC (FNK0104 pins)
+  if (!s_SDMMCPinsSet) {
+    bool FNK0115 = Board::model() == BoardModel::FreenoveFNK0115;
+    s_SDMMCPins = FNK0115 ? SDMMCPins::none() : SDMMCPins::FreenoveFNK0104();
+    if (FNK0115) {
+      MISO = 13;
+      MOSI = 11;
+      CLK  = 12;
+      CS   = 10;
+    }
+  }
+  #endif
 
   s_SDCardMountPath          = mountPath;
   s_SDCardMaxFiles           = maxFiles;

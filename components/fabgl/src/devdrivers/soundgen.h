@@ -413,6 +413,16 @@ struct SoundI2SConfig {
     c.codec = SoundCodec::ES8311; c.I2CSDA = 16; c.I2CSCL = 15;
     return c;
   }
+
+  /** @brief Freenove ESP32-S3 Display (FNK0115): NS4168 mono amplifier (no codec, no MCLK): BCLK 0, WS 18, DOUT 17 */
+  static SoundI2SConfig FreenoveFNK0115() {
+    SoundI2SConfig c;
+    c.BCLK = 0; c.WS = 18; c.DOUT = 17;
+    return c;
+  }
+
+  /** @brief Default configuration of the board (see fabgl::Board): FNK0115 or FNK0104 */
+  static SoundI2SConfig board();
 };
 
 
@@ -668,10 +678,10 @@ public:
    *
    * @param config Pins, codec and amplifier
    */
-  static void setI2SConfig(SoundI2SConfig const & config) { s_I2SConfig = config; }
+  static void setI2SConfig(SoundI2SConfig const & config) { s_I2SConfig = config; s_I2SConfigSet = true; }
 
   /** @brief Gets the I2S output configuration (see setI2SConfig()) */
-  static SoundI2SConfig const & I2SConfig() { return s_I2SConfig; }
+  static SoundI2SConfig const & I2SConfig();
 
   /**
    * @brief Sets the volume of the codec (SoundGenMethod::I2S with a codec)
@@ -736,6 +746,7 @@ private:
 #if FABGL_HAS_I2S_CODEC
   // I2S output
   static SoundI2SConfig s_I2SConfig;
+  static bool           s_I2SConfigSet;   // false = SoundI2SConfig::board() at the first use
   i2s_chan_handle_t   m_i2sChan   = nullptr;
   TaskHandle_t        m_i2sTask   = nullptr;
   SemaphoreHandle_t   m_mixMutex  = nullptr;   // held while the task mixes a block

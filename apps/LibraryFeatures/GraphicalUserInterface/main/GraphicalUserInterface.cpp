@@ -43,7 +43,7 @@ static inline int randomInt(int min, int max) { return max > min ? min + (int) (
 
 
 
-fabgl::Display16Controller DisplayController;   // VGA (ESP32) or 480x320 TFT (ESP32-S3)
+fabgl::Display16Controller DisplayController;   // VGA (ESP32) or TFT (ESP32-S3: 480x320 or 800x480)
 fabgl::PS2Controller   PS2Controller;
 
 
@@ -58,12 +58,13 @@ void setup()
   // VGA: frame buffer in PSRAM when the board has it, so the internal RAM is left to Bluetooth
   DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   #endif
-  fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);
+  // ESP32: 640x480. ESP32-S3: the whole panel (FNK0104 480x320, FNK0115 800x480)
+  fabgl::beginDisplay16(&DisplayController, FABGL_DISPLAY16_IS_TFT ? nullptr : VGA_640x480_60Hz);
   printf("Input: %s, frame buffer %dx%d in %s, internal RAM free %u (largest %u)\n",
          PS2Controller.bluetoothInput() ? "Bluetooth" : "PS/2",
          DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(),
          #if FABGL_DISPLAY16_IS_TFT
-         "RAM",
+         DisplayController.isRGBPanel() ? "PSRAM" : "RAM",
          #else
          DisplayController.isFrameBufferInPSRAM() ? "PSRAM" : "internal RAM",
          #endif

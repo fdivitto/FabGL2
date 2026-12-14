@@ -38,19 +38,37 @@ void beginDisplay16(Display16Controller * display, char const * vgaModeline, int
 {
   display->begin();
   #if !FABGL_DISPLAY16_IS_TFT
-  display->setResolution(vgaModeline, viewPortWidth, viewPortHeight);
+  display->setResolution(vgaModeline ? vgaModeline : VGA_640x480_60Hz, viewPortWidth, viewPortHeight);
   #else
-  display->setResolution(TFT_480x320);
+  int panelW, panelH;
+  display->getPanelSize(&panelW, &panelH);
+  if (!vgaModeline) {
+    // the whole panel (landscape)
+    display->setResolution(nullptr);
+    return;
+  }
+  // size of the VGA mode (the modeline starts with "WIDTHxHEIGHT@...", quoted), or the requested viewport
+  int w = 0, h = 0;
+  sscanf(vgaModeline[0] == '"' ? vgaModeline + 1 : vgaModeline, "%dx%d", &w, &h);
+  if (viewPortWidth > 0)
+    w = imin(w, viewPortWidth);
+  if (viewPortHeight > 0)
+    h = imin(h, viewPortHeight);
+  if (w > 0 && h > 0 && w <= panelW && h <= panelH) {
+    // large panel (for example 800x480 RGB): the VGA layout, centered
+    display->setResolution(nullptr, w, h);
+  } else
+    display->setResolution(TFT_480x320);
   #endif
 }
 
 
 #if FABGL_DISPLAY16_IS_TFT
-static FT6336 * s_touchScreen = nullptr;
+static TouchScreen * s_touchScreen = nullptr;
 #endif
 
 
-FT6336 * touchScreen()
+TouchScreen * touchScreen()
 {
   #if FABGL_DISPLAY16_IS_TFT
   return s_touchScreen;
@@ -65,8 +83,11 @@ bool beginTouchScreen(Display16Controller * display, Mouse * mouse)
   #if FABGL_DISPLAY16_IS_TFT
   auto & touch = s_touchScreen;
   if (!touch) {
-    touch = new FT6336;
-    if (!touch->begin()) {
+    if (Board::model() == BoardModel::FreenoveFNK0115)
+      touch = new GT911;
+    else
+      touch = new FT6336;
+    if (!touch->begin(TouchScreenConfig::board())) {
       delete touch;
       touch = nullptr;
       return false;

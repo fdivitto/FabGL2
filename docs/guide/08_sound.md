@@ -109,8 +109,10 @@ from their 8 bit samples, which still removes the steps of the 8 bit output at t
 
 On ESP32-S3 `SoundGenMethod::Auto` (and `SoundGenMethod::I2S`) send the mix to an external I2S DAC or codec as 16 bit
 stereo with MCLK = 256 x sample rate. fabgl::SoundI2SConfig gives the pins, the codec to configure through I2C and the
-amplifier enable pin; the default is SoundI2SConfig::FreenoveFNK0104() (ES8311 codec, see fabgl::ES8311). Applications
-don't change: the same SoundGenerator code plays on both targets.
+amplifier enable pin; the default is the one of the board detected by fabgl::Board (SoundI2SConfig::board()):
+SoundI2SConfig::FreenoveFNK0104() (ES8311 codec, see fabgl::ES8311) or SoundI2SConfig::FreenoveFNK0115() (NS4168 I2S
+amplifier: no codec, no MCLK, no volume control). Applications don't change: the same SoundGenerator code plays on
+both targets.
 
 ```cpp
 // other boards: before the first play()

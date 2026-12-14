@@ -222,10 +222,15 @@ picks a controller in the menu) and @ref app_ElMuro.
 
 # Touch screen {#input_touch}
 
-fabgl::FT6336 reads the FT6336U capacitive touch controller (I2C, up to two touch points), found next to
-many TFT panels (tested on the Freenove ESP32-S3 Display FNK0104S, whose pins are the defaults). A task polls the controller every 16 ms while the INT line says the
-screen is touched. FT6336::setTransform() maps the native panel coordinates to the display orientation: with a
-TFT controller the calibrated mapping of the board is used.
+fabgl::TouchScreen is the base of the capacitive touch controllers (I2C, up to two touch points):
+- fabgl::FT6336 (FT6336U, Freenove ESP32-S3 Display FNK0104S): a task polls it every 16 ms while the INT line says
+  the screen is touched;
+- fabgl::GT911 (Freenove FNK0115Q, 800x480): polled every 16 ms (on that board its INT pin is also the I2S word
+  select of the amplifier).
+
+fabgl::TouchScreenConfig gives the pins (TouchScreenConfig::board() = those of the board detected by fabgl::Board).
+TouchScreen::setTransform() maps the native panel coordinates to the display: with a TFT controller the calibrated
+mapping of the board is used. fabgl::beginTouchScreen() creates the controller of the board.
 
 ## Touch GUI (pointer-less) {#input_touch_gui}
 
@@ -255,10 +260,10 @@ can't be used together. Fingers about 50 pixels apart horizontally are tracked s
 
 ## Touch screen as mouse {#input_touch_mouse}
 
-Without a uiApp the touch screen can drive the mouse: FT6336::attachMouse() moves the pointer to the touched point and
+Without a uiApp the touch screen can drive the mouse: TouchScreen::attachMouse() moves the pointer to the touched point and
 presses the left button while the finger is down (Mouse::setAbsoluteStatus()), so every Mouse user works with it. On
 ESP32-S3 the mouse is the virtual one of PS2Controller (see @ref input_bluetooth): it exists even when no Bluetooth
-device is used. While a uiApp runs it takes the fingers instead (FT6336::attachApp()).
+device is used. While a uiApp runs it takes the fingers instead (TouchScreen::attachApp()).
 
 ```cpp
 fabgl::TFT16Controller DisplayController;
@@ -270,7 +275,7 @@ void app_main()
   PS2Controller.begin();
   DisplayController.begin();
   DisplayController.setResolution(TFT_480x320);
-  if (Touch.begin()) {                            // FT6336Config::FreenoveFNK0104() pins
+  if (Touch.begin()) {                            // TouchScreenConfig::FreenoveFNK0104() pins
     Touch.setTransform(&DisplayController);
     Touch.attachMouse(PS2Controller.mouse());
   }
@@ -281,15 +286,15 @@ void app_main()
 With a fabgl::Display16Controller the same is one call: `fabgl::beginTouchScreen(&DisplayController)` (see
 @ref display_16).
 
-Without a mouse, FT6336::touched() and FT6336::touches() return the current touch points.
+Without a mouse, TouchScreen::touched() and TouchScreen::touches() return the current touch points.
 
-Raw fingers: FT6336::onTouch receives a fabgl::TouchEvent for every finger (Down, Move, Up, finger slot 0 or 1 kept
+Raw fingers: TouchScreen::onTouch receives a fabgl::TouchEvent for every finger (Down, Move, Up, finger slot 0 or 1 kept
 from Down to Up), in the touch task. On Down the handler can set TouchEvent::claim: a claimed finger never reaches the
 uiApp or the mouse, the application handles it (post it to the uiApp task with uiApp::postEvent() and UIEVT_USER).
 `fabgl::touchScreen()` returns the controller started by beginTouchScreen(). Most applications don't need this: the
 touchable controls get their fingers from uiApp.
 
-The controller shares I2C bus 0 with the ES8311 codec of the board: both get it from fabgl::I2C::shared(). A touch
+On the FNK0104S the controller shares I2C bus 0 with the ES8311 codec: both get it from fabgl::I2C::shared(). A touch
 screen has no right button and no wheel: the touchable controls use long presses and double taps instead (see
 @ref app_DrumMachine).
 Apps with touch: @ref app_TFTTest (command `o`), @ref app_Synth, @ref app_DrumMachine.

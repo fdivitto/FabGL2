@@ -45,8 +45,12 @@
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
+#include "esp_lcd_types.h"
 
 #include "fabglconf.h"
+#if FABGL_HAS_RGB_PANEL
+  #include "esp_lcd_panel_rgb.h"
+#endif
 #include "fabutils.h"
 #include "displaycontroller.h"
 #include "dispdrivers/tftpanel.h"
@@ -58,6 +62,9 @@
 
 /** @brief TFT resolution: portrait 320x480 (ST7796 native orientation) */
 #define TFT_320x480 "320x480"
+
+/** @brief TFT resolution: landscape 800x480 (RGB parallel panels) */
+#define TFT_800x480 "800x480"
 
 /** @brief TFT resolution: landscape 320x240 (for example ILI9341 or ST7789 rotated) */
 #define TFT_320x240 "320x240"
@@ -96,6 +103,39 @@ struct TFTBusConfig {
 
 
 /**
+ * @brief Timings and pins of an RGB parallel panel (ESP32-S3 LCD peripheral, 16 bit RGB565 bus)
+ *
+ * Use one of the board presets (for example TFTRGBPanelConfig::FreenoveFNK0115()) or fill the fields.
+ *
+ * @ingroup display
+ */
+struct TFTRGBPanelConfig {
+  int16_t           width           = 800;              /**< Horizontal resolution */
+  int16_t           height          = 480;              /**< Vertical resolution */
+  uint32_t          pixelClock      = 13000000;         /**< Pixel clock in Hz */
+  uint16_t          HSyncPulse      = 4;                /**< Horizontal sync width (pixel clocks) */
+  uint16_t          HBackPorch      = 8;                /**< Horizontal back porch (pixel clocks) */
+  uint16_t          HFrontPorch     = 4;                /**< Horizontal front porch (pixel clocks) */
+  uint16_t          VSyncPulse      = 4;                /**< Vertical sync width (lines) */
+  uint16_t          VBackPorch      = 8;                /**< Vertical back porch (lines) */
+  uint16_t          VFrontPorch     = 4;                /**< Vertical front porch (lines) */
+  bool              pixelClockActiveNeg = true;         /**< Data clocked out on the falling edge of the pixel clock */
+  gpio_num_t        HSYNC           = GPIO_NUM_NC;      /**< Horizontal sync */
+  gpio_num_t        VSYNC           = GPIO_NUM_NC;      /**< Vertical sync */
+  gpio_num_t        DE              = GPIO_NUM_NC;      /**< Data enable (GPIO_NUM_NC = not used) */
+  gpio_num_t        PCLK            = GPIO_NUM_NC;      /**< Pixel clock */
+  gpio_num_t        data[16]        = { };              /**< Data lines: B0..B4, G0..G5, R0..R4 */
+  gpio_num_t        backlight       = GPIO_NUM_NC;      /**< Backlight (PWM, see TFTBaseController::setBacklight()) */
+  bool              backlightActiveHigh = true;         /**< Backlight polarity */
+  int16_t           bounceLines     = 10;               /**< Lines of each of the two internal DMA bounce buffers (must divide the height) */
+
+  /** @brief Freenove ESP32-S3 Display FNK0115 (5" and 4.3" IPS 800x480): 13 MHz, backlight GPIO 2 */
+  static TFTRGBPanelConfig FreenoveFNK0115();
+};
+
+
+
+/**
  * @brief Base class of the TFT display controllers (SPI panels with a MIPI DCS command set)
  *
  * The frame buffer is in the ESP32 memory, in a compact format (for example 4 bits per pixel). Drawing works like
@@ -103,6 +143,10 @@ struct TFTBusConfig {
  * changed areas to RGB565 and sends them to the panel with DMA. Only the changed areas (blocks of 16 columns of each
  * row, grouped in rectangles) are sent, and the drawing goes on while the DMA sends. There is no vertical sync with
  * the panel: fast animations can show some tearing.
+ *
+ * RGB parallel panels (ESP32-S3, see begin(TFTRGBPanelConfig const &)) are refreshed continuously by the LCD peripheral:
+ * an interrupt converts the frame buffer to RGB565 into two small internal bounce buffers, line by line, so the
+ * frame buffer (in PSRAM by default) keeps its compact format and the changes are shown at the next refresh.
  *
  * Applications use a derived class, such as fabgl::TFT16Controller.
  *
@@ -128,9 +172,36 @@ public:
   void begin(TFTPanelInfo const & panel, TFTBusConfig const & bus);
 
   /**
-   * @brief Initializes the Freenove ESP32-S3 Display (FNK0104): ST7796 panel, TFTBusConfig::FreenoveFNK0104()
+   * @brief Initializes an RGB parallel panel (ESP32-S3 only)
+   *
+   * Only the landscape orientation of the panel is supported (no rotation, no upside down).
+   *
+   * @param panel Timings and pins (for example TFTRGBPanelConfig::FreenoveFNK0115())
+   */
+  void begin(TFTRGBPanelConfig const & panel);
+
+  /**
+   * @brief Initializes the display of the board (see fabgl::Board)
+   *
+   * Freenove FNK0115: RGB panel 800x480 (TFTRGBPanelConfig::FreenoveFNK0115()). Other boards: Freenove FNK0104,
+   * ST7796 panel 480x320 (TFTBusConfig::FreenoveFNK0104()).
    */
   void begin();
+
+  /**
+   * @brief Returns true when the display is an RGB parallel panel
+   */
+  bool isRGBPanel()                             { return m_rgbPanel != nullptr; }
+
+  /**
+   * @brief Returns the native size of the panel, in the landscape orientation
+   *
+   * Valid after begin(). For example 480x320 (FNK0104) or 800x480 (FNK0115).
+   *
+   * @param width Receives the width
+   * @param height Receives the height
+   */
+  void getPanelSize(int * width, int * height);
 
   /**
    * @brief Stops the background task, frees the frame buffer and the SPI bus
@@ -141,7 +212,8 @@ public:
    * @brief Sets the resolution and allocates the frame buffer
    *
    * @param modeline Screen size as "WIDTHxHEIGHT" (for example TFT_480x320). A width larger than the height selects
-   *                 the landscape orientation. It must match the panel size (rotated or not).
+   *                 the landscape orientation. It must match the panel size (rotated or not). nullptr = native
+   *                 landscape size of the panel. RGB panels: always the panel size.
    * @param viewPortWidth Width of the frame buffer (-1 = screen width). Smaller viewports are centered.
    * @param viewPortHeight Height of the frame buffer (-1 = screen height).
    * @param doubleBuffered True to allocate two frame buffers (see Canvas::swapBuffers()).
@@ -176,8 +248,9 @@ public:
   /**
    * @brief Selects the memory of the frame buffer
    *
-   * Must be called before setResolution(). The default is internal RAM (fast drawing). MALLOC_CAP_SPIRAM puts it in
-   * PSRAM (slower drawing, the DMA reads from internal buffers anyway).
+   * Must be called before setResolution(). The default is internal RAM (fast drawing) for SPI panels and PSRAM for
+   * RGB panels (800x480 at 4 bits per pixel = 192 KB). MALLOC_CAP_SPIRAM puts it in PSRAM (slower drawing, the
+   * DMA reads from internal buffers anyway).
    *
    * @param caps heap_caps_malloc() capabilities
    */
@@ -253,7 +326,8 @@ public:
 
 protected:
 
-  // converts pixels x1..x2 (x1 even, x2 odd) of a frame buffer row to RGB565 big endian
+  // converts pixels x1..x2 (x1 even, x2 odd) of a frame buffer row to RGB565, big endian (SPI panels) or little
+  // endian (RGB panels, see rgb565BigEndian())
   virtual void convertRow(uint8_t const * row, int x1, int x2, uint16_t * dest) = 0;
 
   virtual void setupDefaultPalette() = 0;
@@ -262,6 +336,9 @@ protected:
   void swapBuffers();
 
   void rectUpdated(Rect const & updateRect);
+
+  // byte order of the RGB565 pixels made by convertRow(): true = big endian (SPI panels)
+  bool rgb565BigEndian()                        { return m_rgbPanel == nullptr; }
 
   // frame buffer, drawing rows
   uint8_t * *             m_viewPort;
@@ -295,6 +372,11 @@ private:
   void fillScreen();
   static void renderTask(void * arg);
   static void preTransfer(spi_transaction_t * t);
+  void createRenderTask();
+  #if FABGL_HAS_RGB_PANEL
+  static bool RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buffer, int posPixels, int bytes, void * ctx);
+  static bool RGBVSync(esp_lcd_panel_handle_t panel, esp_lcd_rgb_panel_event_data_t const * edata, void * ctx);
+  #endif
 
   TFTPanelInfo const *       m_panel;
   TFTBusConfig               m_bus;
@@ -303,7 +385,7 @@ private:
   bool                       m_upsideDown;
   int                        m_bitsPerPixel;
   int                        m_rowBytes;
-  uint32_t                   m_frameBufferCaps;
+  uint32_t                   m_frameBufferCaps;   // 0 = default
   bool                       m_backlightReady;
 
   // viewport position on the screen
@@ -337,6 +419,11 @@ private:
   int                        m_drawingBudgetUS;
 
   Stats                      m_stats;
+
+  // RGB parallel panel (nullptr = SPI panel)
+  esp_lcd_panel_handle_t     m_rgbPanel;
+  TFTRGBPanelConfig          m_rgbConfig;
+  SemaphoreHandle_t          m_vsync;      // given at every vertical sync (RGB panels)
 };
 
 

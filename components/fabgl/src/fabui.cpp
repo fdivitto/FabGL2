@@ -41,7 +41,7 @@
 #include "devdrivers/keyboard.h"
 #include "images/bitmaps.h"
 #if FABGL_HAS_TFT
-#include "devdrivers/ft6336.h"
+#include "devdrivers/touchscreen.h"
 #endif
 #if FABGL_HAS_VGA || FABGL_HAS_TFT
 #include "dispdrivers/display16.h"
@@ -759,7 +759,7 @@ void uiApp::setMouseCursor(CursorName cursorName)
 }
 
 
-void uiApp::setTouchScreen(FT6336 * touchScreen)
+void uiApp::setTouchScreen(TouchScreen * touchScreen)
 {
   #if FABGL_HAS_TFT
   if (m_touchScreen && m_eventsQueue)

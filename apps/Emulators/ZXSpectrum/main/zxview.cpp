@@ -34,10 +34,6 @@
 namespace zx {
 
 
-static constexpr int VIEW_W = 480;
-static constexpr int VIEW_H = 320;
-
-
 ZXView::ZXView()
   : m_display(nullptr),
     m_mode(ViewMode::Large),
@@ -65,7 +61,11 @@ void ZXView::begin(fabgl::TFT16Controller * display, ViewMode mode)
       m_lut3[b][k] = (n[k * 2] << 4) | n[k * 2 + 1];
     for (int k = 0; k < 4; ++k)
       m_lut2[b][k] = ((b & (0x80 >> (k * 2))) ? 0xf0 : 0) | ((b & (0x40 >> (k * 2))) ? 0x0f : 0);
+    for (int k = 0; k < 8; ++k)
+      m_lut4[b][k] = (b & (0x80 >> k)) ? 0xff : 0x00;
   }
+  m_viewW = fabgl::imin(display->getViewPortWidth(), MAX_VIEW_W) & ~1;
+  m_viewH = fabgl::imin(display->getViewPortHeight(), MAX_VIEW_H);
   setMode(mode);
   m_mutex = xSemaphoreCreateMutex();
   xTaskCreatePinnedToCore(taskFunc, "zxview", 3072, this, 5, &m_task, fabgl::CoreUsage::quietCore());
@@ -75,9 +75,10 @@ void ZXView::begin(fabgl::TFT16Controller * display, ViewMode mode)
 void ZXView::setMode(ViewMode mode)
 {
   m_mode  = mode;
-  m_scale = mode == ViewMode::Large ? 3 : 2;
-  m_offX  = (VIEW_W - 256 * m_scale / 2) / 2;
-  m_offY  = (VIEW_H - 192 * m_scale / 2) / 2;
+  // Large: 2x when the screen fits (FNK0115 640x480 view), else 1.5x (480x320)
+  m_scale = mode == ViewMode::OneToOne ? 2 : (m_viewW >= 512 && m_viewH >= 384 ? 4 : 3);
+  m_offX  = ((m_viewW - 256 * m_scale / 2) / 2) & ~1;
+  m_offY  = (m_viewH - 192 * m_scale / 2) / 2;
   m_reset = true;
 }
 
@@ -131,11 +132,11 @@ void ZXView::paintBorderRow(int y, int color)
   uint8_t * row = m_display->getScanline(y);
   int screenH = 192 * m_scale / 2;
   if (y < m_offY || y >= m_offY + screenH)
-    memset(row, c, VIEW_W / 2);
+    memset(row, c, m_viewW / 2);
   else {
     int screenW = 256 * m_scale / 2;
     memset(row, c, m_offX / 2);
-    memset(row + (m_offX + screenW) / 2, c, (VIEW_W - m_offX - screenW) / 2);
+    memset(row + (m_offX + screenW) / 2, c, (m_viewW - m_offX - screenW) / 2);
   }
 }
 
@@ -152,7 +153,7 @@ void ZXView::paintCell(int cx, int cy, uint8_t const * screen, int attr, bool fl
   }
   uint8_t inkB   = ink * 0x11;
   uint8_t paperB = paper * 0x11;
-  int cellSize = 8 * m_scale / 2;     // 12 or 8 output pixels
+  int cellSize = 8 * m_scale / 2;     // 16, 12 or 8 output pixels
   int x0 = (m_offX + cx * cellSize) / 2;
   int y0 = m_offY + cy * cellSize;
   // bitmap address of the first line of the cell
@@ -161,7 +162,10 @@ void ZXView::paintCell(int cx, int cy, uint8_t const * screen, int attr, bool fl
     int r = d * 2 / m_scale;                     // Spectrum line inside the cell
     int b = screen[base + (r << 8)];
     uint8_t * dst = m_display->getScanline(y0 + d) + x0;
-    if (m_scale == 3) {
+    if (m_scale == 4) {
+      for (int k = 0; k < 8; ++k)
+        dst[k] = (m_lut4[b][k] & inkB) | (~m_lut4[b][k] & paperB);
+    } else if (m_scale == 3) {
       for (int k = 0; k < 6; ++k)
         dst[k] = (m_lut3[b][k] & inkB) | (~m_lut3[b][k] & paperB);
     } else {
@@ -181,8 +185,8 @@ void ZXView::update()
   m_reset = false;
 
   // border: display row -> Spectrum line
-  int dirtyTop = VIEW_H, dirtyBottom = -1;
-  for (int y = 0; y < VIEW_H; ++y) {
+  int dirtyTop = m_viewH, dirtyBottom = -1;
+  for (int y = 0; y < m_viewH; ++y) {
     int line = BORDER_TOP + ((y - m_offY) * 2 - (y < m_offY ? m_scale - 1 : 0)) / m_scale;
     line = line < 0 ? 0 : (line >= DISPLAY_LINES ? DISPLAY_LINES - 1 : line);
     int color = border ? (border[line] & 7) : 0;
@@ -195,7 +199,7 @@ void ZXView::update()
     }
   }
   if (dirtyBottom >= 0)
-    m_display->markDirty(Rect(0, dirtyTop, VIEW_W - 1, dirtyBottom));
+    m_display->markDirty(Rect(0, dirtyTop, m_viewW - 1, dirtyBottom));
 
   // character cells
   bool flashChanged = flash != m_shownFlash;

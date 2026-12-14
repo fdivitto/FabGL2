@@ -4175,7 +4175,7 @@ public:
    * @brief Presses the key under a touch screen finger, or slides to another key (glissando)
    *
    * Not needed with uiApp, that sends the fingers to the keyboard itself. For fingers handled by the application (see
-   * fabgl::FT6336::onTouch), from the uiApp task. Each finger presses its key with its own source
+   * fabgl::TouchScreen::onTouch), from the uiApp task. Each finger presses its key with its own source
    * (TouchSource << finger), so two fingers play two notes. A finger that leaves the keyboard area releases its key.
    *
    * @param finger Finger slot, 0 or 1
@@ -5229,7 +5229,7 @@ typedef pair<uiEvtHandler *, TimerHandle_t> uiTimerAssoc;
 
 class Keyboard;
 class Mouse;
-class FT6336;
+class TouchScreen;
 
 
 /**
@@ -5432,7 +5432,7 @@ public:
    *
    * @param touchScreen The touch screen, nullptr to stop using it
    */
-  void setTouchScreen(FT6336 * touchScreen);
+  void setTouchScreen(TouchScreen * touchScreen);
 
   /**
    * @brief Repaints a window
@@ -5795,7 +5795,7 @@ private:
   SemaphoreHandle_t m_asyncRunWait;
 
   // touch screen
-  FT6336 *        m_touchScreen;
+  TouchScreen *   m_touchScreen;
   uiWindow *      m_touchWindow[2];      // touchable window of each finger
   int             m_touchDownTimeMS[2];
   int             m_mouseFinger;         // finger acting as the mouse, -1 = none

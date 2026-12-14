@@ -726,8 +726,10 @@ void IRAM_ATTR GraphicsAdapter::drawScanline_Mac_512x342(void * arg, uint8_t * d
 
 
 // ZX Spectrum: 240 lines (24 border, 192 screen, 24 border) x 320 pixels (32 border, 256 screen, 32 border), each
-// Spectrum pixel doubled horizontally and vertically (two output lines per call, the second one a copy)
-void IRAM_ATTR GraphicsAdapter::drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int scanLine)
+// Spectrum pixel doubled horizontally and vertically (two output lines per call, the second one a copy).
+// Not IRAM_ATTR: the other emulators link it too and their IRAM is full. The ZX Spectrum app maps it to IRAM with a
+// linker fragment (apps/Emulators/ZXSpectrum/main/linker.lf)
+void GraphicsAdapter::drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int scanLine)
 {
   constexpr int BORDER_LINES = (GraphicsAdapter::ZXSpectrumLines - 192) / 2;
   constexpr int LINE_WORDS   = 640 / 8;

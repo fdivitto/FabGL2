@@ -82,15 +82,11 @@ SoundGenerator         soundGenerator(KIT_SAMPLE_RATE);   // ESP32-S3: I2S codec
 DrumMachine            drums;
 
 
-// 640x480 on VGA; on the 480x320 TFT the mixer, the step grid and the edit controls are on separate pages
-#if FABGL_HAS_VGA
-static constexpr int  SCREEN_W        = 640;
-static constexpr int  SCREEN_H        = 480;
-#else
-static constexpr int  SCREEN_W        = 480;
-static constexpr int  SCREEN_H        = 320;
-#endif
-static constexpr bool PAGED           = SCREEN_W < 640;
+// 640x480 on VGA and on TFT panels large enough (Freenove FNK0115 800x480, centered); on smaller TFT panels
+// (FNK0104 480x320) the mixer, the step grid and the edit controls are on separate pages. Set in app_main()
+static int            SCREEN_W        = 640;
+static int            SCREEN_H        = 480;
+static bool           PAGED           = false;
 
 
 static constexpr int  INSTRUMENTS     = DrumMachine::INSTRUMENTS;
@@ -683,18 +679,34 @@ private:
   //// layout ////
 
   // VGA: everything on one screen. TFT (PAGED): header + one page (PADS, GRID or EDIT) below it
-  static constexpr int WOOD_W      = PAGED ? 6 : 10;
+  // (the values that depend on PAGED are set by setupLayout())
+  static inline int    WOOD_W;
   static constexpr int LEFT        = 16;
-  static constexpr int STRIP_W     = PAGED ? 56 : 38;    // mixer strip (fader + pad)
-  static constexpr int STRIPS_ROW  = PAGED ? 8 : 16;     // strips per row (TFT: two rows)
+  static inline int    STRIP_W;                          // mixer strip (fader + pad)
+  static inline int    STRIPS_ROW;                       // strips per row (TFT: two rows)
   static constexpr int STRIP_ROW_H = 126;
-  static constexpr int PAD_H       = PAGED ? 40 : 28;
+  static inline int    PAD_H;
   static constexpr int HEADER_H    = 58;                 // TFT header
-  static constexpr int MIXER_Y     = PAGED ? HEADER_H + 4 : 74;
-  static constexpr int GRID_Y      = PAGED ? HEADER_H + 2 : 184;
-  static constexpr int GRID_H      = PAGED ? SCREEN_H - 4 - GRID_Y : 220;
+  static inline int    MIXER_Y;
+  static inline int    GRID_Y;
+  static inline int    GRID_H;
   static constexpr int BOTTOM_Y    = 412;
   static constexpr int COL2_X      = 248;                // TFT edit page: voice column
+
+public:
+
+  static void setupLayout()
+  {
+    WOOD_W     = PAGED ? 6 : 10;
+    STRIP_W    = PAGED ? 56 : 38;
+    STRIPS_ROW = PAGED ? 8 : 16;
+    PAD_H      = PAGED ? 40 : 28;
+    MIXER_Y    = PAGED ? HEADER_H + 4 : 74;
+    GRID_Y     = PAGED ? HEADER_H + 2 : 184;
+    GRID_H     = PAGED ? SCREEN_H - 4 - GRID_Y : 220;
+  }
+
+private:
 
   enum { SCREEN_PADS, SCREEN_GRID, SCREEN_EDIT, SCREENS };
 
@@ -1537,7 +1549,7 @@ private:
 
   void songDialog()
   {
-    static constexpr int W = 340, H = PAGED ? SCREEN_H - 8 : 320;
+    const int W = 340, H = PAGED ? SCREEN_H - 8 : 320;
     auto dialog = new uiFrame(app()->rootWindow(), "SONG", Point((SCREEN_W - W) / 2, PAGED ? 4 : 80), Size(W, H), false, STYLE_DIALOG);
     dialog->frameProps().resizeable        = false;
     dialog->frameProps().hasMaximizeButton = false;
@@ -1984,7 +1996,12 @@ extern "C" void app_main()
 {
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
+  // 640x480 (TFT: centered on panels large enough, else the whole panel with pages)
   fabgl::beginDisplay16(&DisplayController, VGA_640x480_60Hz);
+  SCREEN_W = DisplayController.getViewPortWidth();
+  SCREEN_H = DisplayController.getViewPortHeight();
+  PAGED    = SCREEN_W < 640;
+  DrumFrame::setupLayout();
   setupPalette();
 
   // touch screen (TFT boards): every finger works its own control (two pads, a pad and a fader...)
