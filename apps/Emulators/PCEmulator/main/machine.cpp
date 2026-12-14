@@ -134,20 +134,33 @@ void Machine::init()
 {
   srand((uint32_t)time(NULL));
 
+  #if CONFIG_IDF_TARGET_ESP32
   // to avoid PSRAM bug without -mfix-esp32-psram-cache-issue
   // core 0 can only work reliably with the lower 2 MB and core 1 only with the higher 2 MB.
   s_memory = (uint8_t*)(SOC_EXTRAM_DATA_LOW + (xPortGetCoreID() == 1 ? 2 * 1024 * 1024 : 0));
+  #else
+  // other targets (ESP32-S3): no PSRAM bug, the memory comes from the heap (CONFIG_SPIRAM_USE_MALLOC)
+  s_memory = (uint8_t*) heap_caps_malloc(RAM_SIZE + EXT_RAM_SIZE, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+  #endif
 
   if (m_vga) {
     // VGA: 256 KB of video memory in the other 2 MB half of the PSRAM, the most used 16 KB pages moved to internal RAM
     // while there is room (keeping some for WiFi and the SysReq UI)
+    #if CONFIG_IDF_TARGET_ESP32
     auto vram = (uint8_t*)SOC_EXTRAM_DATA_LOW + ((uint8_t*)SOC_EXTRAM_DATA_LOW == s_memory ? 2 * 1024 * 1024 : 0);
+    #else
+    auto vram = (uint8_t*) heap_caps_malloc(256 * 1024, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+    #endif
     m_graphicsAdapter.VGAInit(vram);
     m_graphicsAdapter.setEmulation(GraphicsAdapter::Emulation::PC_VGA);
     m_graphicsAdapter.enableVideo(true);
     printf("VGA: %d of 16 video memory pages in internal RAM\n", m_graphicsAdapter.VGAInternalPages());
-  } else
+  } else {
     s_videoMemory = (uint8_t*)heap_caps_malloc(VIDEOMEMSIZE, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    // ESP32-S3 with Bluetooth: the internal RAM may have no 64 KB block
+    if (!s_videoMemory)
+      s_videoMemory = (uint8_t*)heap_caps_malloc(VIDEOMEMSIZE, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+  }
 
   memset(s_memory, 0, RAM_SIZE + extendedMemorySize());
 
@@ -164,7 +177,10 @@ void Machine::init()
   m_MC146818.init("PCEmulator");
   m_MC146818.setCallbacks(this, MC146818Interrupt);
 
+  // I/O expander: ESP32 boards only (on ESP32-S3 the SPI bus belongs to the display or to the SD card)
+  #if CONFIG_IDF_TARGET_ESP32
   m_MCP23S17.begin();
+  #endif
   m_MCP23S17Sel = 0;
 
   m_BIOS.init(this);
@@ -282,17 +298,22 @@ void Machine::autoDetectDriveGeometry(int drive)
 }
 
 
+// serial ports need fabgl::SerialPort (ESP32 only): on the other targets COM1 and COM2 are not installed
 void Machine::setCOM1(SerialPort * serialPort)
 {
+  #if FABGL_HAS_SERIALPORT
   m_COM1.setCallbacks(this, COM1Interrupt);
   m_COM1.setSerialPort(serialPort);
+  #endif
 }
 
 
 void Machine::setCOM2(SerialPort * serialPort)
 {
+  #if FABGL_HAS_SERIALPORT
   m_COM2.setCallbacks(this, COM2Interrupt);
   m_COM2.setSerialPort(serialPort);
+  #endif
 }
 
 
@@ -325,8 +346,10 @@ void Machine::reset()
 
   m_MC146818.reset();
   
+  #if FABGL_HAS_SERIALPORT
   m_COM1.reset();
   m_COM2.reset();
+  #endif
 
   memset(m_CGA6845, 0, sizeof(m_CGA6845));
   memset(m_HGC6845, 0, sizeof(m_HGC6845));
@@ -419,7 +442,15 @@ void Machine::CPUShutdown(void * context)
 
 void Machine::run()
 {
-  xTaskCreatePinnedToCore(&runTask, "", 4000, this, 5, &m_taskHandle, CoreUsage::quietCore());
+  #if FABGL_HAS_VGA
+  // the video interrupt runs on the other core
+  int core = CoreUsage::quietCore();
+  #else
+  // TFT display: the emulation on the core not used by the scanline view (with an RGB panel the view runs on the core of
+  // the display interrupt)
+  int core = m_graphicsAdapter.scanlineView()->taskCore() ^ 1;
+  #endif
+  xTaskCreatePinnedToCore(&runTask, "", 4000, this, 5, &m_taskHandle, core);
 }
 
 
@@ -467,10 +498,12 @@ void Machine::tick()
 
   if ((m_ticksCounter & 0x03) == 0x03) {
   
+    #if FABGL_HAS_SERIALPORT
     if (m_COM1.assigned())
       m_COM1.tick();
     if (m_COM2.assigned())
       m_COM2.tick();
+    #endif
       
     if ((m_ticksCounter & 0x7f) == 0x7f) {
       m_PIT8253.tick();
@@ -656,6 +689,10 @@ void Machine::writePort(void * context, int address, uint8_t value)
     return;
   }
 
+  // I/O expander not available (not found, or not on this board)
+  if (address >= EXTIO_CONFIG && address <= EXTIO_GPIO && !m->m_MCP23S17.available())
+    return;
+
   switch (address) {
 
     // PIC8259A
@@ -720,8 +757,10 @@ void Machine::writePort(void * context, int address, uint8_t value)
       
     // COM2
     case 0x2f8 ... 0x2ff:
+      #if FABGL_HAS_SERIALPORT
       if (m->m_COM2.assigned())
         m->m_COM2.write(address, value);
+      #endif
       break;
 
     // CGA - CRT 6845 - register selection register
@@ -770,8 +809,10 @@ void Machine::writePort(void * context, int address, uint8_t value)
       
     // COM1
     case 0x3f8 ... 0x3ff:
+      #if FABGL_HAS_SERIALPORT
       if (m->m_COM1.assigned())
         m->m_COM1.write(address, value);
+      #endif
       break;
 
     // I/O expander - Configuration
@@ -824,6 +865,10 @@ uint8_t Machine::readPort(void * context, int address)
 
   if (m->m_vga && address >= 0x3b0 && address <= 0x3df)
     return m->m_graphicsAdapter.VGAReadPort(address);
+
+  // I/O expander not available (not found, or not on this board)
+  if (address >= EXTIO_DIRA && address <= EXTIO_GPIO && !m->m_MCP23S17.available())
+    return 0xff;
 
   switch (address) {
 
@@ -880,7 +925,11 @@ uint8_t Machine::readPort(void * context, int address)
 
     // COM2
     case 0x2f8 ... 0x2ff:
+      #if FABGL_HAS_SERIALPORT
       return m->m_COM2.assigned() ? m->m_COM2.read(address) : 0;
+      #else
+      return 0xff;   // no serial port
+      #endif
 
     // CGA - CRT 6845 - register selection register
     case 0x3d4:
@@ -919,7 +968,11 @@ uint8_t Machine::readPort(void * context, int address)
 
     // COM1
     case 0x3f8 ... 0x3ff:
+      #if FABGL_HAS_SERIALPORT
       return m->m_COM1.assigned() ? m->m_COM1.read(address) : 0;
+      #else
+      return 0xff;   // no serial port
+      #endif
 
     // I/O expander - Configuration
     case EXTIO_CONFIG:

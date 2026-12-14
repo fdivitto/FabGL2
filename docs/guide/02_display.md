@@ -250,3 +250,28 @@ view.present(frameBuffer, pointerX, pointerY);
 ```
 
 See @ref app_MacEmulator.
+
+## Emulated video adapters on a TFT {#display_scanlineview}
+
+fabgl::ScanlineView has the drawing contract of fabgl::VGADirectController (a callback fills lines of raw pixels,
+called in order from line 0 at every frame) and shows the result on a fabgl::TFTBaseController. Its task renders up
+to 30 frames per second into a frame in PSRAM, converts only the lines that changed and shows the frame with
+TFTBaseController::setExternalFrame(): the controller keeps its own frame buffer for the user interface, and
+`setExternalFrame(nullptr)` shows it again. setResolution() gives the size of the source and its display size (320x200
+modes are shown as 640x400): when the display size fits the panel pixels are repeated, when only the source fits it
+is shown 1:1, otherwise it is reduced with a box filter keeping the aspect ratio. setActiveArea() selects the part of
+the source that holds the picture.
+
+```cpp
+fabgl::ScanlineView view;
+view.setDisplay(&DisplayController);              // started TFT16Controller
+view.setDrawScanlineCallback(drawScanline, arg);
+view.setScanlinesPerCallBack(2);
+view.setResolution(320, 200, 640, 400);
+view.run();
+// ...
+view.end();
+DisplayController.setExternalFrame(nullptr);       // back to the user interface
+```
+
+fabgl::GraphicsAdapter uses it on ESP32-S3 (GraphicsAdapter::setDisplay()). See @ref app_PCEmulator.

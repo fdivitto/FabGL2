@@ -28,6 +28,8 @@
 
     - to run this application you need an ESP32 with PSRAM installed and an SD-CARD slot (ie TTGO VGA32 v1.4 or FabGL Development Board with WROVER)
     - PSRAM is mapped by ESP-IDF (CONFIG_SPIRAM_USE_MEMMAP=y, see sdkconfig.defaults) and accessed directly by the emulator
+    - ESP32-S3 with a TFT display (Freenove FNK0104 480x320, FNK0115 800x480), Bluetooth keyboard and mouse:
+      idf.py set-target esp32s3 build flash (see sdkconfig.defaults.esp32s3)
     - the partition table is provided (partitions.csv, large app partition)
     - build and flash with: idf.py build flash monitor
 
@@ -60,7 +62,7 @@ extern "C" {
 
 
 
-// UART Pins for USB serial
+// UART Pins for USB serial (COM1, ESP32 only)
 #define UART_URX 3
 #define UART_UTX 1
 
@@ -78,6 +80,12 @@ Preferences   preferences;
 InputBox      ibox;
 Machine     * machine;
 
+#if !FABGL_HAS_VGA
+// TFT display (ESP32-S3): the whole panel, shared by the user interface (16 colors frame buffer) and the PC screen
+// (fabgl::ScanlineView of the graphics adapter, shown with setExternalFrame())
+static fabgl::TFT16Controller tft;
+#endif
+
 // theme of the user interface (launcher, dialogs, configuration editor)
 fabgl::uiDarkTheme theme(fabgl::uiThemeAccent::Orange);
 
@@ -86,8 +94,8 @@ static constexpr char const * Title   = "PC Emulator";
 static constexpr char const * Credits = "www.fabgl.com - Fabrizio Di Vittorio";
 
 
-// user interface resolution. 16 colors need 96 KB of RAM for the frame buffer. The menu shown while the emulator
-// runs (SYSREQ) uses 4 colors: the machine needs the memory
+// user interface resolution (VGA). 16 colors need 96 KB of RAM for the frame buffer. The menu shown while the emulator
+// runs (SYSREQ) uses 4 colors: the machine needs the memory. TFT: the whole panel, 16 colors, frame buffer in PSRAM
 #define UI_WIDTH      512
 #define UI_HEIGHT     384
 #define UI_COLORS     16
@@ -99,11 +107,19 @@ static constexpr char const * Credits = "www.fabgl.com - Fabrizio Di Vittorio";
 // starts the display used by the user interface and sets the theme palette
 static void beginUI(int width, int height, int colors)
 {
+#if FABGL_HAS_VGA
   ibox.begin(VGA_640x480_60Hz, width, height, colors);
   if (colors == 16)
     theme.setupPalette(static_cast<fabgl::VGA16Controller *>(ibox.getDisplayController()));
   else
     theme.setupPalette(static_cast<fabgl::VGA4Controller *>(ibox.getDisplayController()));
+#else
+  // the panel shows the frame buffer of the controller again (not the PC screen)
+  tft.setExternalFrame(nullptr);
+  ibox.begin(&tft);
+  theme.setupPalette(&tft);
+  PS2Controller::keyboard()->enableVirtualKeys(true, true);
+#endif
   ibox.setBackgroundColor(theme.ink(fabgl::uiThemeInk::Desktop));
   // every dialog gets the theme, with the header on top
   theme.apply(&ibox, Title, Credits);
@@ -310,11 +326,21 @@ void setup()
   // save some space reducing UI queue
   fabgl::BitmappedDisplayController::queueSize = 128;
 
+#if !FABGL_HAS_VGA
+  // Bluetooth keyboard and mouse (no PS/2 ports on ESP32-S3)
+  PS2Controller::begin(fabgl::PS2Preset::KeyboardPort0_MousePort1, fabgl::KbdMode::GenerateVirtualKeys);
+  // the whole panel: 480x320 (FNK0104) or 800x480 (FNK0115). Frame buffer in PSRAM: the internal RAM is for Bluetooth,
+  // WiFi and the emulated video memory
+  tft.setFrameBufferCaps(MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+  fabgl::beginDisplay16(&tft, nullptr);
+#endif
+
   beginUI(UI_WIDTH, UI_HEIGHT, UI_COLORS);
 
-  // This app requires PSRAM. PSRAM is just mapped into the address space (CONFIG_SPIRAM_USE_MEMMAP=y) at SOC_EXTRAM_DATA_LOW,
-  // and it is directly accessed by the app. Compiler workaround for PSRAM bug (CONFIG_SPIRAM_CACHE_WORKAROUND)
-  // is disabled because it slows down CPU too much (see sdkconfig.defaults).
+  // This app requires PSRAM. ESP32: PSRAM is just mapped into the address space (CONFIG_SPIRAM_USE_MEMMAP=y) at
+  // SOC_EXTRAM_DATA_LOW, and it is directly accessed by the app. Compiler workaround for PSRAM bug
+  // (CONFIG_SPIRAM_CACHE_WORKAROUND) is disabled because it slows down CPU too much (see sdkconfig.defaults).
+  // ESP32-S3: the emulated memory is allocated from the PSRAM heap.
   if (!esp_psram_is_initialized())
     ibox.message("Error!", "This app requires a board with PSRAM!", nullptr, nullptr);
 
@@ -385,9 +411,16 @@ void setup()
   machine->setCPU286(conf->choice("cpu") == 1);
   machine->setVGA(conf->choice("video") == 1);
   
+#if FABGL_HAS_SERIALPORT
   auto serial1 = new SerialPort;
   serial1->setSignals(UART_URX, UART_UTX);
   machine->setCOM1(serial1);
+#endif
+
+#if !FABGL_HAS_VGA
+  // the PC screen on the panel used by the user interface
+  machine->graphicsAdapter()->setDisplay(&tft);
+#endif
 
   /*
   printf("MALLOC_CAP_32BIT : %d bytes (largest %d bytes)\r\n", heap_caps_get_free_size(MALLOC_CAP_32BIT), heap_caps_get_largest_free_block(MALLOC_CAP_32BIT));

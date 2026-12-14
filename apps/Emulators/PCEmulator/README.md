@@ -22,6 +22,8 @@ It runs MS-DOS, FreeDOS, CP/M-86, Linux ELKS, Windows 3.0, Windows 3.1 (VGA), GE
 - An **SD card** (FAT32): disk images and the machine configurations are stored on it
 - WiFi, the first time, to download the disk images (or copy them to the SD card from a PC)
 - VGA monitor, PS/2 keyboard, optional PS/2 mouse, audio on GPIO25 for the PC speaker
+- Or an ESP32-S3 board with a TFT display, 8 MB PSRAM and an SD card (see ESP32-S3 below), with a Bluetooth
+  LE keyboard and mouse
 
 ## Getting started
 
@@ -187,6 +189,32 @@ The PS/2 mouse is seen by the PC as a PS/2 mouse: load a DOS mouse driver that s
 - If a **MCP23S17** GPIO expander is connected, its pins are available on the I/O ports `E0h`...`E9h`. See the
   GW-BASIC and QBasic examples in [Extras/PC Emulator BASIC Programs](../../../Extras/PC%20Emulator%20BASIC%20Programs).
 
+## ESP32-S3
+
+On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S, same build for the FNK0115Q) the app uses the TFT display of the
+board for the launcher, the menu and the PC screen, Bluetooth LE keyboard and mouse (no PS/2 ports), the SD card of
+the board (SDMMC on the FNK0104S, SPI on the FNK0115Q) and the 8 MB octal PSRAM for the emulated RAM and video
+memory. The PC speaker goes to the I2S output of the board (ES8311 codec or NS4168 amplifier).
+
+The PC screen is drawn by the same graphics adapter as on VGA and shown by `fabgl::ScanlineView` at up to 30 frames
+per second, using the whole panel:
+
+| Mode | FNK0104S (480x320) | FNK0115Q (800x480) |
+|---|---|---|
+| Text 80x25 and 40x25, CGA 320x200 and 640x200 (shown as 640x400) | reduced to 480x300 | 640x400 |
+| Hercules 720x348 | reduced to 427x320 (4:3) | 720x348 |
+| VGA 640x480 (Windows 3.1) | reduced to 427x320 | 640x480 |
+
+On the 480x320 display the picture is reduced with a box filter (each pixel is the average of the PC pixels it
+covers), so 80 column text stays readable. Not available on ESP32-S3: COM1 (the console pins are not free) and the
+MCP23S17 I/O expander.
+
+To build it for ESP32-S3 (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)):
+
+```bash
+idf.py set-target esp32s3 build flash
+```
+
 ## What it demonstrates
 
 - The `fabgl::i8086` and `fabgl::i80286` CPU cores and the emulated chips of the library: `PIC8259`, `PIT8253`, `i8042` (keyboard and
@@ -198,6 +226,8 @@ The PS/2 mouse is seen by the PC as a PS/2 mouse: load a DOS mouse driver that s
 - `fabgl::InputBox` for the setup UI, `fabgl::Downloader` for HTTPS downloads with resume (HTTP Range) and
   `fabgl::WiFiManager` for the WiFi setup, WiFi + SNTP for the real-time clock
 - Running network and SD card work on the core not used by the VGA interrupt (`CoreUsage::quietCore()`)
+- ESP32-S3: `fabgl::ScanlineView` shows the scanlines of the `GraphicsAdapter` on the `TFT16Controller` used by the
+  user interface (`TFTBaseController::setExternalFrame()`)
 
 ## Build
 

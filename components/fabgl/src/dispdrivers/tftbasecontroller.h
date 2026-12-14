@@ -323,6 +323,36 @@ public:
    */
   void waitUpdate();
 
+  /**
+   * @brief Converts pixels x1..x2 of a row of an external frame (see setExternalFrame()) to RGB565
+   *
+   * The pixels must be written in the byte order of the panel (see RGB565BigEndian()). It may run in an interrupt
+   * (RGB panels): put it in IRAM and don't touch flash memory.
+   */
+  typedef void (*ExternalRowConverter)(void * context, uint8_t const * row, int x1, int x2, uint16_t * dest);
+
+  /**
+   * @brief Shows an external frame instead of the frame buffer of the controller
+   *
+   * The display shows rows of memory owned by the application (in any pixel format), converted to RGB565 by the
+   * converter. The frame has the size of the viewport. After changing it, call markDirty(). The frame buffer of the
+   * controller (and the drawing of fabgl::Canvas) is kept: setExternalFrame(nullptr) shows it again.
+   * Used by fabgl::ScanlineView (emulated video adapters) to share the panel with the user interface.
+   *
+   * @param rows One pointer for each row of the viewport (nullptr = show the frame buffer of the controller)
+   * @param converter Converts a part of a row to RGB565
+   * @param context Passed to the converter
+   */
+  void setExternalFrame(uint8_t * const * rows, ExternalRowConverter converter = nullptr, void * context = nullptr);
+
+  /**
+   * @brief Returns the byte order of the RGB565 pixels sent to the panel
+   *
+   * @return True = big endian (SPI panels), false = little endian (RGB panels)
+   */
+  bool RGB565BigEndian()                        { return m_rgbPanel == nullptr; }
+
+
 
 protected:
 
@@ -373,6 +403,7 @@ private:
   static void renderTask(void * arg);
   static void preTransfer(spi_transaction_t * t);
   void createRenderTask();
+  void convertVisibleRow(int y, int x1, int x2, uint16_t * dest);
   #if FABGL_HAS_RGB_PANEL
   static bool RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buffer, int posPixels, int bytes, void * ctx);
   static bool RGBVSync(esp_lcd_panel_handle_t panel, esp_lcd_rgb_panel_event_data_t const * edata, void * ctx);
@@ -424,6 +455,11 @@ private:
   esp_lcd_panel_handle_t     m_rgbPanel;
   TFTRGBPanelConfig          m_rgbConfig;
   SemaphoreHandle_t          m_vsync;      // given at every vertical sync (RGB panels)
+
+  // external frame (see setExternalFrame())
+  uint8_t * const * volatile m_extRows;
+  ExternalRowConverter       m_extConverter;
+  void *                     m_extContext;
 };
 
 

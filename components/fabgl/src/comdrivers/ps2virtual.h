@@ -159,6 +159,8 @@ private:
   uint8_t              m_state[32];      // pressed keys (HID usages, modifiers as 0xE0..0xE7)
   uint8_t              m_LEDs;           // PS/2 order: bit 0 scroll, bit 1 num, bit 2 caps
   uint8_t              m_repeatKey;      // key being repeated (0 = none)
+  bool                 m_altHeld;        // left or right ALT pressed
+  bool                 m_sysReqDown;     // Print Screen sent as SysReq (0x84)
   int                  m_repeatDelayMS;
   int                  m_repeatRateMS;
   esp_timer_handle_t   m_repeatTimer;

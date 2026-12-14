@@ -133,6 +133,9 @@
 #if FABGL_HAS_TFT
 #include "dispdrivers/monoframeview.h"
 #endif
+#if FABGL_HAS_TFT && !FABGL_HAS_VGA
+#include "dispdrivers/scanlineview.h"
+#endif
 #include "fabui.h"
 #include "uitheme.h"
 #include "inputbox.h"

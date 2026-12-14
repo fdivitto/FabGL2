@@ -147,6 +147,8 @@ PS2VirtualKeyboard::PS2VirtualKeyboard(int port)
     m_scanning(true),
     m_LEDs(0),
     m_repeatKey(0),
+    m_altHeld(false),
+    m_sysReqDown(false),
     m_repeatDelayMS(500),
     m_repeatRateMS(91),
     m_repeatTimer(nullptr)
@@ -266,13 +268,24 @@ void PS2VirtualKeyboard::sendKey(uint8_t usage, bool down)
     return;
 
   if (usage == 0x46) {
-    // Print Screen
+    // Print Screen. With ALT held a PS/2 keyboard sends SysReq (0x84) instead, like the key of the old XT keyboards
     static const uint8_t MAKE[4]  = { 0xE0, 0x12, 0xE0, 0x7C };
     static const uint8_t BREAK[6] = { 0xE0, 0xF0, 0x7C, 0xE0, 0xF0, 0x12 };
-    if (down)
-      deviceToHost(MAKE, sizeof(MAKE));
-    else
-      deviceToHost(BREAK, sizeof(BREAK));
+    static const uint8_t SYSREQ_MAKE[1]  = { 0x84 };
+    static const uint8_t SYSREQ_BREAK[2] = { 0xF0, 0x84 };
+    if (down) {
+      m_sysReqDown = m_altHeld;
+      if (m_sysReqDown)
+        deviceToHost(SYSREQ_MAKE, sizeof(SYSREQ_MAKE));
+      else
+        deviceToHost(MAKE, sizeof(MAKE));
+    } else {
+      if (m_sysReqDown)
+        deviceToHost(SYSREQ_BREAK, sizeof(SYSREQ_BREAK));
+      else
+        deviceToHost(BREAK, sizeof(BREAK));
+      m_sysReqDown = false;
+    }
     return;
   }
 
@@ -308,6 +321,9 @@ void PS2VirtualKeyboard::setKeys(uint8_t modifiers, uint8_t const * keys, int co
   newState[0xE0 >> 3] = modifiers;
 
   lock();
+
+  // left or right ALT (Print Screen becomes SysReq)
+  m_altHeld = modifiers & 0x44;
 
   // releases first
   for (int u = 0; u < 256; ++u) {

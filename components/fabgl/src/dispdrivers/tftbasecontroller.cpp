@@ -168,7 +168,10 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_drawingBudgetUS(12000),
     m_stats { },
     m_rgbPanel(nullptr),
-    m_vsync(nullptr)
+    m_vsync(nullptr),
+    m_extRows(nullptr),
+    m_extConverter(nullptr),
+    m_extContext(nullptr)
 {
 }
 
@@ -215,6 +218,7 @@ bool TFTBaseController::RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buff
   int lines = bytes / (W * 2);
   auto dest = (uint16_t *) buffer;
   auto rows = ctrl->m_viewPortVisible;
+  auto ext  = ctrl->m_extRows;
   int vpX   = ctrl->m_viewPortX, vpY = ctrl->m_viewPortY;
   int vpW   = ctrl->m_viewPortWidth, vpH = ctrl->m_viewPortHeight;
   for (int i = 0; i < lines; ++i, ++y, dest += W) {
@@ -227,7 +231,10 @@ bool TFTBaseController::RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buff
       memset(dest, 0, vpX * 2);
       memset(dest + vpX + vpW, 0, (W - vpX - vpW) * 2);
     }
-    ctrl->convertRow(rows[ry], 0, vpW - 1, dest + vpX);
+    if (ext)
+      ctrl->m_extConverter(ctrl->m_extContext, ext[ry], 0, vpW - 1, dest + vpX);
+    else
+      ctrl->convertRow(rows[ry], 0, vpW - 1, dest + vpX);
   }
   return false;
 }
@@ -726,6 +733,32 @@ void TFTBaseController::markDirty(Rect const & rect)
 }
 
 
+// a row of the external frame or of the visible frame buffer
+void TFTBaseController::convertVisibleRow(int y, int x1, int x2, uint16_t * dest)
+{
+  auto ext = m_extRows;
+  if (ext)
+    m_extConverter(m_extContext, ext[y], x1, x2, dest);
+  else
+    convertRow(m_viewPortVisible[y], x1, x2, dest);
+}
+
+
+void TFTBaseController::setExternalFrame(uint8_t * const * rows, ExternalRowConverter converter, void * context)
+{
+  if (m_drawMutex)
+    xSemaphoreTakeRecursive(m_drawMutex, portMAX_DELAY);
+  // the RGB panel interrupt reads m_extRows first: set it last, clear it first
+  m_extRows      = nullptr;
+  m_extConverter = converter;
+  m_extContext   = context;
+  m_extRows      = rows;
+  if (m_drawMutex)
+    xSemaphoreGiveRecursive(m_drawMutex);
+  markAllDirty();
+}
+
+
 void TFTBaseController::markAllDirty()
 {
   markDirty(Rect(0, 0, m_viewPortWidth - 1, m_viewPortHeight - 1));
@@ -896,7 +929,7 @@ void TFTBaseController::sendDirtyRows(bool drawWhileSending)
         auto buf  = takeBounceBuffer(drawWhileSending);
         auto dest = buf;
         for (int r = 0; r < rows; ++r, dest += w)
-          convertRow(m_viewPortVisible[ry + r], x1, x2, dest);
+          convertVisibleRow(ry + r, x1, x2, dest);
         if (ry == y) {
           sendWindow(offX + x1, offY + y, offX + x2, offY + y2);
           sendCommand(TFT_RAMWR);

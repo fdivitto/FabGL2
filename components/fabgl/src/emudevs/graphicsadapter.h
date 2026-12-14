@@ -39,6 +39,9 @@
 #include <stdint.h>
 
 #include "fabgl.h"
+#if !FABGL_HAS_VGA
+  #include "dispdrivers/scanlineview.h"
+#endif
 
 
 
@@ -94,6 +97,23 @@ public:
 
   GraphicsAdapter();
   ~GraphicsAdapter();
+
+#if !FABGL_HAS_VGA
+  /**
+   * @brief Selects the TFT display (targets without VGA: ESP32-S3)
+   *
+   * The picture is shown by a fabgl::ScanlineView: it fits the viewport of the display (repeated pixels when the
+   * display size of the mode fits, otherwise reduced with a box filter). The display can be shared with a user
+   * interface: enableVideo(false) stops the view, then TFTBaseController::setExternalFrame(nullptr) shows the frame
+   * buffer of the controller; enableVideo(true) shows the view again.
+   *
+   * @param display The display, started and with its resolution set (usually the whole panel)
+   */
+  void setDisplay(TFTBaseController * display)             { m_VGADCtrl.setDisplay(display); }
+
+  /** @brief The view that shows the picture on the TFT display (targets without VGA) */
+  ScanlineView * scanlineView()                            { return &m_VGADCtrl; }
+#endif
 
   void setEmulation(Emulation emulation);
   Emulation emulation()                                    { return m_emulation; }
@@ -212,7 +232,11 @@ private:
   uint8_t VGARawColor(int dacIndex);
 
 
+#if FABGL_HAS_VGA
   VGADirectController m_VGADCtrl;
+#else
+  ScanlineView        m_VGADCtrl;     // same drawing contract as VGADirectController, shown on a TFT display
+#endif
   Emulation           m_emulation;
   uint8_t const * volatile m_videoBuffer;
 

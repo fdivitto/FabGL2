@@ -37,6 +37,10 @@ your own floppy and hard disk images and choose their CPU: the 80286 adds extend
 change the floppy in drive A or B, continue. The PS/2 mouse is seen as a PS/2 mouse by DOS drivers such as
 <code>CTMOUSE</code> and by Windows.</p>
 
+<p>On an ESP32-S3 board with a TFT display the same app uses the display for the launcher and for the PC screen,
+a Bluetooth keyboard and mouse and the PSRAM of the board. On a 480x320 display the PC screen is reduced (80 column
+text, Hercules and VGA graphics stay readable); on an 800x480 display it is shown 1:1.</p>
+
 <h3>What it teaches</h3>
 <ul>
   <li>The <code>i8086</code> and <code>i80286</code> cores (the 80286, selected per machine, runs Windows 3.0 in
@@ -44,6 +48,8 @@ change the floppy in drive A or B, continue. The PS/2 mouse is seen as a PS/2 mo
     <code>MC146818</code>, <code>i8042</code>) and <code>GraphicsAdapter</code>, which renders CGA, Hercules and text modes.</li>
   <li>Disk images on the SD card with fast seeks, large resumable HTTPS downloads written safely to the SD card.</li>
   <li>A launcher built with <code>uiApp</code> and the dark theme, switching between video modes at run time.</li>
+  <li>On ESP32-S3, <code>ScanlineView</code>: the lines drawn by <code>GraphicsAdapter</code> shown on the TFT display
+    that also hosts the user interface.</li>
 </ul>
 
 <h2>Macintosh emulator</h2>

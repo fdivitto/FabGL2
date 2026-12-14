@@ -25,7 +25,7 @@
 
 
 #include "fabglconf.h"
-#if FABGL_HAS_VGA   // classic ESP32 only: I2S LCD mode, APLL, DAC (see fabglconf.h)
+#if FABGL_HAS_VGA || FABGL_HAS_TFT   // VGA (classic ESP32) or TFT display through ScanlineView (ESP32-S3)
 
 #include "graphicsadapter.h"
 
@@ -103,38 +103,40 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     uint8_t              cursorEnd;            // valid when text = true
     uint8_t              scanlinesPerCallback;
     DrawScanlineCallback scanlineCallback;
-    char const *         modeline;
-    int16_t              viewportWidth;
+    char const *         modeline;             // VGA
+    int16_t              viewportWidth;        // VGA (-1 = modeline size), size of the lines drawn on TFT
     int16_t              viewportHeight;
+    int16_t              displayWidth;         // TFT: size of the picture on a monitor
+    int16_t              displayHeight;
   } emulationInfo[] = {
 
     // Emulation::PC_Text_40x25_16Colors (CGA, Text Mode, 40x25x16)
-    {  true,  &FONT_8x8,  5,  7, 4,      drawScanline_PC_Text_40x25_16Colors, QVGA_320x240_60Hz, 320, 200 },
+    {  true,  &FONT_8x8,  5,  7, 4,      drawScanline_PC_Text_40x25_16Colors, QVGA_320x240_60Hz, 320, 200, 640, 400 },
 
     // Emulation::PC_Text_80x25_16Colors (CGA, Text Mode, 80x25x16)
-    {  true, &FONT_8x16, 13, 15, 8,      drawScanline_PC_Text_80x25_16Colors,  VGA_640x480_60Hz, 640, 400 },
+    {  true, &FONT_8x16, 13, 15, 8,      drawScanline_PC_Text_80x25_16Colors,  VGA_640x480_60Hz, 640, 400, 640, 400 },
 
     // Emulation::PC_Graphics_320x200_4Colors (CGA, Graphics Mode, 320x200x4)
-    { false,    nullptr,  0,  0, 1, drawScanline_PC_Graphics_320x200_4Colors, QVGA_320x240_60Hz, 320, 200 },
+    { false,    nullptr,  0,  0, 1, drawScanline_PC_Graphics_320x200_4Colors, QVGA_320x240_60Hz, 320, 200, 640, 400 },
 
     // Emulation::PC_Graphics_640x200_2Colors (CGA, Graphics Mode, 640x200x2)
-    { false,    nullptr,  0,  0, 1, drawScanline_PC_Graphics_640x200_2Colors, VGA_640x240_60Hz,  640, 200 },
+    { false,    nullptr,  0,  0, 1, drawScanline_PC_Graphics_640x200_2Colors, VGA_640x240_60Hz,  640, 200, 640, 400 },
 
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
-    { false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x348_50HzD,  -1,  -1 },
+    { false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x348_50HzD,  -1,  -1, 720, 540 },
 
     // Emulation::PC_VGA (VGA, all modes are shown inside 640x480)
-    { false,    nullptr,  0,  0, 2,                      drawScanline_PC_VGA,  VGA_640x480_60Hz, 640, 480 },
+    { false,    nullptr,  0,  0, 2,                      drawScanline_PC_VGA,  VGA_640x480_60Hz, 640, 480, 640, 480 },
 
     // Emulation::Mac_512x342 (Macintosh, 512x342x2 centered in 512x384)
-    { false,    nullptr,  0,  0, 2,         drawScanline_Mac_512x342,  VGA_512x384_60Hz, 512, 384 },
+    { false,    nullptr,  0,  0, 2,         drawScanline_Mac_512x342,  VGA_512x384_60Hz, 512, 384, 512, 384 },
 
     // Emulation::ZX_Spectrum (ZX Spectrum, 320x240 doubled to 640x480)
-    { false,    nullptr,  0,  0, 2,         drawScanline_ZX_Spectrum,  VGA_640x480_60Hz, 640, 480 },
+    { false,    nullptr,  0,  0, 2,         drawScanline_ZX_Spectrum,  VGA_640x480_60Hz, 640, 480, 640, 480 },
 
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
-    //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1 },
+    //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1, 720, 540 },
 
   };
 
@@ -143,7 +145,16 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
 
     m_VGADCtrl.setDrawScanlineCallback(info->scanlineCallback, this);
     m_VGADCtrl.setScanlinesPerCallBack(info->scanlinesPerCallback);
+    #if FABGL_HAS_VGA
     m_VGADCtrl.setResolution(info->modeline, info->viewportWidth, info->viewportHeight);
+    #else
+    // TFT: the lines drawn (HGC: 720x348, the modeline size) and the size of the picture on a monitor
+    int width  = info->viewportWidth  > 0 ? info->viewportWidth  : 720;
+    int height = info->viewportHeight > 0 ? info->viewportHeight : 348;
+    m_VGADCtrl.setResolution(width, height, info->displayWidth, info->displayHeight);
+    if (emulation == Emulation::PC_VGA)
+      VGAUpdateDisplay();   // active area of the current mode
+    #endif
 
     if (info->text) {
       setFont(info->font);
@@ -156,7 +167,10 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
 
 
 GraphicsAdapter::GraphicsAdapter()
-  : m_VGADCtrl(false),
+  :
+    #if FABGL_HAS_VGA
+    m_VGADCtrl(false),
+    #endif
     m_emulation(Emulation::None),
     m_videoBuffer(nullptr),
     m_rawLUT(nullptr),
@@ -185,7 +199,9 @@ GraphicsAdapter::GraphicsAdapter()
     m_ZXFlash(false)
 {
   m_font.data = nullptr;
+  #if FABGL_HAS_VGA
   m_VGADCtrl.begin();
+  #endif
 }
 
 
@@ -878,10 +894,15 @@ void GraphicsAdapter::VGASwapPages(bool toInternal)
   if (!m_VGAExtMem)
     return;
   constexpr int PAGESIZE = 4096 * sizeof(uint32_t);
+  #if FABGL_HAS_VGA
+  int reserve = m_VGAReserveRAM;
+  #else
+  int reserve = m_VGAReserveRAM + ScanlineView::INTERNAL_RAM_NEEDED;   // buffers of the view, allocated later
+  #endif
   for (int i = 0; i < 16; ++i) {
     uint32_t * extPage = m_VGAExtMem + i * 4096;
     if (toInternal && !m_VGAPageInternal[i]) {
-      if ((int)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < m_VGAReserveRAM + PAGESIZE ||
+      if ((int)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < reserve + PAGESIZE ||
           heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < PAGESIZE)
         break;
       auto page = (uint32_t *) heap_caps_malloc(PAGESIZE, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
@@ -1009,6 +1030,12 @@ void GraphicsAdapter::VGAUpdateDisplay()
   d.planeMask32 = (r.attr[0x12] & 0x0f) * 0x11111111;
 
   m_VGADisp = d;
+
+  #if !FABGL_HAS_VGA
+  // TFT: only the part of the 640x480 output that contains the picture is scaled to the display
+  if (d.kind != VGAKind_Off && m_emulation == Emulation::PC_VGA)
+    m_VGADCtrl.setActiveArea(d.left, d.top, d.units * pxPerUnit, d.lines);
+  #endif
 }
 
 
@@ -1606,4 +1633,4 @@ void IRAM_ATTR GraphicsAdapter::drawScanline_PC_VGA(void * arg, uint8_t * dest, 
 };  // fabgl namespace
 
 
-#endif  // FABGL_HAS_VGA
+#endif  // FABGL_HAS_VGA || FABGL_HAS_TFT
