@@ -160,9 +160,38 @@ public:
   /**
    * @brief Sends a Reset command to the mouse.
    *
+   * The mouse is then initialized again: IntelliMouse detection, sample rate 60 and data reporting enabled.
+   * Resolution and scaling go back to the mouse defaults.
+   *
    * @return True if the mouse is correctly initialized.
    */
   bool reset();
+
+  /**
+   * @brief Checks that the mouse is still initialized, and initializes it again (reset()) when it is not.
+   *
+   * A PS/2 mouse that restarts (for example because a current peak on the 5V supply made it reset, as when
+   * WiFi or Bluetooth calibrate the radio) comes back with data reporting disabled and stays silent.
+   * recover() asks the mouse for its status: when data reporting is disabled, the mouse is in remote mode or
+   * it doesn't answer, reset() is called.<br>
+   * The library calls it automatically (see requestRecovery()) after starting WiFi or Bluetooth. It does
+   * nothing for Bluetooth (virtual) mice and when no mouse was found.
+   *
+   * @return True if the mouse is available.
+   */
+  bool recover();
+
+  /**
+   * @brief Asks the mouse task to call recover() after the specified time.
+   *
+   * The mouse task runs the check, so the caller is not blocked. Use it after code that may make the mouse
+   * restart. WiFiScanner, WiFiConnection, BLEMIDI and BLEHIDHost already call it (through
+   * PS2Controller::recoverMouse()) after starting the radio.
+   *
+   * @param delayMS Time to wait before the check, in milliseconds. A mouse needs up to about 750 ms to
+   *                complete its self test after a restart.
+   */
+  void requestRecovery(int delayMS = 1000);
 
   /**
    * @brief Checks whether the mouse has been detected and correctly initialized.
@@ -422,6 +451,13 @@ private:
   BitmappedDisplayController * m_updateDisplayController;
 
   uiApp *         m_uiApp;
+
+  // recovery requested by requestRecovery(), run by mouseUpdateTask
+  volatile bool       m_recoveryPending;
+  volatile TickType_t m_recoveryTime;
+
+  // incremented by reset(): mouseUpdateTask discards the partial packet
+  volatile uint32_t   m_resetCount;
 };
 
 

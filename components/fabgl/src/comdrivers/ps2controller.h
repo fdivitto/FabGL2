@@ -295,6 +295,17 @@ public:
   static void setMouse(Mouse * value)         { s_mouse = value; }
 
   /**
+   * @brief Asks the mouse to check, after the specified time, that it is still initialized.
+   *
+   * Calls Mouse::requestRecovery() of the mouse of the controller, if any. The library calls it after starting
+   * WiFi or Bluetooth: the radio calibration may make a PS/2 mouse restart (current peak on the 5V supply),
+   * and a restarted mouse stays silent until it is initialized again.
+   *
+   * @param delayMS Time to wait before the check, in milliseconds.
+   */
+  static void recoverMouse(int delayMS = 1000);
+
+  /**
    * @brief Returns the singleton instance of the PS2Controller class
    *
    * @return A pointer to the PS2Controller singleton

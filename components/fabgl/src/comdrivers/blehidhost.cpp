@@ -1360,6 +1360,9 @@ bool BLEHIDHost::begin()
     return false;
   }
 
+  // the radio calibration may restart a PS/2 mouse (Bluetooth fallback with PS/2 devices and gamepads)
+  PS2Controller::recoverMouse();
+
   ble_hs_cfg.sync_cb         = hostSynced;
   ble_hs_cfg.reset_cb        = hostReset;
   ble_hs_cfg.store_status_cb = ble_store_util_status_rr;

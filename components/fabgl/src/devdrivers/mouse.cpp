@@ -25,6 +25,7 @@
 
 
 #include "freertos/FreeRTOS.h"
+#include "esp_log.h"
 
 #include "mouse.h"
 #include "comdrivers/ps2controller.h"
@@ -36,6 +37,9 @@
 
 
 namespace fabgl {
+
+
+static const char * TAG = "Mouse";
 
 
 bool Mouse::s_quickCheckHardware = false;
@@ -52,7 +56,10 @@ Mouse::Mouse()
     m_wheelAcceleration(60000),
     m_absoluteQueue(nullptr),
     m_updateDisplayController(nullptr),
-    m_uiApp(nullptr)
+    m_uiApp(nullptr),
+    m_recoveryPending(false),
+    m_recoveryTime(0),
+    m_resetCount(0)
 {
 }
 
@@ -76,7 +83,7 @@ void Mouse::begin(int PS2Port)
   PS2Controller::attachVirtualDevice(PS2Port, PS2VirtualDeviceKind::Mouse);  // Bluetooth input
   reset();
   m_receivedPacket = xQueueCreate(1, sizeof(MousePacket));
-  xTaskCreate(&mouseUpdateTask, "", 1600, this, 5, &m_mouseUpdateTask);
+  xTaskCreate(&mouseUpdateTask, "", 2048, this, 5, &m_mouseUpdateTask);
   m_area = Size(0, 0);
 }
 
@@ -91,6 +98,13 @@ void Mouse::begin(gpio_num_t clkGPIO, gpio_num_t dataGPIO)
 
 bool Mouse::reset()
 {
+  // the mouse task waits for the whole initialization
+  PS2DeviceLock deviceLock(this);
+  m_resetCount = m_resetCount + 1;
+
+  // a mouse that doesn't answer the IntelliMouse sequence (for example a new mouse after a restart) sends 3 byte packets
+  m_mouseType = LegacyMouse;
+
   if (s_quickCheckHardware) {
     m_mouseAvailable = send_cmdReset();
   } else {
@@ -123,6 +137,35 @@ bool Mouse::reset()
   }
 
   return m_mouseAvailable;
+}
+
+
+bool Mouse::recover()
+{
+  if (isVirtual() || !m_mouseAvailable)
+    return m_mouseAvailable;
+  PS2DeviceLock deviceLock(this);
+  uint8_t status = 0;
+  // stream mode (bit 6 = 0) with data reporting enabled (bit 5 = 1)?
+  if (send_cmdStatusRequest(&status) && (status & 0x60) == 0x20)
+    return true;
+  ESP_LOGW(TAG, "mouse not initialized (restarted?), initializing it again");
+  return reset();
+}
+
+
+void Mouse::requestRecovery(int delayMS)
+{
+  m_recoveryTime    = xTaskGetTickCount() + pdMS_TO_TICKS(imax(0, delayMS));
+  m_recoveryPending = true;
+}
+
+
+// defined here and not in ps2controller.cpp: the FabGL Emulator replaces that file
+void PS2Controller::recoverMouse(int delayMS)
+{
+  if (s_mouse)
+    s_mouse->requestRecovery(delayMS);
 }
 
 
@@ -320,30 +363,80 @@ void Mouse::updateAbsolutePosition(MouseDelta * delta)
 void Mouse::mouseUpdateTask(void * arg)
 {
   constexpr int MAX_TIME_BETWEEN_DATA_US = 500000;  // maximum time between data composing a delta frame
+  constexpr int POLL_MS                  = 100;     // the task checks recovery requests at this interval
+  constexpr int SELFTEST_SILENCE_MS      = 50;      // bytes of a packet are about 1 ms apart
 
   Mouse * mouse = (Mouse*) arg;
 
   int64_t prevDataTime = 0;
+  int     prevByte     = -1;
 
   while (true) {
 
     MousePacket mousePacket;
     int mousePacketLen = 0;
+    int pendingByte    = -1;   // byte received while checking for the self test result
+    uint32_t resetCount = mouse->m_resetCount;
+
     while (mousePacketLen < mouse->getPacketSize()) {
-      int r = mouse->getData(-1);
-      if (mouse->parityError() || mouse->syncError()) {
-        mousePacketLen = 0;
-        continue;
+
+      // recovery requested (radio started)
+      if (mouse->m_recoveryPending && (int32_t)(xTaskGetTickCount() - mouse->m_recoveryTime) >= 0) {
+        mouse->m_recoveryPending = false;
+        mouse->recover();
       }
+
+      // reset by recover() or by the application: discard the partial packet
+      if (resetCount != mouse->m_resetCount) {
+        resetCount     = mouse->m_resetCount;
+        mousePacketLen = 0;
+        prevByte       = -1;
+        pendingByte    = -1;
+      }
+
+      int r = pendingByte;
+      pendingByte = -1;
+      if (r < 0) {
+        r = mouse->getData(POLL_MS);
+        if (mouse->parityError() || mouse->syncError()) {
+          mousePacketLen = 0;
+          prevByte       = -1;
+          continue;
+        }
+        if (r < 0)
+          continue;
+      }
+
       int64_t now = esp_timer_get_time();
       if (mousePacketLen > 0 && prevDataTime > 0 && (now - prevDataTime) > MAX_TIME_BETWEEN_DATA_US) {
         // too much time elapsed since last byte, start a new delta
         mousePacketLen = 0;
       }
-      if (r > -1) {
-        mousePacket.data[mousePacketLen++] = r;
-        prevDataTime = now;
+      prevDataTime = now;
+
+      // A mouse that restarts by itself (hot plug, supply dip) sends its self test result AA 00 and then stays
+      // silent with data reporting disabled. AA 00 followed by silence can't be data when the packet is not
+      // complete with the 00 (the bytes of a packet are sent together) or when 00 would be the first byte.
+      if (prevByte == 0xAA && r == 0x00 && mousePacketLen + 1 < mouse->getPacketSize() && !mouse->isVirtual()) {
+        int next = mouse->getData(SELFTEST_SILENCE_MS);
+        if (next < 0) {
+          if (!mouse->parityError() && !mouse->syncError()) {
+            ESP_LOGW(TAG, "mouse restarted, initializing it again");
+            mouse->reset();   // m_resetCount changes: the packet starts again
+          }
+          mousePacketLen = 0;
+          prevByte       = -1;
+          continue;
+        }
+        pendingByte = next;
       }
+      prevByte = r;
+
+      // the first byte of a packet always has bit 3 set: skip bytes until the packets are in sync again
+      if (mousePacketLen == 0 && (r & 0x08) == 0)
+        continue;
+
+      mousePacket.data[mousePacketLen++] = r;
     }
 
     if (mouse->m_absoluteUpdate) {

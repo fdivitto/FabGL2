@@ -30,6 +30,7 @@
 #include "esp_log.h"
 
 #include "blemidi.h"
+#include "ps2controller.h"
 
 #if CONFIG_BT_NIMBLE_ENABLED
   #include "nvs_flash.h"
@@ -213,6 +214,9 @@ bool BLEMIDI::begin(char const * deviceName, int queueSize)
     m_queue = nullptr;
     return false;
   }
+
+  // the radio calibration may restart a PS/2 mouse
+  PS2Controller::recoverMouse();
 
   ble_hs_cfg.sync_cb = hostSynced;
 

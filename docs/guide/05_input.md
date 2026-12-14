@@ -93,6 +93,21 @@ and can be read with Mouse::getNextStatus().
 
 uiApp sets up the absolute positioner by itself: GUI applications do not need any of the code above.
 
+## Mouse restarts {#input_mouse_recovery}
+
+A PS/2 mouse that restarts by itself (plugged in again, or reset by a dip of the 5V supply) comes back with data
+reporting disabled and stays silent until it is initialized again. The radio calibration of WiFi and Bluetooth draws
+a current peak that may cause such a dip on some boards and mice. The library handles both cases:
+
+- the mouse task recognizes the self test result (`AA 00`) that a restarted mouse sends and calls Mouse::reset();
+- after starting the radio (fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::BLEMIDI, fabgl::BLEHIDHost) the
+  library calls PS2Controller::recoverMouse(): one second later the mouse task asks the mouse for its status
+  (Mouse::recover()) and initializes it again when reporting is disabled or the mouse doesn't answer.
+
+An application that starts the radio by itself, or does something else that may restart the mouse, can call
+`PS2Controller::recoverMouse()` too. After a restart the resolution and the scaling go back to the mouse defaults.
+A capacitor on the 5V line of the PS/2 connectors (for example 100 uF) removes the cause.
+
 
 # Bluetooth keyboard and mouse {#input_bluetooth}
 

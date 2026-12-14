@@ -164,6 +164,7 @@ protected:
   bool send_cmdReset();
   bool send_cmdSetResolution(int resolution);
   bool send_cmdSetScaling(int scaling);
+  bool send_cmdStatusRequest(uint8_t * status, uint8_t * resolution = nullptr, uint8_t * sampleRate = nullptr);
 
 private:
 

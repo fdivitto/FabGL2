@@ -41,6 +41,7 @@
 #include "lwip/netdb.h"
 
 #include "fabutils.h"
+#include "comdrivers/ps2controller.h"
 
 #include "netutils.h"
 
@@ -110,6 +111,7 @@ bool WiFiScanner::scan(int maxItems, bool justCount)
 
   esp_wifi_set_mode(WIFI_MODE_STA);
   esp_wifi_start();
+  PS2Controller::recoverMouse();   // the radio calibration may restart a PS/2 mouse
   
   auto r = esp_wifi_scan_start(nullptr, true);
 
@@ -234,6 +236,7 @@ WiFiConnectionState WiFiConnection::connect(char const * ssid, char const * pass
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
     esp_wifi_start();
+    PS2Controller::recoverMouse();   // the radio calibration may restart a PS/2 mouse
     esp_wifi_connect();
 
   }

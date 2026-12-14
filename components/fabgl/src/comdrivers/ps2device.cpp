@@ -352,4 +352,28 @@ bool PS2Device::send_cmdReset()
 }
 
 
+// mouse specific, the three status bytes:
+//   status     : bit 0 right, 1 middle, 2 left button, 4 scaling 2:1, 5 data reporting enabled, 6 remote mode
+//   resolution : 0..3 (see send_cmdSetResolution())
+//   sampleRate : samples per second
+bool PS2Device::send_cmdStatusRequest(uint8_t * status, uint8_t * resolution, uint8_t * sampleRate)
+{
+  PS2DeviceLock deviceLock(this);
+  // discard the received data: a data byte 0xFA would be taken as the acknowledge
+  while (getData(0) != -1)
+    ;
+  if (!sendCommand(PS2_CMD_STATUS_REQUEST, PS2_REPLY_ACK))
+    return false;
+  uint8_t * dest[3] = { status, resolution, sampleRate };
+  for (int i = 0; i < 3; ++i) {
+    int b = getData(m_cmdTimeOut);
+    if (b < 0)
+      return false;
+    if (dest[i])
+      *dest[i] = b;
+  }
+  return true;
+}
+
+
 } // end of namespace

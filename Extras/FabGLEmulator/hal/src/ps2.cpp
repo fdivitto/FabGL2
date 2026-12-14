@@ -269,6 +269,21 @@ struct MouseModel : PS2DeviceModel {
     }
   }
 
+  // test helper: the mouse restarts by itself (hot plug, supply dip), with or without its self test result
+  void powerCycle(bool sendSelfTest)
+  {
+    out.clear();
+    pendingCmd = -1;
+    enabled = false;
+    id = 0;
+    sampleRate = 100;
+    dx = dy = dz = 0;
+    sentButtons = buttons;
+    emu_setStatus(emulink::STATUS_MOUSE, false);
+    if (sendSelfTest)
+      reply({ 0xAA, 0x00 });
+  }
+
   void event(int mdx, int mdy, int mdz, uint8_t mbuttons)
   {
     dx += mdx;
@@ -673,6 +688,11 @@ void emu_ps2TypeKeys(char const * keys)
       }
       else if (*p == 'W')
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+      else if (*p == 'P' || *p == 'Q') {
+        // ~P restarts the mouse (it sends AA 00), ~Q restarts it silently (self test result lost)
+        std::lock_guard<std::recursive_mutex> lock(s_mutex);
+        s_mouseModel.powerCycle(*p == 'P');
+      }
       else if (*p == 'M' || *p == 'B') {
         // ~Mdx,dy; moves the mouse (steps of up to 4 counts every 10 ms, like a hand moved mouse)
         // ~Bn;      sets the mouse buttons (bit 0 left, 1 right, 2 middle)
