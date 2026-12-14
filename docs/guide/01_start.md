@@ -99,7 +99,8 @@ tell what is available. Graphics, GUI, terminal, emulated CPUs and network work 
 settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.defaults` when the target is
 `esp32s3` (see @ref app_BTKeyboardScanCodes). Apps that run on ESP32-S3 (tested on the FNK0104S):
 @ref app_TFTTest, @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes,
-@ref app_MacEmulator (scaled or 1:1 Macintosh screen on the 480x320 TFT, sound through the ES8311), and
+@ref app_MacEmulator (scaled or 1:1 Macintosh screen on the 480x320 TFT, sound through the ES8311),
+@ref app_ZXSpectrum (Spectrum screen enlarged 1.5 times or 1:1, AY and beeper sound through the ES8311), and
 @ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, touch screen, see @ref input_touch).
 
 To build for ESP32-S3, run `idf.py set-target esp32s3 build flash` inside the project folder;

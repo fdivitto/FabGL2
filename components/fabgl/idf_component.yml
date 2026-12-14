@@ -34,6 +34,7 @@ examples:
   - path: ../../apps/Emulators/MultitaskingCPM
   - path: ../../apps/Emulators/PCEmulator
   - path: ../../apps/Emulators/VIC20
+  - path: ../../apps/Emulators/ZXSpectrum
   # Games
   - path: ../../apps/Games/ClassicRacer
   - path: ../../apps/Games/ElMuro

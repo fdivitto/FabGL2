@@ -281,6 +281,22 @@ public:
   int getIFF1()                               { return state.iff1; }
   int getIFF2()                               { return state.iff2; }
 
+  // used to load and save the CPU state (e.g. emulator snapshots)
+
+  void setIM(int value)                       { state.im = value; }        // Z80_INTERRUPT_MODE_0..2
+  void setIFF1(int value)                     { state.iff1 = value; }
+  void setIFF2(int value)                     { state.iff2 = value; }
+
+  uint8_t getI()                              { return state.i; }
+  void setI(uint8_t value)                    { state.i = value; }
+
+  uint8_t getR()                              { return state.r; }
+  void setR(uint8_t value)                    { state.r = value; }
+
+  // alternate registers BC', DE', HL', AF' (reg = Z80_BC, Z80_DE, Z80_HL, Z80_AF)
+  uint16_t readAltRegWord(int reg)            { return state.alternates[reg]; }
+  void writeAltRegWord(int reg, uint16_t value) { state.alternates[reg] = value; }
+
 private:
 
   int intemulate(int opcode, int elapsed_cycles);

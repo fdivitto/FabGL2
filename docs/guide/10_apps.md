@@ -8,7 +8,7 @@ use it (commands, keys, disk images...). The page of each app ends with its sour
 
 | Category | Folder | Apps |
 |---|---|---|
-| @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_MacEmulator "MacEmulator", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20" |
+| @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_MacEmulator "MacEmulator", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20", @ref app_ZXSpectrum "ZXSpectrum" |
 | @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_Freedoom "Freedoom", @ref app_SpaceInvaders "SpaceInvaders" |
 | @ref apps_music "Music" | `apps/Music` | @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
@@ -54,7 +54,7 @@ The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards wi
 I2S codec, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
 touch display, ES8311 codec), whose pins are the ESP32-S3 defaults, as the TTGO VGA32 pins are the ESP32 defaults:
 @ref app_TFTTest (ESP32-S3 only),
-@ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator,
+@ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator, @ref app_ZXSpectrum,
 @ref app_Synth and @ref app_DrumMachine. With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then
 `sdkconfig.defaults.esp32s3`. Select the target in the same command that builds and flashes, inside the app folder:
 
@@ -98,6 +98,7 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 | @subpage app_MultitaskingCPM "MultitaskingCPM" | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
 | @subpage app_PCEmulator "PCEmulator" | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
 | @subpage app_VIC20 "VIC20" | Commodore VIC-20 emulator with included games, cartridges and Internet downloads |
+| @subpage app_ZXSpectrum "ZXSpectrum" | Sinclair ZX Spectrum 48K/128K emulator (Z80, AY-3-8912 sound, Kempston joystick) loading TAP/TZX tapes and SNA/Z80 snapshots from the SD card, Sinclair ROMs and 19 original demos and games included |
 
 # Games {#apps_games}
 

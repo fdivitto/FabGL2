@@ -107,6 +107,47 @@ program.</p>
   <li>HTTPS downloads with a large frame buffer: the memory settings of <code>sdkconfig.defaults</code>.</li>
 </ul>
 
+<h2>Sinclair ZX Spectrum</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/Emulators/ZXSpectrum/screenshots/zxspectrum_1.webp"><figcaption>The 128K start
+  menu</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/ZXSpectrum/screenshots/zxspectrum_3.webp"><figcaption>A game loaded
+  from a TAP file</figcaption></figure>
+</div>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Emulators/ZXSpectrum</code></dd>
+  <dt>Emulates</dt><dd>ZX Spectrum 48K and 128K: Z80 CPU, ULA video and beeper, 128K memory paging, AY-3-8912
+  sound chip, Kempston joystick, cassette tape signal</dd>
+  <dt>Video</dt><dd>GraphicsAdapter (ZX Spectrum emulation): 640x480, the screen and its border doubled, drawn
+  straight from the Spectrum memory</dd>
+</dl>
+
+<p>The Sinclair ROMs are part of the app, so it starts without an SD card (the 128K menu by default, or 48K BASIC). <kbd>F12</kbd> opens the
+emulator menu: load a program from the SD card (tapes <code>.tap</code> and <code>.tzx</code>, snapshots
+<code>.sna</code> and <code>.z80</code>), control the tape, save a snapshot, choose the model (48K or 128K), the
+joystick emulation and the keyboard layout. A tape loads by itself: the emulator resets the Spectrum and types
+<code>LOAD ""</code>. Standard blocks are loaded at once through the ROM loader; turbo blocks are played in real time,
+with the emulation running as fast as it can.</p>
+
+<p>The menu item <b>Included Programs</b> lists 19 original programs written for the app (14 for the 48K, 5 for
+the 128K): demos of the colours, the graphics commands, the beeper, the AY chip and <code>PLAY</code>, the 128K RAM
+disk, a border effect in machine code, and games (Snake, Breakout, Simon, Star Catcher, Rock Dodge). They are in the
+firmware: <code>tools/make_programs.py</code> tokenizes the BASIC sources of <code>programs/*.bas</code> into TAP
+images in <code>main/programs.h</code>, which the tape player opens from memory.</p>
+
+<h3>What it teaches</h3>
+<ul>
+  <li>A machine timed in CPU cycles: the frame of 69888 T-states (70908 on the 128K), the interrupt at its start,
+    the border color recorded for each line and the beeper level integrated for each sound sample.</li>
+  <li>Video without a frame buffer: the <code>GraphicsAdapter</code> scanline callback reads the Spectrum memory
+    directly; on the ESP32-S3 a task converts the changed character cells into the TFT frame buffer.</li>
+  <li>Sound from the emulation thread: the beeper and the <code>AY38910</code> chip render into a ring buffer read
+    by a <code>WaveformGenerator</code>, and the emulation is paced by it.</li>
+  <li>ROM traps: the tape loading routine is replaced by a C++ function when the program uses it.</li>
+</ul>
+
 <h2>Altair 8800</h2>
 
 <div class="shots2">

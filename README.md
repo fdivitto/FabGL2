@@ -36,6 +36,7 @@ All the pictures are taken from the apps included in this repository, running on
 | [![IBM PC/XT emulator: Windows 3.0](apps/Emulators/PCEmulator/screenshots/pcemulator_4.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: Windows 3.0 | [![IBM PC/XT emulator: the launcher](apps/Emulators/PCEmulator/screenshots/pcemulator_1.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: the launcher |
 | [![IBM PC/XT emulator: GEOS 2.0](apps/Emulators/PCEmulator/screenshots/pcemulator_6.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: GEOS 2.0 | [![IBM PC/XT emulator: Flight Simulator in CGA](apps/Emulators/PCEmulator/screenshots/pcemulator_7.webp)](apps/Emulators/PCEmulator)<br>IBM PC/XT emulator: Flight Simulator in CGA |
 | [![Macintosh emulator: System 6.0.8 on a 30 MB hard disk](apps/Emulators/MacEmulator/screenshots/macemulator_1.webp)](apps/Emulators/MacEmulator)<br>Macintosh emulator: System 6.0.8 on a 30 MB hard disk (FabGL Emulator) | [![Macintosh emulator: II in a Mac running ProDOS](apps/Emulators/MacEmulator/screenshots/macemulator_5.webp)](apps/Emulators/MacEmulator)<br>Macintosh emulator: II in a Mac (an Apple II emulator) running ProDOS (FabGL Emulator) |
+| [![ZX Spectrum emulator: a game loaded from tape](apps/Emulators/ZXSpectrum/screenshots/zxspectrum_3.webp)](apps/Emulators/ZXSpectrum)<br>ZX Spectrum emulator: a game loaded from tape | [![ZX Spectrum emulator: the 128K start menu](apps/Emulators/ZXSpectrum/screenshots/zxspectrum_1.webp)](apps/Emulators/ZXSpectrum)<br>ZX Spectrum emulator: the 128K start menu |
 | [![Commodore VIC-20 emulator: configuration screen](apps/Emulators/VIC20/screenshots/vic20_1.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: configuration screen | [![Commodore VIC-20 emulator: Popeye](apps/Emulators/VIC20/screenshots/vic20_2.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: Popeye |
 | [![Graphical user interface with the dark theme](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Graphical user interface with the dark theme | [![Standard GUI controls](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Standard GUI controls |
 | [![Multitasking CP/M 3: GORILLA.BAS](apps/Emulators/MultitaskingCPM/screenshots/multitaskingcpm_5.webp)](apps/Emulators/MultitaskingCPM)<br>Multitasking CP/M 3: GORILLA.BAS | [![Altair 8800 emulator running CP/M 2.2](apps/Emulators/Altair8800/screenshots/altair8800_3.webp)](apps/Emulators/Altair8800)<br>Altair 8800 emulator running CP/M 2.2 |
@@ -203,7 +204,7 @@ classic ESP32 (VGA, PS/2, DAC: TTGO VGA32, Olimex ESP32-SBC-FabGL...), as before
 
 The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards with a 480x320 TFT, touch screen,
 I2S codec, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
-touch display, ES8311 codec), whose pins are the ESP32-S3 defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, Synth and DrumMachine.
+touch display, ES8311 codec), whose pins are the ESP32-S3 defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, ZXSpectrum, Synth and DrumMachine.
 With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then `sdkconfig.defaults.esp32s3`.
 Select the target in the same command that builds and flashes, inside the app folder:
 
@@ -250,6 +251,7 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 | [MultitaskingCPM](apps/Emulators/MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
 | [PCEmulator](apps/Emulators/PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
 | [VIC20](apps/Emulators/VIC20) | Commodore VIC-20 emulator with included games, cartridges and Internet downloads |
+| [ZXSpectrum](apps/Emulators/ZXSpectrum) | Sinclair ZX Spectrum 48K/128K emulator (Z80, AY-3-8912 sound, Kempston joystick) loading TAP/TZX tapes and SNA/Z80 snapshots from the SD card, Sinclair ROMs and 19 original demos and games included |
 
 ### [Games](apps/Games)
 

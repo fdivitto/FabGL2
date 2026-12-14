@@ -797,6 +797,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/Emulators/MultitaskingCPM/README.md \
                          ../apps/Emulators/PCEmulator/README.md \
                          ../apps/Emulators/VIC20/README.md \
+                         ../apps/Emulators/ZXSpectrum/README.md \
                          ../apps/Games/ClassicRacer/README.md \
                          ../apps/Games/ElMuro/README.md \
                          ../apps/Games/Freedoom/README.md \
@@ -972,6 +973,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/Emulators/MultitaskingCPM/screenshots \
                          ../apps/Emulators/PCEmulator/screenshots \
                          ../apps/Emulators/VIC20/screenshots \
+                         ../apps/Emulators/ZXSpectrum/screenshots \
                          ../apps/Games/Freedoom/screenshots \
                          ../apps/Music/DrumMachine/screenshots \
                          ../apps/Music/Synth/screenshots \

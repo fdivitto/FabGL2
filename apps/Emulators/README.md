@@ -11,6 +11,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [MultitaskingCPM](MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping | SD card (optional), WiFi |
 | [PCEmulator](PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) | PSRAM, SD card, WiFi |
 | [VIC20](VIC20) | Commodore VIC-20 emulator with included games, cartridges and Internet downloads | SD card (optional), WiFi |
+| [ZXSpectrum](ZXSpectrum) | Sinclair ZX Spectrum 48K/128K emulator (Z80, AY-3-8912 sound, Kempston joystick) loading TAP/TZX tapes and SNA/Z80 snapshots from the SD card, Sinclair ROMs and 19 original demos and games included | SD card (optional) |
 
 Each emulator runs a CPU core of the library (`fabgl::i8080`, `Z80`, `MOS6502`, `i8086`, `i80286`,
 `MC68000`, see `components/fabgl/src/emudevs`) together with emulated peripheral chips, and shows the emulated
@@ -21,6 +22,8 @@ Things to know before flashing them:
 - The PC and Macintosh emulators need a board **with PSRAM** (the emulated RAM lives there) and an **SD card** with
   the disk images (and, for the Macintosh, a ROM image of a machine you own). They have a launcher that lists the
   machine configurations stored on the SD card.
+- ZXSpectrum needs no PSRAM (the 128 KB of the 128K are in the internal RAM) and includes the Sinclair ROMs; the
+  programs (tapes and snapshots) are files on the SD card.
 - VIC20 ships games and cartridges in flash and downloads more from the Internet over WiFi (HTTPS).
 - Altair8800 and MultitaskingCPM include their disks and programs in flash: the writable disks are files on the SD
   card when present, otherwise on the internal SPIFFS partition.

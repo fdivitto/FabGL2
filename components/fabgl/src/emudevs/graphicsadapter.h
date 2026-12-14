@@ -83,6 +83,12 @@ public:
     // Apple Macintosh 128K/512K/Plus, 512x342 monochrome (1 bit per pixel, bit 7 = left pixel, 1 = black).
     // 64 bytes per line, 21888 bytes. Shown centered in 512x384 (the rest is black)
     Mac_512x342,
+
+    // Sinclair ZX Spectrum, 256x192 with 8x8 color attributes and border (15 colors). Video buffer = the 6912 bytes
+    // of the Spectrum screen (6144 bytes of bitmap in the Spectrum line order, 768 attributes). Shown with doubled
+    // pixels at 640x480: 240 Spectrum lines (24 lines of border, the screen, 24 lines of border), 32 pixels of border
+    // on the left and on the right. Border colors per line: setZXSpectrumBorder(), flash phase: setZXSpectrumFlash()
+    ZX_Spectrum,
   };
 
 
@@ -112,6 +118,27 @@ public:
   int getGraphHeight()                                     { return m_VGADCtrl.getViewPortHeight(); }
 
   bool VSync()                                             { return m_VGADCtrl.VSync(); }
+
+
+  // ZX Spectrum (Emulation::ZX_Spectrum)
+
+  /**
+   * @brief Sets the border colors of the ZX Spectrum emulation
+   *
+   * @param colors ZXSpectrumLines border colors (0..7), one for each displayed line (from the top border line).
+   *               Read by the video interrupt: it must be in internal RAM and stay valid
+   */
+  void setZXSpectrumBorder(uint8_t const * colors)         { m_ZXBorder = colors; }
+
+  /**
+   * @brief Sets the flash phase of the ZX Spectrum emulation
+   *
+   * @param value True when the flashing attributes show ink and paper swapped (the Spectrum toggles it every 16 frames)
+   */
+  void setZXSpectrumFlash(bool value)                      { m_ZXFlash = value; }
+
+  /** @brief Number of lines (border and screen) shown by the ZX Spectrum emulation */
+  static constexpr int ZXSpectrumLines = 240;
 
 
   // VGA (Emulation::PC_VGA)
@@ -171,6 +198,7 @@ private:
   static void drawScanline_PC_Graphics_HGC_720x348(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_PC_VGA(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_Mac_512x342(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int scanLine);
 
   // VGA
   uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
@@ -292,6 +320,10 @@ private:
   uint16_t *          m_VGAPair;       // two 4 bit pixels -> two raw pixels
   uint16_t *          m_VGADouble;     // DAC entry -> two equal raw pixels
   uint32_t *          m_VGATextColors; // text attribute -> background (4 raw pixels), foreground XOR background
+
+  // ZX Spectrum
+  uint8_t const * volatile m_ZXBorder;
+  volatile bool       m_ZXFlash;
 
 };
 

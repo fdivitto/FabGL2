@@ -129,6 +129,9 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // Emulation::Mac_512x342 (Macintosh, 512x342x2 centered in 512x384)
     { false,    nullptr,  0,  0, 2,         drawScanline_Mac_512x342,  VGA_512x384_60Hz, 512, 384 },
 
+    // Emulation::ZX_Spectrum (ZX Spectrum, 320x240 doubled to 640x480)
+    { false,    nullptr,  0,  0, 2,         drawScanline_ZX_Spectrum,  VGA_640x480_60Hz, 640, 480 },
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1 },
@@ -177,7 +180,9 @@ GraphicsAdapter::GraphicsAdapter()
     m_VGARaw16(nullptr),
     m_VGAPair(nullptr),
     m_VGADouble(nullptr),
-    m_VGATextColors(nullptr)
+    m_VGATextColors(nullptr),
+    m_ZXBorder(nullptr),
+    m_ZXFlash(false)
 {
   m_font.data = nullptr;
   m_VGADCtrl.begin();
@@ -316,6 +321,26 @@ void GraphicsAdapter::setupLUT()
         }
       }
       break;
+
+    case Emulation::ZX_Spectrum:
+    {
+      // 16 x uint64_t: the 16 Spectrum colors (index = bright * 8 + GRB), each a raw pixel repeated 8 times.
+      // 16 x uint64_t: four Spectrum pixels (bit 3 = left) -> mask of the eight output pixels (0xff = ink), each
+      // Spectrum pixel doubled, bytes in the order of the DMA (j ^ 2)
+      if (!m_rawLUT)
+        m_rawLUT = (uint8_t*) heap_caps_malloc(32 * 8, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      auto colors = (uint64_t *) m_rawLUT;
+      for (int i = 0; i < 16; ++i) {
+        int level = (i & 8) ? 3 : 2;
+        uint8_t raw = m_VGADCtrl.createRawPixel(RGB222((i & 2) ? level : 0, (i & 4) ? level : 0, (i & 1) ? level : 0));
+        colors[i] = raw * 0x0101010101010101ULL;
+      }
+      auto masks = (uint8_t *) (colors + 16);
+      for (int n = 0; n < 16; ++n)
+        for (int j = 0; j < 8; ++j)
+          masks[n * 8 + (j ^ 2)] = (n & (8 >> (j / 2))) ? 0xff : 0x00;
+      break;
+    }
 
   }
 }
@@ -697,6 +722,60 @@ void IRAM_ATTR GraphicsAdapter::drawScanline_Mac_512x342(void * arg, uint8_t * d
         *dest64++ = LUT64[*src++];
     }
   }
+}
+
+
+// ZX Spectrum: 240 lines (24 border, 192 screen, 24 border) x 320 pixels (32 border, 256 screen, 32 border), each
+// Spectrum pixel doubled horizontally and vertically (two output lines per call, the second one a copy)
+void IRAM_ATTR GraphicsAdapter::drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int scanLine)
+{
+  constexpr int BORDER_LINES = (GraphicsAdapter::ZXSpectrumLines - 192) / 2;
+  constexpr int LINE_WORDS   = 640 / 8;
+
+  auto ga     = (GraphicsAdapter*) arg;
+  auto colors = (uint64_t const *) ga->m_rawLUT;
+  auto masks  = colors + 16;
+  auto dest64 = (uint64_t*) dest;
+  auto screen = ga->m_videoBuffer;
+  auto border = ga->m_ZXBorder;
+
+  int line = scanLine / 2;
+  uint64_t borderColor = colors[border ? (border[line] & 7) : 0];
+
+  int y = line - BORDER_LINES;
+  if (y < 0 || y >= 192 || !screen) {
+    for (int i = 0; i < LINE_WORDS; ++i)
+      dest64[i] = borderColor;
+  } else {
+    // 32 border pixels = 64 output pixels = 8 words
+    for (int i = 0; i < 8; ++i)
+      dest64[i] = borderColor;
+    auto d = dest64 + 8;
+    auto bitmap = screen + (((y & 0xc0) << 5) | ((y & 0x07) << 8) | ((y & 0x38) << 2));
+    auto attrs  = screen + 6144 + (y >> 3) * 32;
+    bool flash  = ga->m_ZXFlash;
+    for (int col = 0; col < 32; ++col) {
+      int attr = attrs[col];
+      int bright = (attr & 0x40) >> 3;
+      uint64_t ink   = colors[(attr & 7) | bright];
+      uint64_t paper = colors[((attr >> 3) & 7) | bright];
+      if ((attr & 0x80) && flash) {
+        uint64_t t = ink;
+        ink = paper;
+        paper = t;
+      }
+      int b = bitmap[col];
+      uint64_t m = masks[b >> 4];
+      *d++ = (ink & m) | (paper & ~m);
+      m = masks[b & 15];
+      *d++ = (ink & m) | (paper & ~m);
+    }
+    for (int i = 0; i < 8; ++i)
+      d[i] = borderColor;
+  }
+  // second output line: the same
+  for (int i = 0; i < LINE_WORDS; ++i)
+    dest64[LINE_WORDS + i] = dest64[i];
 }
 
 

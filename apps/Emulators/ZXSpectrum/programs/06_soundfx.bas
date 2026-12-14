@@ -1,0 +1,25 @@
+#title: Sound Effects
+#model: 48K
+#desc: Beeper effects with BEEP and a machine code noise routine
+10 REM Sound Effects - by Fabrizio Di Vittorio - FabGL2
+20 CLEAR 39999
+30 RESTORE 900: FOR i=0 TO 28: READ b: POKE 40000+i,b: NEXT i
+40 BORDER 0: PAPER 0: INK 7: BRIGHT 0: CLS
+50 PRINT AT 0,0; INK 6; BRIGHT 1;"BEEPER SOUND EFFECTS"
+60 PRINT AT 3,2;"1  Laser";AT 5,2;"2  Siren";AT 7,2;"3  Explosion (machine code)";AT 9,2;"4  Bouncing ball";AT 11,2;"5  Alarm";AT 13,2;"6  Power up"
+70 PRINT AT 17,0; INK 5;"Press a number key"
+80 GO SUB 9000
+90 PAUSE 0: LET k$=INKEY$
+100 IF k$<"1" OR k$>"6" THEN GO TO 90
+110 LET r=1+2*VAL k$: PRINT AT r,0; INK 2; BRIGHT 1;">"
+120 GO SUB 100+100*VAL k$
+130 PRINT AT r,0;" ": GO TO 90
+200 FOR i=1 TO 3: FOR p=40 TO 10 STEP -3: BEEP .008,p: NEXT p: NEXT i: RETURN
+300 FOR i=1 TO 3: FOR p=0 TO 12: BEEP .02,p: NEXT p: FOR p=12 TO 0 STEP -1: BEEP .02,p: NEXT p: NEXT i: RETURN
+400 RANDOMIZE USR 40000: BORDER 0: RETURN
+500 LET t=.3: FOR i=1 TO 12: BEEP .02,24-i: PAUSE 1+INT (t*50): LET t=t*.75: NEXT i: RETURN
+600 FOR i=1 TO 8: BEEP .1,19: BEEP .1,14: NEXT i: RETURN
+700 FOR p=0 TO 36 STEP 2: BEEP .015,p: BEEP .015,p+7: NEXT p: RETURN
+900 DATA 33,0,0,17,1,0,126,230,24,246,2,211,254,35,67,16,254
+910 DATA 125,230,63,32,1,28,123,254,80,56,234,201
+9000 PRINT AT 21,0; PAPER 0; INK 5; BRIGHT 1;" Fabrizio Di Vittorio - FabGL2  ";: RETURN

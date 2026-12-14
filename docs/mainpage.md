@@ -50,6 +50,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_VIC20 "Commodore VIC-20 emulator"</b><br>Games and cartridges included, many more downloaded from the Internet
 </div>
 <div class="fabgl-shot">
+@image html zxspectrum_3.webp
+<b>@ref app_ZXSpectrum "ZX Spectrum emulator"</b><br>Spectrum 48K and 128K with AY sound, tapes (TAP, TZX), snapshots (SNA, Z80) and 19 included demos and games
+</div>
+<div class="fabgl-shot">
 @image html graphicaluserinterface_3.webp
 <b>@ref app_GraphicalUserInterface "Graphical user interface"</b><br>Overlapping windows, mouse, dark theme and a rich set of controls
 </div>
@@ -80,8 +84,8 @@ Each one has a page with its purpose, how to use it and its source code (@ref gu
 <div class="fabgl-features">
 <div class="fabgl-feature">
 <b>@ref apps_emulators "Emulators"</b><br>
-IBM PC/XT with DOS and Windows 3.x, Macintosh, Commodore VIC-20, Altair 8800, multitasking CP/M.<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M"
+IBM PC/XT with DOS and Windows 3.x, Macintosh, Commodore VIC-20, ZX Spectrum, Altair 8800, multitasking CP/M.<br>
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_games "Games"</b><br>
@@ -149,7 +153,7 @@ escape sequences for graphics, sound and GPIOs.<br>
 <b>Emulation</b><br>
 Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, MC146818 RTC...).<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_Altair8800 "Altair"
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_Altair8800 "Altair"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>
