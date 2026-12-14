@@ -9,6 +9,12 @@ Asteroids do not collide with each other.
 
 The demo runs on its own: there are no controls.
 
+## Screenshots
+
+| |
+|:---:|
+| ![Spaceships and asteroids over the starfield, with Jupiter crossing the background](screenshots/collisiondetection_1.webp)<br>Spaceships and asteroids over the starfield, with Jupiter crossing the background |
+
 ## What it demonstrates
 
 - `fabgl::Scene`: a game loop running at a fixed rate (`init()`, `update()`, `collisionDetected()`)

@@ -5,6 +5,12 @@
 
 Contributed by Carles Oriol (author of [ClassicRacer](../ClassicRacer)).
 
+## Screenshots
+
+| |
+|:---:|
+| ![The wall of bricks, the ball and the paddle, all drawn one scanline at a time](screenshots/elmuro_1.webp)<br>The wall of bricks, the ball and the paddle, all drawn one scanline at a time |
+
 ## What it demonstrates
 
 - `fabgl::VGADirectController`: the whole game screen (bricks, ball, paddle, borders, lives) is generated line by

@@ -12,6 +12,12 @@ Each sprite uses a different bitmap pixel format:
 
 The demo runs on its own and speeds up over time: there are no controls.
 
+## Screenshots
+
+| |
+|:---:|
+| ![A sprite moving over the grid background](screenshots/sprites_1.webp)<br>A sprite moving over the grid background |
+
 ## What it demonstrates
 
 - Creating `fabgl::Bitmap` objects from arrays in the supported pixel formats

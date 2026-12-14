@@ -54,6 +54,18 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_ZXSpectrum "ZX Spectrum emulator"</b><br>Spectrum 48K and 128K with AY sound, tapes (TAP, TZX), snapshots (SNA, Z80) and 19 included demos and games
 </div>
 <div class="fabgl-shot">
+@image html spaceinvaders_2.webp
+<b>@ref app_SpaceInvaders "Space Invaders"</b><br>A complete arcade game with sprites, pixel-precise collision detection and sampled sounds
+</div>
+<div class="fabgl-shot">
+@image html classicracer_1.webp
+<b>@ref app_ClassicRacer "ClassicRacer"</b><br>A two-player retro racing game with an ADSR "sound chip", by Carles Oriol
+</div>
+<div class="fabgl-shot">
+@image html elmuro_1.webp
+<b>@ref app_ElMuro "El Muro"</b><br>A brick-breaker game drawn entirely by a scanline callback, without a frame buffer
+</div>
+<div class="fabgl-shot">
 @image html graphicaluserinterface_3.webp
 <b>@ref app_GraphicalUserInterface "Graphical user interface"</b><br>Overlapping windows, mouse, dark theme and a rich set of controls
 </div>

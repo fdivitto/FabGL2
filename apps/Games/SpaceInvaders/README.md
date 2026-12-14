@@ -3,6 +3,12 @@
 A complete **arcade shoot-'em-up game** (320x200, 64 colors) with sprites, collision detection and sampled
 sounds.
 
+## Screenshots
+
+| | |
+|:---:|:---:|
+| ![Title screen with the score advance table](screenshots/spaceinvaders_1.webp)<br>Title screen with the score advance table | ![Playing the first level](screenshots/spaceinvaders_2.webp)<br>Playing the first level |
+
 ## How to play
 
 Destroy the waves of aliens before they reach the ground. Hide behind the four shields (they are damaged by both

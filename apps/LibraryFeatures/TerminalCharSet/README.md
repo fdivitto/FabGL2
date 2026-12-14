@@ -8,6 +8,12 @@ writing programs that use the terminal.
 
 The demo runs on its own: there are no controls.
 
+## Screenshots
+
+| |
+|:---:|
+| ![The character set with the hexadecimal and decimal codes](screenshots/terminalcharset_1.webp)<br>The character set with the hexadecimal and decimal codes |
+
 ## What it demonstrates
 
 - `fabgl::Terminal` on a `fabgl::VGAController` (640x350)

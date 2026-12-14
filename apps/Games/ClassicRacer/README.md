@@ -1,8 +1,6 @@
 # FabGL ClassicRacer
 8 bits classic racer for FabGL
 
-![ClassicRacer screens](fotos.jpg)
-
 A neo retro game, recreating the smell, look and feel of my children games.
 Reference game Soundic Programmable Car Race GP https://www.youtube.com/watch?v=zVEe7g6gyFM
 
@@ -22,6 +20,12 @@ https://github.com/carlesoriol/classicracer
 
 Carles Oriol - Barcelona 2020
 carlesoriol@gmail.com
+
+## Screenshots
+
+| |
+|:---:|
+| ![Two players racing, with the high score and the time in the middle](screenshots/classicracer_1.webp)<br>Two players racing, with the high score and the time in the middle |
 
 ## About the game
 

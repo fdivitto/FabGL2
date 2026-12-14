@@ -15,6 +15,12 @@ test name and the measured frames per second:
 
 The demo runs on its own: there are no controls.
 
+## Screenshots
+
+| |
+|:---:|
+| ![The Balls test with the object count and the frames per second](screenshots/doublebuffer_1.webp)<br>The Balls test with the object count and the frames per second |
+
 ## What it demonstrates
 
 - `VGAController::setResolution(..., doubleBuffered = true)` and `Canvas::swapBuffers()`
