@@ -92,6 +92,12 @@ public:
     // pixels at 640x480: 240 Spectrum lines (24 lines of border, the screen, 24 lines of border), 32 pixels of border
     // on the left and on the right. Border colors per line: setZXSpectrumBorder(), flash phase: setZXSpectrumFlash()
     ZX_Spectrum,
+
+    // CHIP-8 / SUPER-CHIP / XO-CHIP (fabgl::CHIP8), 128x64 with 4 colors. Video buffer = CHIP8::screen(): 128x64
+    // bytes, bits 0-1 = color index (low resolution programs are 2x2 blocks). VGA: 640x480, each pixel 5x5, 80 lines of
+    // border at the top and at the bottom. TFT: the largest integer scale that fits the display, the rest is border.
+    // Colors: setCHIP8Colors(), border color (CHIP-8 interpreters show the buzzer with it): setCHIP8Border()
+    CHIP8,
   };
 
 
@@ -161,6 +167,23 @@ public:
   static constexpr int ZXSpectrumLines = 240;
 
 
+  // CHIP-8 (Emulation::CHIP8)
+
+  /**
+   * @brief Sets the colors of the CHIP-8 emulation
+   *
+   * @param colors Four colors: background, plane 1, plane 2, both planes
+   */
+  void setCHIP8Colors(RGB888 const * colors);
+
+  /**
+   * @brief Sets the border color of the CHIP-8 emulation
+   *
+   * @param color The color
+   */
+  void setCHIP8Border(RGB888 color);
+
+
   // VGA (Emulation::PC_VGA)
 
   /**
@@ -219,6 +242,7 @@ private:
   static void drawScanline_PC_VGA(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_Mac_512x342(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_CHIP8(void * arg, uint8_t * dest, int scanLine);
 
   // VGA
   uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
@@ -348,6 +372,13 @@ private:
   // ZX Spectrum
   uint8_t const * volatile m_ZXBorder;
   volatile bool       m_ZXFlash;
+
+  // CHIP-8
+  RGB888              m_C8Colors[5];   // background, plane 1, plane 2, both planes, border
+  int16_t             m_C8Width;       // pixels of the lines drawn by the callback
+  int16_t             m_C8Scale;       // pixels per CHIP-8 pixel (both directions)
+  int16_t             m_C8OffX;        // position of the CHIP-8 screen in the drawn lines
+  int16_t             m_C8OffY;
 
 };
 

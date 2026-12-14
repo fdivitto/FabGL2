@@ -63,7 +63,9 @@ static char * dupString(char const * value)
 MachineConfItem::MachineConfItem(MachineConf * conf)
   : m_conf(conf),
     m_pairs(nullptr),
-    m_count(0)
+    m_count(0),
+    m_packed(nullptr),
+    m_builtIn(false)
 {
 }
 
@@ -75,6 +77,24 @@ MachineConfItem::~MachineConfItem()
     free(m_pairs[i].value);
   }
   free(m_pairs);
+}
+
+
+// next string of a packed configuration
+static char const * nextPacked(char const * s)
+{
+  return s + strlen(s) + 1;
+}
+
+
+// copies the tags of a packed (built in) configuration to the item, before changing it
+void MachineConfItem::unpack()
+{
+  if (auto p = m_packed) {
+    m_packed = nullptr;
+    for (; *p; p = nextPacked(nextPacked(p)))
+      set(p, nextPacked(p));
+  }
 }
 
 
@@ -96,6 +116,14 @@ char const * MachineConfItem::desc() const
 
 char const * MachineConfItem::get(char const * tag) const
 {
+  if (m_packed) {
+    for (auto p = m_packed; *p; p = nextPacked(nextPacked(p)))
+      if (strcmp(p, tag) == 0) {
+        auto value = nextPacked(p);
+        return value[0] ? value : nullptr;
+      }
+    return nullptr;
+  }
   int i = find(tag);
   return i >= 0 && m_pairs[i].value[0] ? m_pairs[i].value : nullptr;
 }
@@ -136,6 +164,7 @@ int MachineConfItem::choice(char const * tag) const
 
 void MachineConfItem::set(char const * tag, char const * value)
 {
+  unpack();
   bool empty = !value || !value[0];
   if (empty && strcmp(tag, "desc") == 0) {
     value = "";
@@ -172,6 +201,7 @@ MachineConf::MachineConf(MachineConfField const * fields, int fieldsCount, char 
     m_baseDir(strdup(baseDirectory)),
     m_filename(strdup(filename)),
     m_defaultContent(defaultContent),
+    m_builtInContent(nullptr),
     m_items(nullptr),
     m_count(0)
 {
@@ -227,7 +257,7 @@ char const * MachineConf::canonicalTag(char const * tag) const
 
 bool MachineConf::addLoaded(MachineConfItem * item)
 {
-  if (item->find("desc") < 0) {
+  if (item->m_packed ? !item->get("desc") : item->find("desc") < 0) {
     delete item;
     return false;
   }
@@ -257,6 +287,22 @@ bool MachineConf::load()
 {
   clear();
 
+  bool ok = false;
+
+  // built in configurations: the items point to the packed text, no copy
+  if (auto p = m_builtInContent) {
+    while (*p) {
+      auto item = new MachineConfItem(this);
+      item->m_packed  = p;
+      item->m_builtIn = true;
+      addLoaded(item);
+      while (*p)
+        p = nextPacked(nextPacked(p));
+      ++p;
+    }
+    ok = true;
+  }
+
   int len = strlen(m_baseDir) + strlen(m_filename) + 2;
   char path[len];
   fullPath(m_filename, path, len);
@@ -270,10 +316,19 @@ bool MachineConf::load()
     }
   }
 
-  auto file = fopen(path, "rb");
-  if (!file)
-    return false;
+  if (auto file = fopen(path, "rb")) {
+    parse(file);
+    fclose(file);
+    ok = true;
+  }
 
+  return ok;
+}
+
+
+// reads the configurations of a file, one per line
+void MachineConf::parse(FILE * file)
+{
   std::unique_ptr<char[]> value(new char[MAXVALUELENGTH + 1]);
   char tag[MAXTAGLENGTH + 1];
   auto item = new MachineConfItem(this);
@@ -314,8 +369,6 @@ bool MachineConf::load()
     item->set(canonicalTag(tag), value.get());
   }
   addLoaded(item);
-  fclose(file);
-  return true;
 }
 
 
@@ -329,6 +382,8 @@ bool MachineConf::save()
     return false;
   for (int i = 0; i < m_count; ++i) {
     auto item = m_items[i];
+    if (item->isBuiltIn())
+      continue;
     fprintf(file, "desc \"%s\" ", item->desc());
     for (int p = 0; p < item->m_count; ++p) {
       auto const & pair = item->m_pairs[p];
@@ -508,8 +563,11 @@ MachineLauncherItem::MachineLauncherItem()
     m_stateText(nullptr),
     m_stateColor(LauncherColor::Dim),
     m_cannotRun(nullptr),
+    m_notes(nullptr),
     m_worstImage(MachineImageState::None),
+    m_fields(nullptr),
     m_fieldsCount(0),
+    m_drives(nullptr),
     m_drivesCount(0)
 {
 }
@@ -517,18 +575,45 @@ MachineLauncherItem::MachineLauncherItem()
 
 MachineLauncherItem::~MachineLauncherItem()
 {
+  reset();
+}
+
+
+// frees everything, before onLoadItem is called again
+void MachineLauncherItem::reset()
+{
+  freeDetails();
   free(m_stateText);
   free(m_cannotRun);
+  m_stateText  = nullptr;
+  m_cannotRun  = nullptr;
+  m_stateColor = LauncherColor::Dim;
+  m_worstImage = MachineImageState::None;
+  icon         = LauncherIcon::Computer;
+}
+
+
+// frees what only the details show (fields, drives, notes), the list keeps icon and state
+void MachineLauncherItem::freeDetails()
+{
+  free(m_notes);
+  m_notes = nullptr;
   for (int i = 0; i < m_fieldsCount; ++i) {
     free(m_fields[i].label);
     free(m_fields[i].value);
   }
+  free(m_fields);
+  m_fields      = nullptr;
+  m_fieldsCount = 0;
   for (int i = 0; i < m_drivesCount; ++i) {
     free(m_drives[i].badge);
     free(m_drives[i].name);
     free(m_drives[i].status);
     free(m_drives[i].extra);
   }
+  free(m_drives);
+  m_drives      = nullptr;
+  m_drivesCount = 0;
 }
 
 
@@ -547,9 +632,18 @@ void MachineLauncherItem::setCannotRun(char const * message)
 }
 
 
+void MachineLauncherItem::setNotes(char const * text)
+{
+  free(m_notes);
+  m_notes = dupString(text);
+}
+
+
 void MachineLauncherItem::addField(char const * label, char const * value, LauncherColor color)
 {
-  if (m_fieldsCount < MaxFields) {
+  if (!m_fields)
+    m_fields = (Field *) calloc(MaxFields, sizeof(Field));
+  if (m_fields && m_fieldsCount < MaxFields) {
     auto & f = m_fields[m_fieldsCount++];
     f.label = dupString(label ? label : "");
     f.value = dupString(value ? value : "");
@@ -560,7 +654,9 @@ void MachineLauncherItem::addField(char const * label, char const * value, Launc
 
 void MachineLauncherItem::addDrive(char const * badge, bool primary, char const * name, char const * status, LauncherColor statusColor, char const * extra)
 {
-  if (m_drivesCount < MaxDrives) {
+  if (!m_drives)
+    m_drives = (Drive *) calloc(MaxDrives, sizeof(Drive));
+  if (m_drives && m_drivesCount < MaxDrives) {
     auto & d = m_drives[m_drivesCount++];
     d.badge       = dupString(badge ? badge : "");
     d.name        = dupString(name);
@@ -643,9 +739,10 @@ public:
   using Style = uiThemeStyle;
 
   static constexpr int ItemHeight = 36;
+  static constexpr int MaxGroups  = 16;
 
   MachineLauncher *     m_launcher;
-  int                   m_selected;
+  int                   m_selected;       // index of the configuration (not of the list row)
   int                   m_autoRunSeconds;
   int                   m_action;
   int                   m_itemsCount;
@@ -656,6 +753,14 @@ public:
   uiTimerHandle         m_timer;
   char                  m_hints[160];
 
+  // rows of the list: a configuration (index >= 0) or a group header (-1 - group index)
+  int *                 m_rows;
+  int                   m_rowsCount;
+  int                   m_lastRow;
+  bool                  m_adjusting;
+  char                  m_groups[MaxGroups][40];
+  int                   m_groupsCount;
+
 
   MachineLauncherApp(MachineLauncher * launcher, int selected, int autoRunSeconds)
     : m_launcher(launcher),
@@ -664,13 +769,116 @@ public:
       m_action(ActionRun),
       m_itemsCount(launcher->m_conf->count()),
       m_items(new MachineLauncherItem[launcher->m_conf->count() + 1]),
-      m_timer(nullptr)
+      m_timer(nullptr),
+      m_rows(nullptr),
+      m_rowsCount(0),
+      m_lastRow(0),
+      m_adjusting(false),
+      m_groupsCount(0)
   {
   }
 
   ~MachineLauncherApp()
   {
     delete [] m_items;
+    delete [] m_rows;
+  }
+
+  // the rows of the list (groups when MachineLauncher::setGroupTag() was called)
+  void buildRows()
+  {
+    auto conf     = m_launcher->m_conf;
+    auto groupTag = m_launcher->m_groupTag;
+    m_rows      = new int[m_itemsCount + MaxGroups + 1];
+    m_rowsCount = 0;
+    if (!groupTag) {
+      for (int i = 0; i < m_itemsCount; ++i)
+        m_rows[m_rowsCount++] = i;
+      return;
+    }
+    // group of each configuration
+    std::unique_ptr<int[]> group(new int[m_itemsCount + 1]);
+    auto field  = conf->field(groupTag);
+    bool choice = field && field->type == MachineConfFieldType::Choice && field->options;
+    int groupsCount = 0;
+    if (choice) {
+      groupsCount = imin(MaxGroups, MachineConf::optionsCount(field->options));
+      for (int g = 0; g < groupsCount; ++g)
+        MachineConf::optionLabel(field->options, g, m_groups[g], sizeof(m_groups[g]));
+      for (int i = 0; i < m_itemsCount; ++i)
+        group[i] = imin(m_items[i].conf->choice(groupTag), groupsCount - 1);
+    } else {
+      for (int i = 0; i < m_itemsCount; ++i) {
+        auto value = m_items[i].conf->get(groupTag);
+        if (!value)
+          value = "";
+        int g = 0;
+        while (g < groupsCount && strcmp(m_groups[g], value) != 0)
+          ++g;
+        if (g == groupsCount) {
+          if (groupsCount == MaxGroups)
+            g = MaxGroups - 1;
+          else
+            strlcpy(m_groups[groupsCount++], value, sizeof(m_groups[0]));
+        }
+        group[i] = g;
+      }
+    }
+    m_groupsCount = groupsCount;
+    // a header and the configurations of each group that is not empty
+    for (int g = 0; g < groupsCount; ++g) {
+      bool header = false;
+      for (int i = 0; i < m_itemsCount; ++i)
+        if (group[i] == g) {
+          if (!header) {
+            m_rows[m_rowsCount++] = -1 - g;
+            header = true;
+          }
+          m_rows[m_rowsCount++] = i;
+        }
+    }
+  }
+
+  // row of a configuration, -1 if not found
+  int itemRow(int item)
+  {
+    for (int r = 0; r < m_rowsCount; ++r)
+      if (m_rows[r] == item)
+        return r;
+    return -1;
+  }
+
+  // a row was selected: a header moves the selection to the nearest configuration in the direction of the movement
+  void rowSelected(int row)
+  {
+    if (row >= 0 && row < m_rowsCount && m_rows[row] < 0) {
+      int dir = row >= m_lastRow ? 1 : -1;
+      int r = row + dir;
+      while (r >= 0 && r < m_rowsCount && m_rows[r] < 0)
+        r += dir;
+      if (r < 0 || r >= m_rowsCount) {
+        r = row - dir;
+        while (r >= 0 && r < m_rowsCount && m_rows[r] < 0)
+          r -= dir;
+      }
+      if (r >= 0 && r < m_rowsCount) {
+        m_adjusting = true;
+        m_list->selectItem(r);
+        m_adjusting = false;
+        row = r;
+        if (row < m_lastRow && row > 0 && m_rows[row - 1] < 0)
+          m_list->makeItemVisible(row - 1);   // the header of the group stays visible
+      }
+    }
+    m_lastRow = row;
+    int sel = row >= 0 && row < m_rowsCount && m_rows[row] >= 0 ? m_rows[row] : -1;
+    if (sel != m_selected && sel >= 0) {
+      if (m_selected >= 0)
+        m_items[m_selected].freeDetails();
+      m_selected = sel;
+      loadItem(sel, true);
+      m_details->repaint();
+    }
   }
 
   RGB888 ink(Ink value)                     { return m_launcher->m_theme->ink(value); }
@@ -688,25 +896,35 @@ public:
   }
 
 
-  void loadItems()
+  // calls onLoadItem for a configuration. Only the selected item keeps the details (fields, drives, notes): with
+  // many configurations they don't fit in RAM
+  void loadItem(int index, bool details)
   {
-    for (int i = 0; i < m_itemsCount; ++i) {
-      auto & item = m_items[i];
-      item.conf = m_launcher->m_conf->item(i);
-      if (m_launcher->onLoadItem) {
-        m_launcher->onLoadItem(&item);
-        if (!item.m_stateText) {
-          // state from the worst disk image
-          switch (item.m_worstImage) {
-            case MachineImageState::Ready:    item.setState(LauncherColor::Good,    "Ready");                break;
-            case MachineImageState::Download: item.setState(LauncherColor::Accent,  "Download needed");      break;
-            case MachineImageState::Resume:   item.setState(LauncherColor::Warning, "Download incomplete");  break;
-            case MachineImageState::Missing:  item.setState(LauncherColor::Error,   "Disk image missing");   break;
-            default:                          item.setState(LauncherColor::Dim,     "No disks");             break;
-          }
+    auto & item = m_items[index];
+    item.reset();
+    item.conf = m_launcher->m_conf->item(index);
+    if (m_launcher->onLoadItem) {
+      m_launcher->onLoadItem(&item);
+      if (!item.m_stateText) {
+        // state from the worst disk image
+        switch (item.m_worstImage) {
+          case MachineImageState::Ready:    item.setState(LauncherColor::Good,    "Ready");                break;
+          case MachineImageState::Download: item.setState(LauncherColor::Accent,  "Download needed");      break;
+          case MachineImageState::Resume:   item.setState(LauncherColor::Warning, "Download incomplete");  break;
+          case MachineImageState::Missing:  item.setState(LauncherColor::Error,   "Disk image missing");   break;
+          default:                          item.setState(LauncherColor::Dim,     "No disks");             break;
         }
       }
     }
+    if (!details)
+      item.freeDetails();
+  }
+
+
+  void loadItems()
+  {
+    for (int i = 0; i < m_itemsCount; ++i)
+      loadItem(i, i == m_selected);
   }
 
 
@@ -720,28 +938,26 @@ public:
     const int W = rootWindow()->clientSize().width;
     const int H = rootWindow()->clientSize().height;
 
-    loadItems();
     m_selected = m_itemsCount > 0 ? iclamp(m_selected, 0, m_itemsCount - 1) : -1;
+    loadItems();
 
     constexpr int Top = uiDarkTheme::HeaderHeight;
     const int listW   = m_launcher->m_listWidth;
     const int listH   = H - Top - 64;
 
     // configurations
-    new uiStaticLabel(rootWindow(), "Machines", Point(12, Top - 2), true, Style::LabelDim);
+    buildRows();
+
+    new uiStaticLabel(rootWindow(), m_launcher->m_listTitle, Point(12, Top - 2), true, Style::LabelDim);
     m_list = new uiListBox(rootWindow(), Point(12, Top + 14), Size(listW, listH - 14));
     m_list->listBoxStyle().itemHeight = ItemHeight;
-    for (int i = 0; i < m_itemsCount; ++i)
-      m_list->items().append(m_items[i].conf->desc());
-    if (m_selected >= 0)
-      m_list->selectItem(m_selected);
+    for (int r = 0; r < m_rowsCount; ++r)
+      m_list->items().append(m_rows[r] >= 0 ? m_items[m_rows[r]].conf->desc() : m_groups[-1 - m_rows[r]]);
     m_list->onPaintItem = [&](int index, Rect const & r, bool isSelected) { paintItem(index, r, isSelected); };
     m_list->onChange    = [&]() {
-      stopCountdown();
-      int sel = m_list->firstSelectedItem();
-      if (sel != m_selected) {
-        m_selected = sel;
-        m_details->repaint();
+      if (!m_adjusting) {
+        stopCountdown();
+        rowSelected(m_list->firstSelectedItem());
       }
     };
     m_list->onDblClick  = [&]() { quitWith(ActionRun); };
@@ -753,6 +969,16 @@ public:
     m_details = new uiPaintBox(card, Point(1, 1), Size(card->size().width - 2, card->size().height - 2));
     m_details->paintBoxStyle().backgroundColor = card->panelStyle().backgroundColor;
     m_details->onPaint = [&](Rect const & r) { paintDetails(); };
+
+    if (m_selected >= 0) {
+      int row = itemRow(m_selected);
+      m_lastRow = row;
+      m_adjusting = true;
+      m_list->selectItem(row);
+      m_adjusting = false;
+      if (row > 0 && m_rows[row - 1] < 0)
+        m_list->makeItemVisible(row - 1);
+    }
 
     // commands
     struct Command { char const * text; int action; };
@@ -814,6 +1040,11 @@ public:
   {
     if (m_itemsCount == 0 && (action == ActionRun || action == ActionEdit || action == ActionRemove)) {
       messageBox("Machines", "There are no machine configurations: create one with New", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
+      return;
+    }
+    if ((action == ActionEdit || action == ActionRemove) && m_selected >= 0 && m_items[m_selected].conf->isBuiltIn()) {
+      stopCountdown();
+      messageBox(m_items[m_selected].conf->desc(), "This configuration is built in: it can't be changed or removed", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
       return;
     }
     if (action == ActionRun && m_selected >= 0 && m_items[m_selected].m_cannotRun) {
@@ -930,8 +1161,29 @@ public:
     }
   }
 
-  void paintItem(int index, Rect const & r, bool isSelected)
+  void paintGroupHeader(int group, Rect const & r)
   {
+    auto cv = m_list->canvas();
+    cv->setBrushColor(m_list->listBoxStyle().backgroundColor);
+    cv->fillRectangle(r);
+    cv->setGlyphOptions(GlyphOptions().FillBackground(false).Bold(true).Italic(false).Underline(false).Invert(0));
+    auto font = uiDarkTheme::smallFont();
+    int y = r.Y2 - font->height - 6;
+    cv->setPenColor(ink(Ink::Accent));
+    cv->drawTextWithEllipsis(font, r.X1 + 8, y, m_groups[group], r.X2 - 4);
+    cv->setPenColor(ink(Ink::Border));
+    cv->drawLine(r.X1 + 8, r.Y2 - 2, r.X2 - 8, r.Y2 - 2);
+  }
+
+  void paintItem(int row, Rect const & r, bool isSelected)
+  {
+    if (row < 0 || row >= m_rowsCount)
+      return;
+    if (m_rows[row] < 0) {
+      paintGroupHeader(-1 - m_rows[row], r);
+      return;
+    }
+    int index  = m_rows[row];
     auto cv    = m_list->canvas();
     auto & it  = m_items[index];
     bool light = isSelected && m_list->hasFocus();   // on the accent background everything is white
@@ -955,13 +1207,23 @@ public:
     }
   }
 
-  // draws text in up to maxLines lines, breaking at the spaces. Returns the height used
+  // draws text in up to maxLines lines, breaking at the spaces (a new line character starts a paragraph). Returns
+  // the height used
   int drawWrapped(Canvas * cv, FontInfo const * font, int x, int y, int maxX, char const * text, int maxLines)
   {
+    const int startY = y;
     int lines = 0;
     while (*text && lines < maxLines) {
-      // longest part that fits
-      int len = strlen(text), fit = 0;
+      if (*text == '\n') {
+        // new paragraph: a small gap
+        ++text;
+        if (lines > 0)
+          y += 4;
+        continue;
+      }
+      // longest part that fits (up to the end of the paragraph)
+      auto nl = strchr(text, '\n');
+      int len = nl ? nl - text : strlen(text), fit = 0;
       for (int i = 1; i <= len; ++i) {
         if (i < len && text[i] != ' ')
           continue;
@@ -972,10 +1234,18 @@ public:
           break;
         fit = i;
       }
-      if (fit == 0 || lines == maxLines - 1) {
-        cv->drawTextWithEllipsis(font, x, y, text, maxX);
+      if (fit == 0 || (lines == maxLines - 1 && fit < len)) {
+        // a word longer than the line, or the last line: cut with ellipsis
+        char part[len + 1];
+        memcpy(part, text, len);
+        part[len] = 0;
+        cv->drawTextWithEllipsis(font, x, y, part, maxX);
+        y += font->height + 2;
         ++lines;
-        break;
+        if (lines == maxLines)
+          break;
+        text += len;
+        continue;
       }
       char part[fit + 1];
       memcpy(part, text, fit);
@@ -987,7 +1257,7 @@ public:
       y += font->height + 2;
       ++lines;
     }
-    return lines * (font->height + 2);
+    return y - startY;
   }
 
   void paintDetails()
@@ -1023,42 +1293,54 @@ public:
       y += smallFont->height + 4;
     }
 
-    if (it.m_drivesCount == 0)
-      return;
-
-    y += 4;
-    cv->setPenColor(ink(Ink::Border));
-    cv->drawLine(10, y, maxX, y);
-    y += 8;
-
-    // drives: badges as wide as the widest one
-    int badgeW = 22;
-    for (int i = 0; i < it.m_drivesCount; ++i)
-      badgeW = imax(badgeW, cv->textExtent(smallFont, it.m_drives[i].badge) + 8);
-    const int nameX = 10 + badgeW + 7;
-    for (int i = 0; i < it.m_drivesCount; ++i) {
-      auto const & d = it.m_drives[i];
-
-      cv->setBrushColor(d.primary ? ink(Ink::AccentDark) : ink(Ink::Hover));
-      cv->fillRectangle(10, y, 10 + badgeW - 1, y + 17);
-      cv->setPenColor(ink(Ink::White));
-      cv->drawText(smallFont, 10 + (badgeW - cv->textExtent(smallFont, d.badge)) / 2, y + 3, d.badge);
-
-      cv->setPenColor(d.name ? ink(Ink::Text) : ink(Ink::TextDim));
-      cv->drawTextWithEllipsis(normalFont, nameX, y + 1, d.name ? d.name : "(empty)", maxX);
-      y += normalFont->height + 4;
-
-      if (d.status) {
-        cv->setPenColor(color(d.statusColor));
-        cv->drawTextWithEllipsis(smallFont, nameX, y, d.status, maxX);
-        y += smallFont->height + 2;
-      }
-      if (d.extra) {
-        cv->setPenColor(ink(Ink::TextDim));
-        cv->drawTextWithEllipsis(smallFont, nameX, y, d.extra, maxX);
-        y += smallFont->height + 2;
-      }
+    if (it.m_drivesCount > 0) {
+      y += 4;
+      cv->setPenColor(ink(Ink::Border));
+      cv->drawLine(10, y, maxX, y);
       y += 8;
+
+      // drives: badges as wide as the widest one
+      int badgeW = 22;
+      for (int i = 0; i < it.m_drivesCount; ++i)
+        badgeW = imax(badgeW, cv->textExtent(smallFont, it.m_drives[i].badge) + 8);
+      const int nameX = 10 + badgeW + 7;
+      for (int i = 0; i < it.m_drivesCount; ++i) {
+        auto const & d = it.m_drives[i];
+
+        cv->setBrushColor(d.primary ? ink(Ink::AccentDark) : ink(Ink::Hover));
+        cv->fillRectangle(10, y, 10 + badgeW - 1, y + 17);
+        cv->setPenColor(ink(Ink::White));
+        cv->drawText(smallFont, 10 + (badgeW - cv->textExtent(smallFont, d.badge)) / 2, y + 3, d.badge);
+
+        cv->setPenColor(d.name ? ink(Ink::Text) : ink(Ink::TextDim));
+        cv->drawTextWithEllipsis(normalFont, nameX, y + 1, d.name ? d.name : "(empty)", maxX);
+        y += normalFont->height + 4;
+
+        if (d.status) {
+          cv->setPenColor(color(d.statusColor));
+          cv->drawTextWithEllipsis(smallFont, nameX, y, d.status, maxX);
+          y += smallFont->height + 2;
+        }
+        if (d.extra) {
+          cv->setPenColor(ink(Ink::TextDim));
+          cv->drawTextWithEllipsis(smallFont, nameX, y, d.extra, maxX);
+          y += smallFont->height + 2;
+        }
+        y += 8;
+      }
+    }
+
+    // notes: as many lines as fit
+    if (it.m_notes) {
+      y += 4;
+      cv->setPenColor(ink(Ink::Border));
+      cv->drawLine(10, y, maxX, y);
+      y += 8;
+      int lines = (m_details->clientSize().height - 4 - y) / (smallFont->height + 2);
+      if (lines > 0) {
+        cv->setPenColor(ink(Ink::Text));
+        drawWrapped(cv, smallFont, 10, y, maxX, it.m_notes, lines);
+      }
     }
   }
 
@@ -1481,6 +1763,8 @@ MachineLauncher::MachineLauncher(InputBox * inputBox, uiDarkTheme * theme, Machi
     m_selected(0),
     m_autoRun(6),
     m_listWidth(270),
+    m_listTitle("Machines"),
+    m_groupTag(nullptr),
     m_hints(nullptr),
     m_statusText(nullptr),
     m_commandsCount(0),

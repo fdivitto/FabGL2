@@ -315,6 +315,23 @@ whether the image is on the SD card, partially downloaded or still to download).
 makes a field depend on another (the RAM sizes of the selected model in @ref app_MacEmulator). See
 @ref app_PCEmulator and @ref app_MacEmulator.
 
+Configurations can also be part of the firmware: MachineConf::setBuiltIn() gives them in a packed form (zero
+terminated tags and values, used in place from flash, not copied to RAM), listed before the file ones and never saved or
+editable (MachineConfItem::isBuiltIn()). MachineLauncher::setGroupTag() groups
+the list by the value of a tag, with a header row per group (for a Choice field the groups follow its options and
+take their labels), MachineLauncher::setListTitle() renames the list and MachineLauncherItem::setNotes() adds a text
+below the details. @ref app_CHIP8 lists its 104 included programs this way:
+
+```cpp
+static char const IncludedConfs[] =
+  "desc\0" "Br8kout\0" "group\0" "arcade\0" "prog\0" "br8kout\0" "ipf\0" "7\0" "\0"
+  "desc\0" "Octoma\0" "group\0" "action\0" "prog\0" "octoma\0" "ipf\0" "1000\0" "\0";
+
+mconf.setBuiltIn(IncludedConfs);
+launcher.setListTitle("Programs");
+launcher.setGroupTag("group");
+```
+
 
 # Pages on small displays {#gui_pages}
 

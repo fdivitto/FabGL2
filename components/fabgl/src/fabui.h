@@ -2188,6 +2188,13 @@ public:
    */
   void deselectAll();
 
+  /**
+   * @brief Scrolls the list (if necessary) to show an item
+   *
+   * @param index Index of the item
+   */
+  void makeItemVisible(int index);
+
 
   // Delegates
 
@@ -2257,7 +2264,6 @@ private:
   void mouseDownSelect(int mouseX, int mouseY);
   void mouseMoveSelect(int mouseX, int mouseY);
   void handleKeyDown(uiKeyEventInfo key);
-  void makeItemVisible(int index);
 
 
   uiListBoxStyle m_listBoxStyle;

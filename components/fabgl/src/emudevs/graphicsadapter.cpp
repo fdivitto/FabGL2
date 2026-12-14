@@ -134,6 +134,9 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // Emulation::ZX_Spectrum (ZX Spectrum, 320x240 doubled to 640x480)
     { false,    nullptr,  0,  0, 2,         drawScanline_ZX_Spectrum,  VGA_640x480_60Hz, 640, 480, 640, 480 },
 
+    // Emulation::CHIP8 (128x64, 5x5 in 640x480; TFT: sizes set below)
+    { false,    nullptr,  0,  0, 2,               drawScanline_CHIP8,  VGA_640x480_60Hz, 640, 480, 640, 480 },
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1, 720, 540 },
@@ -147,7 +150,30 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     m_VGADCtrl.setScanlinesPerCallBack(info->scanlinesPerCallback);
     #if FABGL_HAS_VGA
     m_VGADCtrl.setResolution(info->modeline, info->viewportWidth, info->viewportHeight);
+    if (emulation == Emulation::CHIP8) {
+      m_C8Width = 640;
+      m_C8Scale = 5;
+      m_C8OffX  = 0;
+      m_C8OffY  = (480 - 64 * 5) / 2;
+    }
     #else
+    if (emulation == Emulation::CHIP8) {
+      // the largest integer scale that fits the display: the source lines are the display size divided by it (the
+      // view repeats the pixels), with the CHIP-8 screen centered
+      auto display = m_VGADCtrl.display();
+      int dispW = display ? display->getViewPortWidth()  : 480;
+      int dispH = display ? display->getViewPortHeight() : 320;
+      int scale = imax(1, imin(dispW / 128, dispH / 64));
+      m_C8Width = imax(128, (dispW / scale) & ~3);
+      int srcH  = imax(64, (dispH / scale) & ~1);
+      m_C8Scale = 1;
+      m_C8OffX  = (m_C8Width - 128) / 2;
+      m_C8OffY  = (srcH - 64) / 2;
+      m_VGADCtrl.setResolution(m_C8Width, srcH, m_C8Width * scale, srcH * scale);
+      return;
+    }
+    #endif
+    #if !FABGL_HAS_VGA
     // TFT: the lines drawn (HGC: 720x348, the modeline size) and the size of the picture on a monitor
     int width  = info->viewportWidth  > 0 ? info->viewportWidth  : 720;
     int height = info->viewportHeight > 0 ? info->viewportHeight : 348;
@@ -196,7 +222,12 @@ GraphicsAdapter::GraphicsAdapter()
     m_VGADouble(nullptr),
     m_VGATextColors(nullptr),
     m_ZXBorder(nullptr),
-    m_ZXFlash(false)
+    m_ZXFlash(false),
+    m_C8Colors { RGB888(0, 0, 0), RGB888(255, 255, 255), RGB888(255, 170, 0), RGB888(85, 85, 85), RGB888(0, 0, 0) },
+    m_C8Width(640),
+    m_C8Scale(5),
+    m_C8OffX(0),
+    m_C8OffY(80)
 {
   m_font.data = nullptr;
   #if FABGL_HAS_VGA
@@ -358,6 +389,14 @@ void GraphicsAdapter::setupLUT()
       break;
     }
 
+    case Emulation::CHIP8:
+      // the four colors and the border color as raw pixels
+      if (!m_rawLUT)
+        m_rawLUT = (uint8_t*) heap_caps_malloc(8, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      for (int i = 0; i < 5; ++i)
+        m_rawLUT[i] = m_VGADCtrl.createRawPixel(RGB222(m_C8Colors[i]));
+      break;
+
   }
 }
 
@@ -380,6 +419,24 @@ void GraphicsAdapter::setPCGraphicsPaletteInUse(int paletteIndex)
 {
   m_PCGraphicsPaletteInUse = paletteIndex;
   setupLUT();
+}
+
+
+void GraphicsAdapter::setCHIP8Colors(RGB888 const * colors)
+{
+  for (int i = 0; i < 4; ++i)
+    m_C8Colors[i] = colors[i];
+  if (m_emulation == Emulation::CHIP8 && m_rawLUT)
+    for (int i = 0; i < 4; ++i)
+      m_rawLUT[i] = m_VGADCtrl.createRawPixel(RGB222(m_C8Colors[i]));
+}
+
+
+void GraphicsAdapter::setCHIP8Border(RGB888 color)
+{
+  m_C8Colors[4] = color;
+  if (m_emulation == Emulation::CHIP8 && m_rawLUT)
+    m_rawLUT[4] = m_VGADCtrl.createRawPixel(RGB222(color));
 }
 
 
@@ -794,6 +851,62 @@ void GraphicsAdapter::drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int s
   // second output line: the same
   for (int i = 0; i < LINE_WORDS; ++i)
     dest64[LINE_WORDS + i] = dest64[i];
+}
+
+
+// CHIP-8: the 128x64 screen (one byte per pixel, color index in bits 0-1) at m_C8Scale pixels per CHIP-8 pixel, inside a
+// border. Two lines per call. Not IRAM_ATTR (see drawScanline_ZX_Spectrum): the CHIP-8 app maps it to IRAM with a
+// linker fragment (apps/Emulators/CHIP8/main/linker.lf)
+void GraphicsAdapter::drawScanline_CHIP8(void * arg, uint8_t * dest, int scanLine)
+{
+  auto ga     = (GraphicsAdapter*) arg;
+  auto lut    = ga->m_rawLUT;
+  auto screen = ga->m_videoBuffer;
+  const int width  = ga->m_C8Width;
+  const int scale  = ga->m_C8Scale;
+  const int offX   = ga->m_C8OffX;
+  const int offY   = ga->m_C8OffY;
+  const uint8_t border = lut[4];
+
+  int prevRow = -1;
+  for (int l = 0; l < 2; ++l, ++scanLine, dest += width) {
+    int y = scanLine - offY;
+    int row = y >= 0 ? y / scale : -1;
+    if (row < 0 || row >= 64 || !screen) {
+      memset(dest, border, width);
+      prevRow = -1;
+      continue;
+    }
+    if (row == prevRow) {
+      // the same CHIP-8 line
+      memcpy(dest, dest - width, width);
+      continue;
+    }
+    prevRow = row;
+    int x = 0;
+    for (; x < offX; ++x)
+      dest[x ^ 2] = border;
+    auto src = screen + row * 128;
+    if (scale == 5) {
+      for (int px = 0; px < 128; ++px) {
+        uint8_t c = lut[src[px] & 3];
+        dest[(x    ) ^ 2] = c;
+        dest[(x + 1) ^ 2] = c;
+        dest[(x + 2) ^ 2] = c;
+        dest[(x + 3) ^ 2] = c;
+        dest[(x + 4) ^ 2] = c;
+        x += 5;
+      }
+    } else {
+      for (int px = 0; px < 128; ++px) {
+        uint8_t c = lut[src[px] & 3];
+        for (int k = 0; k < scale; ++k, ++x)
+          dest[x ^ 2] = c;
+      }
+    }
+    for (; x < width; ++x)
+      dest[x ^ 2] = border;
+  }
 }
 
 

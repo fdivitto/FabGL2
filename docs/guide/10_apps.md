@@ -8,7 +8,7 @@ use it (commands, keys, disk images...). The page of each app ends with its sour
 
 | Category | Folder | Apps |
 |---|---|---|
-| @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_MacEmulator "MacEmulator", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20", @ref app_ZXSpectrum "ZXSpectrum" |
+| @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_CHIP8 "CHIP8", @ref app_MacEmulator "MacEmulator", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20", @ref app_ZXSpectrum "ZXSpectrum" |
 | @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_Freedoom "Freedoom", @ref app_SpaceInvaders "SpaceInvaders" |
 | @ref apps_music "Music" | `apps/Music` | @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
@@ -95,6 +95,7 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 | App | Description |
 |---|---|
 | @subpage app_Altair8800 "Altair8800" | Altair 8800 emulator (i8080/Z80) running CP/M 1.4, 2.2, 3, Altair BASIC and DOS from the included disk images |
+| @subpage app_CHIP8 "CHIP8" | CHIP-8, SUPER-CHIP and XO-CHIP emulator with the 104 public domain programs of the Chip8 Community Archive included, grouped by kind (games, stories, music, demos, tools); BLE gamepad |
 | @subpage app_MacEmulator "MacEmulator" | Apple Macintosh 128K/512K/Plus emulator (68000, floppy and hard disk images with disk swap, sound, mouse) running the original System software up to 6.0.8 (requires PSRAM, SD card and a Macintosh ROM image) |
 | @subpage app_MultitaskingCPM "MultitaskingCPM" | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
 | @subpage app_PCEmulator "PCEmulator" | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |

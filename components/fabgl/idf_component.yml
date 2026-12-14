@@ -30,6 +30,7 @@ files:
 examples:
   # Emulators
   - path: ../../apps/Emulators/Altair8800
+  - path: ../../apps/Emulators/CHIP8
   - path: ../../apps/Emulators/MacEmulator
   - path: ../../apps/Emulators/MultitaskingCPM
   - path: ../../apps/Emulators/PCEmulator

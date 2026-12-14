@@ -172,6 +172,13 @@ public:
   /** @brief The configurations this item belongs to */
   MachineConf * conf() const                 { return m_conf; }
 
+  /**
+   * @brief Determines whether the configuration is built in (see MachineConf::setBuiltIn())
+   *
+   * Built in configurations are not saved, the launcher doesn't edit or remove them.
+   */
+  bool isBuiltIn() const                     { return m_builtIn; }
+
 
 private:
 
@@ -186,10 +193,13 @@ private:
   ~MachineConfItem();
 
   int find(char const * tag) const;
+  void unpack();
 
   MachineConf * m_conf;
   Pair *        m_pairs;
   int           m_count;
+  char const *  m_packed;   // built in: tags and values in the setBuiltIn() content
+  bool          m_builtIn;
 };
 
 
@@ -231,14 +241,35 @@ public:
   ~MachineConf();
 
   /**
+   * @brief Sets configurations that are always present (for example programs included in the firmware)
+   *
+   * They come before the ones of the file. They are not saved, and the launcher doesn't edit or remove them
+   * (MachineConfItem::isBuiltIn()). An application can work without storage: load() succeeds with the built in
+   * configurations when the file can't be read.
+   *
+   * The content is packed so that the items use it in place, without copies in RAM (it can stay in flash): every tag
+   * and value is a zero terminated string, an empty tag ends a configuration, another one ends the list. In a C
+   * string literal split the strings after each `\0`, so that a digit can't extend the escape:
+   *
+   *     static char const BuiltIn[] =
+   *       "desc\0" "Space game\0" "prog\0" "space\0" "ipf\0" "15\0" "\0"
+   *       "desc\0" "Maze\0" "prog\0" "maze\0" "\0";   // the literal's terminating zero ends the list
+   *
+   * @param content The configurations (not copied: it must stay valid), nullptr = none
+   */
+  void setBuiltIn(char const * content)      { m_builtInContent = content; }
+
+  /**
    * @brief Loads the configurations file (creating it with the default content if it doesn't exist)
    *
-   * @return False if the file can't be read
+   * The built in configurations (setBuiltIn()) come first.
+   *
+   * @return False if the file can't be read and there are no built in configurations
    */
   bool load();
 
   /**
-   * @brief Saves the configurations file
+   * @brief Saves the configurations file (the built in configurations are not written)
    *
    * @return False if the file can't be written
    */
@@ -344,12 +375,14 @@ private:
   void clear();
   char const * canonicalTag(char const * tag) const;
   bool addLoaded(MachineConfItem * item);
+  void parse(FILE * file);
 
   MachineConfField const * m_fields;
   int                      m_fieldsCount;
   char *                   m_baseDir;
   char *                   m_filename;
   char const *             m_defaultContent;
+  char const *             m_builtInContent;
   MachineConfItem * *      m_items;
   int                      m_count;
 };
@@ -448,6 +481,15 @@ public:
    */
   MachineImageState addImage(char const * badge, bool primary, char const * value, char const * extra = nullptr);
 
+  /**
+   * @brief Sets a text shown below the fields and the drives of the details (for example how to use a program)
+   *
+   * The text is wrapped at the spaces, a new line character starts a new paragraph. What doesn't fit in the details is cut.
+   *
+   * @param text The text, nullptr = none
+   */
+  void setNotes(char const * text);
+
 
 private:
 
@@ -475,13 +517,17 @@ private:
   MachineLauncherItem();
   ~MachineLauncherItem();
 
+  void reset();
+  void freeDetails();
+
   char *            m_stateText;
   LauncherColor     m_stateColor;
   char *            m_cannotRun;
+  char *            m_notes;
   MachineImageState m_worstImage;
-  Field             m_fields[MaxFields];
+  Field *           m_fields;   // MaxFields, allocated by addField(): only the selected item keeps the details
   int               m_fieldsCount;
-  Drive             m_drives[MaxDrives];
+  Drive *           m_drives;   // MaxDrives, allocated by addDrive()
   int               m_drivesCount;
 };
 
@@ -632,9 +678,29 @@ public:
   void setListWidth(int value)               { m_listWidth = value; }
 
   /**
+   * @brief Title above the list of configurations
+   *
+   * @param text The title (not copied), default "Machines"
+   */
+  void setListTitle(char const * text)       { m_listTitle = text; }
+
+  /**
+   * @brief Groups the configurations of the list by the value of a tag
+   *
+   * The list shows a header before the configurations of each group. When the tag is a Choice field the groups are
+   * in the order of its options and the headers are the option labels (a missing tag is the default option),
+   * otherwise they are the values in the order they first appear.
+   *
+   * @param tag Tag name (not copied), nullptr = no groups (default)
+   */
+  void setGroupTag(char const * tag)         { m_groupTag = tag; }
+
+  /**
    * @brief Fills what the launcher shows of a configuration (state, details, drives)
    *
-   * Called for every configuration when the launcher opens. Without it the launcher shows only the descriptions.
+   * Called for every configuration when the launcher opens, then again for the configuration that gets selected: only
+   * the selected one keeps its details (fields, drives, notes), so that long lists fit in RAM. Without it the launcher
+   * shows only the descriptions.
    */
   Delegate<MachineLauncherItem *> onLoadItem;
 
@@ -694,6 +760,8 @@ private:
   int                     m_selected;
   int                     m_autoRun;
   int                     m_listWidth;
+  char const *            m_listTitle;
+  char const *            m_groupTag;
   char const *            m_hints;
   char *                  m_statusText;
   Command                 m_commands[MaxCommands];

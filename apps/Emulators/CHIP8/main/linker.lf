@@ -1,0 +1,6 @@
+# The VGA scanline function of the CHIP-8 screen runs in the video interrupt, also while the flash cache is disabled
+# (NVS writes, Bluetooth bonding): it must be in IRAM. The library leaves it in flash (the other emulators don't need it)
+[mapping:chip8video]
+archive: libfabgl.a
+entries:
+  graphicsadapter:_ZN5fabgl15GraphicsAdapter18drawScanline_CHIP8EPvPhi (noflash)

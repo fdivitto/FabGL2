@@ -7,6 +7,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | App | Description | Uses |
 |---|---|---|
 | [Altair8800](Altair8800) | Altair 8800 emulator (i8080/Z80) running CP/M 1.4, 2.2, 3, Altair BASIC and DOS from the included disk images | SD card (optional) |
+| [CHIP8](CHIP8) | CHIP-8, SUPER-CHIP and XO-CHIP emulator with the 104 public domain programs of the Chip8 Community Archive included, grouped by kind (games, stories, music, demos, tools); BLE gamepad | SD card (optional) |
 | [MacEmulator](MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, floppy and hard disk images with disk swap, sound, mouse) running the original System software up to 6.0.8 (requires PSRAM, SD card and a Macintosh ROM image) | PSRAM, SD card |
 | [MultitaskingCPM](MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping | SD card (optional), WiFi |
 | [PCEmulator](PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) | PSRAM, SD card, WiFi |
@@ -14,7 +15,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [ZXSpectrum](ZXSpectrum) | Sinclair ZX Spectrum 48K/128K emulator (Z80, AY-3-8912 sound, Kempston joystick) loading TAP/TZX tapes and SNA/Z80 snapshots from the SD card, Sinclair ROMs and 19 original demos and games included | SD card (optional) |
 
 Each emulator runs a CPU core of the library (`fabgl::i8080`, `Z80`, `MOS6502`, `i8086`, `i80286`,
-`MC68000`, see `components/fabgl/src/emudevs`) together with emulated peripheral chips, and shows the emulated
+`MC68000`, the `CHIP8` interpreter, see `components/fabgl/src/emudevs`) together with emulated peripheral chips, and shows the emulated
 video through a VGA display controller or the `Terminal`.
 
 Things to know before flashing them:
@@ -24,6 +25,8 @@ Things to know before flashing them:
   machine configurations stored on the SD card.
 - ZXSpectrum needs no PSRAM (the 128 KB of the 128K are in the internal RAM) and includes the Sinclair ROMs; the
   programs (tapes and snapshots) are files on the SD card.
+- CHIP8 includes all its programs in flash and needs no PSRAM; more programs (`.ch8` files) can be added from the SD
+  card.
 - VIC20 ships games and cartridges in flash and downloads more from the Internet over WiFi (HTTPS).
 - Altair8800 and MultitaskingCPM include their disks and programs in flash: the writable disks are files on the SD
   card when present, otherwise on the internal SPIFFS partition.

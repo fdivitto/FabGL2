@@ -793,6 +793,7 @@ WARN_LOGFILE           = doxygen_warnings.log
 
 INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src ../components/fabgl/src/comdrivers ../components/fabgl/src/devdrivers ../components/fabgl/src/dispdrivers ../components/fabgl/src/emudevs ../components/fabgl/src/network \
                          ../apps/Emulators/Altair8800/README.md \
+                         ../apps/Emulators/CHIP8/README.md \
                          ../apps/Emulators/MacEmulator/README.md \
                          ../apps/Emulators/MultitaskingCPM/README.md \
                          ../apps/Emulators/PCEmulator/README.md \
@@ -968,6 +969,7 @@ EXAMPLE_RECURSIVE      = YES
 
 IMAGE_PATH             = ../images/ \
                          ../apps/Emulators/Altair8800/screenshots \
+                         ../apps/Emulators/CHIP8/screenshots \
                          ../apps/Emulators/MacEmulator/screenshots \
                          ../apps/Emulators/MultitaskingCPM/screenshots \
                          ../apps/Emulators/PCEmulator/screenshots \
