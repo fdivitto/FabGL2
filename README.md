@@ -206,7 +206,7 @@ classic ESP32 (VGA, PS/2, DAC: TTGO VGA32, Olimex ESP32-SBC-FabGL...), as before
 The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards with a TFT, touch screen,
 I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
 480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
-both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, Synth and DrumMachine.
+both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, CHIP8, Synth and DrumMachine.
 With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then `sdkconfig.defaults.esp32s3`.
 Select the target in the same command that builds and flashes, inside the app folder:
 

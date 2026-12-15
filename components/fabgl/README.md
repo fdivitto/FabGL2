@@ -5,13 +5,16 @@
 FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video
 output, PS/2 and Bluetooth (BLE) keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine,
 a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators
-(8080, Z80, 6502, 8086, 80286, 68000).
+(8080, Z80, 6502, 8086, 80286, 68000). On ESP32-S3 boards (work in progress) it drives TFT displays (SPI ST7796 and
+16 bit RGB panels), capacitive touch screens and I2S audio.
 
 - Documentation and user guide: https://www.fabglib.org
 - Source code, apps and screenshots: https://github.com/fdivitto/FabGL2
 - Tutorial (PDF): https://github.com/fdivitto/FabGL2/blob/main/docs/tutorial/FabGL2_Tutorial.pdf
 
-Requires **ESP-IDF v6.1** or newer and the classic **ESP32** target. Only components shipped with ESP-IDF are used.
+Requires **ESP-IDF v6.1** or newer. Targets: classic **ESP32** (VGA, composite, PS/2, DAC) and **ESP32-S3** (TFT,
+touch, I2S audio, Bluetooth input; tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q). Only components
+shipped with ESP-IDF are used.
 
 
 ## Installation
@@ -74,6 +77,10 @@ The PS/2 controller runs a program on the ULP FSM coprocessor, so `CONFIG_ULP_CO
 
 Bluetooth LE keyboards and mice can replace the PS/2 devices with the same API: add the `sdkconfig.bluetooth` file of
 this component to `SDKCONFIG_DEFAULTS` (NimBLE central with bonding, `CONFIG_FABGL_BLUETOOTH_INPUT=y`).
+
+The apps with a `sdkconfig.defaults.esp32s3` file also build for ESP32-S3 (`idf.py set-target esp32s3 build flash`):
+TFTTest, GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, CHIP8, Synth
+and DrumMachine.
 
 
 ## License

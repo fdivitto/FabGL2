@@ -108,7 +108,8 @@ settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.
 @ref app_TFTTest, @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes,
 @ref app_MacEmulator (Macintosh screen scaled or 1:1 on 480x320, 1:1 on 800x480),
 @ref app_PCEmulator (PC screen reduced on 480x320, 1:1 on 800x480),
-@ref app_ZXSpectrum (Spectrum screen enlarged 1.5 times on 480x320, 2 times on 800x480, or 1:1), and
+@ref app_ZXSpectrum (Spectrum screen enlarged 1.5 times on 480x320, 2 times on 800x480, or 1:1),
+@ref app_CHIP8 (screen enlarged by the largest integer factor), and
 @ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, the VGA layout at 640x480 on the 800x480
 panel; touch screen, see @ref input_touch).
 
