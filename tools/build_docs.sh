@@ -64,6 +64,8 @@ done
 [ -x "${DOCS}/readme_filter.py" ] || fail "docs/readme_filter.py is missing or not executable"
 
 VERSION="$(sed -n 's/^PROJECT_NUMBER *= *//p' "${DOCS}/Doxyfile" | tr -d '"[:space:]')"
+MANIFEST_VERSION="$(sed -n 's/^version: *//p' "${ROOT}/components/fabgl/idf_component.yml" | tr -d '"[:space:]')"
+[ "${VERSION}" = "${MANIFEST_VERSION}" ] || fail "PROJECT_NUMBER in docs/Doxyfile (${VERSION}) differs from the version in components/fabgl/idf_component.yml (${MANIFEST_VERSION})"
 echo "FabGL2 documentation ${VERSION}"
 echo "  doxygen $(doxygen --version), $(dot -V 2>&1 | head -1)"
 
