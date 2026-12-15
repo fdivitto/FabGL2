@@ -40,6 +40,7 @@
 #include "soc/i2s_reg.h"
 #include "esp_private/periph_ctrl.h"
 #include "soc/rtc.h"
+#include "esp_log.h"
 
 #include "fabutils.h"
 #include "devdrivers/swgenerator.h"
@@ -376,8 +377,67 @@ void VGABaseController::setResolution(char const * modeline, int viewPortWidth, 
 }
 
 
-void VGABaseController::setResolution(VGATimings const& timings, int viewPortWidth, int viewPortHeight, bool doubleBuffered)
+#ifdef CONFIG_FABGL_VGA_FORCE_60HZ
+bool VGABaseController::s_force60Hz = true;
+#else
+bool VGABaseController::s_force60Hz = false;
+#endif
+
+
+int VGABaseController::refreshRate(VGATimings const & timings)
 {
+  int64_t hTotal = timings.HVisibleArea + timings.HFrontPorch + timings.HSyncPulse + timings.HBackPorch;
+  int64_t vTotal = (timings.VVisibleArea + timings.VFrontPorch + timings.VSyncPulse + timings.VBackPorch) * tmax<int>(1, timings.scanCount);
+  return hTotal > 0 && vTotal > 0 ? (int)(timings.frequency / (hTotal * vTotal)) : 0;
+}
+
+
+// Replaces a mode above 60 Hz with the smallest standard 60 Hz mode that contains the viewport (see setForce60Hz()).
+// The viewport keeps the requested size (default: visible area of the original mode).
+static void replaceWith60HzTimings(VGATimings * timings, int * viewPortWidth, int * viewPortHeight)
+{
+  if (VGABaseController::refreshRate(*timings) <= 62)
+    return;
+
+  int width  = *viewPortWidth  <= 0 || *viewPortWidth  > timings->HVisibleArea ? timings->HVisibleArea : *viewPortWidth;
+  int height = *viewPortHeight <= 0 || *viewPortHeight > timings->VVisibleArea ? timings->VVisibleArea : *viewPortHeight;
+  bool multiScan = timings->scanCount > 1;
+
+  static const struct {
+    char const * modeline;
+    bool         multiScanOnly;   // 640x240 only replaces double scan modes (single scan 640x... -> 640x480)
+  } modes[] = {
+    { QVGA_320x240_60Hz,  false },
+    { VGA_640x240_60Hz,   true  },
+    { VGA_640x480_60Hz,   false },
+    { SVGA_800x600_60Hz,  false },
+    { SVGA_1024x768_60Hz, false },
+  };
+
+  for (auto const & mode : modes) {
+    if (mode.multiScanOnly && !multiScan)
+      continue;
+    VGATimings t;
+    if (!VGABaseController::convertModelineToTimings(mode.modeline, &t) || width > t.HVisibleArea || height > t.VVisibleArea)
+      continue;
+    ESP_LOGI("FabGL", "VGA: %s (%d Hz) replaced with %s, viewport %dx%d", timings->label, VGABaseController::refreshRate(*timings), t.label, width, height);
+    if (multiScan && t.scanCount > 1)
+      t.multiScanBlack = timings->multiScanBlack;
+    *timings        = t;
+    *viewPortWidth  = width;
+    *viewPortHeight = height;
+    return;
+  }
+}
+
+
+void VGABaseController::setResolution(VGATimings const& requestedTimings, int viewPortWidth, int viewPortHeight, bool doubleBuffered)
+{
+  // copy: requestedTimings may be m_timings (shrinkScreen())
+  VGATimings timings = requestedTimings;
+  if (s_force60Hz)
+    replaceWith60HzTimings(&timings, &viewPortWidth, &viewPortHeight);
+
   // just in case setResolution() was called before
   end();
 

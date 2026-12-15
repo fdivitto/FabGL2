@@ -114,7 +114,7 @@ void IRAM_ATTR drawScanline(void * arg, uint8_t * dest, int scanLine)
     }
   }
 
-  auto width = DisplayController.getScreenWidth();
+  auto width = DisplayController.getViewPortWidth();
 
   // fill line with background color
   if( scanLine < TOPMARGIN)
@@ -157,7 +157,7 @@ void IRAM_ATTR drawScanline(void * arg, uint8_t * dest, int scanLine)
       for( int x = 0; x < 10; x++)
         VGA_PIXELINROW(dest, 300 - x - p*14) = white;
   
-  if (scanLine == DisplayController.getScreenHeight() - 1) {
+  if (scanLine == DisplayController.getViewPortHeight() - 1) {
     // signal end of screen
     vTaskNotifyGiveFromISR(mainTaskHandle, NULL);
   }
@@ -220,7 +220,7 @@ void loop()
   if( nBricks == 0) resetGame();
   
   // test collision with borders and bounce changing direction
-  if (objX < objSize / 2 +SIDEMARGIN|| objX > DisplayController.getScreenWidth() - objSize / 2-SIDEMARGIN)
+  if (objX < objSize / 2 +SIDEMARGIN|| objX > DisplayController.getViewPortWidth() - objSize / 2-SIDEMARGIN)
   {
     objDir = M_PI - objDir;
     playSoundPong();

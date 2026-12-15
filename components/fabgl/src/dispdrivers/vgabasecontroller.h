@@ -239,6 +239,46 @@ public:
   virtual void setResolution(VGATimings const& timings, int viewPortWidth = -1, int viewPortHeight = -1, bool doubleBuffered = false);
 
   /**
+   * @brief Replaces the video modes above 60 Hz with standard 60 Hz timings.
+   *
+   * Many VGA-to-HDMI converters, TVs and some monitors accept only the standard 60 Hz timings and show no picture
+   * with the 70 Hz and 75 Hz modes (VGA_320x200_75Hz, VGA_640x350_70HzAlt1, VGA_640x400_70Hz...).
+   * When enabled, setResolution() replaces a mode with a vertical refresh above 62 Hz with the smallest of
+   * QVGA_320x240_60Hz, VGA_640x240_60Hz (double scan modes only), VGA_640x480_60Hz, SVGA_800x600_60Hz,
+   * SVGA_1024x768_60Hz that contains the requested viewport. The viewport keeps the requested size (by default the
+   * visible area of the original mode) and is centered: the application draws exactly as before, with black borders
+   * around (320x200 inside 320x240, 640x400 inside 640x480). getScreenWidth() and getScreenHeight() return the size
+   * of the new mode: use getViewPortWidth() and getViewPortHeight() for the drawing area.
+   *
+   * The default value comes from CONFIG_FABGL_VGA_FORCE_60HZ (menuconfig "FabGL", disabled by default).
+   * Call it before setResolution().
+   *
+   * @param value True to replace the modes above 60 Hz.
+   *
+   * Example:
+   *
+   *     fabgl::VGABaseController::setForce60Hz(true);
+   *     DisplayController.setResolution(VGA_320x200_75Hz);   // runs at 320x240@60Hz, viewport 320x200
+   */
+  static void setForce60Hz(bool value)            { s_force60Hz = value; }
+
+  /**
+   * @brief Determines whether the modes above 60 Hz are replaced with standard 60 Hz timings.
+   *
+   * @return True if setForce60Hz() is enabled.
+   */
+  static bool force60Hz()                         { return s_force60Hz; }
+
+  /**
+   * @brief Calculates the vertical refresh rate of a mode.
+   *
+   * @param timings Mode timings.
+   *
+   * @return Frames per second (rounded down), 0 for invalid timings.
+   */
+  static int refreshRate(VGATimings const & timings);
+
+  /**
    * @brief Determines the horizontal position of the viewport.
    *
    * @return Horizontal position of the viewport (meaningful when the viewport is narrower than the screen).
@@ -392,6 +432,8 @@ protected:
   intr_handle_t          m_isr_handle;
 
   VGATimings             m_timings;
+
+  static bool            s_force60Hz;
   int16_t                m_HLineSize;
 
   volatile int16_t       m_viewPortCol;

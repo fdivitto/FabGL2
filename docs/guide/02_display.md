@@ -73,6 +73,26 @@ on a specific monitor.
 Composite modes are selected by name: "P-PAL-B", "I-PAL-B", "P-NTSC-M", "I-NTSC-M" and their "-WIDE"
 variants ("P" = progressive, "I" = interlaced).
 
+## 60 Hz only displays {#display_force60hz}
+
+Many VGA-to-HDMI converters, TVs and some monitors accept only the standard 60 Hz timings: the 70 Hz and 75 Hz
+modes (`VGA_320x200_75Hz`, `VGA_640x350_70HzAlt1`, `VGA_640x400_70Hz`...) give "no signal". With
+`fabgl::VGABaseController::setForce60Hz()` (or `CONFIG_FABGL_VGA_FORCE_60HZ` in menuconfig, component "FabGL"),
+`setResolution()` replaces a mode above 60 Hz with the smallest standard 60 Hz mode that contains the viewport
+(`QVGA_320x240_60Hz`, `VGA_640x240_60Hz` for double scan modes, `VGA_640x480_60Hz`, `SVGA_800x600_60Hz`,
+`SVGA_1024x768_60Hz`):
+
+```cpp
+fabgl::VGABaseController::setForce60Hz(true);        // before setResolution()
+DisplayController.setResolution(VGA_320x200_75Hz);  // 320x240@60Hz, viewport 320x200 centered
+```
+
+The viewport keeps the requested size (by default the visible area of the original mode), so the application
+draws as before, with black borders around it. `getScreenWidth()` / `getScreenHeight()` return the size of the
+new mode: code that needs the drawing area (for example the last line in a `fabgl::VGADirectController` callback)
+must use `getViewPortWidth()` / `getViewPortHeight()`. The new mode can have a higher pixel clock (a 720 pixel wide
+mode becomes 800x600): check the drawing speed of demanding apps.
+
 
 # Double buffering {#display_doublebuffer}
 

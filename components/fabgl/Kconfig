@@ -21,4 +21,15 @@ menu "FabGL"
             Can be changed at runtime with PS2Controller::setBluetoothInput() before PS2Controller::begin().
             Always used on ESP32-S3 (no PS/2 ports).
 
+    config FABGL_VGA_FORCE_60HZ
+        bool "Replace VGA modes above 60 Hz with standard 60 Hz timings"
+        depends on IDF_TARGET_ESP32
+        default n
+        help
+            For VGA-to-HDMI converters, TVs and monitors that accept only 60 Hz: the 70 Hz and 75 Hz modes
+            (VGA_320x200_75Hz, VGA_640x350_70HzAlt1, VGA_640x400_70Hz...) run with the smallest standard 60 Hz mode
+            that contains the viewport (QVGA_320x240_60Hz, VGA_640x240_60Hz, VGA_640x480_60Hz, SVGA_800x600_60Hz,
+            SVGA_1024x768_60Hz). The viewport keeps its size and is centered, with black borders.
+            Can be changed at runtime with VGABaseController::setForce60Hz() before setResolution().
+
 endmenu
