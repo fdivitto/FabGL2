@@ -137,6 +137,9 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // Emulation::CHIP8 (128x64, 5x5 in 640x480; TFT: sizes set below)
     { false,    nullptr,  0,  0, 2,               drawScanline_CHIP8,  VGA_640x480_60Hz, 640, 480, 640, 480 },
 
+    // Emulation::TMS9918 (256x192 + border, 320x240 doubled to 640x480)
+    { false,    nullptr,  0,  0, 2,             drawScanline_TMS9918,  VGA_640x480_60Hz, 640, 480, 640, 480 },
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1, 720, 540 },
@@ -227,7 +230,8 @@ GraphicsAdapter::GraphicsAdapter()
     m_C8Width(640),
     m_C8Scale(5),
     m_C8OffX(0),
-    m_C8OffY(80)
+    m_C8OffY(80),
+    m_TMS(nullptr)
 {
   m_font.data = nullptr;
   #if FABGL_HAS_VGA
@@ -386,6 +390,24 @@ void GraphicsAdapter::setupLUT()
       for (int n = 0; n < 16; ++n)
         for (int j = 0; j < 8; ++j)
           masks[n * 8 + (j ^ 2)] = (n & (8 >> (j / 2))) ? 0xff : 0x00;
+      break;
+    }
+
+    case Emulation::TMS9918:
+    {
+      // 16 x uint16_t: the 16 colors, each a raw pixel repeated twice (a doubled pixel). The 64 colors of the VGA
+      // output are chosen by hand: the plain conversion of TMS9918::Palette merges some colors (the two blues)
+      static const uint8_t TMSColors64[16][3] = {
+        { 0, 0, 0 }, { 0, 0, 0 }, { 0, 3, 1 }, { 1, 3, 2 }, { 1, 1, 2 }, { 1, 2, 3 }, { 2, 1, 1 }, { 1, 3, 3 },
+        { 3, 1, 1 }, { 3, 2, 2 }, { 2, 2, 1 }, { 3, 3, 2 }, { 0, 2, 0 }, { 2, 1, 2 }, { 2, 2, 2 }, { 3, 3, 3 },
+      };
+      if (!m_rawLUT)
+        m_rawLUT = (uint8_t*) heap_caps_malloc(16 * 2, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      auto colors = (uint16_t *) m_rawLUT;
+      for (int i = 0; i < 16; ++i) {
+        uint8_t raw = m_VGADCtrl.createRawPixel(RGB222(TMSColors64[i][0], TMSColors64[i][1], TMSColors64[i][2]));
+        colors[i] = raw | (raw << 8);
+      }
       break;
     }
 
@@ -907,6 +929,48 @@ void GraphicsAdapter::drawScanline_CHIP8(void * arg, uint8_t * dest, int scanLin
     for (; x < width; ++x)
       dest[x ^ 2] = border;
   }
+}
+
+
+// TMS9918: 240 lines (24 border, 192 active, 24 border) x 320 pixels (32 border, 256 active, 32 border), each pixel
+// doubled horizontally and vertically (two output lines per call, the second one a copy). The chip draws the line
+// (TMS9918::renderLine()) as color indices, converted here to pairs of raw pixels.
+// Not IRAM_ATTR (see drawScanline_ZX_Spectrum): the MSX app maps it and TMS9918::renderLine() to IRAM with a linker
+// fragment (apps/Emulators/MSX/main/linker.lf)
+void GraphicsAdapter::drawScanline_TMS9918(void * arg, uint8_t * dest, int scanLine)
+{
+  constexpr int BORDER_LINES = (GraphicsAdapter::TMS9918Lines - TMS9918::Height) / 2;
+  constexpr int LINE_WORDS   = 640 / 4;      // 32 bit words of an output line
+  constexpr int BORDER_WORDS = 32 * 2 / 4;   // 32 doubled pixels
+
+  auto ga     = (GraphicsAdapter*) arg;
+  auto colors = (uint16_t const *) ga->m_rawLUT;
+  auto dest32 = (uint32_t*) dest;
+  auto vdp    = ga->m_TMS;
+
+  int line = scanLine / 2;
+  int y    = line - BORDER_LINES;
+
+  uint32_t border = colors[vdp ? vdp->backdropColor() : 0];
+  border |= border << 16;
+
+  if (y < 0 || y >= TMS9918::Height || !vdp) {
+    for (int i = 0; i < LINE_WORDS; ++i)
+      dest32[i] = border;
+  } else {
+    uint8_t pixels[TMS9918::Width];
+    vdp->renderLine(y, pixels);
+    for (int i = 0; i < BORDER_WORDS; ++i)
+      dest32[i] = border;
+    // two doubled pixels per word: pixel x at byte x ^ 2, so the left one goes in the high half
+    auto d = dest32 + BORDER_WORDS;
+    for (int x = 0; x < TMS9918::Width; x += 2)
+      *d++ = colors[pixels[x + 1]] | (colors[pixels[x]] << 16);
+    for (int i = 0; i < BORDER_WORDS; ++i)
+      d[i] = border;
+  }
+  // second output line: the same
+  memcpy(dest32 + LINE_WORDS, dest32, LINE_WORDS * 4);
 }
 
 

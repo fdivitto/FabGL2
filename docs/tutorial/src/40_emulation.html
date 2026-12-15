@@ -91,7 +91,7 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <thead><tr><th style="width:24%">Class</th><th>What it emulates</th><th style="width:22%">Used by</th></tr></thead>
 <tbody>
 <tr><td><code>i8080</code></td><td>Intel 8080</td><td>Altair8800</td></tr>
-<tr><td><code>Z80</code></td><td>Zilog Z80</td><td>Altair8800, MultitaskingCPM, ZXSpectrum</td></tr>
+<tr><td><code>Z80</code></td><td>Zilog Z80</td><td>Altair8800, MultitaskingCPM, ZXSpectrum, MSX</td></tr>
 <tr><td><code>MOS6502</code></td><td>MOS 6502</td><td>VIC20</td></tr>
 <tr><td><code>i8086</code></td><td>Intel 8086/8088</td><td>PCEmulator</td></tr>
 <tr><td><code>i80286</code></td><td>Intel 80286 (real and protected mode, A20 gate)</td><td>PCEmulator (CPU option)</td></tr>
@@ -103,8 +103,9 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <tr><td><code>PIC8259</code>, <code>PIT8253</code></td><td>Interrupt controller, programmable timer</td><td>PCEmulator</td></tr>
 <tr><td><code>PC8250</code>, <code>i8042</code>, <code>MC146818</code></td><td>Serial port, keyboard controller, real-time clock</td><td>PCEmulator</td></tr>
 <tr><td><code>CHIP8</code>, <code>CHIP8Sound</code></td><td>CHIP-8, SUPER-CHIP 1.1 and XO-CHIP interpreter (with the quirks of the different interpreters), XO-CHIP audio patterns</td><td>CHIP8</td></tr>
-<tr><td><code>AY38910</code></td><td>General Instrument AY-3-8910/8912 sound chip (three tone channels, noise, envelope)</td><td>ZXSpectrum</td></tr>
-<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum and CHIP-8 video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8</td></tr>
+<tr><td><code>AY38910</code></td><td>General Instrument AY-3-8910/8912 sound chip (three tone channels, noise, envelope)</td><td>ZXSpectrum, MSX</td></tr>
+<tr><td><code>TMS9918</code></td><td>Texas Instruments TMS9918A video display processor (MSX1, ColecoVision, SG-1000): 16 KB video RAM, text, graphics and multicolor modes, 32 sprites</td><td>MSX</td></tr>
+<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum, CHIP-8 and TMS9918 video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8, MSX</td></tr>
 </tbody>
 </table>
 

@@ -97,7 +97,7 @@ Each one has a page with its purpose, how to use it and its source code (@ref gu
 <div class="fabgl-feature">
 <b>@ref apps_emulators "Emulators"</b><br>
 IBM PC/XT with DOS and Windows 3.x, Macintosh, Commodore VIC-20, ZX Spectrum, Altair 8800, multitasking CP/M, CHIP-8.<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M" &middot; @ref app_CHIP8 "CHIP-8"
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M" &middot; @ref app_CHIP8 "CHIP-8"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_games "Games"</b><br>
@@ -165,7 +165,7 @@ escape sequences for graphics, sound and GPIOs.<br>
 <b>Emulation</b><br>
 Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, MC146818 RTC...).<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_Altair8800 "Altair"
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>

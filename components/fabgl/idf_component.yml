@@ -34,6 +34,7 @@ examples:
   - path: ../../apps/Emulators/Altair8800
   - path: ../../apps/Emulators/CHIP8
   - path: ../../apps/Emulators/MacEmulator
+  - path: ../../apps/Emulators/MSX
   - path: ../../apps/Emulators/MultitaskingCPM
   - path: ../../apps/Emulators/PCEmulator
   - path: ../../apps/Emulators/VIC20

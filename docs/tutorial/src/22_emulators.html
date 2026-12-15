@@ -154,6 +154,41 @@ images in <code>main/programs.h</code>, which the tape player opens from memory.
   <li>ROM traps: the tape loading routine is replaced by a C++ function when the program uses it.</li>
 </ul>
 
+<h2>MSX</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/Emulators/MSX/screenshots/msx_1.webp"><figcaption>X-Spelunker, a free game
+  by Santi Onta&ntilde;&oacute;n</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/MSX/screenshots/msx_4.webp"><figcaption>The emulator
+  menu</figcaption></figure>
+</div>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Emulators/MSX</code></dd>
+  <dt>Emulates</dt><dd>MSX1: Z80 CPU, TMS9918A video, AY-3-8910 sound with joystick ports, 8255 PPI (slots,
+  keyboard matrix, key click), 64 KB RAM, two cartridge slots with the common MegaROM mappers</dd>
+  <dt>Video</dt><dd>GraphicsAdapter (TMS9918 emulation): 640x480, the 256x192 screen and its border doubled, each
+  line rendered by the <code>TMS9918</code> chip when the VGA needs it</dd>
+</dl>
+
+<p>The app includes C-BIOS, a free MSX BIOS (BSD license): it starts cartridges but has no BASIC. It also includes
+seven free MSX1 games published with their source code by their authors (X-Spelunker, Tales of Popolon, Transball,
+XRacing, The Menace from Triton and Westen House by Santi Onta&ntilde;&oacute;n, Edelweiss by Manuel Martinez Torres): the
+menu item <b>Included Games</b> inserts one of them, read straight from the flash. <kbd>F12</kbd> opens
+the menu: insert a cartridge image (<code>.rom</code>) from the SD card in slot 1 or 2, change its mapper (plain,
+ASCII 8, ASCII 16, Konami, Konami SCC; guessed from the code at insertion), eject, select a cassette
+(<code>.cas</code>), load a 32 KB MSX1 BIOS with MSX-BASIC from the SD card, choose 60 or 50 Hz and the joystick
+emulation on the cursor keys. The cartridges stay inserted at the next start.</p>
+
+<h3>What it teaches</h3>
+<ul>
+  <li>A reusable video chip in <code>emudevs</code>: <code>TMS9918</code> keeps the registers, the video RAM and the
+    sprite state, and renders one line on request; the same chip drives the ColecoVision and the SG-1000.</li>
+  <li>Slots and bank switching: the PPI selects the slot of each 16 KB page, the cartridge mappers switch 8 or
+    16 KB banks of a ROM up to 2 MB kept in PSRAM.</li>
+  <li>A positional keyboard: the PS/2 scancodes, not the characters, are mapped to the MSX key matrix.</li>
+</ul>
+
 <h2>CHIP-8</h2>
 
 <div class="shots2">

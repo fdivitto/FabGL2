@@ -1,0 +1,8 @@
+# The VGA scanline function of the TMS9918 screen and the line renderer of the chip run in the video interrupt, also
+# while the flash cache is disabled (NVS writes): they must be in IRAM. The library leaves them in flash (the other
+# emulators don't need them)
+[mapping:msxvideo]
+archive: libfabgl.a
+entries:
+  graphicsadapter:_ZN5fabgl15GraphicsAdapter20drawScanline_TMS9918EPvPhi (noflash)
+  TMS9918:_ZN5fabgl7TMS991810renderLineEiPh (noflash)

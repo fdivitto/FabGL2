@@ -795,6 +795,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/Emulators/Altair8800/README.md \
                          ../apps/Emulators/CHIP8/README.md \
                          ../apps/Emulators/MacEmulator/README.md \
+                         ../apps/Emulators/MSX/README.md \
                          ../apps/Emulators/MultitaskingCPM/README.md \
                          ../apps/Emulators/PCEmulator/README.md \
                          ../apps/Emulators/VIC20/README.md \
@@ -971,6 +972,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/Emulators/Altair8800/screenshots \
                          ../apps/Emulators/CHIP8/screenshots \
                          ../apps/Emulators/MacEmulator/screenshots \
+                         ../apps/Emulators/MSX/screenshots \
                          ../apps/Emulators/MultitaskingCPM/screenshots \
                          ../apps/Emulators/PCEmulator/screenshots \
                          ../apps/Emulators/VIC20/screenshots \

@@ -42,6 +42,7 @@
 #if !FABGL_HAS_VGA
   #include "dispdrivers/scanlineview.h"
 #endif
+#include "emudevs/TMS9918.h"
 
 
 
@@ -98,6 +99,12 @@ public:
     // border at the top and at the bottom. TFT: the largest integer scale that fits the display, the rest is border.
     // Colors: setCHIP8Colors(), border color (CHIP-8 interpreters show the buzzer with it): setCHIP8Border()
     CHIP8,
+
+    // Texas Instruments TMS9918A video chip (fabgl::TMS9918: MSX1, ColecoVision, SG-1000...), 256x192 with 15 colors
+    // and sprites, inside the backdrop color. The picture is drawn from the video RAM of the chip (setTMS9918(), no
+    // video buffer): 240 lines (24 of border, 192, 24 of border) of 320 pixels (32 of border, 256, 32 of border), each
+    // pixel doubled horizontally and vertically (640x480)
+    TMS9918,
   };
 
 
@@ -184,6 +191,19 @@ public:
   void setCHIP8Border(RGB888 color);
 
 
+  // TMS9918 (Emulation::TMS9918)
+
+  /**
+   * @brief Sets the video chip shown by the TMS9918 emulation
+   *
+   * @param vdp The chip: its video RAM and registers are read by the video interrupt
+   */
+  void setTMS9918(TMS9918 * vdp)                           { m_TMS = vdp; }
+
+  /** @brief Number of lines (border and active area) shown by the TMS9918 emulation */
+  static constexpr int TMS9918Lines = 240;
+
+
   // VGA (Emulation::PC_VGA)
 
   /**
@@ -243,6 +263,7 @@ private:
   static void drawScanline_Mac_512x342(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_CHIP8(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_TMS9918(void * arg, uint8_t * dest, int scanLine);
 
   // VGA
   uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
@@ -379,6 +400,9 @@ private:
   int16_t             m_C8Scale;       // pixels per CHIP-8 pixel (both directions)
   int16_t             m_C8OffX;        // position of the CHIP-8 screen in the drawn lines
   int16_t             m_C8OffY;
+
+  // TMS9918
+  TMS9918 * volatile  m_TMS;
 
 };
 
