@@ -35,6 +35,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"
+#include "esp_chip_info.h"
+#include "esp_system.h"
+#include "esp_mac.h"
 
 #include "basicruntime.h"
 #include "fabfonts.h"
@@ -1750,6 +1754,162 @@ struct BasicRuntimeNatives {
     return true;
   }
 
+  // system
+
+  // memory type argument: none = all, "INTERNAL", "PSRAM"; false (error set) when unknown
+  static bool memoryCaps(FabBasic * basic, int argc, BasicValue * a, uint32_t * caps)
+  {
+    *caps = MALLOC_CAP_8BIT;
+    if (argc == 0)
+      return true;
+    if (!a[0].isString()) {
+      basic->setError("Memory type must be \"INTERNAL\" or \"PSRAM\"");
+      return false;
+    }
+    if (strcasecmp(a[0].str(), "INTERNAL") == 0)
+      *caps = MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL;
+    else if (strcasecmp(a[0].str(), "PSRAM") == 0)
+      *caps = MALLOC_CAP_SPIRAM;
+    else {
+      basic->setError("Unknown memory type \"%s\" (INTERNAL or PSRAM)", a[0].str());
+      return false;
+    }
+    return true;
+  }
+
+  // FREEMEM([type]): free bytes
+  NATIVE(FREEMEM)
+  {
+    uint32_t caps;
+    if (!memoryCaps(basic, argc, a, &caps))
+      return false;
+    r = (int) heap_caps_get_free_size(caps);
+    return true;
+  }
+
+  // MAXALLOC([type]): largest block that can be allocated
+  NATIVE(MAXALLOC)
+  {
+    uint32_t caps;
+    if (!memoryCaps(basic, argc, a, &caps))
+      return false;
+    r = (int) heap_caps_get_largest_free_block(caps);
+    return true;
+  }
+
+  // MINFREEMEM([type]): lowest free memory since the start
+  NATIVE(MINFREEMEM)
+  {
+    uint32_t caps;
+    if (!memoryCaps(basic, argc, a, &caps))
+      return false;
+    r = (int) heap_caps_get_minimum_free_size(caps);
+    return true;
+  }
+
+  // TOTALMEM([type]): size of the heap
+  NATIVE(TOTALMEM)
+  {
+    uint32_t caps;
+    if (!memoryCaps(basic, argc, a, &caps))
+      return false;
+    r = (int) heap_caps_get_total_size(caps);
+    return true;
+  }
+
+  NATIVE(CHIPMODEL)
+  {
+    #if CONFIG_IDF_TARGET_ESP32S3
+    r = BasicValue("ESP32-S3");
+    #else
+    r = BasicValue("ESP32");
+    #endif
+    return true;
+  }
+
+  // CHIPREVISION: "major.minor"
+  NATIVE(CHIPREVISION)
+  {
+    esp_chip_info_t info;
+    esp_chip_info(&info);
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d.%d", info.revision / 100, info.revision % 100);
+    r = BasicValue(buf);
+    return true;
+  }
+
+  NATIVE(CPUCORES)
+  {
+    esp_chip_info_t info;
+    esp_chip_info(&info);
+    r = (int) info.cores;
+    return true;
+  }
+
+  NATIVE(CPUFREQ)     { r = (int) getCPUFrequencyMHz(); return true; }
+  NATIVE(UPTIME)      { r = BasicValue((float) (esp_timer_get_time() / 1000) / 1000.0f); return true; }
+  NATIVE(IDFVERSION)  { r = BasicValue(esp_get_idf_version()); return true; }
+
+  NATIVE(MACADDRESS)
+  {
+    uint8_t mac[6];
+    esp_efuse_mac_get_default(mac);   // base MAC = WiFi station MAC
+    char buf[20];
+    snprintf(buf, sizeof(buf), "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    r = BasicValue(buf);
+    return true;
+  }
+
+  // RESETREASON: why the board started
+  NATIVE(RESETREASON)
+  {
+    char const * reason;
+    switch (esp_reset_reason()) {
+      case ESP_RST_POWERON:   reason = "Power on"; break;
+      case ESP_RST_EXT:       reason = "External reset"; break;
+      case ESP_RST_SW:        reason = "Software restart"; break;
+      case ESP_RST_PANIC:     reason = "Panic"; break;
+      case ESP_RST_INT_WDT:
+      case ESP_RST_TASK_WDT:
+      case ESP_RST_WDT:       reason = "Watchdog"; break;
+      case ESP_RST_DEEPSLEEP: reason = "Deep sleep"; break;
+      case ESP_RST_BROWNOUT:  reason = "Brownout"; break;
+      default:                reason = "Unknown"; break;
+    }
+    r = BasicValue(reason);
+    return true;
+  }
+
+  // DISKFREE([path]) / DISKSIZE([path]): KB free / total on the drive of path (current folder when missing), -1 on error
+  static bool diskInfo(FabBasic * basic, BasicRuntime * rt, int argc, BasicValue * a, BasicValue & r, bool freeSpace)
+  {
+    char path[160];
+    if (argc > 0) {
+      if (!a[0].isString()) {
+        basic->setError("Path expected");
+        return false;
+      }
+      fullPath(rt, a[0], path, sizeof(path));
+    } else
+      rt->resolvePath(".", path, sizeof(path));
+    int64_t total, used;
+    if (FileBrowser::getFSInfo(FileBrowser::getDriveType(path), 0, &total, &used))
+      r = (int) ((freeSpace ? total - used : total) / 1024);
+    else
+      r = -1;
+    return true;
+  }
+
+  NATIVE(DISKFREE)    { return diskInfo(basic, RT, argc, a, r, true); }
+  NATIVE(DISKSIZE)    { return diskInfo(basic, RT, argc, a, r, false); }
+
+  // RESTART: restarts the board (the program in the editor is lost if not saved)
+  NATIVE(RESTART)
+  {
+    esp_restart();
+    return true;
+  }
+
   // MQTT client
 
   static MQTTClient * mqttClient(FabBasic * basic, BasicRuntime * rt)
@@ -2076,6 +2236,21 @@ void BasicRuntime::registerNatives()
     { "MQTTTOPIC",     N::MQTTTOPIC,     0, 0, BasicFunction },
     { "MQTTMESSAGE",   N::MQTTMESSAGE,   0, 0, BasicFunction },
     { "MQTTRETAINED",  N::MQTTRETAINED,  0, 0, BasicFunction },
+    { "FREEMEM",       N::FREEMEM,       0, 1, BasicFunction },
+    { "MAXALLOC",      N::MAXALLOC,      0, 1, BasicFunction },
+    { "MINFREEMEM",    N::MINFREEMEM,    0, 1, BasicFunction },
+    { "TOTALMEM",      N::TOTALMEM,      0, 1, BasicFunction },
+    { "CHIPMODEL",     N::CHIPMODEL,     0, 0, BasicFunction },
+    { "CHIPREVISION",  N::CHIPREVISION,  0, 0, BasicFunction },
+    { "CPUCORES",      N::CPUCORES,      0, 0, BasicFunction },
+    { "CPUFREQ",       N::CPUFREQ,       0, 0, BasicFunction },
+    { "UPTIME",        N::UPTIME,        0, 0, BasicFunction },
+    { "IDFVERSION",    N::IDFVERSION,    0, 0, BasicFunction },
+    { "MACADDRESS",    N::MACADDRESS,    0, 0, BasicFunction },
+    { "RESETREASON",   N::RESETREASON,   0, 0, BasicFunction },
+    { "DISKFREE",      N::DISKFREE,      0, 1, BasicFunction },
+    { "DISKSIZE",      N::DISKSIZE,      0, 1, BasicFunction },
+    { "RESTART",       N::RESTART,       0, 0, BasicStatement },
   };
   for (auto const & e : entries)
     m_basic.addNative(e.name, e.func, e.minArgs, e.maxArgs, e.flags, this);

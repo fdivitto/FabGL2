@@ -344,6 +344,29 @@ SPLIT(s)  JOIN(a)            ' text <-> array, see "String functions"
 TYPENAME(v)                  ' -> "INTEGER" "FLOAT" "STRING" "ARRAY"
 ERROR s                      ' stops the program with the message s
 
+' ---- System --------------------------------------------------------------
+' Memory in bytes. type: none = all the heap, "INTERNAL" (the RAM of
+' the chip) or "PSRAM" (external RAM, when the board has it).
+FREEMEM([type])              ' -> free memory
+MAXALLOC([type])             ' -> biggest block that can be allocated
+MINFREEMEM([type])           ' -> lowest free memory since the start
+TOTALMEM([type])             ' -> size of the heap
+CHIPMODEL                    ' -> "ESP32" or "ESP32-S3"
+CHIPREVISION                 ' -> chip revision ("3.0")
+CPUCORES                     ' -> number of cores
+CPUFREQ                      ' -> CPU clock in MHz
+UPTIME                       ' -> seconds since the board started
+RESETREASON                  ' -> "Power on", "Software restart",
+                             '    "Watchdog", "Brownout", "Panic"...
+MACADDRESS                   ' -> MAC address ("d8:a0:1d:4c:74:e4")
+IDFVERSION                   ' -> ESP-IDF version ("v6.1.1")
+DISKFREE([path])             ' -> free KB on the drive of path
+DISKSIZE([path])             ' -> size of the drive in KB
+' DISKFREE and DISKSIZE use the current folder when path is missing
+' and return -1 when the drive can't be read.
+RESTART                      ' restarts the board (save first!)
+PRINT "Free: {FREEMEM("INTERNAL") \ 1024} KB"
+
 ' ---- Files ---------------------------------------------------------------
 ' Paths are relative to the current folder (/SD at the start,
 ' the SD card). Up to 8 files open at the same time (#1..#8).

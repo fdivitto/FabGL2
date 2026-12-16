@@ -135,7 +135,7 @@ extern "C" void esp_chip_info(esp_chip_info_t * out_info)
   memset(out_info, 0, sizeof(esp_chip_info_t));
   out_info->model         = CHIP_ESP32;
   out_info->features      = CHIP_FEATURE_WIFI_BGN | CHIP_FEATURE_BLE | CHIP_FEATURE_BT | CHIP_FEATURE_EMB_FLASH;
-  out_info->revision      = 3;    // >= 3: no PSRAM cache bug workarounds
+  out_info->revision      = 300;  // MXX format (v3.0): no PSRAM cache bug workarounds
   out_info->full_revision = 300;
   out_info->cores         = 2;
 }
