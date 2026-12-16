@@ -285,7 +285,7 @@ public:
  *
  * FabBASIC is a structured BASIC without line numbers: SUB and FUNCTION with parameters and local variables,
  * IF/ELSEIF/ELSE, FOR, FOREACH (also FOR EACH), WHILE, DO/LOOP, REPEAT/UNTIL, SELECT CASE, EXIT and CONTINUE, dynamic types
- * (integers, floats, strings, arrays). The program is compiled to a compact bytecode run by a virtual machine: the
+ * (integers, floats, strings, arrays), string interpolation ("Hello {name}"). The program is compiled to a compact bytecode run by a virtual machine: the
  * user code never uses the C stack, so deep recursion only uses the value stack and run() can execute a program a
  * piece at a time.
  *
@@ -497,6 +497,9 @@ private:
   // compiler
   void clearProgram();
   bool tokenize(char const * source);
+  bool lexRange(char const * source, char const * p, char const * end, int & line, char const * & lineStart);
+  bool lexError(char const * message, int line, int col);
+  bool lexString(char const * source, char const * body, char const * bodyEnd, int line, char const * lineStart);
   bool compilePass(int pass);
   [[noreturn]] void compileError(char const * format, ...);
   Token & tok();

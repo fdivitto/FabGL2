@@ -53,6 +53,10 @@ IF total > 2 THEN PRINT "done" ELSE PRINT "no"
 ```
 
 - **Values**: 32 bit integers, floats, strings and arrays; integer operations that overflow give a float.
+- **Strings**: `"..."`, `""` is a quote. An expression in braces is replaced by its value (interpolation):
+  `"Your name is {name}, you are {age} years old"`, `"{n} items, total {ROUND(price * n, 2)}"`; `{{` and `}}` are
+  literal braces; no quotes inside the braces. It works in every string literal (`PRINT`, assignments, arguments, the
+  `INPUT` prompt), not in `DATA`.
 - **Types**: names never carry a type. A variable takes the type of the value assigned to it (it can change type),
   unless it is declared with `DIM name AS INTEGER|FLOAT|STRING|ANY` (also `DIM name AS STRING = "x"`,
   `LOCAL name AS FLOAT`, parameters `SUB S(name AS STRING)`, results `FUNCTION F() AS INTEGER`, array elements

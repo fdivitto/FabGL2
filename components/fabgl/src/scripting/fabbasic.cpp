@@ -398,7 +398,8 @@ static char const * const ContextWords[] = { "REM", "EACH", "IN", "OUTPUT", "APP
 
 struct FabBasic::Token {
   uint8_t  type;
-  uint8_t  id;      // keyword or operator
+  uint8_t  id;      // keyword or operator; T_STR: 1 = piece of an interpolated string (no quotes);
+                    // T_OP O_LPAR: 1 = start of an interpolated string
   uint16_t col;
   int      line;
   int      start;   // offset in the source
@@ -726,9 +727,83 @@ void FabBasic::setError(char const * format, ...)
 bool FabBasic::tokenize(char const * source)
 {
   m_tokens.clear();
-  char const * p = source;
   char const * lineStart = source;
   int line = 1;
+  return lexRange(source, source, nullptr, line, lineStart);
+}
+
+
+bool FabBasic::lexError(char const * message, int line, int col)
+{
+  setError("%s", message);
+  m_errorLine = line;
+  m_errorCol  = col;
+  return false;
+}
+
+
+// "text {expr} text" -> ( "text" & (expr) & "text" ): body..bodyEnd = the characters between the quotes
+bool FabBasic::lexString(char const * source, char const * body, char const * bodyEnd, int line, char const * lineStart)
+{
+  auto addOp = [&](uint8_t id, char const * at, uint8_t flag) {
+    Token o = { };
+    o.type   = T_OP;
+    o.id     = id;
+    o.len    = 1;
+    o.line   = line;
+    o.start  = (int) (at - source);
+    o.col    = (uint16_t) (at - lineStart + 1);
+    o.ivalue = flag;
+    m_tokens.push_back(o);
+  };
+  addOp(O_LPAR, body - 1, 1);
+  char const * seg = body;
+  while (true) {
+    // next "{" not doubled
+    char const * b = seg;
+    for (; b < bodyEnd; ++b)
+      if (*b == '{') {
+        if (b + 1 < bodyEnd && b[1] == '{')
+          ++b;
+        else
+          break;
+      }
+    Token s = { };
+    s.type  = T_STR;
+    s.id    = 1;
+    s.line  = line;
+    s.start = (int) (seg - source);
+    s.len   = (int) (b - seg);
+    s.col   = (uint16_t) (seg - lineStart + 1);
+    m_tokens.push_back(s);
+    if (b >= bodyEnd)
+      break;
+    char const * e = (char const *) memchr(b + 1, '}', bodyEnd - (b + 1));
+    if (!e)
+      return lexError("Missing } in the string", line, (int) (b - lineStart + 1));
+    char const * q = b + 1;
+    while (q < e && (*q == ' ' || *q == '\t'))
+      ++q;
+    if (q == e)
+      return lexError("Empty {} in the string (write {{ for a {)", line, (int) (b - lineStart + 1));
+    addOp(O_AMP, b, 0);
+    addOp(O_LPAR, b, 0);
+    int l = line;
+    char const * ls = lineStart;
+    if (!lexRange(source, b + 1, e, l, ls))
+      return false;
+    addOp(O_RPAR, e, 0);
+    addOp(O_AMP, e, 0);
+    seg = e + 1;
+  }
+  addOp(O_RPAR, bodyEnd, 0);
+  return true;
+}
+
+
+// end = nullptr: lexes up to the terminating zero and adds T_EOF; otherwise lexes [p, end) (expression inside a string)
+bool FabBasic::lexRange(char const * source, char const * p, char const * end, int & line, char const * & lineStart)
+{
   while (true) {
     while (*p == ' ' || *p == '\t' || *p == '\r')
       ++p;
@@ -736,12 +811,16 @@ bool FabBasic::tokenize(char const * source)
     t.line  = line;
     t.col   = (uint16_t) (p - lineStart + 1);
     t.start = (int) (p - source);
-    char c = *p;
+    char c = (end && p >= end) ? 0 : *p;
     if (c == 0) {
-      t.type = T_EOF;
-      m_tokens.push_back(t);
+      if (!end) {
+        t.type = T_EOF;
+        m_tokens.push_back(t);
+      }
       break;
     }
+    if (end && (c == '\'' || c == '"'))
+      return lexError(c == '"' ? "Strings are not allowed inside {} of a string" : "Comments are not allowed inside {} of a string", line, t.col);
     if (c == '\n') {
       t.type = T_NL;
       m_tokens.push_back(t);
@@ -799,7 +878,22 @@ bool FabBasic::tokenize(char const * source)
       ++p;
       t.type = T_STR;
       t.len  = (int) (p - source) - t.start;
-      m_tokens.push_back(t);
+      // interpolation: a "{" not doubled
+      bool interpolated = false;
+      for (char const * q = source + t.start + 1; q < p - 1; ++q)
+        if (*q == '{') {
+          if (q[1] == '{')
+            ++q;
+          else {
+            interpolated = true;
+            break;
+          }
+        }
+      if (interpolated) {
+        if (!lexString(source, source + t.start + 1, p - 1, line, lineStart))
+          return false;
+      } else
+        m_tokens.push_back(t);
       continue;
     }
     bool isFloat;
@@ -828,7 +922,7 @@ bool FabBasic::tokenize(char const * source)
         m_errorCol  = t.col + t.len;
         return false;
       }
-      if (t.len == 3 && strncasecmp(s, "REM", 3) == 0) {
+      if (t.len == 3 && strncasecmp(s, "REM", 3) == 0 && !end) {
         while (*p && *p != '\n')
           ++p;
         continue;
@@ -927,6 +1021,24 @@ void FabBasic::highlight(char const * line, int length, uint8_t * classes)
           ++j;
       }
       memset(classes + i, BasicHL_String, j - i);
+      // {expressions} inside the string
+      int bodyEnd = (j - 1 > i && line[j - 1] == '"') ? j - 1 : j;
+      for (int k = i + 1; k < bodyEnd; ++k) {
+        if (line[k] == '{') {
+          if (k + 1 < bodyEnd && line[k + 1] == '{') {
+            ++k;
+            continue;
+          }
+          int e = k + 1;
+          while (e < bodyEnd && line[e] != '}')
+            ++e;
+          classes[k] = BasicHL_Operator;
+          highlight(line + k + 1, e - k - 1, classes + k + 1);
+          if (e < bodyEnd)
+            classes[e] = BasicHL_Operator;
+          k = e;
+        }
+      }
       i = j;
       continue;
     }
@@ -1234,13 +1346,15 @@ void FabBasic::emitString(char const * text, int length)
 
 
 // decodes a string token (removes quotes, "" -> ")
+// "" -> ", {{ -> {, }} -> }
 void FabBasic::decodeString(Token const & t, char * buffer, int size)
 {
-  char const * s = m_source + t.start + 1;
-  int len = t.len - 2, j = 0;
+  bool piece = (t.id == 1);   // piece of an interpolated string: no quotes
+  char const * s = m_source + t.start + (piece ? 0 : 1);
+  int len = piece ? t.len : t.len - 2, j = 0;
   for (int i = 0; i < len && j < size - 1; ++i) {
     buffer[j++] = s[i];
-    if (s[i] == '"')
+    if ((s[i] == '"' || s[i] == '{' || s[i] == '}') && i + 1 < len && s[i + 1] == s[i])
       ++i;
   }
   buffer[j] = 0;
@@ -2622,12 +2736,15 @@ void FabBasic::stInput(bool lineInput)
     expectOp(O_COMMA, nullptr);
     channel = true;
   }
-  if (tok().type == T_STR && (isOp(O_SEMI, 1) || isOp(O_COMMA, 1))) {
-    char buf[256];
-    decodeString(tok(), buf, sizeof(buf));
-    emitString(buf, (int) strlen(buf));
+  // prompt: a string, also interpolated (its tokens are between parentheses)
+  int afterPrompt = 0;
+  if (tok().type == T_STR)
+    afterPrompt = 1;
+  else if (tok().type == T_OP && tok().id == O_LPAR && tok().ivalue == 1)
+    afterPrompt = matchingParen(m_tokPos) - m_tokPos + 1;
+  if (afterPrompt && (isOp(O_SEMI, afterPrompt) || isOp(O_COMMA, afterPrompt))) {
+    expr();
     emit8(OP_PRINT);
-    next();
     if (tok().id == O_SEMI && !lineInput) {
       emitString("? ", 2);
       emit8(OP_PRINT);

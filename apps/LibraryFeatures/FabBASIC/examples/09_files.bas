@@ -6,7 +6,7 @@ file = "fabbasic_test.txt"
 
 OPEN file FOR OUTPUT AS #1
 FOR i = 1 TO 10
-  PRINT #1, "Line "; i; ": "; i * i
+  PRINT #1, "Line {i}: {i * i}"
 NEXT
 CLOSE #1
 PRINT "Written "; file
@@ -44,4 +44,4 @@ NEXT
 PRINT
 
 KILL file
-PRINT "Deleted "; file; ": exists = "; EXISTS(file)
+PRINT "Deleted {file}: exists = {EXISTS(file)}"

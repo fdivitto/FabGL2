@@ -71,6 +71,10 @@ x = 10                       ' integer
 y = 2.5E3                    ' floating point
 m = &HFF + &B101             ' hexadecimal and binary integers
 title = "Say ""hi"""         ' string: "" is a quote inside it
+msg = "Hi {user}, {x + 1} points"
+                             ' {expression}: its value
+' {expression} inside a string is replaced by the value of the
+' expression (no quotes inside the braces); {{ and }} are { and }.
 '
 ' A variable is created by the first assignment and takes the type
 ' of the value. A declared variable keeps its type and converts

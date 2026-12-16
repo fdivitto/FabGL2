@@ -54,7 +54,8 @@ PLAY "T120 O4 L8 C E G > C"
 
 <p><code>SUB</code> and <code>FUNCTION</code> have parameters and local variables, the loops are <code>FOR</code>,
 <code>FOREACH</code>, <code>WHILE</code>, <code>DO/LOOP</code>, <code>REPEAT/UNTIL</code>, with <code>SELECT CASE</code>,
-arrays and strings. Names carry no type sign: a variable takes the type of its value, or the one declared with
+arrays and strings; an expression in braces inside a string is replaced by its value
+(<code>"Hello {name}, you are {age}"</code>). Names carry no type sign: a variable takes the type of its value, or the one declared with
 <code>DIM name AS INTEGER</code>, <code>FLOAT</code> or <code>STRING</code>. The commands cover graphics, sprites, sound, the mouse, files on the SD card and the network
 (<code>HTTPGET</code>, <code>DOWNLOAD</code>). Twelve examples (<kbd>F4</kbd>) go from "Hello" to a Snake game, and
 <kbd>F1</kbd> opens the help, one topic per page. Every command is in the menu bar at the top (File, Edit, View, Run,

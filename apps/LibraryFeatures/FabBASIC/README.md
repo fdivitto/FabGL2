@@ -6,7 +6,7 @@ needed: write a program, press F5 and it runs on the VGA monitor (or the TFT dis
 
 FabBASIC is a modern, structured BASIC: no line numbers, `SUB` and `FUNCTION` with parameters and local variables,
 `IF/ELSEIF/ELSE`, `FOR`, `FOREACH`, `WHILE`, `DO/LOOP`, `REPEAT/UNTIL`, `SELECT CASE`, variable names of any length,
-integers, floats, strings and arrays. Names carry no type sign: a variable takes the type of its value, or the one
+integers, floats, strings (with `{expression}` interpolation: `"Hello {name}, {age} years"`) and arrays. Names carry no type sign: a variable takes the type of its value, or the one
 declared with `DIM name AS INTEGER|FLOAT|STRING` (parameters and function results too). The language (`fabgl::FabBasic`), its library commands (`fabgl::BasicRuntime`)
 and the editor (`fabgl::uiCodeEditor`) are part of the library: your applications can use FabBASIC as their scripting
 language (see the User Guide, "Scripting with FabBASIC").

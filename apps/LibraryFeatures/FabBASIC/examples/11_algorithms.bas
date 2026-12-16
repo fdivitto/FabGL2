@@ -24,7 +24,7 @@ SUB Hanoi(n, source, target, via)
   IF n = 0 THEN EXIT SUB
   Hanoi n - 1, source, via, target
   moves += 1
-  IF n = 3 THEN PRINT "  move disk 3 from "; source; " to "; target
+  IF n = 3 THEN PRINT "  move disk 3 from {source} to {target}"
   Hanoi n - 1, via, target, source
 END SUB
 

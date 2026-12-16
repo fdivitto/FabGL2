@@ -30,7 +30,8 @@ PRINT
 DIM name AS STRING
 INPUT "What is your name"; name
 IF name = "" THEN name = "stranger"
-PRINT "Nice to meet you, "; name; "!"
+' {expression} inside a string is replaced by its value
+PRINT "Nice to meet you, {name}! Your name has {LEN(name)} letters."
 PRINT
 
 ' a FUNCTION returns a value with RETURN
@@ -44,14 +45,14 @@ SUB Banner(text AS STRING, c AS INTEGER)
   LOCAL bar AS STRING = STRING(LEN(text) + 4, "*")
   COLOR c
   PRINT bar
-  PRINT "* "; text; " *"
+  PRINT "* {text} *"
   PRINT bar
   COLOR BRIGHTWHITE
 END SUB
 
 Banner "Factorials", BRIGHTCYAN
 FOR i = 1 TO 12
-  PRINT i; "! = "; Factorial(i)
+  PRINT "{i}! = {Factorial(i)}"
 NEXT
 PRINT
 
@@ -70,11 +71,11 @@ LOOP UNTIL count * count > 50
 PRINT "First number with a square over 50: "; count
 
 FOREACH word, i IN SPLIT("FabBASIC runs on FabGL", " ")
-  PRINT i; ":"; word; " ";
+  PRINT "{i}:{word} ";
 NEXT
 PRINT
 PRINT
-PRINT "Today is "; DATE; ", it is "; TIME
+PRINT "Today is {DATE}, it is {TIME}"
 )FABBASIC"
   },
   {
@@ -505,7 +506,7 @@ file = "fabbasic_test.txt"
 
 OPEN file FOR OUTPUT AS #1
 FOR i = 1 TO 10
-  PRINT #1, "Line "; i; ": "; i * i
+  PRINT #1, "Line {i}: {i * i}"
 NEXT
 CLOSE #1
 PRINT "Written "; file
@@ -543,7 +544,7 @@ NEXT
 PRINT
 
 KILL file
-PRINT "Deleted "; file; ": exists = "; EXISTS(file)
+PRINT "Deleted {file}: exists = {EXISTS(file)}"
 )FABBASIC"
   },
   {
@@ -614,7 +615,7 @@ SUB Hanoi(n, source, target, via)
   IF n = 0 THEN EXIT SUB
   Hanoi n - 1, source, via, target
   moves += 1
-  IF n = 3 THEN PRINT "  move disk 3 from "; source; " to "; target
+  IF n = 3 THEN PRINT "  move disk 3 from {source} to {target}"
   Hanoi n - 1, via, target, source
 END SUB
 
