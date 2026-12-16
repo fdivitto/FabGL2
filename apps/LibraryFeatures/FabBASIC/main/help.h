@@ -409,4 +409,37 @@ DO
     IF WEBPATH = "/" THEN WEBRESPOND "<h1>Hi {WEBPARAM("name")}</h1>"
   END IF
 LOOP UNTIL INKEY = "ESC"
+
+' ---- MQTT ----------------------------------------------------------------
+' MQTT client (plain TCP, port 1883): messages published on "topics"
+' by boards, sensors and PCs, exchanged through a broker. Public test
+' brokers: test.mosquitto.org, broker.hivemq.com.
+MQTTCONNECT host [, port [, id [, user, password]]]
+                             ' connects to the broker (port 1883,
+                             '    id = random "fabgl-..." name)
+MQTTDISCONNECT               ' closes the connection
+MQTTCONNECTED                ' -> TRUE while connected
+MQTTWILL topic, msg [, qos [, retain]]
+                             ' message the broker publishes if the
+                             '    connection drops (before CONNECT)
+MQTTPUBLISH topic, msg [, qos [, retain]]
+                             ' sends a message (qos 0 or 1)
+MQTTSUBSCRIBE topic [, qos]  ' receives the messages of topic:
+                             '    + = one level, # = all below
+MQTTUNSUBSCRIBE topic        ' stops receiving topic
+MQTTRECEIVE([ms])            ' -> TRUE when a message arrived
+' waits up to ms milliseconds (0 = just check); the message stays
+' available until the next MQTTRECEIVE:
+MQTTTOPIC                    ' -> topic of the message
+MQTTMESSAGE                  ' -> text of the message
+MQTTRETAINED                 ' -> TRUE for a retained message
+' A retain message is kept by the broker and sent to every new
+' subscriber. Messages that arrive while the program does something
+' else are queued (16). The connection closes when the program ends.
+MQTTCONNECT "test.mosquitto.org"
+MQTTSUBSCRIBE "fabbasic/demo/#"
+MQTTPUBLISH "fabbasic/demo/temp", 21.5
+DO
+  IF MQTTRECEIVE(100) THEN PRINT MQTTTOPIC; " = "; MQTTMESSAGE
+LOOP UNTIL INKEY = "ESC"
 )FABBASIC";

@@ -51,6 +51,7 @@ class Mouse;
 class SoundGenerator;
 class WiFiManager;
 class WebServer;
+class MQTTClient;
 struct BasicRuntimeNatives;
 
 
@@ -113,7 +114,7 @@ public:
   /** @brief Sets the sound generator (SOUND, PLAY, BEEP) */
   void setSoundGenerator(SoundGenerator * sound) { m_sound = sound; }
 
-  /** @brief Sets the network manager (WIFI, HTTPGET, DOWNLOAD, WEBSTART). Without it the network commands fail */
+  /** @brief Sets the network manager (WIFI, HTTPGET, DOWNLOAD, WEBSTART, MQTTCONNECT). Without it the network commands fail */
   void setWiFiManager(WiFiManager * wifi)      { m_wifi = wifi; }
 
   /**
@@ -254,6 +255,7 @@ private:
   RGB888 color(BasicValue const & value);
 
   bool waitMS(int ms);
+  void serviceNetwork();
   bool getKey(VirtualKeyItem * item, int timeOutMS);
   void resetDefaultPalette();
 
@@ -265,6 +267,7 @@ private:
   SoundGenerator *             m_sound;
   WiFiManager *                m_wifi;
   WebServer *                  m_web;           // created by WEBSTART, deleted by end()
+  MQTTClient *                 m_mqtt;          // created by MQTTCONNECT, deleted by end()
   int                          m_paletteSize;
 
   // console
@@ -297,6 +300,7 @@ private:
   bool                         m_mouseOn;
 
   int64_t                      m_lastYield;
+  int64_t                      m_lastNetService;
   int                          m_httpStatus;
   char                         m_curDir[128];
   char                         m_basePath[64];

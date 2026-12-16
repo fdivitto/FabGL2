@@ -44,6 +44,7 @@
 #include "network/netutils.h"
 #include "network/downloader.h"
 #include "network/webserver.h"
+#include "network/mqttclient.h"
 
 
 namespace fabgl {
@@ -167,6 +168,7 @@ BasicRuntime::BasicRuntime()
     m_sound(nullptr),
     m_wifi(nullptr),
     m_web(nullptr),
+    m_mqtt(nullptr),
     m_paletteSize(0),
     m_userConsoleFont(nullptr),
     m_consoleFont(&FONT_9x15),
@@ -182,6 +184,7 @@ BasicRuntime::BasicRuntime()
     m_spritesDirty(false),
     m_mouseOn(false),
     m_lastYield(0),
+    m_lastNetService(0),
     m_httpStatus(0)
 {
   for (auto & b : m_bitmaps)
@@ -272,6 +275,8 @@ void BasicRuntime::end()
   m_basic.closeFiles();
   delete m_web;
   m_web = nullptr;
+  delete m_mqtt;
+  m_mqtt = nullptr;
   if (m_sound)
     m_sound->clear();
   if (m_display) {
@@ -562,9 +567,23 @@ void BasicRuntime::updateSprites()
 }
 
 
+// keeps the MQTT connection alive (PINGREQ) and reads its messages while the program runs
+void BasicRuntime::serviceNetwork()
+{
+  if (m_mqtt) {
+    int64_t now = esp_timer_get_time();
+    if (now - m_lastNetService > 100000) {
+      m_lastNetService = now;
+      m_mqtt->service();
+    }
+  }
+}
+
+
 bool BasicRuntime::poll()
 {
   updateSprites();
+  serviceNetwork();
   int64_t now = esp_timer_get_time();
   if (now - m_lastYield > 100000) {
     // let the lower priority tasks run (watchdog, drawing)
@@ -588,6 +607,7 @@ bool BasicRuntime::waitMS(int ms)
     if (breakPressed())
       return false;
     updateSprites();
+    serviceNetwork();
   }
   m_lastYield = esp_timer_get_time();
   return true;
@@ -1730,6 +1750,179 @@ struct BasicRuntimeNatives {
     return true;
   }
 
+  // MQTT client
+
+  static MQTTClient * mqttClient(FabBasic * basic, BasicRuntime * rt)
+  {
+    if (!rt->m_mqtt || !rt->m_mqtt->connected()) {
+      basic->setError(rt->m_mqtt && rt->m_mqtt->lastError()[0] ? "MQTT: %s" : "MQTT not connected (use MQTTCONNECT)", rt->m_mqtt ? rt->m_mqtt->lastError() : "");
+      return nullptr;
+    }
+    return rt->m_mqtt;
+  }
+
+  // text of a message argument: strings as they are, numbers formatted
+  static char const * messageText(BasicValue const & v, char * buf, int size, int * length)
+  {
+    if (v.isString()) {
+      *length = v.strLength();
+      return v.str();
+    }
+    v.format(buf, size);
+    *length = (int) strlen(buf);
+    return buf;
+  }
+
+  // MQTTCONNECT host [, port [, client ID [, user [, password]]]]
+  NATIVE(MQTTCONNECT)
+  {
+    NEED_STRING(0);
+    int port = 1883;
+    if (argc > 1) {
+      NEED_NUMBER(1);
+      port = I(a[1]);
+    }
+    for (int i = 2; i < argc; ++i)
+      NEED_STRING(i);
+    if (port < 1 || port > 65535) {
+      basic->setError("Invalid port %d", port);
+      return false;
+    }
+    if (!needNetwork(basic, RT))
+      return false;
+    if (!RT->m_mqtt)
+      RT->m_mqtt = new MQTTClient;
+    if (!RT->m_mqtt->connect(a[0].str(), port, argc > 2 ? a[2].str() : nullptr, argc > 3 ? a[3].str() : nullptr, argc > 4 ? a[4].str() : nullptr)) {
+      basic->setError("MQTT: %s", RT->m_mqtt->lastError());
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(MQTTDISCONNECT)
+  {
+    if (RT->m_mqtt)
+      RT->m_mqtt->disconnect();
+    return true;
+  }
+
+  NATIVE(MQTTCONNECTED)
+  {
+    if (RT->m_mqtt)
+      RT->m_mqtt->service();
+    r = RT->m_mqtt && RT->m_mqtt->connected() ? -1 : 0;
+    return true;
+  }
+
+  // MQTTWILL topic, message [, qos [, retain]]: message the broker publishes if the connection drops (before MQTTCONNECT)
+  NATIVE(MQTTWILL)
+  {
+    NEED_STRING(0);
+    for (int i = 2; i < argc; ++i)
+      NEED_NUMBER(i);
+    if (!RT->m_mqtt)
+      RT->m_mqtt = new MQTTClient;
+    char buf[24];
+    int length;
+    char const * text = messageText(a[1], buf, sizeof(buf), &length);
+    RT->m_mqtt->setWill(a[0].str(), text, argc > 2 ? I(a[2]) : 0, argc > 3 && I(a[3]) != 0);
+    return true;
+  }
+
+  // MQTTPUBLISH topic, message [, qos [, retain]]
+  NATIVE(MQTTPUBLISH)
+  {
+    NEED_STRING(0);
+    for (int i = 2; i < argc; ++i)
+      NEED_NUMBER(i);
+    auto mqtt = mqttClient(basic, RT);
+    if (!mqtt)
+      return false;
+    int qos = argc > 2 ? I(a[2]) : 0;
+    if (qos < 0 || qos > 1) {
+      basic->setError("Invalid QoS %d (0 or 1)", qos);
+      return false;
+    }
+    char buf[24];
+    int length;
+    char const * text = messageText(a[1], buf, sizeof(buf), &length);
+    if (!mqtt->publish(a[0].str(), text, length, qos, argc > 3 && I(a[3]) != 0)) {
+      basic->setError("MQTT: %s", mqtt->lastError());
+      return false;
+    }
+    return true;
+  }
+
+  // MQTTSUBSCRIBE topic [, qos]: topic may contain the wildcards + and #
+  NATIVE(MQTTSUBSCRIBE)
+  {
+    NEED_STRING(0);
+    if (argc > 1)
+      NEED_NUMBER(1);
+    auto mqtt = mqttClient(basic, RT);
+    if (!mqtt)
+      return false;
+    if (!mqtt->subscribe(a[0].str(), argc > 1 ? I(a[1]) : 0)) {
+      basic->setError("MQTT: %s", mqtt->lastError());
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(MQTTUNSUBSCRIBE)
+  {
+    NEED_STRING(0);
+    auto mqtt = mqttClient(basic, RT);
+    if (!mqtt)
+      return false;
+    if (!mqtt->unsubscribe(a[0].str())) {
+      basic->setError("MQTT: %s", mqtt->lastError());
+      return false;
+    }
+    return true;
+  }
+
+  // MQTTRECEIVE([timeout ms]): TRUE when a message arrived (then MQTTTOPIC, MQTTMESSAGE)
+  NATIVE(MQTTRECEIVE)
+  {
+    int timeOut = 0;
+    if (argc > 0) {
+      NEED_NUMBER(0);
+      timeOut = imax(0, I(a[0]));
+    }
+    if (!RT->m_mqtt || (!RT->m_mqtt->connected() && RT->m_mqtt->queuedMessages() == 0)) {
+      mqttClient(basic, RT);   // sets the error
+      return false;
+    }
+    // waits in slices: CTRL+C stops the program
+    int64_t end = esp_timer_get_time() + (int64_t) timeOut * 1000;
+    while (true) {
+      int left = (int) ((end - esp_timer_get_time()) / 1000);
+      if (RT->m_mqtt->receive(imax(0, imin(left, 50)))) {
+        r = -1;
+        break;
+      }
+      if (!RT->poll()) {
+        basic->stop();
+        return false;
+      }
+      if (left <= 50 || !RT->m_mqtt->connected()) {
+        r = 0;
+        break;
+      }
+    }
+    return true;
+  }
+
+  NATIVE(MQTTTOPIC)     { r = BasicValue(RT->m_mqtt ? RT->m_mqtt->topic() : ""); return true; }
+  NATIVE(MQTTRETAINED)  { r = RT->m_mqtt && RT->m_mqtt->retained() ? -1 : 0; return true; }
+
+  NATIVE(MQTTMESSAGE)
+  {
+    r = RT->m_mqtt ? BasicValue(RT->m_mqtt->payload(), RT->m_mqtt->payloadLength()) : BasicValue("");
+    return true;
+  }
+
   NATIVE(HTTPSTATUS)
   {
     r = RT->m_httpStatus;
@@ -1872,6 +2065,17 @@ void BasicRuntime::registerNatives()
     { "WEBRESPOND",    N::WEBRESPOND,    1, 3, BasicStatement },
     { "WEBRESPONDFILE", N::WEBRESPONDFILE, 1, 2, BasicStatement },
     { "WEBREDIRECT",   N::WEBREDIRECT,   1, 1, BasicStatement },
+    { "MQTTCONNECT",   N::MQTTCONNECT,   1, 5, BasicStatement },
+    { "MQTTDISCONNECT",N::MQTTDISCONNECT,0, 0, BasicStatement },
+    { "MQTTCONNECTED", N::MQTTCONNECTED, 0, 0, BasicFunction },
+    { "MQTTWILL",      N::MQTTWILL,      2, 4, BasicStatement },
+    { "MQTTPUBLISH",   N::MQTTPUBLISH,   2, 4, BasicStatement },
+    { "MQTTSUBSCRIBE", N::MQTTSUBSCRIBE, 1, 2, BasicStatement },
+    { "MQTTUNSUBSCRIBE",N::MQTTUNSUBSCRIBE,1, 1, BasicStatement },
+    { "MQTTRECEIVE",   N::MQTTRECEIVE,   0, 1, BasicFunction },
+    { "MQTTTOPIC",     N::MQTTTOPIC,     0, 0, BasicFunction },
+    { "MQTTMESSAGE",   N::MQTTMESSAGE,   0, 0, BasicFunction },
+    { "MQTTRETAINED",  N::MQTTRETAINED,  0, 0, BasicFunction },
   };
   for (auto const & e : entries)
     m_basic.addNative(e.name, e.func, e.minArgs, e.maxArgs, e.flags, this);

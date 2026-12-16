@@ -106,6 +106,7 @@ LOOP UNTIL INKEY = "ESC"
 | Algorithms | recursion, quicksort, towers of Hanoi, typed functions, `SELECT CASE` |
 | Starfield | a fast animation |
 | Web Server | `WEBSTART`, `WEBREQUEST`, `WEBPARAM`, `WEBRESPOND`, `WEBREDIRECT`: a page with a form that writes on the screen |
+| MQTT Chat | `MQTTCONNECT`, `MQTTSUBSCRIBE`, `MQTTPUBLISH`, `MQTTRECEIVE`, `MQTTWILL`: a chat between boards through a public broker |
 
 They live in `examples/*.bas`: `tools/make_examples.py` writes them into `main/examples.h` (run it after changing
 them). Opening an example and saving it writes it to the SD card.
@@ -125,6 +126,8 @@ Besides the language (see the User Guide or the `F1` reference):
 - Network: `WIFI`, `IPADDRESS`, `HTTPGET()`, `HTTPSTATUS`, `DOWNLOAD()`
 - Web server: `WEBSTART`, `WEBREQUEST()`, `WEBMETHOD`, `WEBPATH`, `WEBPARAM()`, `WEBBODY`, `WEBRESPOND`,
   `WEBRESPONDFILE`, `WEBREDIRECT`, `WEBSTOP` (`fabgl::WebServer`)
+- MQTT client: `MQTTCONNECT`, `MQTTPUBLISH`, `MQTTSUBSCRIBE`, `MQTTRECEIVE()`, `MQTTTOPIC`, `MQTTMESSAGE`, `MQTTWILL`,
+  `MQTTDISCONNECT` (`fabgl::MQTTClient`)
 
 ## What it demonstrates
 

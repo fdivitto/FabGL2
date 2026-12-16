@@ -87,6 +87,25 @@ connection and reads the request (method, path, query, headers, body), param() g
 the query string and of POST forms, respond() / respondData() / respondFile() answer and close the connection. One
 request at a time; a request not answered gets "404 Not Found". FabBASIC uses it for its `WEB...` commands.
 
+fabgl::MQTTClient (`network/mqttclient.h`) is a minimal MQTT 3.1.1 client (plain TCP, no TLS), also polled: connect()
+to a broker (client ID, user, password, last will with setWill()), publish() with QoS 0 or 1, subscribe() with the
+wildcards `+` and `#`, receive() waits for a message (topic(), payload(), retained()). service() reads the incoming
+packets and keeps the connection alive: call it (or receive()) often. FabBASIC uses it for its `MQTT...` commands.
+
+```cpp
+#include "network/mqttclient.h"
+
+fabgl::MQTTClient mqtt;
+if (mqtt.connect("test.mosquitto.org")) {
+  mqtt.subscribe("fabgl/demo/#");
+  mqtt.publish("fabgl/demo/hello", "Hello", 5);
+  while (true) {
+    if (mqtt.receive(100))
+      printf("%s = %s\n", mqtt.topic(), mqtt.payload());
+  }
+}
+```
+
 ```cpp
 #include "network/webserver.h"
 
