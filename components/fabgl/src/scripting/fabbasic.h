@@ -284,7 +284,7 @@ public:
  * @brief The FabBASIC interpreter
  *
  * FabBASIC is a structured BASIC without line numbers: SUB and FUNCTION with parameters and local variables,
- * IF/ELSEIF/ELSE, FOR, FOR EACH, WHILE, DO/LOOP, REPEAT/UNTIL, SELECT CASE, EXIT and CONTINUE, dynamic types
+ * IF/ELSEIF/ELSE, FOR, FOREACH (also FOR EACH), WHILE, DO/LOOP, REPEAT/UNTIL, SELECT CASE, EXIT and CONTINUE, dynamic types
  * (integers, floats, strings, arrays). The program is compiled to a compact bytecode run by a virtual machine: the
  * user code never uses the C stack, so deep recursion only uses the value stack and run() can execute a program a
  * piece at a time.

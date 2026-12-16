@@ -377,7 +377,7 @@ enum : uint8_t {
 
 enum : uint8_t {
   K_AND, K_ANDALSO, K_AS, K_CALL, K_CASE, K_CLOSE, K_CONST, K_CONTINUE, K_DATA, K_DIM, K_DO, K_ELSE, K_ELSEIF, K_END,
-  K_ENDIF, K_EXIT, K_FALSE, K_FOR, K_FUNCTION, K_IF, K_INPUT, K_IS, K_LET, K_LINE, K_LOCAL, K_LOOP, K_MOD, K_NEXT,
+  K_ENDIF, K_EXIT, K_FALSE, K_FOR, K_FOREACH, K_FUNCTION, K_IF, K_INPUT, K_IS, K_LET, K_LINE, K_LOCAL, K_LOOP, K_MOD, K_NEXT,
   K_NOT, K_OPEN, K_OR, K_ORELSE, K_PRINT, K_READ, K_REDIM, K_REPEAT, K_RESTORE, K_RETURN, K_SELECT, K_STEP, K_SUB,
   K_SWAP, K_THEN, K_TO, K_TRUE, K_UNTIL, K_WEND, K_WHILE, K_XOR,
   K_COUNT
@@ -386,7 +386,7 @@ enum : uint8_t {
 
 static char const * const Keywords[K_COUNT] = {
   "AND", "ANDALSO", "AS", "CALL", "CASE", "CLOSE", "CONST", "CONTINUE", "DATA", "DIM", "DO", "ELSE", "ELSEIF", "END",
-  "ENDIF", "EXIT", "FALSE", "FOR", "FUNCTION", "IF", "INPUT", "IS", "LET", "LINE", "LOCAL", "LOOP", "MOD", "NEXT",
+  "ENDIF", "EXIT", "FALSE", "FOR", "FOREACH", "FUNCTION", "IF", "INPUT", "IS", "LET", "LINE", "LOCAL", "LOOP", "MOD", "NEXT",
   "NOT", "OPEN", "OR", "ORELSE", "PRINT", "READ", "REDIM", "REPEAT", "RESTORE", "RETURN", "SELECT", "STEP", "SUB",
   "SWAP", "THEN", "TO", "TRUE", "UNTIL", "WEND", "WHILE", "XOR",
 };
@@ -1687,7 +1687,8 @@ void FabBasic::statement()
       stIdentifier();
       break;
     case K_IF:       stIf();            break;
-    case K_FOR:      stFor();           break;
+    case K_FOR:
+    case K_FOREACH:  stFor();           break;
     case K_WHILE:    stWhile();         break;
     case K_DO:       stDo();            break;
     case K_REPEAT:   stRepeat();        break;
@@ -2099,16 +2100,28 @@ int FabBasic::forVariable(char const * name)
 void FabBasic::stFor()
 {
   int startTok = m_tokPos;
+  bool forEach = isKw(K_FOREACH);
   next();
-  if (tok().type == T_IDENT && tok().len == 4 && strncasecmp(m_source + tok().start, "EACH", 4) == 0) {
-    // FOR EACH var IN expr
+  if (!forEach && tok().type == T_IDENT && tok().len == 4 && strncasecmp(m_source + tok().start, "EACH", 4) == 0) {
+    forEach = true;
     next();
+  }
+  if (forEach) {
+    // FOREACH var [, index] IN expr   (or FOR EACH)
     if (tok().type != T_IDENT)
       compileError("Expected a variable");
     char name[32];
     upperName(name, m_source + tok().start, tok().len);
     int var = forVariable(name);
     next();
+    int indexVar = -1;
+    if (acceptOp(O_COMMA)) {
+      if (tok().type != T_IDENT)
+        compileError("Expected the index variable");
+      upperName(name, m_source + tok().start, tok().len);
+      indexVar = forVariable(name);
+      next();
+    }
     if (!(tok().type == T_IDENT && tok().len == 2 && strncasecmp(m_source + tok().start, "IN", 2) == 0))
       compileError("Expected IN");
     next();
@@ -2124,6 +2137,13 @@ void FabBasic::stFor()
     emit16(var);
     int endPos = pc();
     emit32(0);
+    if (indexVar >= 0) {
+      // index of the current element: OP_EACH already advanced idx
+      emitLoadVar(idx);
+      emitInt(1);
+      emit8(OP_SUB);
+      emitStoreVar(indexVar);
+    }
     pushLoop(LOOP_FOR);
     parseBlock();
     if (!acceptKw(K_NEXT)) {
@@ -2351,7 +2371,7 @@ void FabBasic::stExit(bool isContinue)
     emit8(OP_RET);
     return;
   }
-  if (acceptKw(K_FOR))
+  if (acceptKw(K_FOR) || acceptKw(K_FOREACH))
     kind = LOOP_FOR;
   else if (acceptKw(K_WHILE))
     kind = LOOP_WHILE;
@@ -3944,7 +3964,7 @@ BasicResult FabBasic::run(int maxSteps)
           }
           var = BasicValue(arr.str() + i, 1);
         } else {
-          runtimeError("FOR EACH needs an array or a string");
+          runtimeError("FOREACH needs an array or a string");
           FAIL();
         }
         idx = i + 1;

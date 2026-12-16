@@ -5,7 +5,7 @@ Immediate pane for direct commands and the FabBASIC interpreter, with commands f
 needed: write a program, press F5 and it runs on the VGA monitor (or the TFT display).
 
 FabBASIC is a modern, structured BASIC: no line numbers, `SUB` and `FUNCTION` with parameters and local variables,
-`IF/ELSEIF/ELSE`, `FOR`, `FOR EACH`, `WHILE`, `DO/LOOP`, `REPEAT/UNTIL`, `SELECT CASE`, variable names of any length,
+`IF/ELSEIF/ELSE`, `FOR`, `FOREACH`, `WHILE`, `DO/LOOP`, `REPEAT/UNTIL`, `SELECT CASE`, variable names of any length,
 integers, floats, strings and arrays. Names carry no type sign: a variable takes the type of its value, or the one
 declared with `DIM name AS INTEGER|FLOAT|STRING` (parameters and function results too). The language (`fabgl::FabBasic`), its library commands (`fabgl::BasicRuntime`)
 and the editor (`fabgl::uiCodeEditor`) are part of the library: your applications can use FabBASIC as their scripting
@@ -93,7 +93,7 @@ LOOP UNTIL INKEY = "ESC"
 
 | Example | Shows |
 |---|---|
-| Hello FabBASIC | variables, loops, `FUNCTION`, `SUB`, `INPUT`, `FOR EACH` |
+| Hello FabBASIC | variables, loops, `FUNCTION`, `SUB`, `INPUT`, `FOREACH` |
 | Graphics | lines, rectangles, circles, ellipses, polygons, text, `RGB()` colors |
 | Mandelbrot set | floating point math |
 | Sprites | `BITMAP`, `SPRITE`, `SPRITEHIT` |

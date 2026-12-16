@@ -48,7 +48,7 @@ SUB Show(text AS STRING, count AS INTEGER)
 END SUB
 
 Show "square", 3
-FOR EACH n IN names : PRINT "Hello "; n : NEXT
+FOREACH n IN names : PRINT "Hello "; n : NEXT
 IF total > 2 THEN PRINT "done" ELSE PRINT "no"
 ```
 
@@ -62,9 +62,10 @@ IF total > 2 THEN PRINT "done" ELSE PRINT "no"
   `TYPENAME(v)` gives "INTEGER", "FLOAT", "STRING" or "ARRAY".
 - **Statements**: one per line or separated by `:`; a line ending with ` _` continues on the next one.
 - **Blocks**: `IF ... THEN ... ELSEIF ... ELSE ... END IF` (and the one-line form), `FOR ... TO ... STEP ... NEXT`,
-  `FOR EACH v IN array_or_string ... NEXT`, `WHILE ... WEND`, `DO [WHILE|UNTIL cond] ... LOOP [WHILE|UNTIL cond]`,
+  `FOREACH v [, index] IN array_or_string ... NEXT` (also `FOR EACH`: v is a copy of each element, index counts from
+  0; multi-dimensional arrays row after row), `WHILE ... WEND`, `DO [WHILE|UNTIL cond] ... LOOP [WHILE|UNTIL cond]`,
   `REPEAT ... UNTIL cond`, `SELECT CASE ... CASE 1, 2 / CASE 3 TO 9 / CASE IS > 10 / CASE ELSE ... END SELECT`,
-  `EXIT FOR|WHILE|DO|REPEAT|SUB|FUNCTION`, `CONTINUE FOR|WHILE|DO|REPEAT`, `END`.
+  `EXIT FOR|FOREACH|WHILE|DO|REPEAT|SUB|FUNCTION`, `CONTINUE FOR|FOREACH|WHILE|DO|REPEAT`, `END`.
 - **Procedures**: `SUB name(params) ... END SUB`, `FUNCTION name(params) ... RETURN value ... END FUNCTION`, defined
   anywhere in the program (before or after their use), recursive. Arrays are passed by reference, the other values by
   value. A SUB is called with or without parentheses (`Show "a", 1`, `CALL Show("a", 1)`).

@@ -70,7 +70,7 @@ NEXT
 PRINT
 PRINT
 
-FOR EACH n IN [0, 7, 42, 2026]
+FOREACH n IN [0, 7, 42, 2026]
   PRINT n; " is "; Describe(n)
 NEXT
 

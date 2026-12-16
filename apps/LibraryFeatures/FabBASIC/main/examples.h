@@ -69,8 +69,8 @@ DO
 LOOP UNTIL count * count > 50
 PRINT "First number with a square over 50: "; count
 
-FOR EACH word IN SPLIT("FabBASIC runs on FabGL", " ")
-  PRINT "["; word; "] ";
+FOREACH word, i IN SPLIT("FabBASIC runs on FabGL", " ")
+  PRINT i; ":"; word; " ";
 NEXT
 PRINT
 PRINT
@@ -537,7 +537,7 @@ PRINT
 names = DIRLIST()
 PRINT "DIRLIST returned "; LEN(names); " names, sorted:"
 SORT names
-FOR EACH entry IN names
+FOREACH entry IN names
   PRINT entry; "  ";
 NEXT
 PRINT
@@ -660,7 +660,7 @@ NEXT
 PRINT
 PRINT
 
-FOR EACH n IN [0, 7, 42, 2026]
+FOREACH n IN [0, 7, 42, 2026]
   PRINT n; " is "; Describe(n)
 NEXT
 

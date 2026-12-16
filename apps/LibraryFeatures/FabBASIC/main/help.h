@@ -96,7 +96,13 @@ DIM names(20) AS STRING      ' typed array
 REDIM grid(20, 20)           ' new size (contents cleared)
 v = [1, 2.5, "three"]        ' array literal (1 dimension)
 v(0) = 7 : PRINT grid(2, 3)
-FOR EACH item IN v : PRINT item : NEXT
+FOREACH item IN v : PRINT item : NEXT     ' every element
+FOREACH item, i IN v                      ' i = index 0, 1...
+  PRINT i; ": "; item
+NEXT
+' FOREACH gives a copy of each element: to change the array assign
+' v(i). Multi-dimensional arrays are walked row after row, strings
+' character by character. FOR EACH is the same as FOREACH.
 ' Functions for arrays: see "Array functions".
 
 ' ---- Control flow --------------------------------------------------------
@@ -111,7 +117,7 @@ END IF                       ' or ENDIF
 FOR i = 1 TO 10 STEP 2       ' STEP is optional (1), may be < 0
   PRINT i
 NEXT                         ' NEXT i is accepted too
-FOR EACH item IN a : PRINT item : NEXT
+FOREACH item [, index] IN a : PRINT item : NEXT   ' see "Arrays"
 WHILE x > 0 : x -= 1 : WEND
 DO WHILE x < 5 : x += 1 : LOOP
                              ' DO UNTIL cond ... LOOP
@@ -124,8 +130,8 @@ SELECT CASE x
   CASE IS > 100  : PRINT "big"
   CASE ELSE      : PRINT "other"
 END SELECT
-' EXIT FOR, EXIT WHILE, EXIT DO, EXIT REPEAT: leave the loop
-' CONTINUE FOR, WHILE, DO, REPEAT: next iteration of the loop
+' EXIT FOR, FOREACH, WHILE, DO, REPEAT: leave the loop
+' CONTINUE FOR, FOREACH, WHILE, DO, REPEAT: next iteration
 ' EXIT SUB, EXIT FUNCTION: return at once
 ' END: stops the program
 

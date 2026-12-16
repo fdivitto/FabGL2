@@ -38,7 +38,7 @@ PRINT
 names = DIRLIST()
 PRINT "DIRLIST returned "; LEN(names); " names, sorted:"
 SORT names
-FOR EACH entry IN names
+FOREACH entry IN names
   PRINT entry; "  ";
 NEXT
 PRINT

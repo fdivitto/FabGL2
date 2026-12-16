@@ -51,8 +51,8 @@ DO
 LOOP UNTIL count * count > 50
 PRINT "First number with a square over 50: "; count
 
-FOR EACH word IN SPLIT("FabBASIC runs on FabGL", " ")
-  PRINT "["; word; "] ";
+FOREACH word, i IN SPLIT("FabBASIC runs on FabGL", " ")
+  PRINT i; ":"; word; " ";
 NEXT
 PRINT
 PRINT
