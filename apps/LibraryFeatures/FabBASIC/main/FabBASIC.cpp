@@ -242,7 +242,7 @@ class IDEApp : public uiApp {
 
     applySettings();
 
-    // last edited file, otherwise the first example
+    // last saved or opened file, otherwise the first example (Hello World)
     char last[160] = "";
     preferences.getString("file", last, sizeof(last));
     if (!last[0] || !loadFile(last)) {

@@ -23,8 +23,8 @@ language (see the User Guide, "Scripting with FabBASIC").
 ## Usage
 
 The screen is the editor, with the menu bar at the top (File, Edit, View, Run, Tools, Help), the Immediate pane below
-it and a status line at the bottom (cursor position, messages and errors). At the first start it shows the first
-example; then it reopens the last file.
+it and a status line at the bottom (cursor position, messages and errors). At the first start it shows the short Hello World
+example; then it reopens the last file saved or opened (Hello World again if that file is gone).
 
 The menus open with the mouse, with `ALT` + the underlined letter of the title (`ALT+F` File...) or with `F10`; arrows,
 `Enter` or the underlined letter of an item choose, `ESC` closes. Every command is also a key:
@@ -36,7 +36,7 @@ The menus open with the mouse, with `ALT` + the underlined letter of the title (
 | `F2` | Save as (file dialog on the SD card, `.bas` added when the name has no extension) |
 | `CTRL+O` | Open a program from the SD card (only `.bas` files are listed and opened) |
 | `CTRL+N` | New program |
-| `F4` | Examples: open one of the 12 included programs |
+| `F4` | Examples: open one of the 16 included programs |
 | `CTRL+F`, `F3` | Find, find next |
 | `CTRL+G` | Go to line |
 | `F6` | Switch between the editor and the Immediate pane |
@@ -93,6 +93,7 @@ LOOP UNTIL INKEY = "ESC"
 
 | Example | Shows |
 |---|---|
+| Hello World | `RECT`, `FONT`, `TEXT`, `TEXTWIDTH`: a colored greeting inside a frame (opened at the first start) |
 | Hello FabBASIC | variables, loops, `FUNCTION`, `SUB`, `INPUT`, `FOREACH` |
 | Graphics | lines, rectangles, circles, ellipses, polygons, text, `RGB()` colors |
 | Mandelbrot set | floating point math |
