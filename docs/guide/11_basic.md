@@ -17,6 +17,7 @@ virtual machine. It has two uses:
 | fabgl::BasicHost | `scripting/fabbasic.h` | Console and path interface of the interpreter (PRINT, INPUT, OPEN...) |
 | fabgl::BasicRuntime | `scripting/basicruntime.h` | FabBasic + the library commands: console on the screen, graphics, sprites, sound, keyboard, mouse, SD card, WiFi and HTTP |
 | fabgl::uiCodeEditor | `uicodeeditor.h` (in fabgl.h) | GUI control to edit source code with syntax coloring (see @ref gui_code_editor) |
+| fabgl::uiMenuBar | `uimenubar.h` (in fabgl.h) | Menu bar with drop-down menus, used by the IDE (see @ref gui_menu_bar) |
 
 `fabgl.h` doesn't include the scripting headers: include `scripting/fabbasic.h` or `scripting/basicruntime.h`.
 

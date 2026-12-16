@@ -1425,9 +1425,12 @@ void uiCodeEditor::handleKeyDown(uiKeyEventInfo const & key)
     return;
   }
 
-  // ALT combinations are ignored, except printable characters: AltGr (right ALT) makes "[", "]", "{", "}", "@", "#"...
-  // on many layouts (e.g. Italian, German, Spanish)
+  // ALT combinations are ignored (left ALT + letter opens the menus of a uiMenuBar), except printable characters
+  // made with AltGr (right ALT, or CTRL + left ALT): "[", "]", "{", "}", "@", "#"... on many layouts (e.g. Italian,
+  // German, Spanish)
   if (ro || key.GUI)
+    return;
+  if (key.LALT && !key.RALT && !key.CTRL)
     return;
   if (key.LALT || key.RALT) {
     int ASCII = keyToASCII(key);

@@ -468,6 +468,38 @@ splitter->onMoveEnd   = [&]() { preferences.putInt("height", bottomHeight); };
 The @ref app_FabBASIC IDE uses one to resize its Immediate pane.
 
 
+# Menu bar {#gui_menu_bar}
+
+fabgl::uiMenuBar (`uimenubar.h`, included by fabgl.h) is a classic menu bar: titles at the top of a frame, each with a
+drop-down menu of items, separators, check marks and shortcut texts shown on the right. A "&" in a title or item text
+marks the mnemonic letter (shown underlined). A menu opens clicking its title (moving the mouse over the other titles
+switches menu), with ALT + the letter of the title or with F10; in an open menu Up/Down move, Left/Right switch menu,
+Enter or the letter of an item chooses it, ESC or a click elsewhere closes it and gives the focus back.
+
+The keys reach the bar through uiMenuBar::processKey(), called from the onKeyDown of the frame (it gets the keys typed
+in its controls while it is the active window). The shortcuts shown in the items ("Ctrl+S") are only texts: the
+application handles them like any other key. onOpen is called before a menu opens, to update its items
+(setItemEnabled(), setItemChecked()); onSelect gets the identifier of the chosen item, after the menu has been closed.
+
+```cpp
+enum { CMD_OPEN, CMD_SAVE, CMD_WRAP };
+auto menuBar = new uiMenuBar(frame, frame->clientPos(), Size(frame->clientSize().width, 22));
+int file = menuBar->addMenu("&File");
+menuBar->addItem(file, CMD_OPEN, "&Open...", "Ctrl+O");
+menuBar->addItem(file, CMD_SAVE, "&Save", "Ctrl+S");
+int view = menuBar->addMenu("&View");
+menuBar->addItem(view, CMD_WRAP, "&Word Wrap");
+menuBar->onOpen   = [&](int menu) { menuBar->setItemChecked(CMD_WRAP, wordWrap); };
+menuBar->onSelect = [&](int id) { command(id); };
+frame->onKeyDown  = [&](uiKeyEventInfo const & key) {
+  if (!menuBar->processKey(key))    // ALT + letter, F10
+    shortcut(key);                  // CTRL+O, CTRL+S...
+};
+```
+
+uiDarkTheme styles the bar and its menus. The @ref app_FabBASIC IDE uses one (File, Edit, View, Run, Tools, Help).
+
+
 # Code editor {#gui_code_editor}
 
 fabgl::uiCodeEditor (`uicodeeditor.h`, included by fabgl.h) is a multi-line text editor for source code: line

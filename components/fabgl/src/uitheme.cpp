@@ -27,6 +27,7 @@
 #include "uitheme.h"
 #include "inputbox.h"
 #include "uicodeeditor.h"
+#include "uimenubar.h"
 
 
 namespace fabgl {
@@ -299,6 +300,8 @@ uint32_t uiDarkTheme::defaultStyleClass(uiObject * object)
     return uiThemeStyle::CodeEditor;
   if (t.uiSplitter)
     return uiThemeStyle::Splitter;
+  if (t.uiMenuBar)
+    return uiThemeStyle::MenuBar;
   return 0;
 }
 
@@ -812,6 +815,23 @@ void uiDarkTheme::setStyle(uiObject * object, uint32_t styleClassID)
         s.backgroundColor = splitter->parentBackgroundColor();
         s.gripColor       = ink(uiThemeInk::Border);
         s.activeColor     = ink(uiThemeInk::Hover);
+      }
+      break;
+
+    case uiThemeStyle::MenuBar:
+      if (type.uiMenuBar) {
+        auto & s = ((uiMenuBar *) object)->menuBarStyle();
+        s.backgroundColor         = ink(uiThemeInk::Window);
+        s.textColor               = ink(uiThemeInk::Text);
+        s.hoverBackgroundColor    = ink(uiThemeInk::Hover);
+        s.selectedBackgroundColor = ink(uiThemeInk::AccentDark);
+        s.selectedTextColor       = ink(uiThemeInk::White);
+        s.disabledTextColor       = ink(uiThemeInk::Border);
+        s.shortcutColor           = ink(uiThemeInk::TextDim);
+        s.popupBackgroundColor    = ink(uiThemeInk::Card);
+        s.popupBorderColor        = ink(uiThemeInk::Border);
+        s.separatorColor          = ink(uiThemeInk::Border);
+        s.textFont                = normalFont();
       }
       break;
 

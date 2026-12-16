@@ -80,7 +80,7 @@
             *uiComboBox
             *uiColorComboBox
             *uiSplitButton
-          uiMenu
+          *uiMenuBar
           uiGauge
           *uiSlider
           uiSpinButton
@@ -319,13 +319,14 @@ struct uiObjectType {
   uint64_t uiStepGrid          : 1;
   uint64_t uiCodeEditor        : 1;
   uint64_t uiSplitter          : 1;
+  uint64_t uiMenuBar           : 1;
 
   uiObjectType() : uiApp(0), uiEvtHandler(0), uiWindow(0), uiFrame(0), uiControl(0), uiScrollableControl(0), uiButton(0), uiTextEdit(0),
                    uiLabel(0), uiStaticLabel(0), uiImage(0), uiPanel(0), uiPaintBox(0), uiCustomListBox(0), uiListBox(0), uiFileBrowser(0), uiComboBox(0),
                    uiCheckBox(0), uiSlider(0), uiColorListBox(0), uiCustomComboBox(0), uiColorBox(0), uiColorComboBox(0), uiProgressBar(0),
                    uiSplitButton(0), uiSimpleMenu(0), uiKnob(0), uiToggleSwitch(0), uiLevelBar(0), uiLedBar(0), uiStepper(0),
                    uiTileSelector(0), uiGraph(0), uiPianoKeyboard(0), uiFader(0), uiPad(0), uiSegmentDisplay(0), uiStepGrid(0),
-                   uiCodeEditor(0), uiSplitter(0)
+                   uiCodeEditor(0), uiSplitter(0), uiMenuBar(0)
     { }
 };
 

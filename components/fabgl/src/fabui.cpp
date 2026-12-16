@@ -3241,6 +3241,11 @@ void uiTextEdit::handleKeyDown(uiKeyEventInfo const & key)
         // each textedit may have a different font and codepage
         auto ASCII = keyToASCII(key);
 
+        // left ALT + key is not a character (e.g. it opens the menus of a uiMenuBar), AltGr (right ALT or
+        // CTRL + left ALT) is
+        if (key.LALT && !key.RALT && !key.CTRL)
+          ASCII = 0;
+
         if (ASCII >= 0x20 && ASCII != 0x7F) {
           if (m_cursorCol != m_selCursorCol)
             removeSel();  // there is a selection, same behavior of VK_DELETE

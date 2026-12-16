@@ -18,8 +18,11 @@ static const char HelpText[] = R"FABBASIC(' FabBASIC quick reference
 ' title with the mouse to make it taller or shorter.
 
 ' ---- IDE keys ------------------------------------------------------------
+' Menus: ALT + the underlined letter (ALT+F File...) or F10, then the
+' arrows and Enter, or the underlined letter of an item. ESC closes.
 ' F5 or CTRL+R: run the program (CTRL+C stops it)
-' CTRL+N: new program, CTRL+O: open (.bas files only), CTRL+S or F2: save (adds .bas)
+' CTRL+N: new program, CTRL+O: open (.bas files only)
+' CTRL+S: save, F2: save as (adds .bas)
 ' F4: examples, F9: options, F1: this help
 ' CTRL+F: find, F3: find next, CTRL+G: go to line
 ' F6: switch between the editor and the Immediate pane

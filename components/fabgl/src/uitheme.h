@@ -133,6 +133,7 @@ struct uiThemeStyle {
     StepGrid,         /**< uiStepGrid */
     CodeEditor,       /**< uiCodeEditor */
     Splitter,         /**< uiSplitter */
+    MenuBar,          /**< uiMenuBar and its drop-down menus */
     Last,
   };
 };

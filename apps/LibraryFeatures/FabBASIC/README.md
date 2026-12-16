@@ -15,20 +15,25 @@ language (see the User Guide, "Scripting with FabBASIC").
 
 | | |
 |:---:|:---:|
-| ![The IDE: code editor and Immediate pane](screenshots/fabbasic_1.webp)<br>The IDE: code editor and Immediate pane | ![The included examples](screenshots/fabbasic_2.webp)<br>The included examples |
+| ![The IDE: menus, code editor and Immediate pane](screenshots/fabbasic_1.webp)<br>The IDE: menus, code editor and Immediate pane | ![The included examples](screenshots/fabbasic_2.webp)<br>The included examples |
 | ![Options](screenshots/fabbasic_6.webp)<br>Options | ![Help](screenshots/fabbasic_7.webp)<br>Help |
 | ![Mandelbrot set (floating point math)](screenshots/fabbasic_3.webp)<br>Mandelbrot set (floating point math) | ![Analog clock](screenshots/fabbasic_4.webp)<br>Analog clock |
 | ![Sprites](screenshots/fabbasic_5.webp)<br>Sprites | |
 
 ## Usage
 
-The screen is the editor, with a toolbar at the top, the Immediate pane below it and a status line at the bottom
-(cursor position, messages and errors). At the first start it shows the first example; then it reopens the last file.
+The screen is the editor, with the menu bar at the top (File, Edit, View, Run, Tools, Help), the Immediate pane below
+it and a status line at the bottom (cursor position, messages and errors). At the first start it shows the first
+example; then it reopens the last file.
+
+The menus open with the mouse, with `ALT` + the underlined letter of the title (`ALT+F` File...) or with `F10`; arrows,
+`Enter` or the underlined letter of an item choose, `ESC` closes. Every command is also a key:
 
 | Key | Action |
 |---|---|
 | `F5`, `CTRL+R` | Run the program (it takes the whole screen; `CTRL+C` stops it) |
-| `F2`, `CTRL+S` | Save (file dialog on the SD card, `.bas` added when the name has no extension) |
+| `CTRL+S` | Save (asks the name only for a new program) |
+| `F2` | Save as (file dialog on the SD card, `.bas` added when the name has no extension) |
 | `CTRL+O` | Open a program from the SD card (only `.bas` files are listed and opened) |
 | `CTRL+N` | New program |
 | `F4` | Examples: open one of the 12 included programs |
@@ -41,7 +46,8 @@ The screen is the editor, with a toolbar at the top, the Immediate pane below it
 The editor: arrows, `Home`/`End`, `PgUp`/`PgDn`, `CTRL`+arrows (words), `SHIFT` to select, `CTRL+A` select all,
 `CTRL+C`/`X`/`V` clipboard, `CTRL+Z`/`Y` undo/redo, `CTRL+D` duplicate line, `CTRL+L` delete line, `Tab`/`SHIFT+Tab`
 indent the selected lines, automatic indentation on `Enter`. The mouse selects text, the wheel scrolls, a click on the
-line numbers selects a line, a double click a word. The toolbar buttons do the same as the keys.
+line numbers selects a line, a double click a word. The View menu shows or hides the Immediate pane and the line
+numbers.
 
 ### Immediate pane
 
@@ -54,7 +60,7 @@ run on the whole screen like a program. SUB and FUNCTION can't be defined there.
 
 ### Options
 
-`F9` (or the Options button) opens the settings, saved for the next start:
+`F9` (or Tools, Options) opens the settings, saved for the next start:
 
 - Theme: Light (default), Dark or Blue, and the accent color (orange, cyan, violet, green)
 - Editor font: Sans (proportional), Mono or Classic (VGA, default), in three sizes; line numbers on/off (off by default), automatic

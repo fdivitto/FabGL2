@@ -57,6 +57,7 @@ static char const * const ProgramExtension = "bas";
 
 using fabgl::uiCodeEditor;
 using fabgl::uiSplitter;
+using fabgl::uiMenuBar;
 using fabgl::BasicResult;
 using fabgl::imin;
 using fabgl::imax;
@@ -166,6 +167,7 @@ class IDEApp : public uiApp {
   uiLabel *      m_immPrompt;
   uiTextEdit *   m_immIn;
   uiSplitter *   m_immSplitter;     // drag to resize the Immediate pane
+  uiMenuBar *    m_menuBar;
   int            m_immOutH;         // height of the Immediate output in pixels (0 = default)
   int            m_immOutStartH;    // m_immOutH when the drag began
   uiLabel *      m_status;
@@ -197,34 +199,19 @@ class IDEApp : public uiApp {
     m_frame->frameProps().hasCloseButton    = false;
     m_frame->frameProps().hasMaximizeButton = false;
     m_frame->frameProps().hasMinimizeButton = false;
-    m_frame->onKeyDown = [&](uiKeyEventInfo const & key) { onKey(key); };
+    m_frame->onKeyDown = [&](uiKeyEventInfo const & key) {
+      if (!m_menuBar->processKey(key))   // ALT + letter, F10
+        onKey(key);
+    };
 
     Point cp = m_frame->clientPos();
     Size  cs = m_frame->clientSize();
 
-    // toolbar
-    constexpr int TH = 28;
-    auto toolbar = new uiPanel(m_frame, cp, Size(cs.width, TH));
-    static char const * labels[] = { "New", "Open", "Save", "Run", "Examples", "Find", "Options", "Help" };
-    constexpr int NB = sizeof(labels) / sizeof(labels[0]);
-    int bw = imin(72, (cs.width - 8 - (NB - 1) * 4) / NB);
-    for (int i = 0; i < NB; ++i) {
-      auto b = new uiButton(toolbar, labels[i], Point(4 + i * (bw + 4), 3), Size(bw, TH - 6), uiButtonKind::Button, true, i == 3 ? (uint32_t) fabgl::uiThemeStyle::ButtonAccent : 0u);
-      b->windowProps().focusable = false;
-      switch (i) {
-        case 0: b->onClick = [&]() { newFile(); };      break;
-        case 1: b->onClick = [&]() { openFile(); };     break;
-        case 2: b->onClick = [&]() { saveFile(); };     break;
-        case 3: b->onClick = [&]() { runProgram(); };   break;
-        case 4: b->onClick = [&]() { showExamples(); }; break;
-        case 5: b->onClick = [&]() { find(true); };     break;
-        case 6: b->onClick = [&]() { showOptions(); };  break;
-        case 7: b->onClick = [&]() { showHelp(); };     break;
-      }
-    }
+    // menu bar
+    createMenuBar(cp, cs.width);
 
     // editor
-    m_editor = new uiCodeEditor(m_frame, nullptr, Point(cp.X, cp.Y + TH + 2), Size(cs.width, 100));
+    m_editor = new uiCodeEditor(m_frame, nullptr, Point(cp.X, cp.Y + MenuBarHeight + 1), Size(cs.width, 100));
     m_editor->onHighlight  = [&](char const * line, int length, uint8_t * classes) { runtime.basic().highlight(line, length, classes); };
     m_editor->onCursorMove = [&]() { updateStatus(); };
     m_editor->onChange     = [&]() { m_programDirty = true; updateTitle(); };
@@ -271,6 +258,116 @@ class IDEApp : public uiApp {
   }
 
   ////////////////////////////////////////////////////////////////////////////////////
+  // menu bar
+
+  static constexpr int MenuBarHeight = 22;
+
+  enum Command {
+    CmdNew, CmdOpen, CmdSave, CmdSaveAs, CmdExamples,
+    CmdUndo, CmdRedo, CmdCut, CmdCopy, CmdPaste, CmdSelectAll, CmdFind, CmdFindNext, CmdGoto,
+    CmdImmediate, CmdLineNumbers, CmdSwitchPane,
+    CmdRun,
+    CmdOptions,
+    CmdHelp, CmdAbout,
+  };
+
+  enum { MenuFile, MenuEdit, MenuView, MenuRun, MenuTools, MenuHelp };
+
+  void createMenuBar(Point const & pos, int width) {
+    m_menuBar = new uiMenuBar(m_frame, pos, Size(width, MenuBarHeight));
+
+    m_menuBar->addMenu("&File");
+    m_menuBar->addItem(MenuFile, CmdNew,      "&New",           "Ctrl+N");
+    m_menuBar->addItem(MenuFile, CmdOpen,     "&Open...",       "Ctrl+O");
+    m_menuBar->addItem(MenuFile, CmdSave,     "&Save",          "Ctrl+S");
+    m_menuBar->addItem(MenuFile, CmdSaveAs,   "Save &As...",    "F2");
+    m_menuBar->addSeparator(MenuFile);
+    m_menuBar->addItem(MenuFile, CmdExamples, "&Examples...",   "F4");
+
+    m_menuBar->addMenu("&Edit");
+    m_menuBar->addItem(MenuEdit, CmdUndo,      "&Undo",          "Ctrl+Z");
+    m_menuBar->addItem(MenuEdit, CmdRedo,      "&Redo",          "Ctrl+Y");
+    m_menuBar->addSeparator(MenuEdit);
+    m_menuBar->addItem(MenuEdit, CmdCut,       "Cu&t",           "Ctrl+X");
+    m_menuBar->addItem(MenuEdit, CmdCopy,      "&Copy",          "Ctrl+C");
+    m_menuBar->addItem(MenuEdit, CmdPaste,     "&Paste",         "Ctrl+V");
+    m_menuBar->addItem(MenuEdit, CmdSelectAll, "Select &All",    "Ctrl+A");
+    m_menuBar->addSeparator(MenuEdit);
+    m_menuBar->addItem(MenuEdit, CmdFind,      "&Find...",       "Ctrl+F");
+    m_menuBar->addItem(MenuEdit, CmdFindNext,  "Find &Next",     "F3");
+    m_menuBar->addItem(MenuEdit, CmdGoto,      "&Go to Line...", "Ctrl+G");
+
+    m_menuBar->addMenu("&View");
+    m_menuBar->addItem(MenuView, CmdImmediate,   "&Immediate Pane");
+    m_menuBar->addItem(MenuView, CmdLineNumbers, "&Line Numbers");
+    m_menuBar->addSeparator(MenuView);
+    m_menuBar->addItem(MenuView, CmdSwitchPane,  "&Switch Pane", "F6");
+
+    m_menuBar->addMenu("&Run");
+    m_menuBar->addItem(MenuRun, CmdRun, "&Run Program", "F5");
+
+    m_menuBar->addMenu("&Tools");
+    m_menuBar->addItem(MenuTools, CmdOptions, "&Options...", "F9");
+
+    m_menuBar->addMenu("&Help");
+    m_menuBar->addItem(MenuHelp, CmdHelp,  "&Contents", "F1");
+    m_menuBar->addSeparator(MenuHelp);
+    m_menuBar->addItem(MenuHelp, CmdAbout, "&About FabBASIC");
+
+    m_menuBar->onOpen = [&](int menu) {
+      bool canEdit = !m_editor->codeEditorProps().readOnly;
+      m_menuBar->setItemEnabled(CmdUndo,       m_editor->canUndo());
+      m_menuBar->setItemEnabled(CmdRedo,       m_editor->canRedo());
+      m_menuBar->setItemEnabled(CmdCut,        canEdit && m_editor->hasSelection());
+      m_menuBar->setItemEnabled(CmdCopy,       m_editor->hasSelection());
+      m_menuBar->setItemEnabled(CmdFindNext,   m_findText[0] != 0);
+      m_menuBar->setItemEnabled(CmdSwitchPane, settings.immediate);
+      m_menuBar->setItemChecked(CmdImmediate,   settings.immediate);
+      m_menuBar->setItemChecked(CmdLineNumbers, settings.lineNumbers);
+    };
+    m_menuBar->onSelect = [&](int id) { command(id); };
+  }
+
+  void command(int id) {
+    switch (id) {
+      case CmdNew:         newFile();                     break;
+      case CmdOpen:        openFile();                    break;
+      case CmdSave:        saveFile(false);               break;
+      case CmdSaveAs:      saveFile(true);                break;
+      case CmdExamples:    showExamples();                break;
+      case CmdUndo:        m_editor->undo();              break;
+      case CmdRedo:        m_editor->redo();              break;
+      case CmdCut:         m_editor->cut();               break;
+      case CmdCopy:        m_editor->copy();              break;
+      case CmdPaste:       m_editor->paste();             break;
+      case CmdSelectAll:   m_editor->selectAll();         break;
+      case CmdFind:        find(true);                    break;
+      case CmdFindNext:    find(false);                   break;
+      case CmdGoto:        gotoLine();                    break;
+      case CmdSwitchPane:  switchPane();                  break;
+      case CmdRun:         runProgram();                  break;
+      case CmdOptions:     showOptions();                 break;
+      case CmdHelp:        showHelp();                    break;
+      case CmdAbout:       showAbout();                   break;
+      case CmdImmediate:
+      case CmdLineNumbers:
+        if (id == CmdImmediate)
+          settings.immediate = !settings.immediate;
+        else
+          settings.lineNumbers = !settings.lineNumbers;
+        settings.save();
+        applySettings();
+        break;
+    }
+  }
+
+  void showAbout() {
+    auto prevFocus = focusedWindow();
+    messageBox("About FabBASIC", "FabBASIC, structured BASIC of FabGL2 by Fabrizio Di Vittorio", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
+    restoreFocus(prevFocus);
+  }
+
+  ////////////////////////////////////////////////////////////////////////////////////
   // layout and settings
 
   // allowed heights of the Immediate output: at least one line, the editor keeps at least 4 lines
@@ -281,13 +378,12 @@ class IDEApp : public uiApp {
     int inH   = imax(20, font->height + 6);
     int bottom = cp.Y + cs.height - 18;   // status bar
     *minH = font->height + 4;
-    *maxH = imax(*minH, bottom - 2 - inH - 1 - 17 - 6 - (cp.Y + 28 + 2) - (font->height * 4 + 24));
+    *maxH = imax(*minH, bottom - 2 - inH - 1 - 17 - 6 - (cp.Y + MenuBarHeight + 1) - (font->height * 4 + 24));
   }
 
   void layout() {
     Point cp = m_frame->clientPos();
     Size  cs = m_frame->clientSize();
-    constexpr int TH = 28;
     auto font   = settings.editorFont();
     int statusH = 18;
     int bottom  = cp.Y + cs.height - statusH;
@@ -316,7 +412,7 @@ class IDEApp : public uiApp {
     }
     for (uiWindow * w : { (uiWindow *) m_immSplitter, (uiWindow *) m_immTitle, (uiWindow *) m_immOut, (uiWindow *) m_immPrompt, (uiWindow *) m_immIn })
       showWindow(w, settings.immediate);
-    reshapeWindow(m_editor, Rect(cp.X, cp.Y + TH + 2, cp.X + cs.width - 1, editorBottom));
+    reshapeWindow(m_editor, Rect(cp.X, cp.Y + MenuBarHeight + 1, cp.X + cs.width - 1, editorBottom));
   }
 
   void applySettings() {
@@ -367,7 +463,7 @@ class IDEApp : public uiApp {
     if (key.CTRL) {
       switch (letter) {
         case 'r': runProgram();   return;
-        case 's': saveFile();     return;
+        case 's': saveFile(false); return;
         case 'o': openFile();     return;
         case 'n': newFile();      return;
         case 'f': find(true);     return;
@@ -377,7 +473,7 @@ class IDEApp : public uiApp {
     }
     switch (key.VK) {
       case fabgl::VK_F1: showHelp();       break;
-      case fabgl::VK_F2: saveFile();       break;
+      case fabgl::VK_F2: saveFile(true);   break;
       case fabgl::VK_F3: find(false);      break;
       case fabgl::VK_F4: showExamples();   break;
       case fabgl::VK_F5: runProgram();     break;
@@ -407,7 +503,7 @@ class IDEApp : public uiApp {
       return true;
     auto r = messageBox("FabBASIC", "The program has been changed. Save it?", "Yes", "No", "Cancel", uiMessageBoxIcon::Question);
     if (r == uiMessageBoxResult::Button1)
-      return saveFile();
+      return saveFile(false);
     return r == uiMessageBoxResult::Button2;
   }
   // only programs with the .bas extension (case insensitive) are listed and loaded
@@ -474,7 +570,10 @@ class IDEApp : public uiApp {
     }
   }
 
-  bool saveFile() {
+  // asks the name when "ask" is true or the program has never been saved
+  bool saveFile(bool ask) {
+    if (!ask && strcmp(m_fileName, DEFAULT_FILE) != 0)
+      return writeFile(m_fileName);
     char dir[128], name[64];
     splitPath(dir, sizeof(dir), name, sizeof(name));
     Size ss = rootWindow()->size();
