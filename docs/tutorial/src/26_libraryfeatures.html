@@ -28,6 +28,47 @@ color (orange, cyan, violet, green).</p>
 <p>Read its code when you build your first GUI application: every control is created, configured and connected to
 its events in a few lines.</p>
 
+<h2>FabBASIC</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/LibraryFeatures/FabBASIC/screenshots/fabbasic_1.webp"><figcaption>The IDE: the code
+  editor with syntax coloring and the Immediate pane</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/FabBASIC/screenshots/fabbasic_3.webp"><figcaption>The Mandelbrot
+  example running</figcaption></figure>
+</div>
+
+<p>A BASIC programming environment that needs no PC: type a program in the editor, press <kbd>F5</kbd> and it runs
+on the monitor; <kbd>CTRL</kbd>+<kbd>C</kbd> stops it and the editor comes back. The language is a modern, structured
+BASIC without line numbers:</p>
+
+<pre class="text">
+FUNCTION Square(n)
+  RETURN n * n
+END FUNCTION
+
+FOR i = 1 TO 10
+  FILLCIRCLE RND(WIDTH), RND(HEIGHT), Square(i), RND(16)
+NEXT
+PLAY "T120 O4 L8 C E G > C"
+</pre>
+
+<p><code>SUB</code> and <code>FUNCTION</code> have parameters and local variables, the loops are <code>FOR</code>,
+<code>FOR EACH</code>, <code>WHILE</code>, <code>DO/LOOP</code>, <code>REPEAT/UNTIL</code>, with <code>SELECT CASE</code>,
+arrays and strings. Names carry no type sign: a variable takes the type of its value, or the one declared with
+<code>DIM name AS INTEGER</code>, <code>FLOAT</code> or <code>STRING</code>. The commands cover graphics, sprites, sound, the mouse, files on the SD card and the network
+(<code>HTTPGET</code>, <code>DOWNLOAD</code>). Twelve examples (<kbd>F4</kbd>) go from "Hello" to a Snake game, and
+<kbd>F1</kbd> opens the help, one topic per page.</p>
+
+<p>Below the editor the Immediate pane runs a statement as soon as you press <kbd>Enter</kbd>: <code>PRINT 2 ^ 10</code>
+answers in the pane, <code>CIRCLE 100, 100, 50</code> takes the screen like a program. It can call the SUBs and
+FUNCTIONs of the program in the editor. The Options (<kbd>F9</kbd>) choose the color theme (light, dark, blue) and
+accent, the editor font (proportional or fixed, three sizes), line numbers, the cursor shape, the keyboard layout and
+the WiFi network.</p>
+
+<p>Everything is in the library: the interpreter (<code>FabBasic</code>), its commands (<code>BasicRuntime</code>) and
+the editor control (<code>uiCodeEditor</code>). Your own application can add commands with <code>addNative()</code> and
+use FabBASIC as its scripting language: see "Scripting with FabBASIC" in the User Guide.</p>
+
 <h2>InputBox</h2>
 
 <div class="shots2">

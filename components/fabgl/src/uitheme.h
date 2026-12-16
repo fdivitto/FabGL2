@@ -67,6 +67,16 @@ enum class uiThemeInk : uint8_t {
 
 
 /** \ingroup Enumerations
+ * @brief Color variant of the theme (uiDarkTheme)
+ */
+enum class uiThemeVariant : uint8_t {
+  Dark,         /**< Black windows, white text */
+  Light,        /**< White windows, black text */
+  Blue,         /**< Blue windows, white text */
+};
+
+
+/** \ingroup Enumerations
  * @brief Accent colors of uiDarkTheme
  */
 enum class uiThemeAccent : uint8_t {
@@ -121,13 +131,20 @@ struct uiThemeStyle {
     Pad,              /**< uiPad */
     SegmentDisplay,   /**< uiSegmentDisplay, red leds */
     StepGrid,         /**< uiStepGrid */
+    CodeEditor,       /**< uiCodeEditor */
+    Splitter,         /**< uiSplitter */
     Last,
   };
 };
 
 
 /**
- * @brief A ready to use dark flat theme: near black surfaces, thin gray lines and a colored accent
+ * @brief A ready to use flat theme: near black surfaces, thin gray lines and a colored accent
+ *
+ * Besides the dark look it has a light and a blue variant (uiThemeVariant). On paletted displays the styles don't
+ * depend on the variant and on the accent: to switch them at run time call setVariant() / setAccent(), then
+ * setupPalette() and repaint the windows (uiApp::repaintWindow(rootWindow())). On the other displays set them before
+ * apply().
  *
  * It is made for 16 color displays (VGA16Controller, CVBS16Controller): setupPalette() reprograms the palette with the
  * theme colors (slots chosen so that the mouse pointer and the message box icons keep their colors). The colors are
@@ -165,13 +182,29 @@ public:
    * @brief Creates the theme
    *
    * @param accent The accent color
+   * @param variant The color variant (dark, light, blue)
    */
-  uiDarkTheme(uiThemeAccent accent = uiThemeAccent::Orange);
+  uiDarkTheme(uiThemeAccent accent = uiThemeAccent::Orange, uiThemeVariant variant = uiThemeVariant::Dark);
+
+  /**
+   * @brief Sets the accent color (see the class description to change it at run time)
+   */
+  void setAccent(uiThemeAccent value)        { m_accent = value; }
+
+  /**
+   * @brief Sets the color variant (see the class description to change it at run time)
+   */
+  void setVariant(uiThemeVariant value)      { m_variant = value; }
+
+  /**
+   * @brief Determines the color variant
+   */
+  uiThemeVariant variant()                   { return m_variant; }
 
   /**
    * @brief Determines the accent color
    *
-   * @return The accent specified at construction
+   * @return The accent specified at construction or with setAccent()
    */
   uiThemeAccent accent()                     { return m_accent; }
 
@@ -294,7 +327,8 @@ protected:
 
 private:
 
-  uiThemeAccent m_accent;
+  uiThemeAccent  m_accent;
+  uiThemeVariant m_variant;
   bool          m_paletted;
   int           m_paletteSize;
   RGB888        m_ink[16];      // color to use for each uiThemeInk with the reprogrammed palette

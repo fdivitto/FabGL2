@@ -48,7 +48,8 @@ set(EMU_INCLUDES
   "${FABGL_SRC}/devdrivers"
   "${FABGL_SRC}/dispdrivers"
   "${FABGL_SRC}/emudevs"
-  "${FABGL_SRC}/network")
+  "${FABGL_SRC}/network"
+  "${FABGL_SRC}/scripting")
 
 # common settings of the emulated code (library, HAL, apps)
 add_library(emu_settings INTERFACE)
@@ -67,7 +68,8 @@ file(GLOB FABGL_SOURCES CONFIGURE_DEPENDS
   "${FABGL_SRC}/devdrivers/*.cpp"
   "${FABGL_SRC}/dispdrivers/*.cpp"
   "${FABGL_SRC}/emudevs/*.cpp"
-  "${FABGL_SRC}/network/*.cpp")
+  "${FABGL_SRC}/network/*.cpp"
+  "${FABGL_SRC}/scripting/*.cpp")
 list(REMOVE_ITEM FABGL_SOURCES
   "${FABGL_SRC}/ulp_macro_ex.cpp"
   "${FABGL_SRC}/comdrivers/ps2controller.cpp"

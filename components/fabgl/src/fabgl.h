@@ -138,6 +138,7 @@
 #endif
 #include "fabui.h"
 #include "uitheme.h"
+#include "uicodeeditor.h"
 #include "inputbox.h"
 #include "comdrivers/ps2controller.h"
 #include "comdrivers/tsi2c.h"

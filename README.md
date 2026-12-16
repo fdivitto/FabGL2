@@ -58,6 +58,7 @@ All the pictures are taken from the apps included in this repository, running on
 - **Audio**: multi-channel sound engine with sine, square, triangle, sawtooth and noise generators and sampled sounds, mixed to a mono output through the DAC, sigma-delta modulation or I2S (ES8311 codec or I2S amplifier, ESP32-S3), plus a polyphonic synthesizer (ADSR envelope and resonant low-pass filter per voice)
 - **Graphical user interface**: overlapping windows, mouse support and a rich set of controls (buttons, text edits, check boxes, combo boxes, list boxes, sliders, progress bars, knobs, toggle switches, level and led bars, graphs, an on-screen piano keyboard, etc.), plus ready-made InputBox dialogs and a dark theme (`uiDarkTheme`)
 - **Terminal**: ANSI/VT100 compatible terminal with VT52, ADM-3A, ADM-31, Hazeltine 1500, Osborne I and Kaypro emulations, plus FabGL-specific sequences for graphics, sound and GPIO
+- **Scripting**: FabBASIC, a structured BASIC without line numbers (SUB/FUNCTION with local variables, modern loops) with graphics, sprites, sound, files and network commands, usable as the scripting language of an application, plus a code editor control with syntax coloring (`uiCodeEditor`) and an IDE app ([FabBASIC](apps/LibraryFeatures/FabBASIC))
 - **Emulation**: Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, VIC-20, IBM PC and Macintosh apps
 - **Utilities**: serial port, UART stream, I2C, DS3231 real-time clock, MCP23S17 GPIO expander, file browser (SPIFFS and SD card), NVS preferences, WiFi, HTTP, TCP and ICMP helpers
 
@@ -303,6 +304,7 @@ Small programs focused on one part of the library (display controllers, graphics
 | [CompositeBaseExample](apps/LibraryFeatures/CompositeBaseExample) | PAL/NTSC composite video test screen with mode selection |
 | [DirectVGA](apps/LibraryFeatures/DirectVGA) | Minimal direct scanline rendering with `VGADirectController` |
 | [DoubleBuffer](apps/LibraryFeatures/DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) |
+| [FabBASIC](apps/LibraryFeatures/FabBASIC) | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network |
 | [GraphicalUserInterface](apps/LibraryFeatures/GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, switches, graph, piano...), dialogs, timers |
 | [HardwareTest](apps/LibraryFeatures/HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi |
 | [InputBox](apps/LibraryFeatures/InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard |

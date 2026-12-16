@@ -16,3 +16,4 @@ examples/VGA/PCEmulator/sdkconfig
 /build_docs
 /build_emulator
 /build_emulator_dist
+/apps/LibraryFeatures/FabBASIC/build

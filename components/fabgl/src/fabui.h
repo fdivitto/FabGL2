@@ -317,12 +317,15 @@ struct uiObjectType {
   uint64_t uiPad               : 1;
   uint64_t uiSegmentDisplay    : 1;
   uint64_t uiStepGrid          : 1;
+  uint64_t uiCodeEditor        : 1;
+  uint64_t uiSplitter          : 1;
 
   uiObjectType() : uiApp(0), uiEvtHandler(0), uiWindow(0), uiFrame(0), uiControl(0), uiScrollableControl(0), uiButton(0), uiTextEdit(0),
                    uiLabel(0), uiStaticLabel(0), uiImage(0), uiPanel(0), uiPaintBox(0), uiCustomListBox(0), uiListBox(0), uiFileBrowser(0), uiComboBox(0),
                    uiCheckBox(0), uiSlider(0), uiColorListBox(0), uiCustomComboBox(0), uiColorBox(0), uiColorComboBox(0), uiProgressBar(0),
                    uiSplitButton(0), uiSimpleMenu(0), uiKnob(0), uiToggleSwitch(0), uiLevelBar(0), uiLedBar(0), uiStepper(0),
-                   uiTileSelector(0), uiGraph(0), uiPianoKeyboard(0), uiFader(0), uiPad(0), uiSegmentDisplay(0), uiStepGrid(0)
+                   uiTileSelector(0), uiGraph(0), uiPianoKeyboard(0), uiFader(0), uiPad(0), uiSegmentDisplay(0), uiStepGrid(0),
+                   uiCodeEditor(0), uiSplitter(0)
     { }
 };
 
@@ -594,6 +597,16 @@ public:
    * @return The window client area bounding box
    */
   virtual Rect clientRect(uiOrigin origin);
+
+  /**
+   * @brief Tells whether this window uses the TAB key itself
+   *
+   * When the focused window returns true, the frame doesn't move the focus to the next control on TAB / SHIFT+TAB
+   * (e.g. uiCodeEditor indents the text with TAB). The default implementation returns false.
+   *
+   * @return True if the window handles TAB itself
+   */
+  virtual bool wantsTabKey() { return false; }
 
   /**
    * @brief Determines the window state
@@ -1490,6 +1503,16 @@ struct uiTextEditStyle {
 };
 
 
+/** \ingroup Enumerations
+ * @brief Shape of the text cursor (uiTextEditProps::caretShape, uiCodeEditorProps::caretShape)
+ */
+enum class uiCaretShape : uint8_t {
+  VerticalBar,   /**< Thin vertical line before the character */
+  Underscore,    /**< Line below the character */
+  Block,         /**< The whole character cell (inverted) */
+};
+
+
 /**
  * @brief Properties of the text edit
  */
@@ -1497,6 +1520,7 @@ struct uiTextEditProps {
   uint8_t hasCaret     : 1;   /**< If true, the edit box has a blinking caret */
   uint8_t allowEdit    : 1;   /**< If true, the edit box allows edit */
   uint8_t passwordMode : 1;   /**< If true, the edit box shows '*' in place of actual characters */
+  uiCaretShape caretShape = uiCaretShape::VerticalBar;   /**< Shape of the caret */
 
   uiTextEditProps()
     : hasCaret(true),
@@ -1551,7 +1575,7 @@ public:
   /**
    * @brief Replaces current text
    *
-   * Text edit must be repainted to display the new text.
+   * Text edit must be repainted to display the new text. The cursor moves to the end of the text.
    *
    * @param value Text to set
    */
@@ -1601,6 +1625,7 @@ private:
   int charColumnToWindowX(int col);
   void updateCaret();
   void moveCursor(int col, int selCol);
+  void textReplaced();
   int getColFromMouseX(int mouseX);
   void handleKeyDown(uiKeyEventInfo const & key);
   void checkAllocatedSpace(int requiredLength);
@@ -3038,6 +3063,144 @@ private:
   int16_t       m_min;
   int16_t       m_max;
   int16_t       m_ticksFrequency;
+};
+
+
+/** @brief Contains the splitter style */
+struct uiSplitterStyle {
+  RGB888 backgroundColor  = RGB888(192, 192, 192);    /**< Background color */
+  RGB888 gripColor        = RGB888(128, 128, 128);    /**< Color of the grip (short line at the center) */
+  RGB888 activeColor      = RGB888(128, 128, 255);    /**< Background color while the mouse is over the splitter or drags it */
+};
+
+
+/**
+ * @brief A bar that divides two areas: dragging it with the mouse resizes them
+ *
+ * A horizontal splitter divides an upper and a lower area and moves up and down; a vertical one divides a left and a
+ * right area and moves left and right. The splitter doesn't resize anything itself: the application gets the
+ * movement through onMove and reshapes the windows (and the splitter).
+ *
+ * Like the frames (uiAppProps::realtimeReshaping), by default the splitter shows an inverted guide band while dragging
+ * and calls onMove once, when the mouse button is released: repainting big windows at every mouse movement is too slow
+ * on the ESP32. setRealTime(true) calls onMove at every movement instead.
+ *
+ * Example:
+ *
+ *     auto splitter = new uiSplitter(frame, uiOrientation::Horizontal, Point(0, 200), Size(400, 6));
+ *     splitter->onMoveBegin = [&]() { startHeight = bottomHeight; splitter->setLimits(startHeight - maxHeight, startHeight - minHeight); };
+ *     splitter->onMove      = [&](int delta) { bottomHeight = startHeight - delta; layout(); };
+ *
+ * @ingroup gui
+ */
+class uiSplitter : public uiControl {
+
+public:
+
+  /**
+   * @brief Creates an instance of the object
+   *
+   * @param parent The parent window
+   * @param orientation Horizontal (moves up and down) or Vertical (moves left and right)
+   * @param pos Top-left coordinates of the splitter relative to the parent
+   * @param size The splitter size (e.g. 6 pixels tall for a horizontal splitter)
+   * @param visible If true, the splitter is immediately visible
+   * @param styleClassID Optional style class identifier
+   */
+  uiSplitter(uiWindow * parent, uiOrientation orientation, const Point & pos, const Size & size, bool visible = true, uint32_t styleClassID = 0);
+
+  virtual ~uiSplitter();
+
+  virtual void processEvent(uiEvent * event);
+
+  /**
+   * @brief Sets or gets splitter style
+   *
+   * @return L-value representing splitter style
+   */
+  uiSplitterStyle & splitterStyle() { return m_splitterStyle; }
+
+  /**
+   * @brief Determines the splitter orientation
+   *
+   * @return Horizontal or Vertical
+   */
+  uiOrientation orientation() { return m_orientation; }
+
+  /**
+   * @brief Determines whether the splitter is being dragged
+   *
+   * @return True while the mouse drags the splitter
+   */
+  bool isDragging() { return m_dragging; }
+
+  /**
+   * @brief Determines how the splitter is dragged
+   *
+   * The default is uiAppProps::realtimeReshaping (false) at construction.
+   *
+   * @param value If true onMove is called at every mouse movement (the application repaints continuously), otherwise
+   *              an inverted guide band follows the mouse and onMove is called when the button is released
+   */
+  void setRealTime(bool value) { m_realTime = value; }
+
+  /**
+   * @brief Determines how the splitter is dragged
+   *
+   * @return True if onMove is called at every mouse movement
+   */
+  bool realTime() { return m_realTime; }
+
+  /**
+   * @brief Limits the movement of the current drag
+   *
+   * Call it from onMoveBegin: the distances given to onMove (and the guide band) stay inside the limits. The limits
+   * are reset when a new drag begins.
+   *
+   * @param minDelta Smallest distance from the start of the drag (negative: up or left)
+   * @param maxDelta Largest distance from the start of the drag (positive: down or right)
+   */
+  void setLimits(int minDelta, int maxDelta) { m_minDelta = minDelta; m_maxDelta = maxDelta; }
+
+  // Delegates
+
+  /**
+   * @brief Mouse button pressed on the splitter: a drag begins
+   */
+  Delegate<> onMoveBegin;
+
+  /**
+   * @brief Called with the distance in pixels from the point where the drag began
+   *
+   * Called at every mouse movement when realTime() is true, otherwise once when the mouse button is released (only if
+   * the distance is not zero). Positive values: down (horizontal splitter) or right (vertical splitter). The distance
+   * is measured in screen coordinates, so it stays right when the application moves the splitter during the drag.
+   */
+  Delegate<int> onMove;
+
+  /**
+   * @brief Mouse button released: the drag ended
+   */
+  Delegate<> onMoveEnd;
+
+
+private:
+
+  void paintSplitter();
+  int screenPos(uiEvent * event);
+  void drawGuide(int delta);
+
+
+  uiSplitterStyle m_splitterStyle;
+  uiOrientation   m_orientation;
+  bool            m_dragging;
+  bool            m_realTime;
+  bool            m_guideShown;
+  int             m_dragStart;
+  int             m_lastDelta;
+  int             m_guideDelta;
+  int             m_minDelta;
+  int             m_maxDelta;
 };
 
 
@@ -5188,7 +5351,7 @@ struct uiDialogStyleClasses {
  * @ingroup gui
  */
 struct uiAppProps {
-  uint16_t             caretBlinkingTime = 500;   /**< Caret blinking period in milliseconds */
+  uint16_t             caretBlinkingTime = 500;   /**< Caret blinking period in milliseconds (a moving caret stays visible: it blinks again one period after the last move) */
   uint16_t             doubleClickTime   = 250;   /**< Maximum delay in milliseconds between two clicks for them to be recognized as a double click */
   bool                 realtimeReshaping = false; /**< If true, a window is continuously repainted while being resized; otherwise an inverted outline rectangle is shown */
   bool                 realtimeMoving    = false; /**< If true, a window is continuously repainted while being moved; otherwise an inverted outline rectangle is shown */
@@ -5673,10 +5836,11 @@ public:
    * @param buttonCancelText Cancel button text
    * @param frameWidth Dialog box width in pixels
    * @param frameHeight Dialog box height in pixels
+   * @param fileFilter Optional extensions of the listed files, without the dot, separated by ';' (e.g. "bas" or "jpg;png"). nullptr = every file. See FileBrowser::setFileFilter()
    *
    * @return uiMessageBoxResult::ButtonOK when a file has been selected, uiMessageBoxResult::Cancel when the dialog has been canceled.
    */
-  uiMessageBoxResult fileDialog(char const * title, char * inOutDirectory, int maxDirNameSize, char * inOutFilename, int maxFileNameSize, char const * buttonOKText, char const * buttonCancelText, int frameWidth = 200, int frameHeight = 250);
+  uiMessageBoxResult fileDialog(char const * title, char * inOutDirectory, int maxDirNameSize, char * inOutFilename, int maxFileNameSize, char const * buttonOKText, char const * buttonCancelText, int frameWidth = 200, int frameHeight = 250, char const * fileFilter = nullptr);
 
   /**
    * @brief Override this method to initialize the application and create its UI
@@ -5786,6 +5950,8 @@ private:
   Rect            m_caretRect;           // caret rect relative to m_caretWindow
   uiTimerHandle   m_caretTimer;
   int             m_caretInvertState;    // -1 = suspended, 1 = rect reversed (cat visible), 0 = rect not reversed (caret invisible)
+  int             m_caretMoveTimeMS;     // time (MS) of the last setCaret(): the caret stays visible for one blinking period
+  bool            m_caretRestoreAfterPaint;  // the caret was visible before a UIEVT_PAINT: drawn again after it
 
   int             m_lastMouseUpTimeMS;   // time (MS) at mouse up. Used to measure double clicks
   Point           m_lastMouseUpPos;      // screen position of last mouse up

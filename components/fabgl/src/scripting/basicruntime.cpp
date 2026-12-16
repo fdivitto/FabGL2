@@ -1,0 +1,1692 @@
+/*
+  Created by Fabrizio Di Vittorio (fdivitto2013@gmail.com) - <http://www.fabgl.com>
+  Copyright (c) 2019-2026 Fabrizio Di Vittorio.
+  All rights reserved.
+
+
+* Please contact fdivitto2013@gmail.com if you need a commercial license.
+
+
+* This library and related software is available under GPL v3.
+
+  FabGL is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  FabGL is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with FabGL.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+#include <string.h>
+#include <stdlib.h>
+#include <ctype.h>
+#include <math.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_timer.h"
+
+#include "basicruntime.h"
+#include "fabfonts.h"
+#include "devdrivers/keyboard.h"
+#include "devdrivers/mouse.h"
+#include "devdrivers/soundgen.h"
+#include "network/netutils.h"
+#include "network/downloader.h"
+
+
+namespace fabgl {
+
+
+// bit set in the color values made by RGB()
+static constexpr int RGBFlag = 0x1000000;
+
+
+// dst = a + "/" + b (truncated to size)
+// "." and ".." (listed by some file systems)
+static bool isDotEntry(char const * name)
+{
+  return name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0));
+}
+
+
+static void joinPath(char * dst, size_t size, char const * a, char const * b)
+{
+  strlcpy(dst, a, size);
+  strlcat(dst, "/", size);
+  strlcat(dst, b, size);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// key names
+
+
+struct KeyName {
+  char const * name;
+  VirtualKey   vk;
+  VirtualKey   vk2;   // alternative key (keypad, right modifier)
+};
+
+
+static const KeyName KeyNames[] = {
+  { "UP",        VK_UP,          VK_KP_UP },
+  { "DOWN",      VK_DOWN,        VK_KP_DOWN },
+  { "LEFT",      VK_LEFT,        VK_KP_LEFT },
+  { "RIGHT",     VK_RIGHT,       VK_KP_RIGHT },
+  { "ENTER",     VK_RETURN,      VK_KP_ENTER },
+  { "ESC",       VK_ESCAPE,      VK_NONE },
+  { "SPACE",     VK_SPACE,       VK_NONE },
+  { "TAB",       VK_TAB,         VK_NONE },
+  { "BACKSPACE", VK_BACKSPACE,   VK_NONE },
+  { "DEL",       VK_DELETE,      VK_KP_DELETE },
+  { "INS",       VK_INSERT,      VK_KP_INSERT },
+  { "HOME",      VK_HOME,        VK_KP_HOME },
+  { "END",       VK_END,         VK_KP_END },
+  { "PGUP",      VK_PAGEUP,      VK_KP_PAGEUP },
+  { "PGDN",      VK_PAGEDOWN,    VK_KP_PAGEDOWN },
+  { "SHIFT",     VK_LSHIFT,      VK_RSHIFT },
+  { "CTRL",      VK_LCTRL,       VK_RCTRL },
+  { "ALT",       VK_LALT,        VK_RALT },
+  { "F1",        VK_F1,          VK_NONE },
+  { "F2",        VK_F2,          VK_NONE },
+  { "F3",        VK_F3,          VK_NONE },
+  { "F4",        VK_F4,          VK_NONE },
+  { "F5",        VK_F5,          VK_NONE },
+  { "F6",        VK_F6,          VK_NONE },
+  { "F7",        VK_F7,          VK_NONE },
+  { "F8",        VK_F8,          VK_NONE },
+  { "F9",        VK_F9,          VK_NONE },
+  { "F10",       VK_F10,         VK_NONE },
+  { "F11",       VK_F11,         VK_NONE },
+  { "F12",       VK_F12,         VK_NONE },
+};
+
+
+// name of a non printable key, nullptr if it has no name
+static char const * keyName(VirtualKey vk)
+{
+  for (auto const & k : KeyNames)
+    if (k.vk == vk || (k.vk2 != VK_NONE && k.vk2 == vk))
+      return k.name;
+  return nullptr;
+}
+
+
+// virtual keys of a name ("A", "5", "LEFT"...), false if unknown
+static bool keyFromName(char const * name, VirtualKey * vk1, VirtualKey * vk2)
+{
+  *vk2 = VK_NONE;
+  if (name[0] && name[1] == 0) {
+    char c = toupper((uint8_t) name[0]);
+    if (c >= 'A' && c <= 'Z') {
+      *vk1 = (VirtualKey) (VK_a + (c - 'A'));
+      *vk2 = (VirtualKey) (VK_A + (c - 'A'));
+      return true;
+    }
+    if (c >= '0' && c <= '9') {
+      *vk1 = (VirtualKey) (VK_0 + (c - '0'));
+      *vk2 = (VirtualKey) (VK_KP_0 + (c - '0'));
+      return true;
+    }
+    if (c == ' ') {
+      *vk1 = VK_SPACE;
+      return true;
+    }
+  }
+  for (auto const & k : KeyNames)
+    if (strcasecmp(k.name, name) == 0) {
+      *vk1 = k.vk;
+      *vk2 = k.vk2;
+      return true;
+    }
+  return false;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// BasicRuntime
+
+
+BasicRuntime::BasicRuntime()
+  : m_display(nullptr),
+    m_canvas(nullptr),
+    m_keyboard(nullptr),
+    m_mouse(nullptr),
+    m_sound(nullptr),
+    m_wifi(nullptr),
+    m_paletteSize(0),
+    m_userConsoleFont(nullptr),
+    m_consoleFont(&FONT_9x15),
+    m_cols(80),
+    m_rows(25),
+    m_row(0),
+    m_col(0),
+    m_textFont(&FONT_8x16),
+    m_canvasFill(-1),
+    m_canvasPenValid(false),
+    m_canvasBrushValid(false),
+    m_spritesCount(0),
+    m_spritesDirty(false),
+    m_mouseOn(false),
+    m_lastYield(0),
+    m_httpStatus(0)
+{
+  for (auto & b : m_bitmaps)
+    b = nullptr;
+  setBasePath("/SD");
+  m_basic.setHost(this);
+  registerNatives();
+}
+
+
+BasicRuntime::~BasicRuntime()
+{
+  end();
+  for (auto & b : m_bitmaps) {
+    delete b;
+    b = nullptr;
+  }
+  delete m_canvas;
+}
+
+
+void BasicRuntime::setDisplay(BitmappedDisplayController * display)
+{
+  m_display = display;
+  delete m_canvas;
+  m_canvas = display ? new Canvas(display) : nullptr;
+}
+
+
+void BasicRuntime::setBasePath(char const * path)
+{
+  snprintf(m_basePath, sizeof(m_basePath), "%s", path ? path : "");
+  snprintf(m_curDir, sizeof(m_curDir), "%s", m_basePath);
+}
+
+
+void BasicRuntime::resolvePath(char const * path, char * buffer, int size)
+{
+  if (path[0] == '/')
+    strlcpy(buffer, path, size);
+  else if (strcmp(path, ".") == 0)
+    strlcpy(buffer, m_curDir, size);
+  else
+    joinPath(buffer, size, m_curDir, path);
+}
+
+
+BasicResult BasicRuntime::run()
+{
+  begin();
+  m_basic.restart();
+  BasicResult r = m_basic.run();
+  end();
+  return r;
+}
+
+
+void BasicRuntime::begin(bool screen)
+{
+  if (screen || !m_curDir[0])
+    snprintf(m_curDir, sizeof(m_curDir), "%s", m_basePath);
+  m_httpStatus = 0;
+  if (m_keyboard)
+    m_keyboard->emptyVirtualKeyQueue();
+  if (!m_canvas || !screen)
+    return;
+  resetDefaultPalette();
+  m_canvas->reset();
+  invalidateCanvasState();
+  int h = m_canvas->getHeight();
+  m_consoleFont = m_userConsoleFont ? m_userConsoleFont : (h >= 400 ? &FONT_9x15 : &FONT_8x13);
+  m_cols = imax(1, m_canvas->getWidth() / m_consoleFont->width);
+  m_rows = imax(1, h / m_consoleFont->height);
+  m_fg = RGB888(Color::BrightWhite);
+  m_bg = RGB888(Color::Black);
+  m_penColor   = RGB888(Color::BrightWhite);
+  m_brushColor = RGB888(Color::Black);
+  m_textFont   = m_consoleFont;
+  m_canvas->setPenWidth(1);
+  m_canvas->setScrollingRegion(0, 0, m_canvas->getWidth() - 1, h - 1);
+  consoleClear();
+  m_lastYield = esp_timer_get_time();
+}
+
+
+void BasicRuntime::end()
+{
+  m_basic.closeFiles();
+  if (m_sound)
+    m_sound->clear();
+  if (m_display) {
+    if (m_spritesCount) {
+      m_display->removeSprites();
+      for (auto & s : m_sprites) {
+        s.clearBitmaps();
+        s.visible = false;
+      }
+      m_spritesCount = 0;
+    }
+    m_spritesDirty = false;
+    if (m_mouseOn) {
+      if (m_mouse)
+        m_mouse->terminateAbsolutePositioner();
+      m_display->setMouseCursor(nullptr);
+      m_mouseOn = false;
+    }
+  }
+  for (auto & b : m_bitmaps) {
+    delete b;
+    b = nullptr;
+  }
+  if (m_canvas) {
+    m_canvas->waitCompletion(false);
+    resetDefaultPalette();
+    m_canvas->reset();
+    invalidateCanvasState();
+  }
+}
+
+
+void BasicRuntime::resetDefaultPalette()
+{
+  if (onSetPalette)
+    for (int i = 0; i < imin(16, m_paletteSize); ++i)
+      onSetPalette(i, RGB888((Color) i));
+}
+
+
+RGB888 BasicRuntime::color(BasicValue const & value)
+{
+  int v = value.toInt();
+  if (v & RGBFlag)
+    return RGB888((v >> 16) & 255, (v >> 8) & 255, v & 255);
+  return RGB888((Color) (v & 15));
+}
+
+
+void BasicRuntime::invalidateCanvasState()
+{
+  m_canvasPenValid   = false;
+  m_canvasBrushValid = false;
+  m_canvasFill       = -1;
+}
+
+
+void BasicRuntime::setPen(RGB888 const & color)
+{
+  if (!m_canvasPenValid || m_canvasPen != color) {
+    m_canvas->setPenColor(color);
+    m_canvasPen = color;
+    m_canvasPenValid = true;
+  }
+}
+
+
+void BasicRuntime::setBrush(RGB888 const & color)
+{
+  if (!m_canvasBrushValid || m_canvasBrush != color) {
+    m_canvas->setBrushColor(color);
+    m_canvasBrush = color;
+    m_canvasBrushValid = true;
+  }
+}
+
+
+void BasicRuntime::setFillBackground(bool value)
+{
+  if (m_canvasFill != (int8_t) value) {
+    m_canvas->setGlyphOptions(GlyphOptions().FillBackground(value));
+    m_canvasFill = value;
+  }
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// console
+
+
+void BasicRuntime::consoleClear()
+{
+  setBrush(m_bg);
+  m_canvas->fillRectangle(0, 0, m_canvas->getWidth() - 1, m_canvas->getHeight() - 1);
+  m_row = m_col = 0;
+}
+
+
+void BasicRuntime::consoleScroll()
+{
+  int fh = m_consoleFont->height;
+  setBrush(m_bg);
+  m_canvas->scroll(0, -fh);
+  m_canvas->fillRectangle(0, (m_rows - 1) * fh, m_canvas->getWidth() - 1, m_canvas->getHeight() - 1);
+}
+
+
+void BasicRuntime::consoleNewLine()
+{
+  m_col = 0;
+  if (++m_row >= m_rows) {
+    m_row = m_rows - 1;
+    consoleScroll();
+  }
+}
+
+
+void BasicRuntime::consolePutChar(char c)
+{
+  if (c == '\n') {
+    consoleNewLine();
+    return;
+  }
+  if (c == '\r') {
+    m_col = 0;
+    return;
+  }
+  if (m_col >= m_cols)
+    consoleNewLine();
+  setPen(m_fg);
+  setBrush(m_bg);
+  setFillBackground(true);
+  int fw = m_consoleFont->width, fh = m_consoleFont->height;
+  m_canvas->drawGlyph(m_col * fw, m_row * fh, fw, fh, m_consoleFont->data, (uint8_t) c);
+  ++m_col;
+}
+
+
+void BasicRuntime::consoleCursor(bool show)
+{
+  int fw = m_consoleFont->width, fh = m_consoleFont->height;
+  int col = imin(m_col, m_cols - 1);
+  setBrush(show ? m_fg : m_bg);
+  m_canvas->fillRectangle(col * fw, m_row * fh + fh - 2, col * fw + fw - 1, m_row * fh + fh - 1);
+}
+
+
+void BasicRuntime::write(char const * text, int length)
+{
+  if (onOutput) {
+    onOutput(text, length);
+    return;
+  }
+  if (!m_canvas)
+    return;
+  for (int i = 0; i < length; ++i)
+    consolePutChar(text[i]);
+}
+
+
+bool BasicRuntime::readLine(char * buffer, int size)
+{
+  int len = 0;
+  buffer[0] = 0;
+  if (!m_keyboard || !m_canvas)
+    return false;
+  bool cursorOn = false;
+  int64_t blink = 0;
+  while (true) {
+    int64_t now = esp_timer_get_time();
+    if (now - blink > 300000) {
+      cursorOn = !cursorOn;
+      consoleCursor(cursorOn);
+      blink = now;
+    }
+    VirtualKeyItem item;
+    if (!getKey(&item, 50)) {
+      if (breakPressed()) {
+        consoleCursor(false);
+        return false;
+      }
+      continue;
+    }
+    consoleCursor(false);
+    cursorOn = false;
+    blink = 0;
+    if (item.CTRL && (item.vk == VK_c || item.vk == VK_C))
+      return false;
+    switch (item.vk) {
+      case VK_RETURN:
+      case VK_KP_ENTER:
+        buffer[len] = 0;
+        consoleNewLine();
+        return true;
+      case VK_BACKSPACE:
+        if (len > 0) {
+          --len;
+          if (m_col == 0 && m_row > 0) {
+            --m_row;
+            m_col = m_cols;
+          }
+          --m_col;
+          consolePutChar(' ');
+          --m_col;
+        }
+        break;
+      case VK_ESCAPE:
+        while (len > 0) {
+          --len;
+          if (m_col == 0 && m_row > 0) {
+            --m_row;
+            m_col = m_cols;
+          }
+          --m_col;
+          consolePutChar(' ');
+          --m_col;
+        }
+        break;
+      default:
+        if (item.ASCII >= 0x20 && item.ASCII != 0x7f && len < size - 1) {
+          buffer[len++] = item.ASCII;
+          consolePutChar(item.ASCII);
+        }
+        break;
+    }
+  }
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// keyboard, time, polling
+
+
+bool BasicRuntime::getKey(VirtualKeyItem * item, int timeOutMS)
+{
+  if (!m_keyboard)
+    return false;
+  int64_t start = esp_timer_get_time();
+  while (true) {
+    if (!m_keyboard->getNextVirtualKey(item, timeOutMS < 0 ? 50 : imin(timeOutMS, 50)))
+      item->down = 0;
+    else if (item->down)
+      return true;
+    else
+      continue;   // key released: look at the next one
+    if (timeOutMS >= 0 && esp_timer_get_time() - start >= (int64_t) timeOutMS * 1000)
+      return false;
+    if (timeOutMS < 0 && breakPressed())
+      return false;
+    updateSprites();
+  }
+}
+
+
+VirtualKey BasicRuntime::waitKey()
+{
+  VirtualKeyItem item;
+  while (true) {
+    if (getKey(&item, 100))
+      return item.vk;
+    if (breakPressed()) {
+      m_basic.stop();
+      return VK_NONE;
+    }
+  }
+}
+
+
+bool BasicRuntime::breakPressed()
+{
+  if (m_basic.stopRequested())
+    return true;
+  if (!m_keyboard)
+    return false;
+  if (m_keyboard->isVKDown(VK_BREAK))
+    return true;
+  return (m_keyboard->isVKDown(VK_LCTRL) || m_keyboard->isVKDown(VK_RCTRL)) &&
+         (m_keyboard->isVKDown(VK_c) || m_keyboard->isVKDown(VK_C));
+}
+
+
+void BasicRuntime::updateSprites()
+{
+  if (m_spritesDirty && m_display) {
+    m_spritesDirty = false;
+    m_display->refreshSprites();
+  }
+}
+
+
+bool BasicRuntime::poll()
+{
+  updateSprites();
+  int64_t now = esp_timer_get_time();
+  if (now - m_lastYield > 100000) {
+    // let the lower priority tasks run (watchdog, drawing)
+    m_lastYield = now;
+    vTaskDelay(1);
+  }
+  return !breakPressed();
+}
+
+
+// waits ms milliseconds, false if stopped
+bool BasicRuntime::waitMS(int ms)
+{
+  updateSprites();
+  int64_t end = esp_timer_get_time() + (int64_t) ms * 1000;
+  while (true) {
+    int64_t left = end - esp_timer_get_time();
+    if (left <= 0)
+      break;
+    vTaskDelay(pdMS_TO_TICKS(imax(1, imin(10, (int) (left / 1000)))));
+    if (breakPressed())
+      return false;
+    updateSprites();
+  }
+  m_lastYield = esp_timer_get_time();
+  return true;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// natives
+
+
+#define NATIVE(name) static bool name(FabBasic * basic, BasicValue * a, int argc, BasicValue & r, void * ctx)
+#define RT ((BasicRuntime *) ctx)
+#define NEED_CANVAS() if (!RT->m_canvas) { basic->setError("No display"); return false; }
+#define NEED_NUMBER(i) if (!a[i].isNumber()) { basic->setError("Argument %d must be a number", (i) + 1); return false; }
+#define NEED_STRING(i) if (!a[i].isString()) { basic->setError("Argument %d must be a string", (i) + 1); return false; }
+#define NEED_NUMBERS(n) for (int i_ = 0; i_ < (n) && i_ < argc; ++i_) { NEED_NUMBER(i_) }
+
+
+struct BasicRuntimeNatives {
+
+  static int I(BasicValue const & v)   { return v.toInt(); }
+
+  // console
+
+  NATIVE(CLS)
+  {
+    NEED_CANVAS();
+    RT->consoleClear();
+    return true;
+  }
+
+  NATIVE(LOCATE)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(2);
+    RT->m_row = iclamp(I(a[0]) - 1, 0, RT->m_rows - 1);
+    RT->m_col = iclamp(I(a[1]) - 1, 0, RT->m_cols - 1);
+    return true;
+  }
+
+  NATIVE(COLOR)
+  {
+    NEED_NUMBERS(argc);
+    RT->m_fg = RT->color(a[0]);
+    if (argc > 1)
+      RT->m_bg = RT->color(a[1]);
+    return true;
+  }
+
+  NATIVE(CSRLIN)  { r = RT->m_row + 1; return true; }
+  NATIVE(POS)     { r = RT->m_col + 1; return true; }
+  NATIVE(ROWS)    { r = RT->m_rows; return true; }
+  NATIVE(COLUMNS) { r = RT->m_cols; return true; }
+
+  static void keyResult(VirtualKeyItem const & item, BasicValue & r)
+  {
+    char const * name = keyName(item.vk);
+    if (name)
+      r = BasicValue(name);
+    else if (item.ASCII >= 0x20 && item.ASCII != 0x7f) {
+      char s[2] = { (char) item.ASCII, 0 };
+      r = BasicValue(s);
+    } else
+      r = BasicValue("");
+  }
+
+  NATIVE(INKEY_)
+  {
+    RT->updateSprites();
+    VirtualKeyItem item;
+    if (RT->getKey(&item, 0))
+      keyResult(item, r);
+    else
+      r = BasicValue("");
+    return true;
+  }
+
+  NATIVE(GETKEY_)
+  {
+    VirtualKeyItem item;
+    while (true) {
+      if (RT->getKey(&item, 100)) {
+        keyResult(item, r);
+        return true;
+      }
+      if (RT->breakPressed()) {
+        basic->stop();
+        return false;
+      }
+    }
+  }
+
+  NATIVE(KEYDOWN)
+  {
+    NEED_STRING(0);
+    VirtualKey vk1, vk2;
+    if (!keyFromName(a[0].str(), &vk1, &vk2)) {
+      basic->setError("Unknown key name \"%s\"", a[0].str());
+      return false;
+    }
+    bool down = RT->m_keyboard && (RT->m_keyboard->isVKDown(vk1) || (vk2 != VK_NONE && RT->m_keyboard->isVKDown(vk2)));
+    r = down ? -1 : 0;
+    return true;
+  }
+
+  // colors
+
+  #define COLORFUNC(name, c) NATIVE(name) { r = (int) c; return true; }
+  COLORFUNC(BLACK, Color::Black)
+  COLORFUNC(RED, Color::Red)
+  COLORFUNC(GREEN, Color::Green)
+  COLORFUNC(YELLOW, Color::Yellow)
+  COLORFUNC(BLUE, Color::Blue)
+  COLORFUNC(MAGENTA, Color::Magenta)
+  COLORFUNC(CYAN, Color::Cyan)
+  COLORFUNC(WHITE, Color::White)
+  COLORFUNC(GRAY, Color::BrightBlack)
+  COLORFUNC(BRIGHTRED, Color::BrightRed)
+  COLORFUNC(BRIGHTGREEN, Color::BrightGreen)
+  COLORFUNC(BRIGHTYELLOW, Color::BrightYellow)
+  COLORFUNC(BRIGHTBLUE, Color::BrightBlue)
+  COLORFUNC(BRIGHTMAGENTA, Color::BrightMagenta)
+  COLORFUNC(BRIGHTCYAN, Color::BrightCyan)
+  COLORFUNC(BRIGHTWHITE, Color::BrightWhite)
+
+  NATIVE(RGB)
+  {
+    NEED_NUMBERS(3);
+    r = RGBFlag | (iclamp(I(a[0]), 0, 255) << 16) | (iclamp(I(a[1]), 0, 255) << 8) | iclamp(I(a[2]), 0, 255);
+    return true;
+  }
+
+  NATIVE(PALETTE)
+  {
+    NEED_NUMBERS(4);
+    int i = I(a[0]);
+    if (i < 0 || i > 15) {
+      basic->setError("Palette index must be 0..15");
+      return false;
+    }
+    if (RT->onSetPalette && i < RT->m_paletteSize)
+      RT->onSetPalette(i, RGB888(iclamp(I(a[1]), 0, 255), iclamp(I(a[2]), 0, 255), iclamp(I(a[3]), 0, 255)));
+    return true;
+  }
+
+  // graphics
+
+  NATIVE(PEN)      { NEED_NUMBER(0); RT->m_penColor = RT->color(a[0]); return true; }
+  NATIVE(BRUSH)    { NEED_NUMBER(0); RT->m_brushColor = RT->color(a[0]); return true; }
+  NATIVE(PENWIDTH) { NEED_CANVAS(); NEED_NUMBER(0); RT->m_canvas->setPenWidth(imax(1, I(a[0]))); return true; }
+  NATIVE(WIDTH)    { r = RT->m_canvas ? RT->m_canvas->getWidth() : 0; return true; }
+  NATIVE(HEIGHT)   { r = RT->m_canvas ? RT->m_canvas->getHeight() : 0; return true; }
+
+  // optional color argument: sets the pen
+  static void penArg(BasicRuntime * rt, BasicValue * a, int argc, int index)
+  {
+    rt->setPen(argc > index ? rt->color(a[index]) : rt->m_penColor);
+  }
+
+  static void brushArg(BasicRuntime * rt, BasicValue * a, int argc, int index)
+  {
+    rt->setBrush(argc > index ? rt->color(a[index]) : rt->m_brushColor);
+  }
+
+  NATIVE(PSET)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    penArg(RT, a, argc, 2);
+    RT->m_canvas->setPixel(I(a[0]), I(a[1]));
+    return true;
+  }
+
+  NATIVE(POINT)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(2);
+    RT->m_canvas->waitCompletion(false);
+    RGB888 c = RT->m_canvas->getPixel(I(a[0]), I(a[1]));
+    // the 16 standard colors give their index, the others an RGB() value
+    for (int i = 0; i < 16; ++i)
+      if (RGB888((Color) i) == c) {
+        r = i;
+        return true;
+      }
+    r = RGBFlag | (c.R << 16) | (c.G << 8) | c.B;
+    return true;
+  }
+
+  NATIVE(LINE)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    penArg(RT, a, argc, 4);
+    RT->m_canvas->drawLine(I(a[0]), I(a[1]), I(a[2]), I(a[3]));
+    return true;
+  }
+
+  NATIVE(MOVETO)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(2);
+    RT->m_canvas->moveTo(I(a[0]), I(a[1]));
+    return true;
+  }
+
+  NATIVE(LINETO)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    penArg(RT, a, argc, 2);
+    RT->m_canvas->lineTo(I(a[0]), I(a[1]));
+    return true;
+  }
+
+  NATIVE(RECT)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    penArg(RT, a, argc, 4);
+    RT->m_canvas->drawRectangle(I(a[0]), I(a[1]), I(a[2]), I(a[3]));
+    return true;
+  }
+
+  NATIVE(FILLRECT)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    brushArg(RT, a, argc, 4);
+    RT->m_canvas->fillRectangle(I(a[0]), I(a[1]), I(a[2]), I(a[3]));
+    return true;
+  }
+
+  NATIVE(CIRCLE)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    penArg(RT, a, argc, 3);
+    int d = I(a[2]) * 2;
+    RT->m_canvas->drawEllipse(I(a[0]), I(a[1]), d, d);
+    return true;
+  }
+
+  NATIVE(FILLCIRCLE)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    brushArg(RT, a, argc, 3);
+    int d = I(a[2]) * 2;
+    RT->m_canvas->fillEllipse(I(a[0]), I(a[1]), d, d);
+    return true;
+  }
+
+  NATIVE(ELLIPSE)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    penArg(RT, a, argc, 4);
+    RT->m_canvas->drawEllipse(I(a[0]), I(a[1]), I(a[2]), I(a[3]));
+    return true;
+  }
+
+  NATIVE(FILLELLIPSE)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    brushArg(RT, a, argc, 4);
+    RT->m_canvas->fillEllipse(I(a[0]), I(a[1]), I(a[2]), I(a[3]));
+    return true;
+  }
+
+  static bool polygon(FabBasic * basic, BasicValue * a, int argc, void * ctx, bool fill)
+  {
+    NEED_CANVAS();
+    if (!a[0].isArray() || !a[1].isArray()) {
+      basic->setError("Expected two arrays (X and Y coordinates)");
+      return false;
+    }
+    int n = imin(a[0].count(), a[1].count());
+    if (n < 2)
+      return true;
+    auto pts = (Point *) malloc(n * sizeof(Point));
+    if (!pts) {
+      basic->setError("Out of memory");
+      return false;
+    }
+    for (int i = 0; i < n; ++i)
+      pts[i] = Point(a[0].item(i).toInt(), a[1].item(i).toInt());
+    if (fill) {
+      brushArg(RT, a, argc, 2);
+      RT->m_canvas->fillPath(pts, n);
+    } else {
+      penArg(RT, a, argc, 2);
+      RT->m_canvas->drawPath(pts, n);
+    }
+    // the path is executed later: wait before freeing the points
+    RT->m_canvas->waitCompletion(false);
+    free(pts);
+    return true;
+  }
+
+  NATIVE(POLYGON)     { return polygon(basic, a, argc, ctx, false); }
+  NATIVE(FILLPOLYGON) { return polygon(basic, a, argc, ctx, true); }
+
+  static FontInfo const * fontByIndex(int i)
+  {
+    static FontInfo const * fonts[] = { &FONT_4x6, &FONT_6x8, &FONT_8x8, &FONT_8x14, &FONT_8x16, &FONT_10x20, &FONT_std_16, &FONT_std_24 };
+    return fonts[iclamp(i, 0, (int) (sizeof(fonts) / sizeof(fonts[0])) - 1)];
+  }
+
+  NATIVE(FONT)
+  {
+    NEED_NUMBER(0);
+    RT->m_textFont = fontByIndex(I(a[0]));
+    return true;
+  }
+
+  NATIVE(TEXT)
+  {
+    NEED_CANVAS();
+    NEED_NUMBER(0);
+    NEED_NUMBER(1);
+    char buf[24];
+    char const * s;
+    if (a[2].isString())
+      s = a[2].str();
+    else {
+      a[2].format(buf, sizeof(buf));
+      s = buf;
+    }
+    penArg(RT, a, argc, 3);
+    RT->setFillBackground(false);
+    RT->m_canvas->drawText(RT->m_textFont, I(a[0]), I(a[1]), s);
+    return true;
+  }
+
+  NATIVE(TEXTWIDTH)
+  {
+    NEED_CANVAS();
+    NEED_STRING(0);
+    r = RT->m_canvas->textExtent(RT->m_textFont, a[0].str());
+    return true;
+  }
+
+  NATIVE(TEXTHEIGHT)
+  {
+    r = RT->m_textFont->height;
+    return true;
+  }
+
+  NATIVE(SCROLL)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(2);
+    RT->setBrush(RT->m_brushColor);
+    RT->m_canvas->scroll(I(a[0]), I(a[1]));
+    return true;
+  }
+
+  NATIVE(WAITVSYNC)
+  {
+    NEED_CANVAS();
+    RT->updateSprites();
+    RT->m_canvas->waitCompletion(true);
+    return !RT->breakPressed() || (basic->stop(), false);
+  }
+
+  // sprites
+
+  static bool checkSprite(FabBasic * basic, BasicValue const & v, int * n)
+  {
+    if (!v.isNumber()) {
+      basic->setError("Sprite number must be a number");
+      return false;
+    }
+    *n = v.toInt();
+    if (*n < 0 || *n >= BasicRuntime::MaxSprites) {
+      basic->setError("Sprite number must be 0..%d", BasicRuntime::MaxSprites - 1);
+      return false;
+    }
+    return true;
+  }
+
+  static bool checkBitmap(FabBasic * basic, BasicRuntime * rt, BasicValue const & v, int * n, bool mustExist)
+  {
+    if (!v.isNumber()) {
+      basic->setError("Bitmap number must be a number");
+      return false;
+    }
+    *n = v.toInt();
+    if (*n < 0 || *n >= BasicRuntime::MaxBitmaps) {
+      basic->setError("Bitmap number must be 0..%d", BasicRuntime::MaxBitmaps - 1);
+      return false;
+    }
+    if (mustExist && !rt->m_bitmaps[*n]) {
+      basic->setError("Bitmap %d not defined", *n);
+      return false;
+    }
+    return true;
+  }
+
+  // BITMAP n, width, height, data: one character per pixel, row after row: "." or space = transparent,
+  // "0".."9" "A".."F" = color 0..15
+  NATIVE(BITMAP)
+  {
+    int n;
+    if (!checkBitmap(basic, RT, a[0], &n, false))
+      return false;
+    NEED_NUMBER(1);
+    NEED_NUMBER(2);
+    NEED_STRING(3);
+    int w = I(a[1]), h = I(a[2]);
+    if (w < 1 || h < 1 || w > 320 || h > 240) {
+      basic->setError("Invalid bitmap size");
+      return false;
+    }
+    if (a[3].strLength() < w * h) {
+      basic->setError("Bitmap data needs %d characters", w * h);
+      return false;
+    }
+    for (auto & s : RT->m_sprites)
+      for (int i = 0; i < s.framesCount; ++i)
+        if (RT->m_bitmaps[n] && s.frames[i] == RT->m_bitmaps[n]) {
+          basic->setError("Bitmap %d is used by a sprite", n);
+          return false;
+        }
+    auto data = (uint8_t *) malloc(w * h);
+    if (!data) {
+      basic->setError("Out of memory");
+      return false;
+    }
+    char const * s = a[3].str();
+    for (int i = 0; i < w * h; ++i) {
+      char c = toupper((uint8_t) s[i]);
+      int idx = (c >= '0' && c <= '9') ? c - '0' : ((c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1);
+      if (idx < 0)
+        data[i] = 0;
+      else {
+        RGB888 rgb((Color) idx);
+        data[i] = (3 << 6) | ((rgb.B >> 6) << 4) | ((rgb.G >> 6) << 2) | (rgb.R >> 6);   // RGBA2222
+      }
+    }
+    delete RT->m_bitmaps[n];
+    RT->m_bitmaps[n] = new Bitmap(w, h, data, PixelFormat::RGBA2222, true);
+    free(data);
+    return true;
+  }
+
+  NATIVE(DRAWBITMAP)
+  {
+    NEED_CANVAS();
+    int n;
+    if (!checkBitmap(basic, RT, a[0], &n, true))
+      return false;
+    NEED_NUMBER(1);
+    NEED_NUMBER(2);
+    RT->m_canvas->drawBitmap(I(a[1]), I(a[2]), RT->m_bitmaps[n]);
+    return true;
+  }
+
+  // SPRITE n, bitmap [, bitmap...]: defines the frames of a sprite and shows it
+  NATIVE(SPRITE)
+  {
+    NEED_CANVAS();
+    int n;
+    if (!checkSprite(basic, a[0], &n))
+      return false;
+    for (int i = 1; i < argc; ++i) {
+      int b;
+      if (!checkBitmap(basic, RT, a[i], &b, true))
+        return false;
+    }
+    auto & s = RT->m_sprites[n];
+    s.clearBitmaps();
+    for (int i = 1; i < argc; ++i)
+      s.addBitmap(RT->m_bitmaps[a[i].toInt()]);
+    s.currentFrame = 0;
+    s.visible = true;
+    RT->m_spritesCount = imax(RT->m_spritesCount, n + 1);
+    // allocates the background buffers
+    RT->m_display->setSprites(RT->m_sprites, RT->m_spritesCount);
+    RT->m_spritesDirty = true;
+    return true;
+  }
+
+  static Sprite * definedSprite(FabBasic * basic, BasicRuntime * rt, BasicValue const & v)
+  {
+    int n;
+    if (!checkSprite(basic, v, &n))
+      return nullptr;
+    if (rt->m_sprites[n].framesCount == 0) {
+      basic->setError("Sprite %d not defined", n);
+      return nullptr;
+    }
+    return &rt->m_sprites[n];
+  }
+
+  NATIVE(SPRITEPOS)
+  {
+    NEED_NUMBER(1);
+    NEED_NUMBER(2);
+    auto s = definedSprite(basic, RT, a[0]);
+    if (!s)
+      return false;
+    s->moveTo(I(a[1]), I(a[2]));
+    RT->m_spritesDirty = true;
+    return true;
+  }
+
+  NATIVE(SPRITESHOW)
+  {
+    NEED_NUMBER(1);
+    auto s = definedSprite(basic, RT, a[0]);
+    if (!s)
+      return false;
+    s->visible = I(a[1]) != 0;
+    RT->m_spritesDirty = true;
+    return true;
+  }
+
+  NATIVE(SPRITEFRAME)
+  {
+    NEED_NUMBER(1);
+    auto s = definedSprite(basic, RT, a[0]);
+    if (!s)
+      return false;
+    int f = I(a[1]);
+    if (f < 0)
+      s->nextFrame();
+    else
+      s->setFrame(f % s->framesCount);
+    RT->m_spritesDirty = true;
+    return true;
+  }
+
+  NATIVE(SPRITEX)
+  {
+    auto s = definedSprite(basic, RT, a[0]);
+    if (!s)
+      return false;
+    r = (int) s->x;
+    return true;
+  }
+
+  NATIVE(SPRITEY)
+  {
+    auto s = definedSprite(basic, RT, a[0]);
+    if (!s)
+      return false;
+    r = (int) s->y;
+    return true;
+  }
+
+  // SPRITEHIT(a, b): true when the rectangles of two visible sprites overlap
+  NATIVE(SPRITEHIT)
+  {
+    auto s1 = definedSprite(basic, RT, a[0]);
+    auto s2 = s1 ? definedSprite(basic, RT, a[1]) : nullptr;
+    if (!s1 || !s2)
+      return false;
+    bool hit = s1->visible && s2->visible &&
+               s1->x < s2->x + s2->getWidth() && s2->x < s1->x + s1->getWidth() &&
+               s1->y < s2->y + s2->getHeight() && s2->y < s1->y + s1->getHeight();
+    r = hit ? -1 : 0;
+    return true;
+  }
+
+  // sound
+
+  static bool startSound(BasicRuntime * rt, int wave, int freq, int ms, int volume)
+  {
+    auto sg = rt->m_sound;
+    if (!sg || freq <= 0 || ms <= 0)
+      return false;
+    volume = iclamp(volume, 0, 127);
+    switch (wave) {
+      case 1:  sg->playSound(SquareWaveformGenerator(), freq, ms, volume); break;
+      case 2:  sg->playSound(TriangleWaveformGenerator(), freq, ms, volume); break;
+      case 3:  sg->playSound(SawtoothWaveformGenerator(), freq, ms, volume); break;
+      case 4:  sg->playSound(NoiseWaveformGenerator(), freq, ms, volume); break;
+      default: sg->playSound(SineWaveformGenerator(), freq, ms, volume); break;
+    }
+    return true;
+  }
+
+  // SOUND frequency, duration [, volume 0..127 [, wave 0..4]]: does not wait
+  NATIVE(SOUND)
+  {
+    NEED_NUMBERS(argc);
+    startSound(RT, argc > 3 ? I(a[3]) : 0, I(a[0]), I(a[1]), argc > 2 ? I(a[2]) : 100);
+    return true;
+  }
+
+  NATIVE(BEEP)
+  {
+    startSound(RT, 1, 880, 120, 60);
+    return true;
+  }
+
+  NATIVE(SILENCE)
+  {
+    if (RT->m_sound)
+      RT->m_sound->clear();
+    return true;
+  }
+
+  // PLAY "T120 O4 L4 C D E F G2": music macro language, waits the end
+  //   A..G note (+ or # sharp, - flat, then length and dots), R or P rest, N0..84 note number,
+  //   O octave 0..7, < > octave down/up, L length (1 = whole, 4 = quarter...), T tempo (quarters per minute),
+  //   V volume 0..15, W wave 0..4, MS / MN / ML staccato / normal / legato
+  NATIVE(PLAY)
+  {
+    NEED_STRING(0);
+    char const * s = a[0].str();
+    int octave = 4, length = 4, tempo = 120, volume = 12, wave = 0;
+    int articulation = 7;   // eighths of the note length that sound
+    static const int8_t noteSemitone[7] = { 9, 11, 0, 2, 4, 5, 7 };   // A B C D E F G
+    auto number = [&](int def) -> int {
+      if (!isdigit((uint8_t) *s))
+        return def;
+      int v = 0;
+      while (isdigit((uint8_t) *s))
+        v = v * 10 + (*s++ - '0');
+      return v;
+    };
+    while (*s) {
+      char c = toupper((uint8_t) *s++);
+      int semitone = -1;     // -1 no note, -2 rest
+      if (c >= 'A' && c <= 'G') {
+        semitone = noteSemitone[c - 'A'] + octave * 12;
+        if (*s == '+' || *s == '#') {
+          ++semitone;
+          ++s;
+        } else if (*s == '-') {
+          --semitone;
+          ++s;
+        }
+      } else if (c == 'R' || c == 'P')
+        semitone = -2;
+      else if (c == 'N') {
+        int n = number(0);
+        semitone = n == 0 ? -2 : n - 1;
+      } else if (c == 'O')
+        octave = iclamp(number(4), 0, 7);
+      else if (c == '<')
+        octave = imax(0, octave - 1);
+      else if (c == '>')
+        octave = imin(7, octave + 1);
+      else if (c == 'L')
+        length = iclamp(number(4), 1, 64);
+      else if (c == 'T')
+        tempo = iclamp(number(120), 32, 255);
+      else if (c == 'V')
+        volume = iclamp(number(12), 0, 15);
+      else if (c == 'W')
+        wave = iclamp(number(0), 0, 4);
+      else if (c == 'M') {
+        char m = toupper((uint8_t) *s);
+        if (m) {
+          ++s;
+          articulation = (m == 'S') ? 4 : (m == 'L' ? 8 : 7);
+        }
+      } else if (c == ' ' || c == ',' || c == ';')
+        continue;
+      else {
+        basic->setError("Invalid character '%c' in PLAY", c);
+        return false;
+      }
+      if (semitone == -1)
+        continue;
+      int len = (c == 'N') ? length : number(length);
+      len = iclamp(len, 1, 64);
+      int ms = 240000 / (tempo * len);   // whole note = 4 quarters
+      int dotMS = ms;
+      while (*s == '.') {
+        dotMS /= 2;
+        ms += dotMS;
+        ++s;
+      }
+      if (semitone >= 0) {
+        // C4 = semitone 48 = 261.63 Hz; A4 (57) = 440 Hz
+        int freq = (int) (440.0f * powf(2.0f, (semitone - 57) / 12.0f) + 0.5f);
+        startSound(RT, wave, freq, ms * articulation / 8, volume * 127 / 15);
+      }
+      if (!RT->waitMS(ms)) {
+        basic->stop();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // mouse
+
+  NATIVE(MOUSE)
+  {
+    NEED_CANVAS();
+    NEED_NUMBER(0);
+    bool on = I(a[0]) != 0;
+    if (on != RT->m_mouseOn) {
+      RT->m_mouseOn = on;
+      if (RT->m_mouse && RT->m_mouse->isMouseAvailable()) {
+        if (on) {
+          RT->m_mouse->setupAbsolutePositioner(RT->m_canvas->getWidth(), RT->m_canvas->getHeight(), false, RT->m_display);
+          RT->m_display->setMouseCursor(CursorName::CursorPointerSimpleReduced);
+        } else {
+          RT->m_mouse->terminateAbsolutePositioner();
+          RT->m_display->setMouseCursor(nullptr);
+        }
+      }
+    }
+    return true;
+  }
+
+  NATIVE(MOUSEX) { r = (RT->m_mouse && RT->m_mouseOn) ? (int) RT->m_mouse->status().X : 0; return true; }
+  NATIVE(MOUSEY) { r = (RT->m_mouse && RT->m_mouseOn) ? (int) RT->m_mouse->status().Y : 0; return true; }
+
+  NATIVE(MOUSEB)
+  {
+    int b = 0;
+    if (RT->m_mouse && RT->m_mouseOn) {
+      auto & st = RT->m_mouse->status();
+      b = (st.buttons.left ? 1 : 0) | (st.buttons.right ? 2 : 0) | (st.buttons.middle ? 4 : 0);
+    }
+    r = b;
+    return true;
+  }
+
+  // time
+
+  NATIVE(DELAY)
+  {
+    NEED_NUMBER(0);
+    if (!RT->waitMS(I(a[0]))) {
+      basic->stop();
+      return false;
+    }
+    return true;
+  }
+
+  // files
+
+  static void fullPath(BasicRuntime * rt, BasicValue const & v, char * buf, int size)
+  {
+    rt->resolvePath(v.str(), buf, size);
+  }
+
+  // FILES [folder]: lists a folder on the console
+  NATIVE(FILES)
+  {
+    char path[160];
+    if (argc > 0) {
+      NEED_STRING(0);
+      fullPath(RT, a[0], path, sizeof(path));
+    } else
+      snprintf(path, sizeof(path), "%s", RT->m_curDir);
+    DIR * dir = opendir(path);
+    if (!dir) {
+      basic->setError("Folder not found: %s", path);
+      return false;
+    }
+    char line[32];
+    int count = 0;
+    while (auto e = readdir(dir)) {
+      if (isDotEntry(e->d_name))
+        continue;
+      char fp[320];
+      joinPath(fp, sizeof(fp), path, e->d_name);
+      struct stat st;
+      bool isDir = (stat(fp, &st) == 0 && S_ISDIR(st.st_mode));
+      RT->print(e->d_name);
+      for (int i = strlen(e->d_name); i < 32; ++i)
+        RT->print(" ");
+      if (isDir)
+        snprintf(line, sizeof(line), "   <DIR>\n");
+      else
+        snprintf(line, sizeof(line), " %10ld\n", (long) st.st_size);
+      RT->print(line);
+      ++count;
+      if ((count & 15) == 0 && !RT->poll()) {
+        closedir(dir);
+        basic->stop();
+        return false;
+      }
+    }
+    closedir(dir);
+    return true;
+  }
+
+  // DIRLIST([folder]): array of the names (folders end with "/")
+  NATIVE(DIRLIST)
+  {
+    char path[160];
+    if (argc > 0) {
+      NEED_STRING(0);
+      fullPath(RT, a[0], path, sizeof(path));
+    } else
+      snprintf(path, sizeof(path), "%s", RT->m_curDir);
+    DIR * dir = opendir(path);
+    if (!dir) {
+      basic->setError("Folder not found: %s", path);
+      return false;
+    }
+    int count = 0;
+    while (auto e = readdir(dir))
+      if (!isDotEntry(e->d_name))
+        ++count;
+    rewinddir(dir);
+    r = BasicValue::newArray(1, &count, true);
+    int i = 0;
+    while (auto e = readdir(dir)) {
+      if (isDotEntry(e->d_name))
+        continue;
+      if (i >= count)
+        break;
+      char fp[320];
+      joinPath(fp, sizeof(fp), path, e->d_name);
+      struct stat st;
+      bool isDir = (stat(fp, &st) == 0 && S_ISDIR(st.st_mode));
+      char name[300];
+      strlcpy(name, e->d_name, sizeof(name));
+      if (isDir)
+        strlcat(name, "/", sizeof(name));
+      r.item(i++) = BasicValue(name);
+    }
+    closedir(dir);
+    return true;
+  }
+
+  NATIVE(MKDIR)
+  {
+    NEED_STRING(0);
+    char path[160];
+    fullPath(RT, a[0], path, sizeof(path));
+    if (mkdir(path, 0777) != 0) {
+      basic->setError("Cannot create %s", path);
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(RMDIR)
+  {
+    NEED_STRING(0);
+    char path[160];
+    fullPath(RT, a[0], path, sizeof(path));
+    if (rmdir(path) != 0) {
+      basic->setError("Cannot remove %s", path);
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(CHDIR)
+  {
+    NEED_STRING(0);
+    char path[160];
+    if (strcmp(a[0].str(), "..") == 0) {
+      snprintf(path, sizeof(path), "%s", RT->m_curDir);
+      char * p = strrchr(path, '/');
+      if (p && p != path)
+        *p = 0;
+    } else
+      fullPath(RT, a[0], path, sizeof(path));
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) {
+      basic->setError("Folder not found: %s", path);
+      return false;
+    }
+    strlcpy(RT->m_curDir, path, sizeof(RT->m_curDir));
+    return true;
+  }
+
+  NATIVE(CURDIR_)
+  {
+    r = BasicValue(RT->m_curDir);
+    return true;
+  }
+
+  // network
+
+  static bool needNetwork(FabBasic * basic, BasicRuntime * rt)
+  {
+    if (!rt->m_wifi) {
+      basic->setError("Network not available");
+      return false;
+    }
+    if (!rt->m_wifi->connected() && !rt->m_wifi->connect()) {
+      basic->setError("Network not connected (use WIFI)");
+      return false;
+    }
+    return true;
+  }
+
+  // WIFI [ssid, password]: connects (with the saved network when no arguments)
+  NATIVE(WIFI)
+  {
+    if (!RT->m_wifi) {
+      basic->setError("Network not available");
+      return false;
+    }
+    if (argc == 1) {
+      basic->setError("WIFI needs the network name and the password");
+      return false;
+    }
+    if (argc == 2) {
+      NEED_STRING(0);
+      NEED_STRING(1);
+      RT->m_wifi->setCredentials(a[0].str(), a[1].str());
+    }
+    if (!RT->m_wifi->connect()) {
+      basic->setError("Network connection failed");
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(NETCONNECTED)
+  {
+    r = (RT->m_wifi && RT->m_wifi->connected()) ? -1 : 0;
+    return true;
+  }
+
+  NATIVE(IP_)
+  {
+    r = BasicValue((RT->m_wifi && RT->m_wifi->connected()) ? RT->m_wifi->connection().IPString() : "");
+    return true;
+  }
+
+  // HTTPGET(url [, maxLength]): the body of an HTTP(S) page ("" on errors, see HTTPSTATUS)
+  NATIVE(HTTPGET_)
+  {
+    NEED_STRING(0);
+    int maxLength = argc > 1 ? iclamp(I(a[1]), 1, 1024 * 1024) : 32768;
+    if (!needNetwork(basic, RT))
+      return false;
+    HTTPRequest req;
+    int status = req.open(a[0].str());
+    RT->m_httpStatus = status;
+    if (status < 200 || status >= 300) {
+      req.close();
+      r = BasicValue("");
+      return true;
+    }
+    int size = 0, cap = 1024;
+    auto buf = (char *) malloc(cap);
+    while (buf && size < maxLength) {
+      if (size == cap) {
+        int ncap = imin(cap * 2, maxLength);
+        auto nb = (char *) realloc(buf, ncap);
+        if (!nb)
+          break;
+        buf = nb;
+        cap = ncap;
+      }
+      int n = req.read(buf + size, cap - size);
+      if (n <= 0)
+        break;
+      size += n;
+      if (!RT->poll())
+        break;
+    }
+    req.close();
+    r = buf ? BasicValue(buf, size) : BasicValue("");
+    free(buf);
+    if (RT->breakPressed()) {
+      basic->stop();
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(HTTPSTATUS)
+  {
+    r = RT->m_httpStatus;
+    return true;
+  }
+
+  // DOWNLOAD url, path: downloads a file; as a function it returns TRUE on success
+  NATIVE(DOWNLOAD)
+  {
+    NEED_STRING(0);
+    NEED_STRING(1);
+    if (!needNetwork(basic, RT))
+      return false;
+    char path[160];
+    fullPath(RT, a[1], path, sizeof(path));
+    Downloader dl;
+    dl.setResume(false);
+    auto res = dl.download(a[0].str(), path);
+    r = (res == DownloadResult::OK) ? -1 : 0;
+    return true;
+  }
+
+};
+
+
+void BasicRuntime::registerNatives()
+{
+  using N = BasicRuntimeNatives;
+  struct Entry {
+    char const *    name;
+    BasicNativeFunc func;
+    int8_t          minArgs;
+    int8_t          maxArgs;
+    uint8_t         flags;
+  };
+  static const Entry entries[] = {
+    // console
+    { "CLS",           N::CLS,           0, 0, BasicStatement | BasicUsesScreen },
+    { "LOCATE",        N::LOCATE,        2, 2, BasicStatement | BasicUsesScreen },
+    { "COLOR",         N::COLOR,         1, 2, BasicStatement | BasicUsesScreen },
+    { "CSRLIN",        N::CSRLIN,        0, 0, BasicFunction | BasicUsesScreen },
+    { "POS",           N::POS,           0, 0, BasicFunction | BasicUsesScreen },
+    { "ROWS",          N::ROWS,          0, 0, BasicFunction | BasicUsesScreen },
+    { "COLUMNS",       N::COLUMNS,       0, 0, BasicFunction | BasicUsesScreen },
+    { "INKEY",         N::INKEY_,        0, 0, BasicFunction | BasicUsesScreen },
+    { "GETKEY",        N::GETKEY_,       0, 0, BasicFunction | BasicUsesScreen },
+    { "KEYDOWN",       N::KEYDOWN,       1, 1, BasicFunction | BasicUsesScreen },
+    // colors
+    { "BLACK",         N::BLACK,         0, 0, BasicFunction },
+    { "RED",           N::RED,           0, 0, BasicFunction },
+    { "GREEN",         N::GREEN,         0, 0, BasicFunction },
+    { "YELLOW",        N::YELLOW,        0, 0, BasicFunction },
+    { "BLUE",          N::BLUE,          0, 0, BasicFunction },
+    { "MAGENTA",       N::MAGENTA,       0, 0, BasicFunction },
+    { "CYAN",          N::CYAN,          0, 0, BasicFunction },
+    { "WHITE",         N::WHITE,         0, 0, BasicFunction },
+    { "GRAY",          N::GRAY,          0, 0, BasicFunction },
+    { "BRIGHTRED",     N::BRIGHTRED,     0, 0, BasicFunction },
+    { "BRIGHTGREEN",   N::BRIGHTGREEN,   0, 0, BasicFunction },
+    { "BRIGHTYELLOW",  N::BRIGHTYELLOW,  0, 0, BasicFunction },
+    { "BRIGHTBLUE",    N::BRIGHTBLUE,    0, 0, BasicFunction },
+    { "BRIGHTMAGENTA", N::BRIGHTMAGENTA, 0, 0, BasicFunction },
+    { "BRIGHTCYAN",    N::BRIGHTCYAN,    0, 0, BasicFunction },
+    { "BRIGHTWHITE",   N::BRIGHTWHITE,   0, 0, BasicFunction },
+    { "RGB",           N::RGB,           3, 3, BasicFunction },
+    { "PALETTE",       N::PALETTE,       4, 4, BasicStatement | BasicUsesScreen },
+    // graphics
+    { "PEN",           N::PEN,           1, 1, BasicStatement | BasicUsesScreen },
+    { "BRUSH",         N::BRUSH,         1, 1, BasicStatement | BasicUsesScreen },
+    { "PENWIDTH",      N::PENWIDTH,      1, 1, BasicStatement | BasicUsesScreen },
+    { "WIDTH",         N::WIDTH,         0, 0, BasicFunction | BasicUsesScreen },
+    { "HEIGHT",        N::HEIGHT,        0, 0, BasicFunction | BasicUsesScreen },
+    { "PSET",          N::PSET,          2, 3, BasicStatement | BasicUsesScreen },
+    { "POINT",         N::POINT,         2, 2, BasicFunction | BasicUsesScreen },
+    { "LINE",          N::LINE,          4, 5, BasicStatement | BasicUsesScreen },
+    { "MOVETO",        N::MOVETO,        2, 2, BasicStatement | BasicUsesScreen },
+    { "LINETO",        N::LINETO,        2, 3, BasicStatement | BasicUsesScreen },
+    { "RECT",          N::RECT,          4, 5, BasicStatement | BasicUsesScreen },
+    { "FILLRECT",      N::FILLRECT,      4, 5, BasicStatement | BasicUsesScreen },
+    { "CIRCLE",        N::CIRCLE,        3, 4, BasicStatement | BasicUsesScreen },
+    { "FILLCIRCLE",    N::FILLCIRCLE,    3, 4, BasicStatement | BasicUsesScreen },
+    { "ELLIPSE",       N::ELLIPSE,       4, 5, BasicStatement | BasicUsesScreen },
+    { "FILLELLIPSE",   N::FILLELLIPSE,   4, 5, BasicStatement | BasicUsesScreen },
+    { "POLYGON",       N::POLYGON,       2, 3, BasicStatement | BasicUsesScreen },
+    { "FILLPOLYGON",   N::FILLPOLYGON,   2, 3, BasicStatement | BasicUsesScreen },
+    { "FONT",          N::FONT,          1, 1, BasicStatement | BasicUsesScreen },
+    { "TEXT",          N::TEXT,          3, 4, BasicStatement | BasicUsesScreen },
+    { "TEXTWIDTH",     N::TEXTWIDTH,     1, 1, BasicFunction | BasicUsesScreen },
+    { "TEXTHEIGHT",    N::TEXTHEIGHT,    0, 0, BasicFunction | BasicUsesScreen },
+    { "SCROLL",        N::SCROLL,        2, 2, BasicStatement | BasicUsesScreen },
+    { "WAITVSYNC",     N::WAITVSYNC,     0, 0, BasicStatement | BasicUsesScreen },
+    // sprites
+    { "BITMAP",        N::BITMAP,        4, 4, BasicStatement | BasicUsesScreen },
+    { "DRAWBITMAP",    N::DRAWBITMAP,    3, 3, BasicStatement | BasicUsesScreen },
+    { "SPRITE",        N::SPRITE,        2, -1, BasicStatement | BasicUsesScreen },
+    { "SPRITEPOS",     N::SPRITEPOS,     3, 3, BasicStatement | BasicUsesScreen },
+    { "SPRITESHOW",    N::SPRITESHOW,    2, 2, BasicStatement | BasicUsesScreen },
+    { "SPRITEFRAME",   N::SPRITEFRAME,   2, 2, BasicStatement | BasicUsesScreen },
+    { "SPRITEX",       N::SPRITEX,       1, 1, BasicFunction | BasicUsesScreen },
+    { "SPRITEY",       N::SPRITEY,       1, 1, BasicFunction | BasicUsesScreen },
+    { "SPRITEHIT",     N::SPRITEHIT,     2, 2, BasicFunction | BasicUsesScreen },
+    // sound
+    { "SOUND",         N::SOUND,         2, 4, BasicStatement },
+    { "PLAY",          N::PLAY,          1, 1, BasicStatement },
+    { "BEEP",          N::BEEP,          0, 0, BasicStatement },
+    { "SILENCE",       N::SILENCE,       0, 0, BasicStatement },
+    // mouse
+    { "MOUSE",         N::MOUSE,         1, 1, BasicStatement | BasicUsesScreen },
+    { "MOUSEX",        N::MOUSEX,        0, 0, BasicFunction | BasicUsesScreen },
+    { "MOUSEY",        N::MOUSEY,        0, 0, BasicFunction | BasicUsesScreen },
+    { "MOUSEB",        N::MOUSEB,        0, 0, BasicFunction | BasicUsesScreen },
+    // time
+    { "DELAY",         N::DELAY,         1, 1, BasicStatement },
+    // files
+    { "FILES",         N::FILES,         0, 1, BasicStatement },
+    { "DIRLIST",       N::DIRLIST,       0, 1, BasicFunction },
+    { "MKDIR",         N::MKDIR,         1, 1, BasicStatement },
+    { "RMDIR",         N::RMDIR,         1, 1, BasicStatement },
+    { "CHDIR",         N::CHDIR,         1, 1, BasicStatement },
+    { "CURDIR",        N::CURDIR_,       0, 0, BasicFunction },
+    // network
+    { "WIFI",          N::WIFI,          0, 2, BasicStatement },
+    { "NETCONNECTED",  N::NETCONNECTED,  0, 0, BasicFunction },
+    { "IPADDRESS",     N::IP_,           0, 0, BasicFunction },
+    { "HTTPGET",       N::HTTPGET_,      1, 2, BasicFunction },
+    { "HTTPSTATUS",    N::HTTPSTATUS,    0, 0, BasicFunction },
+    { "DOWNLOAD",      N::DOWNLOAD,      2, 2, BasicBoth },
+  };
+  for (auto const & e : entries)
+    m_basic.addNative(e.name, e.func, e.minArgs, e.maxArgs, e.flags, this);
+}
+
+
+} // end of namespace

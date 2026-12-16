@@ -34,6 +34,11 @@
  */
 
 /**
+ * @defgroup scripting Scripting
+ * @brief The FabBASIC language, its runtime with the library commands and the code editor. See @ref guide_basic.
+ */
+
+/**
  * @defgroup comm Communication
  * @brief Streams, serial port, UART, I2C and BLE-MIDI input.
  */

@@ -26,6 +26,7 @@
 
 #include "uitheme.h"
 #include "inputbox.h"
+#include "uicodeeditor.h"
 
 
 namespace fabgl {
@@ -35,24 +36,65 @@ namespace fabgl {
 // The ESP32 VGA output has 2 bits per channel (64 colors): each component is one of 0, 85, 170, 255
 // (RGB888toPackedRGB222() keeps the 2 high bits), so the theme colors are defined on that grid.
 
-// neutral colors (the accent dependent slots are taken from Accents)
-static const RGB888 ThemeColors[16] = {
-  RGB888(  0,   0,   0),   // Black
-  RGB888(  0,   0,   0),   // Desktop     (accent)
-  RGB888(  0, 170,  85),   // Green
-  RGB888(  0,   0,   0),   // Bloom1      (accent)
-  RGB888(  0,   0,   0),   // AccentDark  (accent)
-  RGB888(  0,   0,   0),   // Bloom2      (accent)
-  RGB888(  0,   0,   0),   // Card
-  RGB888( 85,  85,  85),   // Border
-  RGB888(170, 170, 170),   // TextDim
-  RGB888(255,   0,   0),   // Red
-  RGB888( 85,  85,  85),   // Hover
-  RGB888(255, 255,   0),   // Amber
-  RGB888(  0,   0,   0),   // Accent      (accent)
-  RGB888(  0,   0,   0),   // Window
-  RGB888(255, 255, 255),   // Text
-  RGB888(255, 255, 255),   // White
+// neutral colors per variant (the accent dependent slots are taken from Accents)
+static const RGB888 ThemeColors[3][16] = {
+  // Dark
+  {
+    RGB888(  0,   0,   0),   // Black
+    RGB888(  0,   0,   0),   // Desktop     (accent)
+    RGB888(  0, 170,  85),   // Green
+    RGB888(  0,   0,   0),   // Bloom1      (accent)
+    RGB888(  0,   0,   0),   // AccentDark  (accent)
+    RGB888(  0,   0,   0),   // Bloom2      (accent)
+    RGB888(  0,   0,   0),   // Card
+    RGB888( 85,  85,  85),   // Border
+    RGB888(170, 170, 170),   // TextDim
+    RGB888(255,   0,   0),   // Red
+    RGB888( 85,  85,  85),   // Hover
+    RGB888(255, 255,   0),   // Amber
+    RGB888(  0,   0,   0),   // Accent      (accent)
+    RGB888(  0,   0,   0),   // Window
+    RGB888(255, 255, 255),   // Text
+    RGB888(255, 255, 255),   // White
+  },
+  // Light
+  {
+    RGB888(  0,   0,   0),   // Black
+    RGB888(  0,   0,   0),   // Desktop     (accent)
+    RGB888(  0, 170,   0),   // Green
+    RGB888(  0,   0,   0),   // Bloom1      (accent)
+    RGB888(  0,   0,   0),   // AccentDark  (accent)
+    RGB888(  0,   0,   0),   // Bloom2      (accent)
+    RGB888(255, 255, 255),   // Card
+    RGB888(170, 170, 170),   // Border
+    RGB888( 85,  85,  85),   // TextDim
+    RGB888(255,   0,   0),   // Red
+    RGB888(170, 170, 170),   // Hover
+    RGB888(170,  85,   0),   // Amber
+    RGB888(  0,   0,   0),   // Accent      (accent)
+    RGB888(255, 255, 255),   // Window
+    RGB888(  0,   0,   0),   // Text
+    RGB888(255, 255, 255),   // White
+  },
+  // Blue
+  {
+    RGB888(  0,   0,   0),   // Black
+    RGB888(  0,   0,   0),   // Desktop     (accent)
+    RGB888( 85, 255,  85),   // Green
+    RGB888(  0,   0,   0),   // Bloom1      (accent)
+    RGB888(  0,   0,   0),   // AccentDark  (accent)
+    RGB888(  0,   0,   0),   // Bloom2      (accent)
+    RGB888(  0,   0, 170),   // Card
+    RGB888( 85,  85, 255),   // Border
+    RGB888(170, 170, 170),   // TextDim
+    RGB888(255,  85,  85),   // Red
+    RGB888(  0,  85, 255),   // Hover
+    RGB888(255, 255,  85),   // Amber
+    RGB888(  0,   0,   0),   // Accent      (accent)
+    RGB888(  0,   0, 170),   // Window
+    RGB888(255, 255, 255),   // Text
+    RGB888(255, 255, 255),   // White
+  },
 };
 
 
@@ -61,18 +103,36 @@ struct AccentShades {
 };
 
 
-// indexed by uiThemeAccent
-static const AccentShades Accents[] = {
-  // accent               accentDark            bloom2               bloom1             desktop
-  { RGB888(255, 170,   0), RGB888(170, 85,   0), RGB888(85,  0,  0), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Orange
-  { RGB888(  0, 170, 255), RGB888(  0, 85, 170), RGB888( 0, 85, 85), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Cyan
-  { RGB888(170,  85, 255), RGB888( 85,  0, 170), RGB888(85,  0, 85), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Violet
-  { RGB888( 85, 255,  85), RGB888(  0, 170, 85), RGB888( 0, 85,  0), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Green
+// indexed by uiThemeVariant and uiThemeAccent
+static const AccentShades Accents[3][4] = {
+  // Dark
+  {
+    // accent               accentDark            bloom2               bloom1             desktop
+    { RGB888(255, 170,   0), RGB888(170, 85,   0), RGB888(85,  0,  0), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Orange
+    { RGB888(  0, 170, 255), RGB888(  0, 85, 170), RGB888( 0, 85, 85), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Cyan
+    { RGB888(170,  85, 255), RGB888( 85,  0, 170), RGB888(85,  0, 85), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Violet
+    { RGB888( 85, 255,  85), RGB888(  0, 170, 85), RGB888( 0, 85,  0), RGB888(0, 0, 0), RGB888(0, 0, 0) },  // Green
+  },
+  // Light: darker accents (text on white, white text on them)
+  {
+    { RGB888(255,  85,   0), RGB888(170, 85,   0), RGB888(85,  0,  0), RGB888(0, 0, 0), RGB888(170, 85,  0) },  // Orange
+    { RGB888(  0,  85, 170), RGB888(  0, 85,  85), RGB888( 0, 85, 85), RGB888(0, 0, 0), RGB888(  0, 85, 170) },  // Cyan
+    { RGB888( 85,   0, 170), RGB888( 85,  0,  85), RGB888(85,  0, 85), RGB888(0, 0, 0), RGB888( 85,  0, 170) },  // Violet
+    { RGB888(  0, 170,   0), RGB888(  0, 85,   0), RGB888( 0, 85,  0), RGB888(0, 0, 0), RGB888(  0, 85,  0) },  // Green
+  },
+  // Blue
+  {
+    { RGB888(255, 170,   0), RGB888(170, 85,   0), RGB888(85,  0,  0), RGB888(0, 0, 0), RGB888(0, 0, 85) },  // Orange
+    { RGB888( 85, 255, 255), RGB888(  0, 170, 170), RGB888( 0, 85, 85), RGB888(0, 0, 0), RGB888(0, 0, 85) },  // Cyan
+    { RGB888(255,  85, 255), RGB888(170,  0, 170), RGB888(85,  0, 85), RGB888(0, 0, 0), RGB888(0, 0, 85) },  // Violet
+    { RGB888( 85, 255,  85), RGB888(  0, 170,   0), RGB888( 0, 85,  0), RGB888(0, 0, 0), RGB888(0, 0, 85) },  // Green
+  },
 };
 
 
-uiDarkTheme::uiDarkTheme(uiThemeAccent accent)
+uiDarkTheme::uiDarkTheme(uiThemeAccent accent, uiThemeVariant variant)
   : m_accent(accent),
+    m_variant(variant),
     m_paletted(false),
     m_paletteSize(0)
 {
@@ -123,22 +183,22 @@ RGB888 uiDarkTheme::paletteColor(int slot)
   switch (slot) {
     case 1:  return color(uiThemeInk::Border);
     case 2:  return color(uiThemeInk::Accent);
-    case 3:  return color(uiThemeInk::White);
-    default: return color(uiThemeInk::Black);
+    case 3:  return color(uiThemeInk::Text);
+    default: return color(uiThemeInk::Window);
   }
 }
 
 
 RGB888 uiDarkTheme::color(uiThemeInk value)
 {
-  auto const & a = Accents[(int) m_accent];
+  auto const & a = Accents[(int) m_variant][(int) m_accent];
   switch (value) {
     case uiThemeInk::Accent:     return a.accent;
     case uiThemeInk::AccentDark: return a.accentDark;
     case uiThemeInk::Bloom2:     return a.bloom2;
     case uiThemeInk::Bloom1:     return a.bloom1;
     case uiThemeInk::Desktop:    return a.desktop;
-    default:                     return ThemeColors[(int) value];
+    default:                     return ThemeColors[(int) m_variant][(int) value];
   }
 }
 
@@ -171,7 +231,7 @@ void uiDarkTheme::paintHeader(Canvas * canvas, char const * title, char const * 
 {
   const int W = canvas->getWidth();
   canvas->setGlyphOptions(GlyphOptions().FillBackground(false).Bold(false).Italic(false).Underline(false).Invert(0));
-  canvas->setPenColor(ink(uiThemeInk::White));
+  canvas->setPenColor(ink(uiThemeInk::Text));
   canvas->drawText(bigFont(), 12, 8, title);
   if (subtitle) {
     canvas->setPenColor(ink(uiThemeInk::TextDim));
@@ -235,6 +295,10 @@ uint32_t uiDarkTheme::defaultStyleClass(uiObject * object)
     return uiThemeStyle::SegmentDisplay;
   if (t.uiStepGrid)
     return uiThemeStyle::StepGrid;
+  if (t.uiCodeEditor)
+    return uiThemeStyle::CodeEditor;
+  if (t.uiSplitter)
+    return uiThemeStyle::Splitter;
   return 0;
 }
 
@@ -303,7 +367,8 @@ void uiDarkTheme::setButton(uiButton * button, uint32_t styleClassID)
       s.mouseOverBackgroundColor = ink(uiThemeInk::AccentDark);
       s.mouseDownBackgroundColor = ink(uiThemeInk::AccentDark);
       s.downBackgroundColor      = ink(uiThemeInk::AccentDark);
-      s.textColor                = ink(uiThemeInk::White);
+      // the accents of the Blue variant are bright: dark text on them (white on the dark shade)
+      s.textColor                = ink(m_variant == uiThemeVariant::Blue ? uiThemeInk::Black : uiThemeInk::White);
       s.mouseOverTextColor       = ink(uiThemeInk::White);
       s.downTextColor            = ink(uiThemeInk::White);
       break;
@@ -316,7 +381,7 @@ void uiDarkTheme::setButton(uiButton * button, uint32_t styleClassID)
       s.mouseDownBackgroundColor = ink(uiThemeInk::AccentDark);
       s.downBackgroundColor      = ink(uiThemeInk::AccentDark);
       s.textColor                = ink(uiThemeInk::Text);
-      s.mouseOverTextColor       = ink(uiThemeInk::White);
+      s.mouseOverTextColor       = ink(uiThemeInk::Text);
       s.downTextColor            = ink(uiThemeInk::White);
       break;
     }
@@ -328,7 +393,7 @@ void uiDarkTheme::setButton(uiButton * button, uint32_t styleClassID)
       s.mouseDownBackgroundColor = ink(uiThemeInk::AccentDark);
       s.downBackgroundColor      = ink(uiThemeInk::Accent);
       s.textColor                = ink(uiThemeInk::Text);
-      s.mouseOverTextColor       = ink(uiThemeInk::White);
+      s.mouseOverTextColor       = ink(uiThemeInk::Text);
       s.downTextColor            = ink(uiThemeInk::White);
       break;
   }
@@ -430,7 +495,7 @@ void uiDarkTheme::setStyle(uiObject * object, uint32_t styleClassID)
       if (type.uiFrame) {
         auto frame = (uiFrame *) object;
         setFrame(frame, uiThemeStyle::Popup, false);
-        frame->frameStyle().backgroundColor = ink(uiThemeInk::Black);
+        frame->frameStyle().backgroundColor = ink(uiThemeInk::Card);
         frame->windowStyle().borderSize     = 0;
         frame->frameProps().moveable        = false;
         frame->frameProps().resizeable      = false;
@@ -520,7 +585,7 @@ void uiDarkTheme::setStyle(uiObject * object, uint32_t styleClassID)
         s.backgroundColor = ink(uiThemeInk::Border);
         s.foregroundColor = ink(uiThemeInk::Accent);
         s.textFont        = smallFont();
-        s.textColor       = ink(uiThemeInk::White);
+        s.textColor       = ink(uiThemeInk::Text);
       }
       break;
 
@@ -737,6 +802,39 @@ void uiDarkTheme::setStyle(uiObject * object, uint32_t styleClassID)
         s.headerColor                  = ink(uiThemeInk::TextDim);
         s.beatHeaderColor              = ink(uiThemeInk::Text);
         s.cursorColor                  = ink(uiThemeInk::Accent);
+      }
+      break;
+
+    case uiThemeStyle::Splitter:
+      if (type.uiSplitter) {
+        auto splitter = (uiSplitter *) object;
+        auto & s = splitter->splitterStyle();
+        s.backgroundColor = splitter->parentBackgroundColor();
+        s.gripColor       = ink(uiThemeInk::Border);
+        s.activeColor     = ink(uiThemeInk::Hover);
+      }
+      break;
+
+    case uiThemeStyle::CodeEditor:
+      if (type.uiCodeEditor) {
+        auto editor = (uiCodeEditor *) object;
+        setBorder(editor, 1, ink(uiThemeInk::Border), ink(uiThemeInk::Accent));
+        setScrollBars(editor);
+        auto & s = editor->codeEditorStyle();
+        s.backgroundColor        = ink(uiThemeInk::Window);
+        s.gutterColor            = ink(uiThemeInk::Window);
+        s.lineNumberColor        = ink(uiThemeInk::Border);
+        s.currentLineNumberColor = ink(uiThemeInk::Text);
+        s.selectionColor         = ink(uiThemeInk::AccentDark);
+        s.markedLineColor        = ink(uiThemeInk::Red);
+        s.colors[0]              = ink(uiThemeInk::Text);       // text
+        s.colors[1]              = ink(uiThemeInk::Accent);     // keyword
+        s.colors[2]              = ink(uiThemeInk::Amber);      // built-in
+        s.colors[3]              = ink(uiThemeInk::Green);      // number
+        s.colors[4]              = ink(uiThemeInk::Green);      // string
+        s.colors[5]              = ink(uiThemeInk::TextDim);    // comment
+        s.colors[6]              = ink(uiThemeInk::Text);       // operator
+        s.colors[7]              = ink(uiThemeInk::Red);        // free
       }
       break;
 

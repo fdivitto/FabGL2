@@ -575,6 +575,11 @@ struct Delegate {
     return m_func != nullptr;
   }
 
+  // removes the callable (the delegate does nothing until assigned again)
+  void clear() {
+    cleanUp();
+  }
+
 private:
 
   void (*m_closure)(void * func, const Params & ...params);
@@ -843,6 +848,27 @@ public:
   void setIncludeHiddenFiles(bool value) { m_includeHiddenFiles = value; }
 
   /**
+   * @brief Shows only the files with the specified extensions
+   *
+   * Directories are always listed. Applied at the next setDirectory() or reload().
+   *
+   * @param extensions Extensions without the dot, separated by ';' and case insensitive (e.g. "bas" or "jpg;png").
+   *                   The string must stay valid while the filter is used. nullptr or empty string lists every file.
+   */
+  void setFileFilter(char const * extensions) { m_fileFilter = extensions; }
+
+  /**
+   * @brief Checks whether a file name has one of the specified extensions
+   *
+   * @param filename File name (with or without path)
+   * @param extensions Extensions without the dot, separated by ';' and case insensitive (e.g. "bas" or "jpg;png").
+   *                   nullptr or empty string matches every name.
+   *
+   * @return True if the name matches
+   */
+  static bool hasExtension(char const * filename, char const * extensions);
+
+  /**
    * @brief Creates a directory
    *
    * @param dirname Relative directory name
@@ -1091,6 +1117,7 @@ private:
   DirItem * m_items;
   bool      m_sorted;
   bool      m_includeHiddenFiles;
+  char const * m_fileFilter;
   char *    m_namesStorage;
 };
 

@@ -183,7 +183,7 @@ int result = showModalWindow(dlg);                  // returns the value passed 
 destroyWindow(dlg);
 ```
 
-For simple questions use uiApp::messageBox(), uiApp::inputBox() and uiApp::fileDialog().
+For simple questions use uiApp::messageBox(), uiApp::inputBox() and uiApp::fileDialog() (its last parameter can limit the listed files to some extensions, e.g. `"bas"` or `"jpg;png"`).
 
 
 # Styles {#gui_styles}
@@ -243,7 +243,7 @@ The @ref app_VIC20 app themes its whole interface with its own style (custom pai
 selectors, dialogs).
 
 
-# Dark theme {#gui_dark_theme}
+# Theme (dark, light, blue) {#gui_dark_theme}
 
 fabgl::uiDarkTheme (`uitheme.h`) is a ready to use dark flat theme: near black surfaces, thin gray lines and an
 accent color (fabgl::uiThemeAccent: orange, cyan, violet, green). It is made for 16 color displays
@@ -275,6 +275,20 @@ taskbars. Paint with the theme colors through uiDarkTheme::ink() (fabgl::uiTheme
 and 1-3 pixel borders: layouts made for the default look may need more room (place controls relative to
 uiWindow::clientPos()). A derived theme can add its classes (lower than `uiThemeStyle::First`) and call
 uiDarkTheme::setStyle() for the others. See @ref app_GraphicalUserInterface, @ref app_Audio, @ref app_FileBrowser and @ref app_HardwareTest.
+
+The theme has three variants (fabgl::uiThemeVariant): `Dark` (default), `Light` (white surfaces, black text, darker
+accents) and `Blue` (blue surfaces, white text, bright accents). Choose it in the constructor
+(`theme(fabgl::uiThemeAccent::Cyan, fabgl::uiThemeVariant::Light)`) or change variant and accent at run time: the
+styles take their colors from the palette slots, so a new palette and a repaint are enough:
+
+```cpp
+theme.setVariant(fabgl::uiThemeVariant::Blue);
+theme.setAccent(fabgl::uiThemeAccent::Green);
+theme.setupPalette(&DisplayController);
+app.rootWindow()->repaint();
+```
+
+The @ref app_FabBASIC IDE lets the user choose variant and accent in its Options.
 
 
 # Emulator launcher {#gui_machine_launcher}
@@ -427,3 +441,75 @@ display->setNumber(120);
 
 uiDarkTheme styles them too. The @ref app_DrumMachine app uses them with a custom style and palette.
 
+
+# Splitter {#gui_splitter}
+
+fabgl::uiSplitter is a thin bar between two areas: dragging it with the mouse resizes them. Horizontal splitters move up
+and down, vertical ones left and right. The splitter doesn't move anything itself: onMoveBegin, onMove (distance in
+pixels from the start of the drag) and onMoveEnd let the application reshape its windows, the splitter included.
+uiDarkTheme styles it (the grip lights up under the mouse).
+
+Like the frames (uiAppProps::realtimeReshaping, false by default), while dragging the splitter shows an inverted guide
+band and calls onMove once, when the button is released: repainting big windows at every mouse movement is too slow on
+the ESP32 (a code editor repaint takes tens of milliseconds with the frame buffer in PSRAM). uiSplitter::setRealTime(true)
+calls onMove at every movement. uiSplitter::setLimits(), called from onMoveBegin, keeps the movement inside the allowed
+sizes.
+
+```cpp
+auto splitter = new uiSplitter(frame, uiOrientation::Horizontal, Point(0, 200), Size(400, 6));
+splitter->onMoveBegin = [&]() {
+  startHeight = bottomHeight;
+  splitter->setLimits(startHeight - maxHeight, startHeight - minHeight);
+};
+splitter->onMove      = [&](int delta) { bottomHeight = startHeight - delta; layout(); };  // layout() reshapes the windows
+splitter->onMoveEnd   = [&]() { preferences.putInt("height", bottomHeight); };
+```
+
+The @ref app_FabBASIC IDE uses one to resize its Immediate pane.
+
+
+# Code editor {#gui_code_editor}
+
+fabgl::uiCodeEditor (`uicodeeditor.h`, included by fabgl.h) is a multi-line text editor for source code: line
+numbers, syntax coloring supplied by the application, selection with keyboard and mouse, clipboard, undo/redo,
+auto-indent, block indent, find, go to line, a marked line (errors). The @ref app_FabBASIC IDE is
+built on it.
+
+```cpp
+auto editor = new uiCodeEditor(frame, "PRINT \"Hello\"\n", Point(4, 30), Size(500, 300));
+editor->codeEditorStyle().textFont = &FONT_std_14;        // fixed or variable width font
+editor->codeEditorProps().indentSize = 2;
+// syntax coloring: one class (0..7, index of codeEditorStyle().colors) per character
+editor->onHighlight  = [&](char const * line, int length, uint8_t * classes) { basic.highlight(line, length, classes); };
+editor->onCursorMove = [&]() { status->setTextFmt("Ln %d", editor->cursorLine() + 1); status->update(); };
+
+char * text = editor->getText();    // malloc'ed copy, free() it
+editor->setMarkedLine(9);           // shows line 10 with markedLineColor
+editor->gotoLine(9);
+
+// changed the font or the props after the editor was shown
+editor->codeEditorStyle().textFont = &FONT_9x15;
+editor->codeEditorProps().showLineNumbers = false;
+editor->codeEditorProps().caretShape = uiCaretShape::Block;   // or VerticalBar (default), Underscore (uiTextEditProps too)
+editor->styleChanged();
+
+// as an output pane: read only, no horizontal scroll bar, text added at the end (keeps the last 200 lines)
+output->codeEditorProps().readOnly       = true;
+output->codeEditorProps().showHScrollBar = false;
+output->appendText("1024\n", 200);
+```
+
+| Keys | Action |
+|---|---|
+| arrows, Home/End, PgUp/PgDn, CTRL+arrows, CTRL+Home/End | move (with SHIFT: select); Home goes to the first non-blank character, then to column 0 |
+| CTRL+Up/Down | scroll without moving the cursor |
+| CTRL+A, CTRL+C/X/V, CTRL+Ins, SHIFT+Ins, SHIFT+Del | select all, clipboard (shared by all the editors) |
+| CTRL+Z, CTRL+Y | undo, redo (typing is grouped) |
+| CTRL+D, CTRL+L | duplicate line, delete line |
+| Tab, SHIFT+Tab | indent; with a selection indent/unindent the lines |
+| Enter, Backspace | new line with the indentation of the current one; Backspace in the indentation goes back to the previous stop |
+
+Mouse: click and drag to select, SHIFT+click extends, double click selects a word, a click on the line numbers
+selects the line, wheel scrolls. Tabs in the text are expanded to spaces (indentSize). The class fabgl::FabBasic
+returns from highlight() (fabgl::BasicHighlight) match the colors set by uiDarkTheme (keywords in the accent color,
+built-in commands, numbers, strings, comments): any other language can provide its own highlighter.

@@ -162,6 +162,12 @@ escape sequences for graphics, sound and GPIOs.<br>
 @ref guide_terminal "Terminal"
 </div>
 <div class="fabgl-feature">
+<b>Scripting</b><br>
+FabBASIC, a structured BASIC without line numbers (procedures, local variables, modern loops) with graphics, sprites,
+sound, files and network commands, a code editor control with syntax coloring and a complete IDE app.<br>
+@ref guide_basic "FabBASIC" &middot; @ref app_FabBASIC "IDE"
+</div>
+<div class="fabgl-feature">
 <b>Emulation</b><br>
 Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, MC146818 RTC...).<br>

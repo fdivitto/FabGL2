@@ -246,7 +246,7 @@ inline bool operator==(RGB888 const& lhs, RGB888 const& rhs)
 
 inline bool operator!=(RGB888 const& lhs, RGB888 const& rhs)
 {
-  return lhs.R != rhs.R || lhs.G != rhs.G || lhs.B == rhs.B;
+  return lhs.R != rhs.R || lhs.G != rhs.G || lhs.B != rhs.B;
 }
 
 
@@ -299,7 +299,7 @@ inline bool operator==(RGB222 const& lhs, RGB222 const& rhs)
 
 inline bool operator!=(RGB222 const& lhs, RGB222 const& rhs)
 {
-  return lhs.R != rhs.R || lhs.G != rhs.G || lhs.B == rhs.B;
+  return lhs.R != rhs.R || lhs.G != rhs.G || lhs.B != rhs.B;
 }
 
 

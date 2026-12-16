@@ -13,6 +13,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [CompositeBaseExample](CompositeBaseExample) | PAL/NTSC composite video test screen with mode selection | composite video |
 | [DirectVGA](DirectVGA) | Minimal direct scanline rendering with `VGADirectController` | - |
 | [DoubleBuffer](DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) | - |
+| [FabBASIC](FabBASIC) | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network | SD card, WiFi (optional) |
 | [GraphicalUserInterface](GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, switches, graph, piano...), dialogs, timers | WiFi |
 | [HardwareTest](HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi | SD card (optional), WiFi |
 | [InputBox](InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard | SD card (optional), WiFi |
@@ -41,6 +42,7 @@ Copy the one closest to what you need.
 | Keyboard and mouse (PS/2) | KeyboardScanCodes, KeyboardVirtualKeys, MouseStudio |
 | Keyboard and mouse (Bluetooth LE) | BTKeyboardScanCodes, BTMouseStudio |
 | Board test | HardwareTest |
+| Programming on the board, scripting | FabBASIC |
 
 The keyboard and mouse diagnostics print on the serial console: open a serial monitor (`idf.py -p PORT monitor`).
 CompositeBaseExample needs a PAL/NTSC composite monitor on GPIO 25 instead of a VGA monitor.

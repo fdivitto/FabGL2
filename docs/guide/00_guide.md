@@ -16,5 +16,6 @@ built from scratch) read the <a href="FabGL2_Tutorial.pdf">FabGL2 Tutorial</a> (
 - @subpage guide_gui "Graphical user interface"
 - @subpage guide_terminal "Terminal"
 - @subpage guide_sound "Sound"
+- @subpage guide_basic "Scripting with FabBASIC"
 - @subpage guide_tips "Memory, performance and troubleshooting"
 - @subpage guide_apps "Apps"

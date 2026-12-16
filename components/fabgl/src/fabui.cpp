@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits.h>
 
 #include "fabutils.h"
 #include "fabui.h"
@@ -231,6 +232,8 @@ uiApp::uiApp()
     m_caretWindow(nullptr),
     m_caretTimer(nullptr),
     m_caretInvertState(-1),
+    m_caretMoveTimeMS(0),
+    m_caretRestoreAfterPaint(false),
     m_lastMouseUpTimeMS(0),
     m_style(nullptr),
     m_touchScreen(nullptr),
@@ -466,6 +469,12 @@ static bool isPaintEvent(uiEvent const & event)
 // repaints (dragging a control) doesn't stop the drawing
 void uiApp::postprocessEvent(uiEvent * event)
 {
+  if (isPaintEvent(*event) && m_caretRestoreAfterPaint) {
+    m_caretRestoreAfterPaint = false;
+    if (m_caretInvertState == 0)
+      blinkCaret();
+  }
+
   if (m_appProps.holdDrawingWhilePainting && m_displayController && isPaintEvent(*event))
     m_displayController->holdPrimitives(false);
 
@@ -509,11 +518,16 @@ void uiApp::preprocessEvent(uiEvent * event)
     switch (event->id) {
       case UIEVT_TIMER:
         if (event->params.timerHandle == m_caretTimer) {
-          blinkCaret();
+          // a timer event queued before the last caret move must not hide the caret just shown
+          if (m_caretInvertState != 1 || (int) (esp_timer_get_time() / 1000) - m_caretMoveTimeMS >= m_appProps.caretBlinkingTime / 2)
+            blinkCaret();
           event->dest = nullptr;  // do not send this event to the root window
         }
         break;
       case UIEVT_PAINT:
+      case UIEVT_GENPAINTEVENTS:
+        // the caret is removed while the windows paint and drawn again after (postprocessEvent())
+        m_caretRestoreAfterPaint = (m_caretInvertState == 1);
         blinkCaret(true);
         break;
       default:
@@ -1226,6 +1240,12 @@ void uiApp::setCaret(Rect const & rect)
   blinkCaret(true);
   m_caretRect = rect;
   blinkCaret();
+  // the caret has just been shown at the new position: it stays visible while it moves (for example holding an
+  // arrow key) and blinks again one period after the last move
+  if (m_caretTimer && m_caretInvertState != -1) {
+    m_caretMoveTimeMS = (int) (esp_timer_get_time() / 1000);
+    xTimerReset(m_caretTimer, 0);
+  }
 }
 
 
@@ -1503,7 +1523,7 @@ uiMessageBoxResult uiApp::inputBox(char const * title, char const * text, char *
 }
 
 
-uiMessageBoxResult uiApp::fileDialog(char const * title, char * inOutDirectory, int maxDirNameSize, char * inOutFilename, int maxFileNameSize, char const * buttonOKText, char const * buttonCancelText, int frameWidth, int frameHeight)
+uiMessageBoxResult uiApp::fileDialog(char const * title, char * inOutDirectory, int maxDirNameSize, char * inOutFilename, int maxFileNameSize, char const * buttonOKText, char const * buttonCancelText, int frameWidth, int frameHeight, char const * fileFilter)
 {
   auto mainFrame = new uiFrame(m_rootWindow, title, UIWINDOW_PARENTCENTER, Size(frameWidth, frameHeight), false);
   mainFrame->frameProps().resizeable        = false;
@@ -1529,6 +1549,7 @@ uiMessageBoxResult uiApp::fileDialog(char const * title, char * inOutDirectory, 
   y += dy;
 
   auto browser = new uiFileBrowser(mainFrame, Point(x, y), Size(frameWidth - x * 2, frameHeight - y - 35));
+  browser->content().setFileFilter(fileFilter);
   browser->setDirectory(inOutDirectory);
   browser->onChange = [&]() {
     if (!browser->isDirectory()) {
@@ -2551,8 +2572,8 @@ void uiFrame::processEvent(uiEvent * event)
       break;
 
     case UIEVT_KEYDOWN:
-      // move focused child
-      if (event->params.key.VK == VK_TAB) {
+      // move focused child (unless the focused control uses TAB itself)
+      if (event->params.key.VK == VK_TAB && !(app()->focusedWindow() && app()->focusedWindow()->wantsTabKey())) {
         if (event->params.key.SHIFT)
           app()->moveFocus(-1);
         else
@@ -3068,9 +3089,25 @@ void uiTextEdit::setText(char const * value)
     checkAllocatedSpace(m_textLength);
     strcpy(m_text, value);
   } else {
-    m_text = strdup("");
+    checkAllocatedSpace(0);
+    m_text[0] = 0;
     m_textLength = 0;
   }
+  textReplaced();
+}
+
+
+// the cursor (and the selection) must stay inside the new text: puts it at the end
+void uiTextEdit::textReplaced()
+{
+  m_viewX        = 0;
+  m_cursorCol    = 0;
+  m_selCursorCol = 0;
+  if (m_contentRect.X2 > m_contentRect.X1) {   // painted at least once: scrolls to show the cursor
+    moveCursor(m_textLength, m_textLength);
+    updateCaret();   // moveCursor() does nothing when the cursor doesn't move (e.g. empty text)
+  } else
+    m_cursorCol = m_selCursorCol = m_textLength;
 }
 
 
@@ -3085,6 +3122,7 @@ void uiTextEdit::setTextFmt(const char *format, ...)
     checkAllocatedSpace(size + 1);
     vsnprintf(m_text, size, format, ap);
     m_textLength = (int) strlen(m_text);
+    textReplaced();
   }
   va_end(ap);
 }
@@ -3299,12 +3337,13 @@ uint8_t const * uiTextEdit::getCharInfo(char ch, int * width)
   uint8_t const * chptr;
   if (m_textEditStyle.textFont->chptr) {
     // variable width
-    chptr = m_textEditStyle.textFont->data + m_textEditStyle.textFont->chptr[(int)(ch)];
+    chptr = m_textEditStyle.textFont->data + m_textEditStyle.textFont->chptr[(uint8_t)ch];
     *width = *chptr++;
   } else {
-    // fixed width
-    chptr = m_textEditStyle.textFont->data + ch;
-    *width = m_textEditStyle.textFont->width;
+    // fixed width: each glyph is height rows of (width + 7) / 8 bytes
+    auto font = m_textEditStyle.textFont;
+    chptr = font->data + (uint8_t)ch * font->height * ((font->width + 7) / 8);
+    *width = font->width;
   }
   return chptr;
 }
@@ -3353,7 +3392,21 @@ void uiTextEdit::updateCaret()
 {
   if (m_textEditProps.hasCaret) {
     int x = charColumnToWindowX(m_cursorCol);
-    app()->setCaret(Rect(x, m_contentRect.Y1, x, m_contentRect.Y1 + m_textEditStyle.textFont->height));
+    int h = m_textEditStyle.textFont->height;
+    int cw = 0;
+    if (m_textEditProps.caretShape != uiCaretShape::VerticalBar)
+      getCharInfo(m_cursorCol < m_textLength && m_text[m_cursorCol] != ' ' ? m_text[m_cursorCol] : 'n', &cw);   // proportional space is narrow
+    switch (m_textEditProps.caretShape) {
+      case uiCaretShape::Underscore:
+        app()->setCaret(Rect(x, m_contentRect.Y1 + h - 1, x + cw - 1, m_contentRect.Y1 + h));
+        break;
+      case uiCaretShape::Block:
+        app()->setCaret(Rect(x, m_contentRect.Y1, x + cw - 1, m_contentRect.Y1 + h - 1));
+        break;
+      default:
+        app()->setCaret(Rect(x, m_contentRect.Y1, x, m_contentRect.Y1 + h));
+        break;
+    }
   }
 }
 
@@ -5480,6 +5533,167 @@ void uiSlider::handleKeyDown(uiKeyEventInfo key)
     case VK_END:
     case VK_KP_END:
       setPosition(m_max);
+      break;
+
+    default:
+      break;
+  }
+}
+
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// uiSplitter
+
+
+uiSplitter::uiSplitter(uiWindow * parent, uiOrientation orientation, const Point & pos, const Size & size, bool visible, uint32_t styleClassID)
+  : uiControl(parent, pos, size, visible, 0),
+    m_orientation(orientation),
+    m_dragging(false),
+    m_realTime(false),
+    m_guideShown(false),
+    m_dragStart(0),
+    m_lastDelta(0),
+    m_guideDelta(0),
+    m_minDelta(INT_MIN),
+    m_maxDelta(INT_MAX)
+{
+  objectType().uiSplitter = true;
+
+  if (app())
+    m_realTime = app()->appProps().realtimeReshaping;
+
+  windowStyle().borderSize    = 0;
+  windowStyle().defaultCursor = orientation == uiOrientation::Horizontal ? CursorName::CursorResize3 : CursorName::CursorResize4;
+
+  windowProps().focusable = false;
+
+  if (app() && app()->style() && (styleClassID || app()->style()->applyToUnstyled))
+    app()->style()->setStyle(this, styleClassID);
+}
+
+
+uiSplitter::~uiSplitter()
+{
+  if (m_dragging && app())
+    app()->combineMouseMoveEvents(false);
+}
+
+
+// mouse position along the moving axis, in screen coordinates (the splitter may be moved while dragging)
+int uiSplitter::screenPos(uiEvent * event)
+{
+  Rect r = rect(uiOrigin::Screen);
+  return m_orientation == uiOrientation::Horizontal ? r.Y1 + event->params.mouse.status.Y : r.X1 + event->params.mouse.status.X;
+}
+
+
+// draws (or removes, drawing it again) the inverted guide band at "delta" from the splitter position
+void uiSplitter::drawGuide(int delta)
+{
+  Rect r = rect(uiOrigin::Parent);
+  r = m_orientation == uiOrientation::Horizontal ? r.translate(0, delta) : r.translate(delta, 0);
+  canvas()->setOrigin(parent()->rect(uiOrigin::Screen).pos());
+  canvas()->setClippingRect(parent()->clientRect(uiOrigin::Window));
+  PaintOptions popt;
+  popt.NOT = true;
+  canvas()->setPaintOptions(popt);
+  // NOT works with lines (fillRectangle ignores it)
+  if (m_orientation == uiOrientation::Horizontal) {
+    for (int y = r.Y1; y <= r.Y2; ++y)
+      canvas()->drawLine(r.X1, y, r.X2, y);
+  } else {
+    for (int x = r.X1; x <= r.X2; ++x)
+      canvas()->drawLine(x, r.Y1, x, r.Y2);
+  }
+  canvas()->setPaintOptions(PaintOptions());
+}
+
+
+void uiSplitter::paintSplitter()
+{
+  Rect r = uiControl::clientRect(uiOrigin::Window);
+  bool active = m_dragging || isMouseOver();
+  canvas()->setBrushColor(active ? m_splitterStyle.activeColor : m_splitterStyle.backgroundColor);
+  canvas()->fillRectangle(r);
+  // grip: short double line at the center
+  canvas()->setPenColor(m_splitterStyle.gripColor);
+  if (m_orientation == uiOrientation::Horizontal) {
+    int cx = (r.X1 + r.X2) / 2, cy = (r.Y1 + r.Y2) / 2;
+    canvas()->drawLine(cx - 12, cy - 1, cx + 12, cy - 1);
+    canvas()->drawLine(cx - 12, cy + 1, cx + 12, cy + 1);
+  } else {
+    int cx = (r.X1 + r.X2) / 2, cy = (r.Y1 + r.Y2) / 2;
+    canvas()->drawLine(cx - 1, cy - 12, cx - 1, cy + 12);
+    canvas()->drawLine(cx + 1, cy - 12, cx + 1, cy + 12);
+  }
+}
+
+
+void uiSplitter::processEvent(uiEvent * event)
+{
+  uiControl::processEvent(event);
+
+  switch (event->id) {
+
+    case UIEVT_PAINT:
+      beginPaint(event, uiControl::clientRect(uiOrigin::Window));
+      paintSplitter();
+      break;
+
+    case UIEVT_MOUSEBUTTONDOWN:
+      if (event->params.mouse.changedButton == 1) {
+        m_dragging  = true;
+        m_dragStart = screenPos(event);
+        m_lastDelta = 0;
+        m_minDelta  = INT_MIN;
+        m_maxDelta  = INT_MAX;
+        // while dragging only the last of the queued mouse movements is used: the application usually reshapes and
+        // repaints big windows at every onMove, slower than the mouse on the ESP32 (the bar would lag behind)
+        app()->combineMouseMoveEvents(true);
+        onMoveBegin();
+        repaint();
+      }
+      break;
+
+    case UIEVT_MOUSEMOVE:
+      if (m_dragging && app()->capturedMouseWindow() == this) {
+        int delta = iclamp(screenPos(event) - m_dragStart, m_minDelta, m_maxDelta);
+        if (delta != m_lastDelta) {
+          m_lastDelta = delta;
+          if (m_realTime)
+            onMove(delta);
+          else {
+            // move the guide band: remove the previous one, draw the new one
+            if (m_guideShown)
+              drawGuide(m_guideDelta);
+            drawGuide(delta);
+            m_guideDelta = delta;
+            m_guideShown = true;
+          }
+        }
+      }
+      break;
+
+    case UIEVT_MOUSEBUTTONUP:
+      if (m_dragging && event->params.mouse.changedButton == 1) {
+        m_dragging = false;
+        app()->combineMouseMoveEvents(false);
+        if (!m_realTime) {
+          if (m_guideShown)
+            drawGuide(m_guideDelta);
+          m_guideShown = false;
+          if (m_lastDelta != 0)
+            onMove(m_lastDelta);
+        }
+        onMoveEnd();
+        repaint();
+      }
+      break;
+
+    case UIEVT_MOUSEENTER:
+    case UIEVT_MOUSELEAVE:
+      repaint();  // active color
       break;
 
     default:

@@ -793,8 +793,32 @@ FileBrowser::FileBrowser()
     m_items(nullptr),
     m_sorted(true),
     m_includeHiddenFiles(false),
+    m_fileFilter(nullptr),
     m_namesStorage(nullptr)
 {
+}
+
+
+bool FileBrowser::hasExtension(char const * filename, char const * extensions)
+{
+  if (extensions == nullptr || extensions[0] == 0)
+    return true;
+  auto slash = strrchr(filename, '/');
+  auto dot   = strrchr(slash ? slash + 1 : filename, '.');
+  if (dot == nullptr)
+    return false;
+  ++dot;
+  int extLen = strlen(dot);
+  for (auto p = extensions; *p; ) {
+    auto end = strchr(p, ';');
+    int len = end ? end - p : strlen(p);
+    if (len == extLen && strncasecmp(p, dot, len) == 0)
+      return true;
+    if (!end)
+      break;
+    p = end + 1;
+  }
+  return false;
 }
 
 
@@ -1063,7 +1087,8 @@ bool FileBrowser::reload()
           }
         } else {
           bool isHidden = dp->d_name[0] == '.';
-          if (!isHidden || m_includeHiddenFiles) {
+          bool filtered = dp->d_type != DT_DIR && !hasExtension(dp->d_name, m_fileFilter);
+          if ((!isHidden || m_includeHiddenFiles) && !filtered) {
             strcpy(sname, dp->d_name);
             di->name  = sname;
             di->isDir = (dp->d_type == DT_DIR);
