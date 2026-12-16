@@ -42,6 +42,7 @@
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "driver/spi_master.h"
+#include "driver/uart.h"
 #ifndef FABGL_EMULATED
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
@@ -177,6 +178,8 @@ static bool keyFromName(char const * name, VirtualKey * vk1, VirtualKey * vk2)
 static constexpr int BasicPWMTimers   = 3;
 static constexpr int BasicPWMChannels = 7;
 static constexpr int BasicSPIMaxSize  = 4096;
+static constexpr int BasicUARTs       = UART_NUM_MAX;   // port 0 is the console: programs use 1..UART_NUM_MAX-1
+static constexpr int BasicUARTLine    = 256;            // longest line returned by UARTREADLINE
 
 
 struct BasicHardware {
@@ -198,6 +201,11 @@ struct BasicHardware {
   spi_device_handle_t spi = nullptr;
   spi_host_device_t   spiHost = SPI3_HOST;
   uint8_t *           spiBuffer = nullptr;   // DMA capable, BasicSPIMaxSize * 2
+
+  // UART
+  uint8_t             uartUsed = 0;          // bit per port
+  char *              uartLine[BasicUARTs] = { };   // partial line of UARTREADLINE
+  int                 uartLineLen[BasicUARTs] = { };
 
   BasicHardware()
   {
@@ -223,6 +231,8 @@ struct BasicHardware {
       }
     endI2C();
     endSPI();
+    for (int port = 0; port < BasicUARTs; ++port)
+      endUART(port);
     for (int pin = 0; pin < 64; ++pin)
       if (pinsUsed & (1ULL << pin))
         gpio_reset_pin((gpio_num_t) pin);
@@ -233,6 +243,18 @@ struct BasicHardware {
     if (i2c && i2cOwned)
       delete i2c;
     i2c = nullptr;
+  }
+
+  void endUART(int port)
+  {
+    if (uartUsed & (1 << port)) {
+      uart_wait_tx_done((uart_port_t) port, pdMS_TO_TICKS(500));
+      uart_driver_delete((uart_port_t) port);
+      uartUsed &= ~(1 << port);
+    }
+    free(uartLine[port]);
+    uartLine[port] = nullptr;
+    uartLineLen[port] = 0;
   }
 
   void endSPI()
@@ -2544,6 +2566,303 @@ struct BasicRuntimeNatives {
     return true;
   }
 
+  // UART: ports 1..UART_NUM_MAX-1 (0 is the console)
+
+  static int uartPort(FabBasic * basic, BasicRuntime * rt, BasicValue const & v, bool mustBeOpen)
+  {
+    int port = v.isNumber() ? v.toInt() : -1;
+    if (port < 1 || port >= BasicUARTs) {
+      basic->setError("Invalid UART port (1..%d)", BasicUARTs - 1);
+      return -1;
+    }
+    if (mustBeOpen && !(rt->m_hw && (rt->m_hw->uartUsed & (1 << port)))) {
+      basic->setError("UART %d not started (use UARTBEGIN)", port);
+      return -1;
+    }
+    return port;
+  }
+
+  // timeout argument in ms: -1 = forever (default def)
+  static int timeoutArg(BasicValue * a, int argc, int index, int def)
+  {
+    return argc > index ? imax(-1, a[index].toInt()) : def;
+  }
+
+  // waits until the port has data, in slices (CTRL+C stops the program); false on timeout or stop
+  static bool uartWait(FabBasic * basic, BasicRuntime * rt, int port, int timeOut, bool * stopped)
+  {
+    *stopped = false;
+    int64_t end = esp_timer_get_time() + (int64_t) timeOut * 1000;
+    while (true) {
+      size_t n = 0;
+      uart_get_buffered_data_len((uart_port_t) port, &n);
+      if (n > 0)
+        return true;
+      int left = timeOut < 0 ? 20 : (int) ((end - esp_timer_get_time()) / 1000);
+      if (left <= 0)
+        return false;
+      vTaskDelay(imax(1, (int) pdMS_TO_TICKS(imin(left, 10))));
+      if (!rt->poll()) {
+        basic->stop();
+        *stopped = true;
+        return false;
+      }
+    }
+  }
+
+  // UARTBEGIN port, baud, tx, rx [, format]: format "8N1" (data bits 5..8, parity N/E/O, stop bits 1/2)
+  NATIVE(UARTBEGIN)
+  {
+    NEED_NUMBERS(4);
+    int port = uartPort(basic, RT, a[0], false);
+    if (port < 0)
+      return false;
+    int baud = a[1].toInt();
+    if (baud < 300 || baud > 5000000) {
+      basic->setError("Invalid baud rate %d", baud);
+      return false;
+    }
+    int pins[2] = { a[2].toInt(), a[3].toInt() };
+    if (pins[0] < 0 && pins[1] < 0) {
+      basic->setError("UART needs a TX or an RX pin");
+      return false;
+    }
+    gpio_num_t p;
+    if ((pins[0] >= 0 && !checkPin(basic, a[2], true, &p)) || (pins[1] >= 0 && !checkPin(basic, a[3], false, &p)))
+      return false;
+    uart_config_t cfg = { };
+    cfg.baud_rate  = baud;
+    cfg.data_bits  = UART_DATA_8_BITS;
+    cfg.parity     = UART_PARITY_DISABLE;
+    cfg.stop_bits  = UART_STOP_BITS_1;
+    cfg.flow_ctrl  = UART_HW_FLOWCTRL_DISABLE;
+    cfg.source_clk = UART_SCLK_DEFAULT;
+    if (argc > 4) {
+      NEED_STRING(4);
+      char const * f = a[4].str();
+      if (strlen(f) != 3 || f[0] < '5' || f[0] > '8' || !strchr("NEOneo", f[1]) || (f[2] != '1' && f[2] != '2')) {
+        basic->setError("Invalid UART format \"%s\" (e.g. \"8N1\")", f);
+        return false;
+      }
+      cfg.data_bits = (uart_word_length_t) (UART_DATA_5_BITS + (f[0] - '5'));
+      cfg.parity    = toupper(f[1]) == 'E' ? UART_PARITY_EVEN : (toupper(f[1]) == 'O' ? UART_PARITY_ODD : UART_PARITY_DISABLE);
+      cfg.stop_bits = f[2] == '2' ? UART_STOP_BITS_2 : UART_STOP_BITS_1;
+    }
+    auto hw = hardware(RT);
+    hw->endUART(port);
+    if (uart_is_driver_installed((uart_port_t) port)) {
+      basic->setError("UART %d is used by the system", port);
+      return false;
+    }
+    if (uart_driver_install((uart_port_t) port, 1024, 0, 0, nullptr, 0) != ESP_OK) {
+      basic->setError("Can't start UART %d", port);
+      return false;
+    }
+    if (uart_param_config((uart_port_t) port, &cfg) != ESP_OK ||
+        uart_set_pin((uart_port_t) port, pins[0], pins[1], UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK) {
+      uart_driver_delete((uart_port_t) port);
+      basic->setError("Can't configure UART %d", port);
+      return false;
+    }
+    hw->uartUsed |= 1 << port;
+    return true;
+  }
+
+  // UARTEND port
+  NATIVE(UARTEND)
+  {
+    int port = uartPort(basic, RT, a[0], false);
+    if (port < 0)
+      return false;
+    if (RT->m_hw)
+      RT->m_hw->endUART(port);
+    return true;
+  }
+
+  // UARTWRITE port, data: array of bytes, string or one byte
+  NATIVE(UARTWRITE)
+  {
+    int port = uartPort(basic, RT, a[0], true);
+    if (port < 0)
+      return false;
+    if (a[1].isString()) {
+      uart_write_bytes((uart_port_t) port, a[1].str(), a[1].strLength());
+      return true;
+    }
+    uint8_t buf[256];
+    int n = argBytes(basic, a[1], buf, sizeof(buf));
+    if (n < 0)
+      return false;
+    uart_write_bytes((uart_port_t) port, buf, n);
+    return true;
+  }
+
+  // UARTPRINT port, value: value as text followed by CR LF
+  NATIVE(UARTPRINT)
+  {
+    int port = uartPort(basic, RT, a[0], true);
+    if (port < 0)
+      return false;
+    if (argc > 1) {
+      if (a[1].isString())
+        uart_write_bytes((uart_port_t) port, a[1].str(), a[1].strLength());
+      else {
+        char buf[32];
+        a[1].format(buf, sizeof(buf));
+        uart_write_bytes((uart_port_t) port, buf, strlen(buf));
+      }
+    }
+    uart_write_bytes((uart_port_t) port, "\r\n", 2);
+    return true;
+  }
+
+  // UARTAVAILABLE(port): bytes received and not read yet
+  NATIVE(UARTAVAILABLE)
+  {
+    int port = uartPort(basic, RT, a[0], true);
+    if (port < 0)
+      return false;
+    size_t n = 0;
+    uart_get_buffered_data_len((uart_port_t) port, &n);
+    r = (int) n + RT->m_hw->uartLineLen[port];
+    return true;
+  }
+
+  // takes up to max bytes: first the partial line kept by UARTREADLINE, then the driver buffer
+  static int uartTake(BasicRuntime * rt, int port, uint8_t * buf, int max)
+  {
+    auto hw = rt->m_hw;
+    int n = imin(max, hw->uartLineLen[port]);
+    if (n > 0) {
+      memcpy(buf, hw->uartLine[port], n);
+      memmove(hw->uartLine[port], hw->uartLine[port] + n, hw->uartLineLen[port] - n);
+      hw->uartLineLen[port] -= n;
+    }
+    if (n < max) {
+      int got = uart_read_bytes((uart_port_t) port, buf + n, max - n, 0);
+      if (got > 0)
+        n += got;
+    }
+    return n;
+  }
+
+  // UARTREAD(port [, max [, timeout]]): string with the bytes received (at most max, default 256), waits up to
+  // timeout ms (default 0, -1 = forever) for the first one
+  NATIVE(UARTREAD)
+  {
+    int port = uartPort(basic, RT, a[0], true);
+    if (port < 0)
+      return false;
+    int max = argc > 1 ? a[1].toInt() : 256;
+    if (max < 1 || max > 4096) {
+      basic->setError("Invalid byte count %d (1..4096)", max);
+      return false;
+    }
+    bool stopped;
+    if (RT->m_hw->uartLineLen[port] == 0 && !uartWait(basic, RT, port, timeoutArg(a, argc, 2, 0), &stopped)) {
+      if (stopped)
+        return false;
+      r = BasicValue("");
+      return true;
+    }
+    auto buf = (uint8_t *) malloc(max);
+    if (!buf) {
+      basic->setError("Out of memory");
+      return false;
+    }
+    int n = uartTake(RT, port, buf, max);
+    r = BasicValue((char const *) buf, n);
+    free(buf);
+    return true;
+  }
+
+  // UARTREADBYTES(port, n [, timeout]): array with the next n bytes; waits up to timeout ms (default -1 = forever)
+  // for all of them, on timeout returns the bytes received so far
+  NATIVE(UARTREADBYTES)
+  {
+    NEED_NUMBER(1);
+    int port = uartPort(basic, RT, a[0], true);
+    if (port < 0)
+      return false;
+    int count = a[1].toInt();
+    if (count < 1 || count > 4096) {
+      basic->setError("Invalid byte count %d (1..4096)", count);
+      return false;
+    }
+    int timeOut = timeoutArg(a, argc, 2, -1);
+    auto buf = (uint8_t *) malloc(count);
+    if (!buf) {
+      basic->setError("Out of memory");
+      return false;
+    }
+    int64_t end = esp_timer_get_time() + (int64_t) timeOut * 1000;
+    int n = 0;
+    bool stopped = false;
+    while (n < count) {
+      n += uartTake(RT, port, buf + n, count - n);
+      if (n >= count)
+        break;
+      int left = timeOut < 0 ? -1 : (int) ((end - esp_timer_get_time()) / 1000);
+      if (timeOut >= 0 && left <= 0)
+        break;
+      if (!uartWait(basic, RT, port, left, &stopped))
+        break;
+    }
+    if (!stopped)
+      r = bytesArray(buf, n);
+    free(buf);
+    return !stopped;
+  }
+
+  // UARTREADLINE(port [, timeout]): next line without CR/LF; waits up to timeout ms (default -1 = forever),
+  // on timeout returns "" and keeps the partial line for the next call
+  NATIVE(UARTREADLINE)
+  {
+    int port = uartPort(basic, RT, a[0], true);
+    if (port < 0)
+      return false;
+    auto hw = RT->m_hw;
+    if (!hw->uartLine[port]) {
+      hw->uartLine[port] = (char *) malloc(BasicUARTLine);
+      if (!hw->uartLine[port]) {
+        basic->setError("Out of memory");
+        return false;
+      }
+    }
+    char * line = hw->uartLine[port];
+    int timeOut = timeoutArg(a, argc, 1, -1);
+    int64_t end = esp_timer_get_time() + (int64_t) timeOut * 1000;
+    while (true) {
+      // complete line in the buffer?
+      for (int i = 0; i < hw->uartLineLen[port]; ++i)
+        if (line[i] == '\n' || hw->uartLineLen[port] == BasicUARTLine) {
+          int len = line[i] == '\n' ? i : hw->uartLineLen[port];
+          int textLen = (len > 0 && line[len - 1] == '\r') ? len - 1 : len;
+          r = BasicValue(line, textLen);
+          int used = imin(len + 1, hw->uartLineLen[port]);
+          memmove(line, line + used, hw->uartLineLen[port] - used);
+          hw->uartLineLen[port] -= used;
+          return true;
+        }
+      // read more
+      int got = uart_read_bytes((uart_port_t) port, line + hw->uartLineLen[port], BasicUARTLine - hw->uartLineLen[port], 0);
+      if (got > 0) {
+        hw->uartLineLen[port] += got;
+        continue;
+      }
+      int left = timeOut < 0 ? -1 : (int) ((end - esp_timer_get_time()) / 1000);
+      bool stopped;
+      if ((timeOut >= 0 && left <= 0) || !uartWait(basic, RT, port, left, &stopped)) {
+        if (timeOut >= 0 && left <= 0)
+          stopped = false;
+        if (stopped)
+          return false;
+        r = BasicValue("");
+        return true;
+      }
+    }
+  }
+
   // MQTT client
 
   static MQTTClient * mqttClient(FabBasic * basic, BasicRuntime * rt)
@@ -2902,6 +3221,14 @@ void BasicRuntime::registerNatives()
     { "SPIBEGIN",      N::SPIBEGIN,      4, 6, BasicStatement },
     { "SPIEND",        N::SPIEND,        0, 0, BasicStatement },
     { "SPITRANSFER",   N::SPITRANSFER,   1, 1, BasicBoth },
+    { "UARTBEGIN",     N::UARTBEGIN,     4, 5, BasicStatement },
+    { "UARTEND",       N::UARTEND,       1, 1, BasicStatement },
+    { "UARTWRITE",     N::UARTWRITE,     2, 2, BasicStatement },
+    { "UARTPRINT",     N::UARTPRINT,     1, 2, BasicStatement },
+    { "UARTAVAILABLE", N::UARTAVAILABLE, 1, 1, BasicFunction },
+    { "UARTREAD",      N::UARTREAD,      1, 3, BasicFunction },
+    { "UARTREADBYTES", N::UARTREADBYTES, 2, 3, BasicFunction },
+    { "UARTREADLINE",  N::UARTREADLINE,  1, 2, BasicFunction },
   };
   for (auto const & e : entries)
     m_basic.addNative(e.name, e.func, e.minArgs, e.maxArgs, e.flags, this);

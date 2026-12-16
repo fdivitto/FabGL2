@@ -36,7 +36,7 @@ The menus open with the mouse, with `ALT` + the underlined letter of the title (
 | `F2` | Save as (file dialog on the SD card, `.bas` added when the name has no extension) |
 | `CTRL+O` | Open a program from the SD card (only `.bas` files are listed and opened) |
 | `CTRL+N` | New program |
-| `F4` | Examples: open one of the 16 included programs |
+| `F4` | Examples: open one of the 17 included programs |
 | `CTRL+F`, `F3` | Find, find next |
 | `CTRL+G` | Go to line |
 | `F6` | Switch between the editor and the Immediate pane |
@@ -109,6 +109,7 @@ LOOP UNTIL INKEY = "ESC"
 | Web Server | `WEBSTART`, `WEBREQUEST`, `WEBPARAM`, `WEBRESPOND`, `WEBREDIRECT`: a page with a form that writes on the screen |
 | MQTT Chat | `MQTTCONNECT`, `MQTTSUBSCRIBE`, `MQTTPUBLISH`, `MQTTRECEIVE`, `MQTTWILL`: a chat between boards through a public broker |
 | Hardware I/O | `ADCVOLTAGE`, `PWM`, `PINMODE`, `PINREAD`, `I2CSCAN`: voltage graph, LED fading, button, I2C devices (set the pins at the top) |
+| Serial Terminal | `UARTBEGIN`, `UARTREAD`, `UARTPRINT`: a small terminal on a UART (set the pins at the top; TX wired to RX echoes the lines) |
 
 They live in `examples/*.bas`: `tools/make_examples.py` writes them into `main/examples.h` (run it after changing
 them). Opening an example and saving it writes it to the SD card.
@@ -132,6 +133,7 @@ Besides the language (see the User Guide or the `F1` reference):
   `UPTIME`, `RESETREASON`, `MACADDRESS`, `DISKFREE()`, `DISKSIZE()`, `RESTART`...
 - Hardware: `PINMODE`, `PINWRITE`, `PINREAD()`, `ADCREAD()`, `ADCVOLTAGE()`, `PWM`, `PWMSTOP`, `I2CBEGIN`, `I2CWRITE`,
   `I2CREAD()`, `I2CWRITEREAD()`, `I2CSCAN`, `SPIBEGIN`, `SPITRANSFER()`...
+- Serial port: `UARTBEGIN`, `UARTWRITE`, `UARTPRINT`, `UARTREAD()`, `UARTREADLINE()`, `UARTREADBYTES()`, `UARTAVAILABLE()`, `UARTEND`
 - MQTT client: `MQTTCONNECT`, `MQTTPUBLISH`, `MQTTSUBSCRIBE`, `MQTTRECEIVE()`, `MQTTTOPIC`, `MQTTMESSAGE`, `MQTTWILL`,
   `MQTTDISCONNECT` (`fabgl::MQTTClient`)
 

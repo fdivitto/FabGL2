@@ -410,6 +410,31 @@ I2CBEGIN 21, 22
 temp = I2CWRITEREAD(&H48, 0, 2)   ' register 0 of a sensor
 PRINT temp(0); "."; temp(1)
 
+' ---- Serial port (UART) -------------------------------------------------
+' Ports 1 and 2 (0 is the console). timeout in ms: -1 = forever.
+UARTBEGIN port, baud, tx, rx [, format]
+                             ' starts the port; tx or rx -1 = not
+                             '    used; format "8N1" (bits 5..8,
+                             '    parity N/E/O, stop bits 1 or 2)
+UARTWRITE port, data         ' sends a string, an array of bytes or
+                             '    one byte
+UARTPRINT port [, v]         ' sends v as text, then CR LF
+UARTAVAILABLE(port)          ' -> bytes received, not read yet
+UARTREAD(port [, max [, timeout]])
+                             ' -> string with the bytes received
+                             '    (max 256), "" when none arrives
+                             '    within timeout (default 0)
+UARTREADBYTES(port, n [, timeout])
+                             ' -> array of n bytes (fewer on timeout,
+                             '    default -1)
+UARTREADLINE(port [, timeout])
+                             ' -> next line without CR LF, "" on
+                             '    timeout (default -1)
+UARTEND port                 ' closes the port
+UARTBEGIN 1, 9600, 17, 16
+UARTPRINT 1, "AT"
+PRINT UARTREADLINE(1, 1000)
+
 ' ---- Files ---------------------------------------------------------------
 ' Paths are relative to the current folder (/SD at the start,
 ' the SD card). Up to 8 files open at the same time (#1..#8).
