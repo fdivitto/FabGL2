@@ -725,10 +725,12 @@ class IDEApp : public uiApp {
     return count + 1;
   }
 
+  static constexpr int HelpColumns = 74;   // longest line of the help (after the indentation of the code)
+
   void showHelp() {
     auto prevFocus = focusedWindow();
-    static HelpTopic topics[24];
-    int count = helpTopics(topics, 24);
+    static HelpTopic topics[40];
+    int count = helpTopics(topics, 40);
 
     Size ss = rootWindow()->size();
     auto frame = new uiFrame(rootWindow(), "FabBASIC Help", Point(4, 4), Size(ss.width - 8, ss.height - 8), false, fabgl::uiThemeStyle::Dialog);
@@ -738,7 +740,7 @@ class IDEApp : public uiApp {
     frame->frameProps().hasMinimizeButton = false;
     Point cp = frame->clientPos();
     Size  cs = frame->clientSize();
-    int listW = imin(170, cs.width / 3);
+    int listW = imin(150, cs.width / 3);
     auto list = new uiListBox(frame, Point(cp.X + 6, cp.Y + 6), Size(listW, cs.height - 12));
     for (int i = 0; i < count; ++i)
       list->items().append(topics[i].title);
@@ -746,10 +748,11 @@ class IDEApp : public uiApp {
     auto title = new uiLabel(frame, topics[0].title, Point(cp.X + listW + 14, cp.Y + 6), Size(cs.width - listW - 20, TitleH), true, fabgl::uiThemeStyle::LabelTitle);
     title->labelStyle().textFont = &fabgl::FONT_std_17;
     auto text = new uiCodeEditor(frame, nullptr, Point(cp.X + listW + 12, cp.Y + 8 + TitleH), Size(cs.width - listW - 18, cs.height - 14 - TitleH));
-    text->codeEditorStyle().textFont = settings.font == 0 ? settings.editorFont() : &fabgl::FONT_std_12;
+    // fixed width font: the descriptions after the syntax are aligned in a column
+    text->codeEditorStyle().textFont = &fabgl::FONT_6x13;
     text->codeEditorProps().readOnly        = true;
     text->codeEditorProps().showLineNumbers = false;
-    text->codeEditorProps().showHScrollBar  = false;
+    text->codeEditorProps().showHScrollBar  = text->clientSize().width < HelpColumns * 6;
     text->onHighlight = [&](char const * line, int length, uint8_t * classes) {
       if (length > 0 && line[0] == ' ')
         runtime.basic().highlight(line, length, classes);

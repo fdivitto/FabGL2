@@ -41,7 +41,7 @@ The menus open with the mouse, with `ALT` + the underlined letter of the title (
 | `CTRL+G` | Go to line |
 | `F6` | Switch between the editor and the Immediate pane |
 | `F9` | Options (see below) |
-| `F1` | Help: language and commands by topic (`ESC` closes it) |
+| `F1` | Help: a quick reference of the language and of every function and statement, with parameters and results (`ESC` closes it) |
 
 The editor: arrows, `Home`/`End`, `PgUp`/`PgDn`, `CTRL`+arrows (words), `SHIFT` to select, `CTRL+A` select all,
 `CTRL+C`/`X`/`V` clipboard, `CTRL+Z`/`Y` undo/redo, `CTRL+D` duplicate line, `CTRL+L` delete line, `Tab`/`SHIFT+Tab`

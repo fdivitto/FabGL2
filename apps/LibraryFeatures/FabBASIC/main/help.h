@@ -1,10 +1,11 @@
-// FabBASIC quick reference, shown by the IDE (F1). Topics start with "' ---- Title ----"; comment lines are shown as
-// text, the other lines as highlighted code
+// FabBASIC reference, shown by the IDE (F1). Topics start with "' ---- Title ----"; comment lines are shown as text,
+// the other lines as highlighted code, indented by 4. Shown with a 6x13 font: lines up to 74 characters (after the
+// indentation) fit at 640x480 (HelpColumns in FabBASIC.cpp), smaller screens get a horizontal scroll bar
 
 #pragma once
 
 
-static const char HelpText[] = R"FABBASIC(' FabBASIC quick reference
+static const char HelpText[] = R"FABBASIC(' FabBASIC reference
 ' Choose a topic on the left. ESC or F1 closes the help.
 ' Full guide: https://www.fabglib.org (User Guide, "FabBASIC")
 '
@@ -12,10 +13,16 @@ static const char HelpText[] = R"FABBASIC(' FabBASIC quick reference
 ' with local variables, IF / SELECT CASE, FOR, WHILE, DO, REPEAT.
 ' The program runs on the whole screen: CTRL+C stops it.
 '
-' The Immediate pane at the bottom runs statements at once:
-' type PRINT 2 + 3 and press Enter. It sees the variables, the
-' SUBs and the FUNCTIONs of the program. Drag the bar above its
-' title with the mouse to make it taller or shorter.
+' How to read this reference:
+'   [x]      x is optional
+'   -> v     the function returns v
+'   n        a number, i an integer, s a string, a an array
+'   x, y     coordinates in pixels (0, 0 = top left)
+'   c        a color (see "Colors")
+'   TRUE is -1, FALSE is 0: any value other than 0 is true.
+' Functions are used in expressions, with parentheses: x = LEN(s).
+' Statements are commands, without parentheses: CIRCLE 10, 10, 5.
+' A function without arguments needs no parentheses: t = MILLIS.
 
 ' ---- IDE keys ------------------------------------------------------------
 ' Menus: ALT + the underlined letter (ALT+F File...) or F10, then the
@@ -27,9 +34,10 @@ static const char HelpText[] = R"FABBASIC(' FabBASIC quick reference
 ' CTRL+F: find, F3: find next, CTRL+G: go to line
 ' F6: switch between the editor and the Immediate pane
 '
-' Editing: CTRL+Z undo, CTRL+Y redo, CTRL+X cut, CTRL+C copy, CTRL+V paste,
-' CTRL+A select all, CTRL+D duplicate the line, CTRL+L delete the line,
-' TAB and SHIFT+TAB indent. The mouse selects text, the wheel scrolls.
+' Editing: CTRL+Z undo, CTRL+Y redo, CTRL+X cut, CTRL+C copy,
+' CTRL+V paste, CTRL+A select all, CTRL+D duplicate the line,
+' CTRL+L delete the line, TAB and SHIFT+TAB indent.
+' The mouse selects text, the wheel scrolls.
 
 ' ---- Immediate pane ------------------------------------------------------
 ' Enter runs the line, UP / DOWN recall the previous lines.
@@ -37,49 +45,78 @@ static const char HelpText[] = R"FABBASIC(' FabBASIC quick reference
 ' mouse run on the whole screen, the others print in the pane.
 ' The program in the editor is compiled (not run) when it changes:
 ' its SUBs, FUNCTIONs and CONSTs can be used. After a run its
-' variables keep their last values.
+' variables keep their last values. Drag the bar above the pane
+' title to make it taller or shorter.
 PRINT 2 ^ 10, SQR(2)
 FOR i = 1 TO 5 : PRINT i * i; " "; : NEXT
 FILES
 CIRCLE 100, 100, 50, RED
 
 ' ---- Options -------------------------------------------------------------
-' Options (F9): color theme (light, dark, blue) and accent, editor
-' font and size, line numbers, indentation, cursor shape, Immediate
-' pane, keyboard layout and WiFi network. They are saved for the next
-' start. Defaults puts back the default values (applied with OK).
+' Tools, Options (F9): color theme (light, dark, blue) and accent,
+' editor font and size, line numbers, indentation, cursor shape,
+' Immediate pane, keyboard layout and WiFi network. They are saved
+' for the next start. Defaults puts back the default values.
 
 ' ---- Program structure ---------------------------------------------------
-' No line numbers. Names are case insensitive, any length.
-' ' or REM start a comment, " _" continues a line, ":" separates statements.
-' A variable takes the type of the value assigned to it, unless declared:
-' DIM name AS INTEGER, FLOAT, STRING or ANY (declared ones convert numbers).
+' No line numbers. Names are case insensitive, any length, letters,
+' digits and "_". ' or REM start a comment, " _" at the end of a line
+' continues it, ":" separates statements on the same line.
+' The program runs from the first line; SUBs and FUNCTIONs can be
+' anywhere (they run only when called). END stops the program.
+'
+' Values: integers (32 bit), floating point numbers, strings, arrays.
+' Integer results that overflow become floating point.
 x = 10                       ' integer
-y = 2.5                      ' floating point
-title = "FabGL"              ' string
-a = [1, 2, "three"]          ' array literal
-DIM count AS INTEGER         ' declared: always an integer (2.6 -> 3)
-DIM user AS STRING = "guest" ' declared with a value
-DIM grid(9, 9), names(20) AS STRING  ' arrays (0..size), up to 4 dimensions
-CONST SPEED = 4
-x += 1 : title &= "!"        ' also -= *= /=
+y = 2.5E3                    ' floating point
+m = &HFF + &B101             ' hexadecimal and binary integers
+title = "Say ""hi"""         ' string: "" is a quote inside it
+'
+' A variable is created by the first assignment and takes the type
+' of the value. A declared variable keeps its type and converts
+' the numbers assigned to it (2.6 -> 3 for an INTEGER):
+DIM count AS INTEGER         ' types: INTEGER FLOAT STRING ANY
+DIM user AS STRING = "guest"
+                             ' declared with a value
+DIM a AS FLOAT, b AS STRING  ' more variables
+CONST SPEED = 4, NAME = "Rex"
+                             ' constants
+LET x = 1                    ' LET is optional
+x += 1 : x -= 2 : x *= 3 : x /= 4 : title &= "!"
+SWAP x, y                    ' exchanges two variables
+DATA 1, 2, "three"           ' values read by READ
+READ p, q, r                 ' next DATA values
+RESTORE                      ' READ starts again from the first DATA
+
+' ---- Arrays --------------------------------------------------------------
+' Indexes start from 0. DIM a(10) has 11 elements: a(0)..a(10).
+' Up to 4 dimensions. Arrays are passed to SUBs by reference.
+DIM grid(9, 9)               ' 10 x 10, all 0
+DIM names(20) AS STRING      ' typed array
 REDIM grid(20, 20)           ' new size (contents cleared)
-SWAP x, y
-DATA 1, 2, "three" : READ p, q, r : RESTORE
+v = [1, 2.5, "three"]        ' array literal (1 dimension)
+v(0) = 7 : PRINT grid(2, 3)
+FOR EACH item IN v : PRINT item : NEXT
+' Functions for arrays: see "Array functions".
 
 ' ---- Control flow --------------------------------------------------------
 IF x > 5 THEN PRINT "big" ELSE PRINT "small"
 IF x = 1 THEN
   PRINT "one"
-ELSEIF x = 2 THEN
+ELSEIF x = 2 THEN            ' any number of ELSEIF
   PRINT "two"
 ELSE
   PRINT "many"
-END IF
-FOR i = 1 TO 10 STEP 2 : PRINT i : NEXT
+END IF                       ' or ENDIF
+FOR i = 1 TO 10 STEP 2       ' STEP is optional (1), may be < 0
+  PRINT i
+NEXT                         ' NEXT i is accepted too
 FOR EACH item IN a : PRINT item : NEXT
 WHILE x > 0 : x -= 1 : WEND
-DO WHILE x < 5 : x += 1 : LOOP          ' also DO ... LOOP UNTIL cond
+DO WHILE x < 5 : x += 1 : LOOP
+                             ' DO UNTIL cond ... LOOP
+DO : x -= 1 : LOOP UNTIL x = 0
+                             ' LOOP WHILE cond, or DO ... LOOP
 REPEAT : x -= 1 : UNTIL x = 0
 SELECT CASE x
   CASE 1, 2      : PRINT "1 or 2"
@@ -87,89 +124,247 @@ SELECT CASE x
   CASE IS > 100  : PRINT "big"
   CASE ELSE      : PRINT "other"
 END SELECT
-' EXIT FOR / WHILE / DO / REPEAT / SUB / FUNCTION, CONTINUE FOR..., END
+' EXIT FOR, EXIT WHILE, EXIT DO, EXIT REPEAT: leave the loop
+' CONTINUE FOR, WHILE, DO, REPEAT: next iteration of the loop
+' EXIT SUB, EXIT FUNCTION: return at once
+' END: stops the program
 
 ' ---- Procedures and functions --------------------------------------------
-SUB Greet(who AS STRING)       ' variables of a SUB are local; globals are
-  LOCAL times AS INTEGER = 1   ' visible. Arrays are passed by reference
-  PRINT "Hello "; who
+' A SUB is called as a statement, a FUNCTION returns a value.
+' Their variables (parameters, LOCAL, first assignments) are local;
+' a name assigned outside any SUB is a global variable, visible
+' everywhere. Numbers and strings are passed by value, arrays by
+' reference. They can call themselves (recursion).
+SUB Greet(who AS STRING, times)
+  LOCAL i AS INTEGER         ' local variable, also with "= value"
+  FOR i = 1 TO times : PRINT "Hello "; who : NEXT
 END SUB
-FUNCTION Square(n)             ' parameters and results may have AS type
-  RETURN n * n
+FUNCTION Square(n)           ' parameters may have AS type
+  RETURN n * n               ' RETURN value: result of the function
 END FUNCTION
 FUNCTION Describe(n) AS STRING
+                             ' the result converted to a type
   RETURN "value " & n
 END FUNCTION
-Greet "world"
+Greet "world", 2             ' or CALL Greet("world", 2)
 PRINT Square(7)
 
 ' ---- Operators -----------------------------------------------------------
-' Arithmetic: + - * / \ (integer division) MOD ^
-' Strings: & (concatenation)
-' Comparison: = <> < > <= >=
-' Logic: AND OR XOR NOT (bitwise), ANDALSO ORELSE (short circuit)
-' TRUE = -1, FALSE = 0
+' From the highest priority:
+'   ^                 power
+'   - +               sign
+'   * / \ MOD         multiply, divide, integer division, remainder
+'   + -               add, subtract (+ joins strings too)
+'   &                 joins strings (and numbers as text)
+'   = <> < > <= >=    compare numbers or strings -> TRUE / FALSE
+'   NOT               bitwise not
+'   AND ANDALSO       bitwise and; ANDALSO skips the right side
+'   OR XOR ORELSE     bitwise or, xor; ORELSE skips the right side
+' Parentheses change the order. 7 / 2 -> 3.5, 6 / 2 -> 3,
+' 7 \ 2 -> 3, 7 MOD 2 -> 1, "a" & 1 -> "a1".
 
 ' ---- Console -------------------------------------------------------------
-PRINT "a"; "b", "next zone"; : PRINT
-INPUT "Your name"; n : LINE INPUT l
-CLS : LOCATE 5, 10 : COLOR BRIGHTYELLOW, BLUE
-' CSRLIN POS ROWS COLUMNS
-k = INKEY       ' "" or the key: "A", "UP", "DOWN", "LEFT", "RIGHT",
-k = GETKEY      ' "ENTER", "ESC", "SPACE", "F1".. (GETKEY waits)
-IF KEYDOWN("LEFT") THEN PRINT "left is held"
+' The console writes text on the screen with the current font.
+PRINT [e] [; e] [, e]        ' ";" joins, "," goes to the next zone
+' A ";" or "," at the end doesn't go to a new line.
+INPUT ["prompt";] var [, var...]
+                             ' reads values separated by ","
+LINE INPUT ["prompt";] var   ' reads a whole line
+CLS                          ' clears the screen
+LOCATE row, col              ' cursor position (1, 1 = top left)
+COLOR c [, background]       ' text colors
+CSRLIN                       ' -> cursor row (1..)
+POS                          ' -> cursor column (1..)
+ROWS                         ' -> number of text rows
+COLUMNS                      ' -> number of text columns
+
+' ---- Keyboard ------------------------------------------------------------
+INKEY                        ' -> pressed key or "" (no wait)
+GETKEY                       ' -> key, waits for it
+KEYDOWN(name)                ' -> TRUE while the key is held
+' INKEY and GETKEY return the character ("a", "A", "?") or a name:
+' UP DOWN LEFT RIGHT ENTER ESC SPACE TAB BACKSPACE DEL INS HOME END
+' PGUP PGDN F1..F12. KEYDOWN also accepts SHIFT CTRL ALT and the
+' letters and digits ("A", "5").
+IF KEYDOWN("LEFT") THEN x -= 1
+
+' ---- Colors --------------------------------------------------------------
+' Color numbers 0..15, or these functions:
+'   BLACK (0) RED (1) GREEN (2) YELLOW (3) BLUE (4) MAGENTA (5)
+'   CYAN (6) WHITE (7) GRAY (8) BRIGHTRED (9) BRIGHTGREEN (10)
+'   BRIGHTYELLOW (11) BRIGHTBLUE (12) BRIGHTMAGENTA (13)
+'   BRIGHTCYAN (14) BRIGHTWHITE (15)
+RGB(r, g, b)                 ' -> color, components 0..255
+PALETTE i, r, g, b           ' changes the color number i (0..15)
 
 ' ---- Graphics ------------------------------------------------------------
-' Colors: 0..15 or BLACK RED GREEN YELLOW BLUE MAGENTA CYAN WHITE GRAY
-' BRIGHTRED BRIGHTGREEN BRIGHTYELLOW BRIGHTBLUE BRIGHTMAGENTA BRIGHTCYAN
-' BRIGHTWHITE, or RGB(r, g, b). The color argument is optional (PEN/BRUSH)
-PEN RED : BRUSH BLUE : PENWIDTH 2
-PSET 10, 10 : c = POINT(10, 10)
-LINE 0, 0, 100, 100, GREEN
-MOVETO 0, 0 : LINETO 50, 20
-RECT 10, 10, 60, 40 : FILLRECT 10, 10, 60, 40, CYAN
-CIRCLE 100, 100, 30 : FILLCIRCLE 100, 100, 20, RGB(255, 128, 0)
-ELLIPSE 200, 100, 80, 40 : FILLELLIPSE 200, 100, 60, 30
-POLYGON xs, ys : FILLPOLYGON xs, ys     ' arrays of coordinates
-FONT 4 : TEXT 10, 200, "Hello", BRIGHTWHITE   ' fonts 0..7
-' TEXTWIDTH(s) TEXTHEIGHT WIDTH HEIGHT
-SCROLL 0, -8 : WAITVSYNC : PALETTE 1, 255, 128, 0
+' The color argument is optional: without it lines use the pen
+' color, filled shapes the brush color.
+PEN c                        ' color of lines and outlines
+BRUSH c                      ' color of filled shapes
+PENWIDTH n                   ' line width in pixels
+WIDTH                        ' -> screen width in pixels
+HEIGHT                       ' -> screen height in pixels
+PSET x, y [, c]              ' draws a pixel
+POINT(x, y)                  ' -> color of a pixel
+LINE x1, y1, x2, y2 [, c]
+MOVETO x, y                  ' moves the pen
+LINETO x, y [, c]            ' line from the pen position
+RECT x1, y1, x2, y2 [, c]    ' rectangle outline
+FILLRECT x1, y1, x2, y2 [, c]
+CIRCLE x, y, radius [, c]
+FILLCIRCLE x, y, radius [, c]
+ELLIPSE x, y, width, height [, c]
+                             ' centered on x, y
+FILLELLIPSE x, y, width, height [, c]
+POLYGON xs, ys [, c]         ' xs, ys: arrays of coordinates
+FILLPOLYGON xs, ys [, c]
+SCROLL dx, dy                ' moves the screen content
+WAITVSYNC                    ' waits the end of the frame
 
-' ---- Sprites -------------------------------------------------------------
-' BITMAP n, w, h, data: "." transparent, "0".."9" "A".."F" colors
+' ---- Text and fonts ------------------------------------------------------
+FONT n                       ' font of TEXT and of the console
+' 0 = 4x6, 1 = 6x8, 2 = 8x8, 3 = 8x14, 4 = 8x16, 5 = 10x20,
+' 6 = proportional 16, 7 = proportional 24
+TEXT x, y, s [, c]           ' draws s (or a number) at x, y
+TEXTWIDTH(s)                 ' -> width of s in pixels
+TEXTHEIGHT                   ' -> height of the font in pixels
+
+' ---- Bitmaps and sprites -------------------------------------------------
+' Bitmaps 0..63, sprites 0..31.
+BITMAP n, width, height, data
+                             ' defines a bitmap
+' data: one character per pixel, row after row: "." or space =
+' transparent, "0".."9" "A".."F" = colors 0..15.
 BITMAP 0, 3, 3, ".F.FFF.F."
-SPRITE 0, 0                   ' sprite 0 with bitmap 0 (more = frames)
-SPRITEPOS 0, 100, 50 : SPRITESHOW 0, TRUE : SPRITEFRAME 0, -1 ' next frame
-' SPRITEX(n) SPRITEY(n) SPRITEHIT(a, b)   DRAWBITMAP n, x, y
+DRAWBITMAP n, x, y           ' draws a bitmap on the screen
+SPRITE n, bitmap [, bitmap...]
+                             ' defines and shows a sprite
+' (more bitmaps = animation frames)
+SPRITEPOS n, x, y            ' moves a sprite
+SPRITESHOW n, visible        ' TRUE shows, FALSE hides
+SPRITEFRAME n, frame         ' frame 0.., -1 = next frame
+SPRITEX(n)                   ' -> x of the sprite
+SPRITEY(n)                   ' -> y of the sprite
+SPRITEHIT(n1, n2)            ' -> TRUE if the two sprites touch
 
 ' ---- Sound ---------------------------------------------------------------
-SOUND 440, 200               ' frequency, ms [, volume 0..127 [, wave 0..4]]
-PLAY "T120 O4 L8 C D E F G"  ' A..G # - . R O < > L T V W
-BEEP : SILENCE
+SOUND freq, ms [, volume [, wave]]
+                             ' plays a tone, doesn't wait
+' freq in Hz, ms duration, volume 0..127 (100),
+' wave: 0 sine, 1 square, 2 triangle, 3 sawtooth, 4 noise
+PLAY s                       ' plays music, waits the end
+' PLAY commands: A..G note (# or + sharp, - flat, then length and
+' "." dots), R rest, N0..84 note number, O0..7 octave, < > octave
+' down / up, L1..64 length (4 = quarter), T32..255 tempo, V0..15
+' volume, W0..4 wave, MS MN ML staccato / normal / legato.
+PLAY "T120 O4 L8 C D E F G4 R4 > C2"
+BEEP                         ' short beep
+SILENCE                      ' stops all sounds
 
-' ---- Mouse and time ------------------------------------------------------
-MOUSE 1 : x = MOUSEX : y = MOUSEY : b = MOUSEB    ' b: 1 left, 2 right
-DELAY 500 : t = MILLIS : s = TIMER : PRINT TIME, DATE
+' ---- Mouse ---------------------------------------------------------------
+MOUSE on                     ' TRUE shows the pointer, FALSE hides it
+MOUSEX                       ' -> pointer x
+MOUSEY                       ' -> pointer y
+MOUSEB                       ' -> buttons: 1 left, 2 right, 4 middle
+IF MOUSEB AND 1 THEN PSET MOUSEX, MOUSEY
+
+' ---- Time ----------------------------------------------------------------
+DELAY ms                     ' waits ms milliseconds
+MILLIS                       ' -> milliseconds since the start
+TIMER                        ' -> seconds since the start (float)
+TIME                         ' -> "hh:mm:ss"
+DATE                         ' -> "yyyy-mm-dd"
+' TIME and DATE read the clock of the board: it is not set at power
+' on (it starts from 1970-01-01).
+
+' ---- Math functions ------------------------------------------------------
+ABS(n)                       ' -> absolute value
+SGN(n)                       ' -> -1, 0 or 1
+INT(n)                       ' -> integer <= n (INT(-2.5) = -3)
+FIX(n)                       ' -> integer part (FIX(-2.5) = -2)
+CINT(n)                      ' -> nearest integer
+ROUND(n [, digits])          ' -> n rounded to digits decimals
+SQR(n)                       ' -> square root
+SIN(n)  COS(n)  TAN(n)       ' -> trigonometry, n in radians
+ATN(n)                       ' -> arc tangent (radians)
+ATAN2(y, x)                  ' -> angle of the point x, y
+EXP(n)                       ' -> e ^ n
+LOG(n)                       ' -> natural logarithm
+LOG10(n)                     ' -> base 10 logarithm
+PI                           ' -> 3.14159...
+RND                          ' -> random number 0 <= r < 1
+RND(n)                       ' -> random integer 0..n-1
+RANDOMIZE [seed]             ' new random sequence
+MIN(n1, n2 [, ...])          ' -> smallest (also MIN(array))
+MAX(n1, n2 [, ...])          ' -> largest (also MAX(array))
+CLAMP(n, lo, hi)             ' -> n limited to lo..hi
+
+' ---- String functions ----------------------------------------------------
+' Positions start from 1.
+LEN(s)                       ' -> number of characters
+LEFT(s, n)                   ' -> the first n characters
+RIGHT(s, n)                  ' -> the last n characters
+MID(s, start [, n])          ' -> n characters from start
+INSTR([start,] s, find)      ' -> position of find in s, 0 = none
+UCASE(s)  LCASE(s)           ' -> upper case, lower case
+TRIM(s)  LTRIM(s)  RTRIM(s)  ' -> without the spaces at the ends
+STR(n)                       ' -> number as text
+VAL(s)                       ' -> number from text (0 if none)
+CHR(i)                       ' -> character with code i
+ASC(s)                       ' -> code of the first character
+HEX(i [, digits])            ' -> hexadecimal text
+BIN(i [, digits])            ' -> binary text
+SPACE(n)                     ' -> n spaces
+STRING(n, ch)                ' -> ch (text or code) n times
+REPLACE(s, find, new)        ' -> s with every find replaced
+SPLIT(s [, separator])       ' -> array of the parts (sep. ",")
+JOIN(a [, separator])        ' -> text of the elements of a
+
+' ---- Array functions -----------------------------------------------------
+LEN(a)                       ' -> number of elements
+UBOUND(a [, dimension])      ' -> last index (dimension 1..4)
+LBOUND(a [, dimension])      ' -> first index (always 0)
+SORT a [, descending]        ' sorts the array (numbers first)
+MIN(a)  MAX(a)               ' -> smallest, largest element
+SPLIT(s)  JOIN(a)            ' text <-> array, see "String functions"
+
+' ---- Other functions -----------------------------------------------------
+TYPENAME(v)                  ' -> "INTEGER" "FLOAT" "STRING" "ARRAY"
+ERROR s                      ' stops the program with the message s
 
 ' ---- Files ---------------------------------------------------------------
-' Relative paths start from /SD (the SD card).
-OPEN "data.txt" FOR OUTPUT AS #1 : PRINT #1, "hello" : CLOSE #1
-OPEN "data.txt" FOR INPUT AS #1 : LINE INPUT #1, l : CLOSE #1
-' FOR APPEND, EOF(n), LOF(n), EXISTS(f), KILL f, RENAME a, b
-' FILES, DIRLIST(), MKDIR d, RMDIR d, CHDIR d, CURDIR
+' Paths are relative to the current folder (/SD at the start,
+' the SD card). Up to 8 files open at the same time (#1..#8).
+OPEN "data.txt" FOR OUTPUT AS #1
+                             ' FOR INPUT, OUTPUT, APPEND
+PRINT #1, "hello"; 42        ' writes like PRINT
+INPUT #1, a, b               ' reads values separated by ","
+LINE INPUT #1, l             ' reads a line
+CLOSE #1                     ' CLOSE alone closes every file
+EOF(n)                       ' -> TRUE at the end of file #n
+LOF(n)                       ' -> size of file #n in bytes
+EXISTS(path)                 ' -> TRUE if the file exists
+KILL path                    ' deletes a file
+RENAME old, new              ' renames a file
+
+' ---- Folders -------------------------------------------------------------
+FILES [folder]               ' lists a folder on the console
+DIRLIST([folder])            ' -> array of names (folders end in /)
+CHDIR folder                 ' current folder ("..": up one)
+CURDIR                       ' -> current folder
+MKDIR folder                 ' creates a folder
+RMDIR folder                 ' removes an empty folder
 
 ' ---- Network -------------------------------------------------------------
-' WIFI connects to the network set in Options (F9)
-WIFI                         ' or WIFI "network", "password"
-PRINT IPADDRESS, NETCONNECTED
-p = HTTPGET("https://www.fabglib.org") : PRINT HTTPSTATUS
-ok = DOWNLOAD("https://www.fabglib.org/index.html", "index.html")
-
-' ---- Functions -----------------------------------------------------------
-' Math: ABS SGN INT FIX CINT ROUND SQR SIN COS TAN ATN ATAN2 EXP LOG LOG10
-'       PI RND (0..1) RND(n) (0..n-1) RANDOMIZE MIN MAX CLAMP
-' Strings: LEN LEFT RIGHT MID INSTR UCASE LCASE TRIM LTRIM RTRIM
-'       STR VAL CHR ASC HEX BIN SPACE STRING REPLACE SPLIT JOIN
-' Arrays: UBOUND LBOUND SORT a [, descending]
-' Other: TYPENAME(v) ("INTEGER", "FLOAT", "STRING", "ARRAY"), ERROR msg
+WIFI [name, password]        ' connects to a WiFi network
+' Without arguments: the network set in Options (F9).
+NETCONNECTED                 ' -> TRUE if connected
+IPADDRESS                    ' -> IP address as text
+HTTPGET(url [, maxLength])   ' -> page content ("" on errors)
+HTTPSTATUS                   ' -> HTTP status of the last HTTPGET
+DOWNLOAD url, path           ' saves a web file on the SD card
+ok = DOWNLOAD(url, path)     ' as a function -> TRUE if done
+' HTTP and HTTPS. HTTPGET reads up to 32768 characters unless
+' maxLength is given.
 )FABBASIC";
