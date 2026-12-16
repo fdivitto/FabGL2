@@ -74,7 +74,8 @@ title = "Say ""hi"""         ' string: "" is a quote inside it
 msg = "Hi {user}, {x + 1} points"
                              ' {expression}: its value
 ' {expression} inside a string is replaced by the value of the
-' expression (no quotes inside the braces); {{ and }} are { and }.
+' expression, which may contain strings ("{LEFT(s, 2) & "."}");
+' {{ and }} are { and }.
 '
 ' A variable is created by the first assignment and takes the type
 ' of the value. A declared variable keeps its type and converts
@@ -377,4 +378,35 @@ DOWNLOAD url, path           ' saves a web file on the SD card
 ok = DOWNLOAD(url, path)     ' as a function -> TRUE if done
 ' HTTP and HTTPS. HTTPGET reads up to 32768 characters unless
 ' maxLength is given.
+
+' ---- Web server ----------------------------------------------------------
+' A small web server: the program waits for the requests of the
+' browsers in a loop and answers each one. Open http://address/
+' (IPADDRESS) from a device on the same network.
+WEBSTART [port]              ' starts the server (port 80)
+WEBREQUEST([ms])             ' -> TRUE when a request arrived
+' waits up to ms milliseconds (0 = just check)
+WEBMETHOD                    ' -> "GET", "POST"...
+WEBPATH                      ' -> path without the query ("/led")
+WEBQUERY                     ' -> text after "?" ("a=1&b=2")
+WEBPARAM(name)               ' -> parameter of the query or of
+                             '    the form (POST), "" if missing
+WEBPARAMS                    ' -> array of the parameter names
+WEBHEADER(name)              ' -> header ("User-Agent"...) or ""
+WEBBODY                      ' -> body of the request (POST)
+WEBCLIENT                    ' -> IP address of the browser
+WEBRESPOND text [, status [, type]]
+                             ' answers (200, "text/html")
+WEBRESPONDFILE path [, type] ' sends a file (404 if missing)
+WEBREDIRECT url              ' the browser goes to url (303)
+WEBSTOP                      ' stops the server
+' A request not answered gets "404 Not Found" at the next
+' WEBREQUEST. The server stops when the program ends.
+' Characters beyond ASCII arrive from the browsers as UTF-8.
+WEBSTART
+DO
+  IF WEBREQUEST(100) THEN
+    IF WEBPATH = "/" THEN WEBRESPOND "<h1>Hi {WEBPARAM("name")}</h1>"
+  END IF
+LOOP UNTIL INKEY = "ESC"
 )FABBASIC";

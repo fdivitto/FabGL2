@@ -105,6 +105,7 @@ LOOP UNTIL INKEY = "ESC"
 | Network | `WIFI`, `HTTPGET`, `DOWNLOAD` |
 | Algorithms | recursion, quicksort, towers of Hanoi, typed functions, `SELECT CASE` |
 | Starfield | a fast animation |
+| Web Server | `WEBSTART`, `WEBREQUEST`, `WEBPARAM`, `WEBRESPOND`, `WEBREDIRECT`: a page with a form that writes on the screen |
 
 They live in `examples/*.bas`: `tools/make_examples.py` writes them into `main/examples.h` (run it after changing
 them). Opening an example and saving it writes it to the SD card.
@@ -122,6 +123,8 @@ Besides the language (see the User Guide or the `F1` reference):
 - Mouse: `MOUSE`, `MOUSEX`, `MOUSEY`, `MOUSEB`
 - Files (relative paths start from `/SD`): `OPEN`, `CLOSE`, `EOF()`, `FILES`, `DIRLIST()`, `MKDIR`, `CHDIR`, `KILL`...
 - Network: `WIFI`, `IPADDRESS`, `HTTPGET()`, `HTTPSTATUS`, `DOWNLOAD()`
+- Web server: `WEBSTART`, `WEBREQUEST()`, `WEBMETHOD`, `WEBPATH`, `WEBPARAM()`, `WEBBODY`, `WEBRESPOND`,
+  `WEBRESPONDFILE`, `WEBREDIRECT`, `WEBSTOP` (`fabgl::WebServer`)
 
 ## What it demonstrates
 

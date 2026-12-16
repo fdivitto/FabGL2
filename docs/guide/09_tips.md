@@ -82,6 +82,28 @@ button). Without a dialog, download(URL, path) blocks and calls Downloader::onPr
 mbedTLS and WiFi memory settings of @ref app_PCEmulator (its `sdkconfig.defaults`). See @ref app_PCEmulator,
 @ref app_VIC20 and @ref app_FileBrowser.
 
+fabgl::WebServer (`network/webserver.h`) is a minimal HTTP server polled by the application: waitRequest() accepts a
+connection and reads the request (method, path, query, headers, body), param() gives the URL-decoded parameters of
+the query string and of POST forms, respond() / respondData() / respondFile() answer and close the connection. One
+request at a time; a request not answered gets "404 Not Found". FabBASIC uses it for its `WEB...` commands.
+
+```cpp
+#include "network/webserver.h"
+
+fabgl::WebServer server;
+server.begin(80);                             // after the WiFi connection
+while (true) {
+  if (server.waitRequest(100)) {
+    if (strcmp(server.path(), "/") == 0)
+      server.respond("<h1>Hello from FabGL</h1>");
+    else if (strcmp(server.path(), "/led") == 0) {
+      gpio_set_level(GPIO_NUM_2, atoi(server.param("on")));
+      server.respond("OK", 200, "text/plain");
+    }
+  }
+}
+```
+
 
 # Settings and presets in flash {#tips_presets}
 

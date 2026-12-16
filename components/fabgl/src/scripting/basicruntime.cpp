@@ -43,6 +43,7 @@
 #include "devdrivers/soundgen.h"
 #include "network/netutils.h"
 #include "network/downloader.h"
+#include "network/webserver.h"
 
 
 namespace fabgl {
@@ -165,6 +166,7 @@ BasicRuntime::BasicRuntime()
     m_mouse(nullptr),
     m_sound(nullptr),
     m_wifi(nullptr),
+    m_web(nullptr),
     m_paletteSize(0),
     m_userConsoleFont(nullptr),
     m_consoleFont(&FONT_9x15),
@@ -268,6 +270,8 @@ void BasicRuntime::begin(bool screen)
 void BasicRuntime::end()
 {
   m_basic.closeFiles();
+  delete m_web;
+  m_web = nullptr;
   if (m_sound)
     m_sound->clear();
   if (m_display) {
@@ -1556,6 +1560,176 @@ struct BasicRuntimeNatives {
     return true;
   }
 
+  // web server
+
+  static WebServer * webServer(FabBasic * basic, BasicRuntime * rt)
+  {
+    if (!rt->m_web || !rt->m_web->isRunning()) {
+      basic->setError("Web server not started (use WEBSTART)");
+      return nullptr;
+    }
+    return rt->m_web;
+  }
+
+  static WebServer * webRequest(FabBasic * basic, BasicRuntime * rt)
+  {
+    auto web = webServer(basic, rt);
+    if (web && !web->hasRequest()) {
+      basic->setError("No request to answer (use WEBREQUEST)");
+      return nullptr;
+    }
+    return web;
+  }
+
+  // WEBSTART [port]: starts the web server (port 80 by default)
+  NATIVE(WEBSTART)
+  {
+    int port = 80;
+    if (argc > 0) {
+      NEED_NUMBER(0);
+      port = I(a[0]);
+    }
+    if (port < 1 || port > 65535) {
+      basic->setError("Invalid port %d", port);
+      return false;
+    }
+    if (!needNetwork(basic, RT))
+      return false;
+    if (!RT->m_web)
+      RT->m_web = new WebServer;
+    if (!RT->m_web->begin(port)) {
+      basic->setError("Can't open the port %d", port);
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(WEBSTOP)
+  {
+    delete RT->m_web;
+    RT->m_web = nullptr;
+    return true;
+  }
+
+  // WEBREQUEST([timeout ms]): TRUE when a request has been received (an unanswered previous request gets 404)
+  NATIVE(WEBREQUEST)
+  {
+    auto web = webServer(basic, RT);
+    if (!web)
+      return false;
+    int timeOut = 0;
+    if (argc > 0) {
+      NEED_NUMBER(0);
+      timeOut = imax(0, I(a[0]));
+    }
+    // waits in slices: CTRL+C stops the program
+    int64_t end = esp_timer_get_time() + (int64_t) timeOut * 1000;
+    while (true) {
+      int left = (int) ((end - esp_timer_get_time()) / 1000);
+      if (web->waitRequest(imax(0, imin(left, 50)))) {
+        r = -1;
+        break;
+      }
+      if (!RT->poll()) {
+        basic->stop();
+        return false;
+      }
+      if (left <= 50) {
+        r = 0;
+        break;
+      }
+    }
+    return true;
+  }
+
+  NATIVE(WEBMETHOD)  { r = BasicValue(RT->m_web ? RT->m_web->method() : ""); return true; }
+  NATIVE(WEBPATH)    { r = BasicValue(RT->m_web ? RT->m_web->path() : ""); return true; }
+  NATIVE(WEBQUERY)   { r = BasicValue(RT->m_web ? RT->m_web->query() : ""); return true; }
+  NATIVE(WEBCLIENT)  { r = BasicValue(RT->m_web ? RT->m_web->clientIP() : ""); return true; }
+
+  NATIVE(WEBBODY)
+  {
+    r = RT->m_web ? BasicValue(RT->m_web->body(), RT->m_web->bodyLength()) : BasicValue("");
+    return true;
+  }
+
+  // WEBPARAM(name): parameter of the query string or of a form (POST), "" when missing
+  NATIVE(WEBPARAM)
+  {
+    NEED_STRING(0);
+    r = BasicValue(RT->m_web ? RT->m_web->param(a[0].str()) : "");
+    return true;
+  }
+
+  // WEBPARAMS: array of the parameter names
+  NATIVE(WEBPARAMS)
+  {
+    int n = RT->m_web ? RT->m_web->paramsCount() : 0;
+    r = BasicValue::newArray(1, &n, true);
+    for (int i = 0; i < n; ++i)
+      r.item(i) = BasicValue(RT->m_web->paramName(i));
+    return true;
+  }
+
+  NATIVE(WEBHEADER)
+  {
+    NEED_STRING(0);
+    char const * v = RT->m_web ? RT->m_web->header(a[0].str()) : nullptr;
+    r = BasicValue(v ? v : "");
+    return true;
+  }
+
+  // WEBRESPOND text [, status [, content type]]
+  NATIVE(WEBRESPOND)
+  {
+    auto web = webRequest(basic, RT);
+    if (!web)
+      return false;
+    int status = 200;
+    if (argc > 1) {
+      NEED_NUMBER(1);
+      status = I(a[1]);
+    }
+    if (argc > 2)
+      NEED_STRING(2);
+    if (a[0].isString())
+      web->respondData(a[0].str(), a[0].strLength(), status, argc > 2 ? a[2].str() : nullptr);
+    else {
+      char buf[24];
+      a[0].format(buf, sizeof(buf));
+      web->respond(buf, status, argc > 2 ? a[2].str() : nullptr);
+    }
+    return true;
+  }
+
+  // WEBRESPONDFILE path [, content type]: sends a file (404 when it doesn't exist)
+  NATIVE(WEBRESPONDFILE)
+  {
+    NEED_STRING(0);
+    if (argc > 1)
+      NEED_STRING(1);
+    auto web = webRequest(basic, RT);
+    if (!web)
+      return false;
+    char path[160];
+    fullPath(RT, a[0], path, sizeof(path));
+    web->respondFile(path, argc > 1 ? a[1].str() : nullptr);
+    return true;
+  }
+
+  // WEBREDIRECT url: answers "303 See Other" (the browser loads url, e.g. after a form)
+  NATIVE(WEBREDIRECT)
+  {
+    NEED_STRING(0);
+    auto web = webRequest(basic, RT);
+    if (!web)
+      return false;
+    char hdr[200];
+    snprintf(hdr, sizeof(hdr), "Location: %s\r\n", a[0].str());
+    web->respondData("", 0, 303, "text/plain", hdr);
+    return true;
+  }
+
   NATIVE(HTTPSTATUS)
   {
     r = RT->m_httpStatus;
@@ -1683,6 +1857,21 @@ void BasicRuntime::registerNatives()
     { "HTTPGET",       N::HTTPGET_,      1, 2, BasicFunction },
     { "HTTPSTATUS",    N::HTTPSTATUS,    0, 0, BasicFunction },
     { "DOWNLOAD",      N::DOWNLOAD,      2, 2, BasicBoth },
+    // web server
+    { "WEBSTART",      N::WEBSTART,      0, 1, BasicStatement },
+    { "WEBSTOP",       N::WEBSTOP,       0, 0, BasicStatement },
+    { "WEBREQUEST",    N::WEBREQUEST,    0, 1, BasicFunction },
+    { "WEBMETHOD",     N::WEBMETHOD,     0, 0, BasicFunction },
+    { "WEBPATH",       N::WEBPATH,       0, 0, BasicFunction },
+    { "WEBQUERY",      N::WEBQUERY,      0, 0, BasicFunction },
+    { "WEBCLIENT",     N::WEBCLIENT,     0, 0, BasicFunction },
+    { "WEBBODY",       N::WEBBODY,       0, 0, BasicFunction },
+    { "WEBPARAM",      N::WEBPARAM,      1, 1, BasicFunction },
+    { "WEBPARAMS",     N::WEBPARAMS,     0, 0, BasicFunction },
+    { "WEBHEADER",     N::WEBHEADER,     1, 1, BasicFunction },
+    { "WEBRESPOND",    N::WEBRESPOND,    1, 3, BasicStatement },
+    { "WEBRESPONDFILE", N::WEBRESPONDFILE, 1, 2, BasicStatement },
+    { "WEBREDIRECT",   N::WEBREDIRECT,   1, 1, BasicStatement },
   };
   for (auto const & e : entries)
     m_basic.addNative(e.name, e.func, e.minArgs, e.maxArgs, e.flags, this);

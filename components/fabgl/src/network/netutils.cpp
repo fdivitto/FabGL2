@@ -35,6 +35,7 @@
 #include "nvs_flash.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "mbedtls/platform.h"
 #include "sdkconfig.h"
 #include "lwip/sockets.h"
@@ -166,6 +167,8 @@ char const * WiFiScanner::authModeStr(wifi_auth_mode_t mode)
 
 WiFiConnection * WiFiConnection::s_instance = nullptr;
 
+static int s_lastDisconnectReason = -1;   // logged once per change
+
 
 WiFiConnection::WiFiConnection()
   : m_netif(nullptr), m_state(WiFiConnectionState::Disconnected), m_IP({0}), m_netmask({0}), m_gateway({0})
@@ -205,6 +208,7 @@ WiFiConnectionState WiFiConnection::connect(char const * ssid, char const * pass
   if (m_state == WiFiConnectionState::Disconnected) {
 
     strlcpy(m_SSID, ssid, sizeof(m_SSID));
+    s_lastDisconnectReason = -1;
 
     initNVS();
     esp_netif_init();
@@ -278,6 +282,13 @@ void WiFiConnection::wifiEventStaConnected(void * arg, esp_event_base_t event_ba
 void WiFiConnection::wifiEventStaDisconnected(void * arg, esp_event_base_t event_base, int32_t event_id, void * event_data)
 {
   auto obj = (WiFiConnection *)arg;
+  // the reason (e.g. 15 = wrong password, 201 = network not found, 211 = no network with the expected security)
+  // is logged once per change: the driver retries every few seconds
+  int reason = ((wifi_event_sta_disconnected_t *)event_data)->reason;
+  if (reason != s_lastDisconnectReason) {
+    ESP_LOGW("fabgl", "WiFi \"%s\" disconnected, reason %d", obj->m_SSID, reason);
+    s_lastDisconnectReason = reason;
+  }
   if (obj->m_state == WiFiConnectionState::ConnectingWiFi || obj->m_state == WiFiConnectionState::Connected) {
       // tries to reconnect
       esp_wifi_connect();

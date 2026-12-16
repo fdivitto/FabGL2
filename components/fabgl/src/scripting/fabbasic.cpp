@@ -724,6 +724,58 @@ void FabBasic::setError(char const * format, ...)
 // lexer
 
 
+// character at q, 0 at the limit (limit = nullptr: zero terminated text)
+static inline char chAt(char const * q, char const * limit)
+{
+  return (limit && q >= limit) ? 0 : *q;
+}
+
+
+static char const * scanBraces(char const * p, char const * limit);
+
+
+// p at the opening quote: returns the closing quote, nullptr when the string doesn't end on the line.
+// "" is a quote, {{ a brace; inside {expression} quotes start nested strings
+static char const * scanString(char const * p, char const * limit)
+{
+  for (++p; chAt(p, limit) && *p != '\n'; ++p) {
+    if (*p == '"') {
+      if (chAt(p + 1, limit) == '"') {
+        ++p;
+        continue;
+      }
+      return p;
+    }
+    if (*p == '{') {
+      if (chAt(p + 1, limit) == '{') {
+        ++p;
+        continue;
+      }
+      p = scanBraces(p, limit);
+      if (!p)
+        return nullptr;
+    }
+  }
+  return nullptr;
+}
+
+
+// p at "{" of an interpolation: returns the matching "}", nullptr if missing
+static char const * scanBraces(char const * p, char const * limit)
+{
+  for (++p; chAt(p, limit) && *p != '\n'; ++p) {
+    if (*p == '}')
+      return p;
+    if (*p == '"') {
+      p = scanString(p, limit);
+      if (!p)
+        return nullptr;
+    }
+  }
+  return nullptr;
+}
+
+
 bool FabBasic::tokenize(char const * source)
 {
   m_tokens.clear();
@@ -778,7 +830,7 @@ bool FabBasic::lexString(char const * source, char const * body, char const * bo
     m_tokens.push_back(s);
     if (b >= bodyEnd)
       break;
-    char const * e = (char const *) memchr(b + 1, '}', bodyEnd - (b + 1));
+    char const * e = scanBraces(b, bodyEnd);
     if (!e)
       return lexError("Missing } in the string", line, (int) (b - lineStart + 1));
     char const * q = b + 1;
@@ -819,8 +871,8 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
       }
       break;
     }
-    if (end && (c == '\'' || c == '"'))
-      return lexError(c == '"' ? "Strings are not allowed inside {} of a string" : "Comments are not allowed inside {} of a string", line, t.col);
+    if (end && c == '\'')
+      return lexError("Comments are not allowed inside {} of a string", line, t.col);
     if (c == '\n') {
       t.type = T_NL;
       m_tokens.push_back(t);
@@ -859,23 +911,15 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
       continue;
     }
     if (c == '"') {
-      ++p;
-      while (*p && *p != '\n') {
-        if (*p == '"') {
-          if (p[1] == '"')
-            p += 2;
-          else
-            break;
-        } else
-          ++p;
+      char const * close = scanString(p, end);
+      if (!close) {
+        // a closing quote without the braces: an unclosed {
+        char const * q = p + 1;
+        while (*q && *q != '\n' && *q != '"')
+          ++q;
+        return lexError(*q == '"' ? "Missing } in the string" : "String without closing quote", line, t.col);
       }
-      if (*p != '"') {
-        setError("String without closing quote");
-        m_errorLine = line;
-        m_errorCol  = t.col;
-        return false;
-      }
-      ++p;
+      p = close + 1;
       t.type = T_STR;
       t.len  = (int) (p - source) - t.start;
       // interpolation: a "{" not doubled
@@ -1008,18 +1052,8 @@ void FabBasic::highlight(char const * line, int length, uint8_t * classes)
       return;
     }
     if (c == '"') {
-      int j = i + 1;
-      while (j < length) {
-        if (line[j] == '"') {
-          if (j + 1 < length && line[j + 1] == '"')
-            j += 2;
-          else {
-            ++j;
-            break;
-          }
-        } else
-          ++j;
-      }
+      char const * close = scanString(line + i, line + length);
+      int j = close ? (int) (close - line) + 1 : length;
       memset(classes + i, BasicHL_String, j - i);
       // {expressions} inside the string
       int bodyEnd = (j - 1 > i && line[j - 1] == '"') ? j - 1 : j;
@@ -1029,9 +1063,8 @@ void FabBasic::highlight(char const * line, int length, uint8_t * classes)
             ++k;
             continue;
           }
-          int e = k + 1;
-          while (e < bodyEnd && line[e] != '}')
-            ++e;
+          char const * eb = scanBraces(line + k, line + bodyEnd);
+          int e = eb ? (int) (eb - line) : bodyEnd;
           classes[k] = BasicHL_Operator;
           highlight(line + k + 1, e - k - 1, classes + k + 1);
           if (e < bodyEnd)

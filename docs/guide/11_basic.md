@@ -55,7 +55,7 @@ IF total > 2 THEN PRINT "done" ELSE PRINT "no"
 - **Values**: 32 bit integers, floats, strings and arrays; integer operations that overflow give a float.
 - **Strings**: `"..."`, `""` is a quote. An expression in braces is replaced by its value (interpolation):
   `"Your name is {name}, you are {age} years old"`, `"{n} items, total {ROUND(price * n, 2)}"`; `{{` and `}}` are
-  literal braces; no quotes inside the braces. It works in every string literal (`PRINT`, assignments, arguments, the
+  literal braces; the expression may contain strings (`"{LEFT(s, 2) & "."}"`). It works in every string literal (`PRINT`, assignments, arguments, the
   `INPUT` prompt), not in `DATA`.
 - **Types**: names never carry a type. A variable takes the type of the value assigned to it (it can change type),
   unless it is declared with `DIM name AS INTEGER|FLOAT|STRING|ANY` (also `DIM name AS STRING = "x"`,
@@ -100,6 +100,7 @@ fabgl::BasicRuntime adds to the language the commands of the library (colors are
 | Mouse and time | `MOUSE on`, `MOUSEX`, `MOUSEY`, `MOUSEB`, `DELAY ms` |
 | SD card | `FILES [dir]`, `DIRLIST([dir])`, `MKDIR`, `RMDIR`, `CHDIR`, `CURDIR`; relative paths start from the base path (`/SD`) |
 | Network | `WIFI [ssid, password]`, `NETCONNECTED`, `IPADDRESS`, `HTTPGET(url [, maxSize])`, `HTTPSTATUS`, `DOWNLOAD(url, path)` |
+| Web server | `WEBSTART [port]`, `WEBREQUEST([ms])` (TRUE when a request arrived), `WEBMETHOD`, `WEBPATH`, `WEBQUERY`, `WEBPARAM(name)` (query or POST form), `WEBPARAMS`, `WEBHEADER(name)`, `WEBBODY`, `WEBCLIENT`, `WEBRESPOND text [, status [, type]]`, `WEBRESPONDFILE path [, type]`, `WEBREDIRECT url`, `WEBSTOP`; an unanswered request gets 404 (fabgl::WebServer) |
 
 CTRL+C stops a running program.
 

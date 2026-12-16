@@ -327,7 +327,8 @@ public:
   /**
    * @brief Scans the networks, asks to select one and its password, then connects (InputBox dialogs)
    *
-   * Repeats until connected or canceled. The credentials are saved.
+   * Repeats until connected or canceled. The credentials are saved; an empty password for the network already saved
+   * keeps its saved password.
    *
    * @return True when connected
    */
@@ -337,7 +338,8 @@ public:
    * @brief Shows a dialog with the networks found and the password, then connects (uiApp dialogs)
    *
    * The network name can also be typed (hidden networks). Repeats until connected or canceled. The credentials are
-   * saved. The dialog uses the uiAppProps::dialogStyleClasses of the application.
+   * saved; an empty password for the network already saved keeps its saved password. The dialog uses the
+   * uiAppProps::dialogStyleClasses of the application.
    *
    * @return True when connected
    */
@@ -378,6 +380,7 @@ public:
 private:
 
   bool getPassword(char * password, int size);
+  void setNetwork(char const * SSID, char const * password);
   bool startConnection();
 
   Preferences *    m_preferences;

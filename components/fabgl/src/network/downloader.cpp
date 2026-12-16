@@ -643,6 +643,17 @@ void WiFiManager::setCredentials(char const * SSID, char const * password)
 }
 
 
+// stores the network chosen in a configuration dialog: the password field starts empty, so an empty password for the
+// network already saved keeps its saved password (before, reconnecting to the same network erased it)
+void WiFiManager::setNetwork(char const * SSID, char const * password)
+{
+  char savedSSID[33];
+  if ((!password || !password[0]) && getSSID(savedSSID, sizeof(savedSSID)) && strcmp(savedSSID, SSID) == 0)
+    return;
+  setCredentials(SSID, password);
+}
+
+
 void WiFiManager::forget()
 {
   m_preferences->remove("SSID");
@@ -796,7 +807,7 @@ bool WiFiManager::configure(InputBox * inputBox)
     if (inputBox->textInput("WiFi Configuration", "Insert WiFi password", psw, sizeof(psw) - 1, "Cancel", "OK", true) != InputResult::Enter)
       break;
 
-    setCredentials((char const *) scanner.get(s)->ssid, psw);
+    setNetwork((char const *) scanner.get(s)->ssid, psw);
     scanner.cleanUp();
     success = connect(inputBox);
     if (success)
@@ -911,7 +922,7 @@ bool WiFiManager::configure(uiApp * app)
     int r = app->endModalWindow(modalState);
     if (r == 1 && SSIDEdit->text()[0]) {
       strlcpy(SSID, SSIDEdit->text(), sizeof(SSID));
-      setCredentials(SSID, pswEdit->text());
+      setNetwork(SSID, pswEdit->text());
     }
     app->destroyWindow(frame);
     scanner.cleanUp();
