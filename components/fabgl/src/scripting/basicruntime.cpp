@@ -39,6 +39,14 @@
 #include "esp_chip_info.h"
 #include "esp_system.h"
 #include "esp_mac.h"
+#include "driver/gpio.h"
+#include "driver/ledc.h"
+#include "driver/spi_master.h"
+#ifndef FABGL_EMULATED
+#include "esp_adc/adc_oneshot.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
+#endif
 
 #include "basicruntime.h"
 #include "fabfonts.h"
@@ -49,6 +57,7 @@
 #include "network/downloader.h"
 #include "network/webserver.h"
 #include "network/mqttclient.h"
+#include "comdrivers/tsi2c.h"
 
 
 namespace fabgl {
@@ -161,6 +170,85 @@ static bool keyFromName(char const * name, VirtualKey * vk1, VirtualKey * vk2)
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+// BasicHardware: state of the GPIO, PWM, I2C and SPI commands
+
+
+// PWM uses LEDC low speed timers 0..2 and channels 0..6 (timer 3 and channel 7 drive the TFT backlight)
+static constexpr int BasicPWMTimers   = 3;
+static constexpr int BasicPWMChannels = 7;
+static constexpr int BasicSPIMaxSize  = 4096;
+
+
+struct BasicHardware {
+
+  uint64_t            pinsUsed = 0;           // pins configured by the program: reset at the end
+
+  // PWM
+  int8_t              pwmPin[BasicPWMChannels];
+  int8_t              pwmTimer[BasicPWMChannels];
+  uint32_t            timerFreq[BasicPWMTimers];
+  uint8_t             timerBits[BasicPWMTimers];
+
+  // I2C
+  I2C *               i2c = nullptr;
+  bool                i2cOwned = false;
+  int                 i2cFreq = 100000;
+
+  // SPI
+  spi_device_handle_t spi = nullptr;
+  spi_host_device_t   spiHost = SPI3_HOST;
+  uint8_t *           spiBuffer = nullptr;   // DMA capable, BasicSPIMaxSize * 2
+
+  BasicHardware()
+  {
+    for (int i = 0; i < BasicPWMChannels; ++i)
+      pwmPin[i] = pwmTimer[i] = -1;
+    for (int i = 0; i < BasicPWMTimers; ++i)
+      timerFreq[i] = timerBits[i] = 0;
+  }
+
+  ~BasicHardware()
+  {
+    for (int i = 0; i < BasicPWMChannels; ++i)
+      if (pwmPin[i] >= 0)
+        ledc_stop(LEDC_LOW_SPEED_MODE, (ledc_channel_t) i, 0);
+    for (int i = 0; i < BasicPWMTimers; ++i)
+      if (timerFreq[i]) {
+        ledc_timer_pause(LEDC_LOW_SPEED_MODE, (ledc_timer_t) i);
+        ledc_timer_config_t cfg = { };
+        cfg.speed_mode = LEDC_LOW_SPEED_MODE;
+        cfg.timer_num  = (ledc_timer_t) i;
+        cfg.deconfigure = true;
+        ledc_timer_config(&cfg);
+      }
+    endI2C();
+    endSPI();
+    for (int pin = 0; pin < 64; ++pin)
+      if (pinsUsed & (1ULL << pin))
+        gpio_reset_pin((gpio_num_t) pin);
+  }
+
+  void endI2C()
+  {
+    if (i2c && i2cOwned)
+      delete i2c;
+    i2c = nullptr;
+  }
+
+  void endSPI()
+  {
+    if (spi) {
+      spi_bus_remove_device(spi);
+      spi_bus_free(spiHost);
+      spi = nullptr;
+    }
+    heap_caps_free(spiBuffer);
+    spiBuffer = nullptr;
+  }
+};
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
 // BasicRuntime
 
 
@@ -173,6 +261,7 @@ BasicRuntime::BasicRuntime()
     m_wifi(nullptr),
     m_web(nullptr),
     m_mqtt(nullptr),
+    m_hw(nullptr),
     m_paletteSize(0),
     m_userConsoleFont(nullptr),
     m_consoleFont(&FONT_9x15),
@@ -281,6 +370,8 @@ void BasicRuntime::end()
   m_web = nullptr;
   delete m_mqtt;
   m_mqtt = nullptr;
+  delete m_hw;       // stops PWM, closes I2C/SPI, resets the pins used by the program
+  m_hw = nullptr;
   if (m_sound)
     m_sound->clear();
   if (m_display) {
@@ -1910,6 +2001,549 @@ struct BasicRuntimeNatives {
     return true;
   }
 
+  // GPIO, ADC, PWM, I2C, SPI
+
+  static BasicHardware * hardware(BasicRuntime * rt)
+  {
+    if (!rt->m_hw)
+      rt->m_hw = new BasicHardware;
+    return rt->m_hw;
+  }
+
+  // checks a pin number (output = must be able to drive it)
+  static bool checkPin(FabBasic * basic, BasicValue const & v, bool output, gpio_num_t * pin)
+  {
+    if (!v.isNumber()) {
+      basic->setError("Pin must be a number");
+      return false;
+    }
+    int n = v.toInt();
+    if (!GPIO_IS_VALID_GPIO(n) || (output && !GPIO_IS_VALID_OUTPUT_GPIO(n))) {
+      basic->setError(output ? "GPIO %d can't be an output" : "Invalid GPIO %d", n);
+      return false;
+    }
+    *pin = (gpio_num_t) n;
+    return true;
+  }
+
+  // bytes from an argument: array of numbers, string (its characters) or one number; returns the count, -1 on error
+  static int argBytes(FabBasic * basic, BasicValue const & v, uint8_t * buffer, int maxSize)
+  {
+    if (v.isArray()) {
+      int n = v.count();
+      if (n > maxSize) {
+        basic->setError("Too many bytes (%d, max %d)", n, maxSize);
+        return -1;
+      }
+      for (int i = 0; i < n; ++i) {
+        auto const & item = v.item(i);
+        if (!item.isNumber()) {
+          basic->setError("Byte arrays must contain numbers");
+          return -1;
+        }
+        buffer[i] = (uint8_t) item.toInt();
+      }
+      return n;
+    } else if (v.isString()) {
+      int n = v.strLength();
+      if (n > maxSize) {
+        basic->setError("Too many bytes (%d, max %d)", n, maxSize);
+        return -1;
+      }
+      memcpy(buffer, v.str(), n);
+      return n;
+    } else {
+      buffer[0] = (uint8_t) v.toInt();
+      return 1;
+    }
+  }
+
+  static BasicValue bytesArray(uint8_t const * buffer, int count)
+  {
+    BasicValue r = BasicValue::newArray(1, &count);
+    for (int i = 0; i < count; ++i)
+      r.item(i) = (int) buffer[i];
+    return r;
+  }
+
+  // PINMODE pin, mode: "INPUT", "INPUT_PULLUP", "INPUT_PULLDOWN", "OUTPUT", "OUTPUT_OPENDRAIN"
+  NATIVE(PINMODE)
+  {
+    NEED_STRING(1);
+    char const * m = a[1].str();
+    gpio_mode_t mode;
+    gpio_pullup_t pullUp = GPIO_PULLUP_DISABLE;
+    gpio_pulldown_t pullDown = GPIO_PULLDOWN_DISABLE;
+    if (strcasecmp(m, "INPUT") == 0)
+      mode = GPIO_MODE_INPUT;
+    else if (strcasecmp(m, "INPUT_PULLUP") == 0) {
+      mode = GPIO_MODE_INPUT;
+      pullUp = GPIO_PULLUP_ENABLE;
+    } else if (strcasecmp(m, "INPUT_PULLDOWN") == 0) {
+      mode = GPIO_MODE_INPUT;
+      pullDown = GPIO_PULLDOWN_ENABLE;
+    } else if (strcasecmp(m, "OUTPUT") == 0)
+      mode = GPIO_MODE_INPUT_OUTPUT;           // the input stays enabled: PINREAD reads the output level
+    else if (strcasecmp(m, "OUTPUT_OPENDRAIN") == 0)
+      mode = GPIO_MODE_INPUT_OUTPUT_OD;
+    else {
+      basic->setError("Unknown pin mode \"%s\"", m);
+      return false;
+    }
+    gpio_num_t pin;
+    if (!checkPin(basic, a[0], mode != GPIO_MODE_INPUT, &pin))
+      return false;
+    gpio_config_t cfg = { };
+    cfg.pin_bit_mask = 1ULL << pin;
+    cfg.mode         = mode;
+    cfg.pull_up_en   = pullUp;
+    cfg.pull_down_en = pullDown;
+    cfg.intr_type    = GPIO_INTR_DISABLE;
+    if (gpio_config(&cfg) != ESP_OK) {
+      basic->setError("Can't configure GPIO %d", (int) pin);
+      return false;
+    }
+    hardware(RT)->pinsUsed |= 1ULL << pin;
+    return true;
+  }
+
+  // PINWRITE pin, value: 0 = low, else high
+  NATIVE(PINWRITE)
+  {
+    NEED_NUMBER(1);
+    gpio_num_t pin;
+    if (!checkPin(basic, a[0], true, &pin))
+      return false;
+    gpio_set_level(pin, a[1].toInt() != 0);
+    return true;
+  }
+
+  // PINREAD(pin): 0 or 1
+  NATIVE(PINREAD)
+  {
+    gpio_num_t pin;
+    if (!checkPin(basic, a[0], false, &pin))
+      return false;
+    r = gpio_get_level(pin);
+    return true;
+  }
+
+  // ADC1 channel of a pin, configured at the first use (12 bit, full range attenuation)
+  static bool adcPin(FabBasic * basic, BasicValue const & v, gpio_num_t * pin)
+  {
+    if (!checkPin(basic, v, false, pin))
+      return false;
+    static uint64_t configured = 0;
+    if (!(configured & (1ULL << *pin))) {
+      if (!ADC1_configure(*pin, 12, 3)) {
+        basic->setError("GPIO %d has no ADC1 channel", (int) *pin);
+        return false;
+      }
+      configured |= 1ULL << *pin;
+    }
+    return true;
+  }
+
+  // ADCREAD(pin): raw value 0..4095
+  NATIVE(ADCREAD)
+  {
+    gpio_num_t pin;
+    if (!adcPin(basic, a[0], &pin))
+      return false;
+    r = ADC1_read(pin);
+    return true;
+  }
+
+  // ADCVOLTAGE(pin): millivolts (calibrated with the eFuse data when the chip has it)
+  NATIVE(ADCVOLTAGE)
+  {
+    gpio_num_t pin;
+    if (!adcPin(basic, a[0], &pin))
+      return false;
+    int raw = ADC1_read(pin);
+    int mV = raw * 3100 / 4095;    // uncalibrated
+    #ifndef FABGL_EMULATED
+    static adc_cali_handle_t cali[64] = { };
+    static uint64_t tried = 0;
+    if (!(tried & (1ULL << pin))) {
+      tried |= 1ULL << pin;
+      #if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
+      adc_unit_t unit;
+      adc_channel_t channel;
+      adc_oneshot_io_to_channel(pin, &unit, &channel);
+      adc_cali_curve_fitting_config_t cfg = { };
+      cfg.unit_id  = ADC_UNIT_1;
+      cfg.chan     = channel;
+      cfg.atten    = ADC_ATTEN_DB_12;
+      cfg.bitwidth = ADC_BITWIDTH_12;
+      adc_cali_create_scheme_curve_fitting(&cfg, &cali[pin]);
+      #elif ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
+      adc_cali_line_fitting_config_t cfg = { };
+      cfg.unit_id  = ADC_UNIT_1;
+      cfg.atten    = ADC_ATTEN_DB_12;
+      cfg.bitwidth = ADC_BITWIDTH_12;
+      adc_cali_create_scheme_line_fitting(&cfg, &cali[pin]);
+      #endif
+    }
+    if (cali[pin])
+      adc_cali_raw_to_voltage(cali[pin], raw, &mV);
+    #endif
+    r = mV;
+    return true;
+  }
+
+  // PWM pin, frequency [, duty %]: starts (or changes) a PWM output, duty 0..100 (default 50)
+  NATIVE(PWM)
+  {
+    NEED_NUMBER(1);
+    if (argc > 2)
+      NEED_NUMBER(2);
+    gpio_num_t pin;
+    if (!checkPin(basic, a[0], true, &pin))
+      return false;
+    int freq = a[1].toInt();
+    if (freq < 1 || freq > 40000000) {
+      basic->setError("Invalid PWM frequency %d", freq);
+      return false;
+    }
+    float duty = argc > 2 ? tclamp(a[2].toFloat(), 0.0f, 100.0f) : 50.0f;
+    auto hw = hardware(RT);
+
+    // duty resolution: the most bits that the 80 MHz clock allows (14 at most)
+    int bits = 14;
+    while (bits > 1 && (uint64_t) freq << bits > 80000000)
+      --bits;
+
+    // channel of the pin, or a free one
+    int ch = -1;
+    for (int i = 0; i < BasicPWMChannels && ch < 0; ++i)
+      if (hw->pwmPin[i] == pin)
+        ch = i;
+    for (int i = 0; i < BasicPWMChannels && ch < 0; ++i)
+      if (hw->pwmPin[i] < 0)
+        ch = i;
+    if (ch < 0) {
+      basic->setError("Too many PWM pins (%d at most)", BasicPWMChannels);
+      return false;
+    }
+
+    // timer with the same frequency, or a free one (a timer used only by this channel is reconfigured)
+    int timer = -1;
+    for (int t = 0; t < BasicPWMTimers && timer < 0; ++t)
+      if (hw->timerFreq[t] == (uint32_t) freq)
+        timer = t;
+    for (int t = 0; t < BasicPWMTimers && timer < 0; ++t) {
+      bool used = false;
+      for (int i = 0; i < BasicPWMChannels; ++i)
+        if (i != ch && hw->pwmPin[i] >= 0 && hw->pwmTimer[i] == t)
+          used = true;
+      if (!used)
+        timer = t;
+    }
+    if (timer < 0) {
+      basic->setError("Too many PWM frequencies (%d at most)", BasicPWMTimers);
+      return false;
+    }
+    if (hw->timerFreq[timer] != (uint32_t) freq) {
+      ledc_timer_config_t tcfg = { };
+      tcfg.speed_mode      = LEDC_LOW_SPEED_MODE;
+      tcfg.duty_resolution = (ledc_timer_bit_t) bits;
+      tcfg.timer_num       = (ledc_timer_t) timer;
+      tcfg.freq_hz         = freq;
+      tcfg.clk_cfg         = LEDC_AUTO_CLK;
+      if (ledc_timer_config(&tcfg) != ESP_OK) {
+        basic->setError("PWM frequency %d not possible", freq);
+        return false;
+      }
+      hw->timerFreq[timer] = freq;
+      hw->timerBits[timer] = bits;
+    }
+    uint32_t dutyValue = (uint32_t) ((float) (1 << hw->timerBits[timer]) * duty / 100.0f + 0.5f);
+    if (hw->pwmPin[ch] == pin && hw->pwmTimer[ch] == timer) {
+      ledc_set_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t) ch, dutyValue);
+      ledc_update_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t) ch);
+    } else {
+      ledc_channel_config_t ccfg = { };
+      ccfg.gpio_num   = pin;
+      ccfg.speed_mode = LEDC_LOW_SPEED_MODE;
+      ccfg.channel    = (ledc_channel_t) ch;
+      ccfg.timer_sel  = (ledc_timer_t) timer;
+      ccfg.duty       = dutyValue;
+      if (ledc_channel_config(&ccfg) != ESP_OK) {
+        basic->setError("Can't start PWM on GPIO %d", (int) pin);
+        return false;
+      }
+      hw->pwmPin[ch]   = pin;
+      hw->pwmTimer[ch] = timer;
+    }
+    // a timer no longer used by any channel is free again
+    for (int t = 0; t < BasicPWMTimers; ++t) {
+      bool used = false;
+      for (int i = 0; i < BasicPWMChannels; ++i)
+        if (hw->pwmPin[i] >= 0 && hw->pwmTimer[i] == t)
+          used = true;
+      if (!used && hw->timerFreq[t] && t != timer)
+        hw->timerFreq[t] = 0;
+    }
+    hw->pinsUsed |= 1ULL << pin;
+    return true;
+  }
+
+  // PWMSTOP pin: stops the PWM output (pin low)
+  NATIVE(PWMSTOP)
+  {
+    gpio_num_t pin;
+    if (!checkPin(basic, a[0], true, &pin))
+      return false;
+    auto hw = hardware(RT);
+    for (int i = 0; i < BasicPWMChannels; ++i)
+      if (hw->pwmPin[i] == pin) {
+        ledc_stop(LEDC_LOW_SPEED_MODE, (ledc_channel_t) i, 0);
+        hw->pwmPin[i] = -1;
+        int t = hw->pwmTimer[i];
+        bool used = false;
+        for (int j = 0; j < BasicPWMChannels; ++j)
+          if (hw->pwmPin[j] >= 0 && hw->pwmTimer[j] == t)
+            used = true;
+        if (!used)
+          hw->timerFreq[t] = 0;
+      }
+    return true;
+  }
+
+  static I2C * i2cBus(FabBasic * basic, BasicRuntime * rt)
+  {
+    if (!rt->m_hw || !rt->m_hw->i2c) {
+      basic->setError("I2C not started (use I2CBEGIN)");
+      return nullptr;
+    }
+    return rt->m_hw->i2c;
+  }
+
+  static int i2cAddress(FabBasic * basic, BasicValue const & v)
+  {
+    int addr = v.isNumber() ? v.toInt() : -1;
+    if (addr < 0 || addr > 127) {
+      basic->setError("Invalid I2C address");
+      return -1;
+    }
+    return addr;
+  }
+
+  // I2CBEGIN sda, scl [, frequency [, bus]]: bus 0 is shared with the devices of the board (codec, touch screen)
+  NATIVE(I2CBEGIN)
+  {
+    for (int i = 2; i < argc; ++i)
+      NEED_NUMBER(i);
+    gpio_num_t sda, scl;
+    if (!checkPin(basic, a[0], true, &sda) || !checkPin(basic, a[1], true, &scl))
+      return false;
+    int freq = argc > 2 ? a[2].toInt() : 100000;
+    int bus  = argc > 3 ? a[3].toInt() : 1;
+    if (freq < 1000 || freq > 1000000 || bus < 0 || bus > 1) {
+      basic->setError(bus < 0 || bus > 1 ? "Invalid I2C bus %d (0 or 1)" : "Invalid I2C frequency %d", bus < 0 || bus > 1 ? bus : freq);
+      return false;
+    }
+    auto hw = hardware(RT);
+    hw->endI2C();
+    if (bus == 0) {
+      hw->i2c = I2C::shared(0, sda, scl);
+      hw->i2cOwned = false;
+    } else {
+      hw->i2c = new I2C(1);
+      hw->i2cOwned = true;
+      if (!hw->i2c->begin(sda, scl))
+        hw->endI2C();
+    }
+    if (!hw->i2c) {
+      basic->setError("Can't start I2C on GPIO %d, %d", (int) sda, (int) scl);
+      return false;
+    }
+    hw->i2cFreq = freq;
+    return true;
+  }
+
+  NATIVE(I2CEND)
+  {
+    if (RT->m_hw)
+      RT->m_hw->endI2C();
+    return true;
+  }
+
+  // I2CWRITE address, data: data = array of bytes, string or one byte
+  NATIVE(I2CWRITE)
+  {
+    auto i2c = i2cBus(basic, RT);
+    int addr = i2cAddress(basic, a[0]);
+    if (!i2c || addr < 0)
+      return false;
+    uint8_t buf[128];
+    int n = argBytes(basic, a[1], buf, i2c->getMaxBufferLength());
+    if (n < 0)
+      return false;
+    if (!i2c->write(addr, buf, n, RT->m_hw->i2cFreq)) {
+      basic->setError("I2C device &H%02X doesn't answer", addr);
+      return false;
+    }
+    return true;
+  }
+
+  // I2CREAD(address, count): array of count bytes
+  NATIVE(I2CREAD)
+  {
+    NEED_NUMBER(1);
+    auto i2c = i2cBus(basic, RT);
+    int addr = i2cAddress(basic, a[0]);
+    if (!i2c || addr < 0)
+      return false;
+    int n = a[1].toInt();
+    if (n < 1 || n > i2c->getMaxBufferLength()) {
+      basic->setError("Invalid byte count %d (1..%d)", n, i2c->getMaxBufferLength());
+      return false;
+    }
+    uint8_t buf[128];
+    if (i2c->read(addr, buf, n, RT->m_hw->i2cFreq) != n) {
+      basic->setError("I2C device &H%02X doesn't answer", addr);
+      return false;
+    }
+    r = bytesArray(buf, n);
+    return true;
+  }
+
+  // I2CWRITEREAD(address, data, count): writes data (e.g. a register number), then reads count bytes
+  NATIVE(I2CWRITEREAD)
+  {
+    NEED_NUMBER(2);
+    auto i2c = i2cBus(basic, RT);
+    int addr = i2cAddress(basic, a[0]);
+    if (!i2c || addr < 0)
+      return false;
+    uint8_t wbuf[128], rbuf[128];
+    int wn = argBytes(basic, a[1], wbuf, i2c->getMaxBufferLength());
+    if (wn < 0)
+      return false;
+    int n = a[2].toInt();
+    if (n < 1 || n > i2c->getMaxBufferLength()) {
+      basic->setError("Invalid byte count %d (1..%d)", n, i2c->getMaxBufferLength());
+      return false;
+    }
+    if (!i2c->writeRead(addr, wbuf, wn, rbuf, n, RT->m_hw->i2cFreq)) {
+      basic->setError("I2C device &H%02X doesn't answer", addr);
+      return false;
+    }
+    r = bytesArray(rbuf, n);
+    return true;
+  }
+
+  // I2CPROBE(address): TRUE when a device answers
+  NATIVE(I2CPROBE)
+  {
+    auto i2c = i2cBus(basic, RT);
+    int addr = i2cAddress(basic, a[0]);
+    if (!i2c || addr < 0)
+      return false;
+    r = i2c->probe(addr) ? -1 : 0;
+    return true;
+  }
+
+  // I2CSCAN: array of the addresses that answer (8..119)
+  NATIVE(I2CSCAN)
+  {
+    auto i2c = i2cBus(basic, RT);
+    if (!i2c)
+      return false;
+    uint8_t found[128];
+    int n = 0;
+    for (int addr = 0x08; addr <= 0x77; ++addr)
+      if (i2c->probe(addr))
+        found[n++] = addr;
+    r = bytesArray(found, n);
+    return true;
+  }
+
+  // SPIBEGIN clk, mosi, miso, cs [, frequency [, mode]]: -1 = pin not used
+  NATIVE(SPIBEGIN)
+  {
+    NEED_NUMBERS(argc);
+    int pins[4];
+    for (int i = 0; i < 4; ++i) {
+      pins[i] = a[i].toInt();
+      gpio_num_t p;
+      if ((i == 0 || pins[i] >= 0) && !checkPin(basic, a[i], i != 2, &p))
+        return false;
+    }
+    int freq = argc > 4 ? a[4].toInt() : 1000000;
+    int mode = argc > 5 ? a[5].toInt() : 0;
+    if (freq < 1000 || freq > 80000000 || mode < 0 || mode > 3) {
+      basic->setError(mode < 0 || mode > 3 ? "Invalid SPI mode %d (0..3)" : "Invalid SPI frequency %d", mode < 0 || mode > 3 ? mode : freq);
+      return false;
+    }
+    auto hw = hardware(RT);
+    hw->endSPI();
+    spi_bus_config_t bus = { };
+    bus.sclk_io_num     = pins[0];
+    bus.mosi_io_num     = pins[1];
+    bus.miso_io_num     = pins[2];
+    bus.quadwp_io_num   = -1;
+    bus.quadhd_io_num   = -1;
+    bus.max_transfer_sz = BasicSPIMaxSize;
+    hw->spiHost = SPI3_HOST;
+    if (spi_bus_initialize(hw->spiHost, &bus, SPI_DMA_CH_AUTO) != ESP_OK) {
+      basic->setError("Can't start the SPI bus (already in use?)");
+      return false;
+    }
+    spi_device_interface_config_t dev = { };
+    dev.clock_speed_hz = freq;
+    dev.mode           = mode;
+    dev.spics_io_num   = pins[3];
+    dev.queue_size     = 1;
+    if (spi_bus_add_device(hw->spiHost, &dev, &hw->spi) != ESP_OK) {
+      spi_bus_free(hw->spiHost);
+      hw->spi = nullptr;
+      basic->setError("Can't add the SPI device");
+      return false;
+    }
+    hw->spiBuffer = (uint8_t *) heap_caps_malloc(BasicSPIMaxSize * 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!hw->spiBuffer) {
+      hw->endSPI();
+      basic->setError("Out of memory");
+      return false;
+    }
+    return true;
+  }
+
+  NATIVE(SPIEND)
+  {
+    if (RT->m_hw)
+      RT->m_hw->endSPI();
+    return true;
+  }
+
+  // SPITRANSFER(data): sends data (array of bytes, string or one byte), returns the bytes received at the same time
+  NATIVE(SPITRANSFER)
+  {
+    if (!RT->m_hw || !RT->m_hw->spi) {
+      basic->setError("SPI not started (use SPIBEGIN)");
+      return false;
+    }
+    auto hw = RT->m_hw;
+    int n = argBytes(basic, a[0], hw->spiBuffer, BasicSPIMaxSize);
+    if (n < 0)
+      return false;
+    if (n > 0) {
+      spi_transaction_t t = { };
+      t.length    = n * 8;
+      t.tx_buffer = hw->spiBuffer;
+      t.rx_buffer = hw->spiBuffer + BasicSPIMaxSize;
+      if (spi_device_transmit(hw->spi, &t) != ESP_OK) {
+        basic->setError("SPI transfer failed");
+        return false;
+      }
+    }
+    r = bytesArray(hw->spiBuffer + BasicSPIMaxSize, n);
+    return true;
+  }
+
   // MQTT client
 
   static MQTTClient * mqttClient(FabBasic * basic, BasicRuntime * rt)
@@ -2251,6 +2885,23 @@ void BasicRuntime::registerNatives()
     { "DISKFREE",      N::DISKFREE,      0, 1, BasicFunction },
     { "DISKSIZE",      N::DISKSIZE,      0, 1, BasicFunction },
     { "RESTART",       N::RESTART,       0, 0, BasicStatement },
+    { "PINMODE",       N::PINMODE,       2, 2, BasicStatement },
+    { "PINWRITE",      N::PINWRITE,      2, 2, BasicStatement },
+    { "PINREAD",       N::PINREAD,       1, 1, BasicFunction },
+    { "ADCREAD",       N::ADCREAD,       1, 1, BasicFunction },
+    { "ADCVOLTAGE",    N::ADCVOLTAGE,    1, 1, BasicFunction },
+    { "PWM",           N::PWM,           2, 3, BasicStatement },
+    { "PWMSTOP",       N::PWMSTOP,       1, 1, BasicStatement },
+    { "I2CBEGIN",      N::I2CBEGIN,      2, 4, BasicStatement },
+    { "I2CEND",        N::I2CEND,        0, 0, BasicStatement },
+    { "I2CWRITE",      N::I2CWRITE,      2, 2, BasicStatement },
+    { "I2CREAD",       N::I2CREAD,       2, 2, BasicFunction },
+    { "I2CWRITEREAD",  N::I2CWRITEREAD,  3, 3, BasicFunction },
+    { "I2CPROBE",      N::I2CPROBE,      1, 1, BasicFunction },
+    { "I2CSCAN",       N::I2CSCAN,       0, 0, BasicFunction },
+    { "SPIBEGIN",      N::SPIBEGIN,      4, 6, BasicStatement },
+    { "SPIEND",        N::SPIEND,        0, 0, BasicStatement },
+    { "SPITRANSFER",   N::SPITRANSFER,   1, 1, BasicBoth },
   };
   for (auto const & e : entries)
     m_basic.addNative(e.name, e.func, e.minArgs, e.maxArgs, e.flags, this);

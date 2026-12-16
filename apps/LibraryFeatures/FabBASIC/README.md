@@ -107,6 +107,7 @@ LOOP UNTIL INKEY = "ESC"
 | Starfield | a fast animation |
 | Web Server | `WEBSTART`, `WEBREQUEST`, `WEBPARAM`, `WEBRESPOND`, `WEBREDIRECT`: a page with a form that writes on the screen |
 | MQTT Chat | `MQTTCONNECT`, `MQTTSUBSCRIBE`, `MQTTPUBLISH`, `MQTTRECEIVE`, `MQTTWILL`: a chat between boards through a public broker |
+| Hardware I/O | `ADCVOLTAGE`, `PWM`, `PINMODE`, `PINREAD`, `I2CSCAN`: voltage graph, LED fading, button, I2C devices (set the pins at the top) |
 
 They live in `examples/*.bas`: `tools/make_examples.py` writes them into `main/examples.h` (run it after changing
 them). Opening an example and saving it writes it to the SD card.
@@ -128,6 +129,8 @@ Besides the language (see the User Guide or the `F1` reference):
   `WEBRESPONDFILE`, `WEBREDIRECT`, `WEBSTOP` (`fabgl::WebServer`)
 - System: `FREEMEM()`, `MAXALLOC()`, `MINFREEMEM()`, `TOTALMEM()` (all, internal or PSRAM), `CHIPMODEL`, `CPUFREQ`,
   `UPTIME`, `RESETREASON`, `MACADDRESS`, `DISKFREE()`, `DISKSIZE()`, `RESTART`...
+- Hardware: `PINMODE`, `PINWRITE`, `PINREAD()`, `ADCREAD()`, `ADCVOLTAGE()`, `PWM`, `PWMSTOP`, `I2CBEGIN`, `I2CWRITE`,
+  `I2CREAD()`, `I2CWRITEREAD()`, `I2CSCAN`, `SPIBEGIN`, `SPITRANSFER()`...
 - MQTT client: `MQTTCONNECT`, `MQTTPUBLISH`, `MQTTSUBSCRIBE`, `MQTTRECEIVE()`, `MQTTTOPIC`, `MQTTMESSAGE`, `MQTTWILL`,
   `MQTTDISCONNECT` (`fabgl::MQTTClient`)
 

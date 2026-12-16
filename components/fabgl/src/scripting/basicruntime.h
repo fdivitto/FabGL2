@@ -52,6 +52,7 @@ class SoundGenerator;
 class WiFiManager;
 class WebServer;
 class MQTTClient;
+struct BasicHardware;
 struct BasicRuntimeNatives;
 
 
@@ -268,6 +269,7 @@ private:
   WiFiManager *                m_wifi;
   WebServer *                  m_web;           // created by WEBSTART, deleted by end()
   MQTTClient *                 m_mqtt;          // created by MQTTCONNECT, deleted by end()
+  BasicHardware *              m_hw;            // GPIO/PWM/I2C/SPI state, released by end()
   int                          m_paletteSize;
 
   // console

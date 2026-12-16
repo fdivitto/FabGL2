@@ -367,6 +367,49 @@ DISKSIZE([path])             ' -> size of the drive in KB
 RESTART                      ' restarts the board (save first!)
 PRINT "Free: {FREEMEM("INTERNAL") \ 1024} KB"
 
+' ---- GPIO, ADC, PWM ------------------------------------------------------
+' Pins are GPIO numbers. Never use pins taken by the video, the
+' keyboard, the SD card or the audio of the board. The pins used by
+' the program are reset when it ends.
+PINMODE pin, mode            ' mode: "INPUT", "INPUT_PULLUP",
+                             '    "INPUT_PULLDOWN", "OUTPUT",
+                             '    "OUTPUT_OPENDRAIN"
+PINWRITE pin, v              ' output level: 0 = low, else high
+PINREAD(pin)                 ' -> level of the pin (0 or 1)
+ADCREAD(pin)                 ' -> analog input, raw 0..4095
+ADCVOLTAGE(pin)              ' -> analog input in millivolts
+' ADC1 pins only: GPIO 32..39 on ESP32, GPIO 1..10 on ESP32-S3.
+' Range 0..about 3100 mV (calibrated when the chip allows it).
+PWM pin, freq [, duty]       ' PWM output, freq in Hz, duty 0..100
+                             '    (%, default 50); again = change
+PWMSTOP pin                  ' stops the PWM (pin low)
+' Up to 7 PWM pins with up to 3 different frequencies.
+PWM 2, 1000, 25              ' 1 KHz, high for 25% of the time
+
+' ---- I2C and SPI ---------------------------------------------------------
+' Data to send: an array of bytes ([1, 2, &HFF]), a string or one
+' number. Received data: an array of bytes (numbers 0..255).
+I2CBEGIN sda, scl [, freq [, bus]]
+                             ' starts the I2C bus (100000 Hz, bus 1;
+                             '    bus 0 is shared with the board)
+I2CWRITE address, data       ' sends data (7 bit address)
+I2CREAD(address, n)          ' -> array of n bytes from the device
+I2CWRITEREAD(address, data, n)
+                             ' -> writes data (e.g. a register), then
+                             '    reads n bytes
+I2CPROBE(address)            ' -> TRUE when the device answers
+I2CSCAN                      ' -> array of the addresses that answer
+I2CEND                       ' closes the bus
+SPIBEGIN clk, mosi, miso, cs [, freq [, mode]]
+                             ' starts SPI (1000000 Hz, mode 0..3);
+                             '    -1 = pin not used
+SPITRANSFER(data)            ' -> sends data, returns the bytes
+                             '    received meanwhile (also statement)
+SPIEND                       ' closes the bus
+I2CBEGIN 21, 22
+temp = I2CWRITEREAD(&H48, 0, 2)   ' register 0 of a sensor
+PRINT temp(0); "."; temp(1)
+
 ' ---- Files ---------------------------------------------------------------
 ' Paths are relative to the current folder (/SD at the start,
 ' the SD card). Up to 8 files open at the same time (#1..#8).
