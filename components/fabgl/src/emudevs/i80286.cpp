@@ -223,6 +223,11 @@ struct CPUState {
 
   bool     halted;
   bool     shutdown;
+
+  // set when run() must call the tick callback before the end of the instructions interval: interrupts enabled
+  // (a request held by the interrupt controller is delivered at once), CPU halted
+  bool     breakRun;
+  int      tickInterval;
   bool     pendingIRQ;
   uint8_t  pendingIRQIndex;
 
@@ -845,6 +850,7 @@ static I286_INLINE void setArithFlags(uint16_t f)
 //   real mode: IOPL and NT always 0
 static void setFlags(uint16_t f, int cpl)
 {
+  uint8_t oldIF = g.IF;
   setArithFlags(f);
   g.TF = (f >>  8) & 1;
   g.DF = (f >> 10) & 1;
@@ -860,15 +866,18 @@ static void setFlags(uint16_t f, int cpl)
     g.IOPL = 0;
     g.NT = 0;
   }
+  g.breakRun |= g.IF > oldIF;
 }
 
 
 // all flags without privilege checks (task switch, LOADALL)
 static void setFlagsAll(uint16_t f)
 {
+  uint8_t oldIF = g.IF;
   setArithFlags(f);
   g.TF = (f >>  8) & 1;
   g.IF = (f >>  9) & 1;
+  g.breakRun |= g.IF > oldIF;
   g.DF = (f >> 10) & 1;
   g.OF = (f >> 11) & 1;
   g.IOPL = (f >> 12) & 3;
@@ -2671,15 +2680,68 @@ fetch:
   switch (op) {
 
     // ADD, OR, ADC, SBB, AND, SUB, XOR, CMP  (r/m,reg  reg,r/m  acc,imm)
-    case 0x00 ... 0x05:
-    case 0x08 ... 0x0d:
-    case 0x10 ... 0x15:
-    case 0x18 ... 0x1d:
-    case 0x20 ... 0x25:
-    case 0x28 ... 0x2d:
-    case 0x30 ... 0x35:
-    case 0x38 ... 0x3d:
+    // Register-register and accumulator-immediate forms have their own case for each operation (constant operation,
+    // no operand descriptor); memory operands go through the generic code below
+    #define ALU_FAST(OPC) \
+    case OPC + 0: \
+      if (*pc >= 0xc0) { \
+        uint8_t m = *pc++; \
+        uint8_t & d = REG8(m & 7); \
+        uint32_t r = alu<8>(OPC >> 3, d, REG8((m >> 3) & 7)); \
+        if ((OPC >> 3) != 7) d = r; \
+        goto done; \
+      } \
+      goto aluGeneric; \
+    case OPC + 1: \
+      if (*pc >= 0xc0) { \
+        uint8_t m = *pc++; \
+        auto & d = REG16(m & 7); \
+        uint32_t r = alu<16>(OPC >> 3, d, REG16((m >> 3) & 7)); \
+        if ((OPC >> 3) != 7) d = r; \
+        goto done; \
+      } \
+      goto aluGeneric; \
+    case OPC + 2: \
+      if (*pc >= 0xc0) { \
+        uint8_t m = *pc++; \
+        uint8_t & d = REG8((m >> 3) & 7); \
+        uint32_t r = alu<8>(OPC >> 3, d, REG8(m & 7)); \
+        if ((OPC >> 3) != 7) d = r; \
+        goto done; \
+      } \
+      goto aluGeneric; \
+    case OPC + 3: \
+      if (*pc >= 0xc0) { \
+        uint8_t m = *pc++; \
+        auto & d = REG16((m >> 3) & 7); \
+        uint32_t r = alu<16>(OPC >> 3, d, REG16(m & 7)); \
+        if ((OPC >> 3) != 7) d = r; \
+        goto done; \
+      } \
+      goto aluGeneric; \
+    case OPC + 4: \
+    { \
+      uint32_t r = alu<8>(OPC >> 3, vAL, *pc++); \
+      if ((OPC >> 3) != 7) vAL = r; \
+      goto done; \
+    } \
+    case OPC + 5: \
+    { \
+      uint32_t r = alu<16>(OPC >> 3, vAX, fetch16(pc)); \
+      if ((OPC >> 3) != 7) vAX = r; \
+      goto done; \
+    }
+    ALU_FAST(0x00)
+    ALU_FAST(0x08)
+    ALU_FAST(0x10)
+    ALU_FAST(0x18)
+    ALU_FAST(0x20)
+    ALU_FAST(0x28)
+    ALU_FAST(0x30)
+    ALU_FAST(0x38)
+    #undef ALU_FAST
     {
+    aluGeneric:
       aluOp = op >> 3;
       switch (op & 7) {
         case 0: // r/m8, reg8
@@ -3507,7 +3569,8 @@ fetch:
     case 0xf4:
       checkCPL0();
       g.ip     = NEXTIP;
-      g.halted = true;
+      g.halted   = true;
+      g.breakRun = true;
       return false;
 
     // CMC
@@ -3574,6 +3637,7 @@ fetch:
       checkIOPL();
       // STI: interrupts enabled after the next instruction
       reloop = (op == 0xfb) && !g.IF;
+      g.breakRun |= reloop;
       g.IF = op & 1;
       break;
 
@@ -3693,10 +3757,16 @@ done:
 void i80286::run(Tick tick)
 {
   g.tick = tick;
+  if (g.tickInterval < 1)
+    g.tickInterval = 1;
 
-  // faults return here
-  if (setjmp(g.jb))
+  // Faults return here. The tick callback runs after each exception: an exception handler that faults again
+  // (e.g. its first instruction is invalid) would otherwise loop forever without serving the peripherals
+  if (setjmp(g.jb)) {
     handleFault();
+    if (!g.tick(g.context))
+      return;
+  }
 
   while (true) {
 
@@ -3715,29 +3785,42 @@ void i80286::run(Tick tick)
     }
 
     if (!g.halted) {
-      // Following instructions inhibits interrupts for the next instruction:
-      //    MOV SS, xxx  /  POP SS  /  STI (when IF was 0)
-      // They are handled by execInstruction() returning true, so the next instruction is executed immediately.
-      bool again;
+      // Runs up to tickInterval instructions, less when an instruction enables the interrupts (an interrupt request
+      // waiting in the interrupt controller must be delivered now: a short STI..CLI window could otherwise always
+      // fall between two ticks) or halts the CPU.
+      g.breakRun = false;
+      int count = g.tickInterval;
       do {
-        PSRAM_WORKAROUND2
-        bool trap = g.TF;
-        g.ip0 = g.ip;
-        g.sp0 = vSP;
-        again = execInstruction();
-        // single step trap after the instruction
-        if (trap) {
+        // Following instructions inhibits interrupts for the next instruction:
+        //    MOV SS, xxx  /  POP SS  /  STI (when IF was 0)
+        // They are handled by execInstruction() returning true, so the next instruction is executed immediately.
+        bool again;
+        do {
+          PSRAM_WORKAROUND2
+          bool trap = g.TF;
           g.ip0 = g.ip;
           g.sp0 = vSP;
-          interrupt(EXC_DB, g.ip, -1, false, 1);
-        }
-      } while (again);
+          again = execInstruction();
+          // single step trap after the instruction
+          if (trap) {
+            g.ip0 = g.ip;
+            g.sp0 = vSP;
+            interrupt(EXC_DB, g.ip, -1, false, 1);
+          }
+        } while (again);
+      } while (--count && !g.breakRun);
     }
 
     if (!g.tick(g.context))
       return;
 
   }
+}
+
+
+void i80286::setTickInterval(int instructions)
+{
+  g.tickInterval = instructions;
 }
 
 
@@ -3749,7 +3832,10 @@ static bool stepTick(void * context)
 
 void i80286::step()
 {
+  int interval = g.tickInterval;
+  g.tickInterval = 1;
   run(stepTick);
+  g.tickInterval = interval;
 }
 
 

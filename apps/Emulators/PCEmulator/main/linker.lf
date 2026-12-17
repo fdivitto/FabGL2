@@ -1,0 +1,27 @@
+# The 80286 core code runs from IRAM: from flash the cache misses of its big switch statement slow it down.
+# Its read-only data stays in flash (noflash would move 3.5 KB of tables into DRAM: TLS downloads ran out of memory)
+# Protected mode system code and the host interface stay in flash
+[mapping:i80286]
+archive: libfabgl.a
+entries:
+  i80286 (noflash_text)
+  i80286:_ZN5fabglL10taskSwitchEtit (default)
+  i80286:_ZN5fabglL7callFarEttt (default)
+  i80286:_ZN5fabglL8opGroup6ERPKhi (default)
+  i80286:_ZN5fabglL11pmInterruptEhtibi (default)
+  i80286:_ZN5fabglL9opLOADALLEv (default)
+  i80286:_ZN5fabglL8opGroup7ERPKhi (default)
+  i80286:_ZN5fabglL6retFarEtb (default)
+  i80286:_ZN5fabglL14buildPageTableEv (default)
+  i80286:_ZN5fabglL16validateStackSegEtiRNS_12_GLOBAL__N_14DescEii (default)
+  i80286:_ZN5fabglL8readDescEtRNS_12_GLOBAL__N_14DescEPm (default)
+  i80286:_ZN5fabglL12stackFromTSSEiRtS0_i (default)
+  i80286:_ZN5fabgl6i802865resetEv (default)
+  i80286:_ZN5fabgl6i802865flagsEv (default)
+  i80286:_ZN5fabglL9opDAA_DASEb (default)
+  i80286:_ZN5fabglL9recalcSegERNS_12_GLOBAL__N_13SegE (default)
+  i80286:_ZN5fabglL8setFlagsEti (default)
+  i80286:_ZN5fabglL11setFlagsAllEt (default)
+  i80286:_ZN5fabglL9opAAA_AASEb (default)
+  i80286:_ZN5fabgl6i802869setMemoryEPhm (default)
+  i80286:_ZN5fabgl6i8028612setCallbacksEPvPFhS1_iEPFvS1_ihES5_PFvS1_itES3_PFtS1_iEPFbS1_iE (default)

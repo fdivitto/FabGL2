@@ -107,9 +107,23 @@ public:
   /**
    * @brief Runs instructions until the tick callback returns false
    *
-   * The tick callback is called after every instruction, and also while the CPU is halted.
+   * The tick callback is called after every block of instructions (see setTickInterval()), as soon as an instruction
+   * enables the interrupts (so an interrupt request held by the interrupt controller is delivered at once), and
+   * while the CPU is halted.
    */
   static void run(Tick tick);
+
+  /**
+   * @brief Sets how many instructions run() executes between two calls of the tick callback
+   *
+   * The default is 1 (a call after every instruction). A larger interval makes the emulation faster: the tick
+   * callback (peripherals, interrupt controller) costs as much as several instructions. Interrupt requests passed
+   * with IRQ() are delivered as before (before the next instruction, when interrupts are enabled), only the devices
+   * polled by the tick callback see the time in blocks of instructions.
+   *
+   * @param instructions Instructions between two tick callbacks (1 or more)
+   */
+  static void setTickInterval(int instructions);
 
   /** @brief Executes a single instruction (slower than run()) */
   static void step();

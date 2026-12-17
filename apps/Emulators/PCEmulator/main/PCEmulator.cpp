@@ -218,6 +218,17 @@ char const * getDisk(char const * url, char * filename, size_t filenameSize)
     return fb.filePathExists(url) ? url : nullptr;
   fabgl::Downloader::fileNameFromURL(url, filename, filenameSize);
   if (!fb.exists(filename, false)) {
+#if FABGL_HAS_VGA
+    // the 16 color frame buffer (96 KB) leaves too little internal RAM for WiFi + TLS (the handshake with the 4096 bit
+    // RSA chain of www.fabglib.org ran out of memory with 52 KB free): 4 colors while downloading (same video mode).
+    // The UI is not restored: after the downloads the app restarts, after a failure too
+    static bool UI4Colors = false;
+    if (!UI4Colors) {
+      UI4Colors = true;
+      ibox.end();
+      beginUI(UI_WIDTH, UI_HEIGHT, SYSREQ_COLORS);
+    }
+#endif
     if (!checkWiFi())
       return nullptr;
     char path[strlen(SD_MOUNT_PATH) + 1 + strlen(filename) + 1];

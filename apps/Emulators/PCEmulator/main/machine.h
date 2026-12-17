@@ -49,6 +49,9 @@
 #define EXT_RAM_SIZE         1048576
 #define VIDEOMEMSIZE         65536
 
+// 80286: instructions between two calls of tick286() (the work of tick() costs as much as several instructions)
+#define TICK286_INTERVAL     32
+
 // maximum number of serial ports
 #define SERIALPORTS          2
 

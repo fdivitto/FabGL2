@@ -52,3 +52,9 @@ idf_component_register(
 
 # -fno-strict-aliasing: the library reinterprets pixel and buffer data through pointers of different types
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -fno-strict-aliasing)
+
+# CPU emulators: the instruction dispatch is a big switch statement. ESP-IDF builds with -fno-jump-tables (tables
+# are read-only data in flash, not usable by code running with the cache disabled): without the table every opcode
+# goes through a chain of comparisons
+set_source_files_properties(src/emudevs/i80286.cpp
+                            PROPERTIES COMPILE_OPTIONS "-fjump-tables;-ftree-switch-conversion;-fno-bit-tests")
