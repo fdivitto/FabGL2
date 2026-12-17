@@ -213,6 +213,7 @@ enum BasicNativeFlags : uint8_t {
   BasicStatement = 2,  /**< Usable as statement: NAME arguments */
   BasicBoth      = 3,  /**< Both */
   BasicUsesScreen = 4, /**< Draws on the screen or reads the keyboard (see FabBasic::usedNativeFlags()) */
+  BasicUsesGraphics = 8, /**< Needs the graphic screen: not allowed after GRAPHICS OFF (see FabBasic::graphicsOff()) */
 };
 
 
@@ -378,6 +379,14 @@ public:
    */
   uint8_t usedNativeFlags()             { return m_usedNativeFlags; }
 
+  /**
+   * @brief True when the program compiled by compile() contains the GRAPHICS OFF directive
+   *
+   * Such a program doesn't use the graphic screen: the natives with the BasicUsesGraphics flag are compile errors.
+   * The host may then send its text somewhere else (the FabBASIC IDE runs it in the Immediate pane).
+   */
+  bool graphicsOff()                    { return m_graphicsOff; }
+
   /** @brief Restarts the compiled program from the beginning (variables cleared, files closed) */
   void restart();
 
@@ -520,6 +529,8 @@ private:
   void parseBlock();
   void statement();
   void stIdentifier();
+  bool stGraphics();
+  void useNative(char const * name, uint8_t flags);
   void stIf();
   void stFor();
   int  forVariable(char const * name);
@@ -627,6 +638,7 @@ private:
   int                     m_coreNatives;
   uint8_t                 m_usedNativeFlags;
   bool                    m_immediate;       // compiling execute() statements
+  bool                    m_graphicsOff;     // the program contains GRAPHICS OFF
   uint32_t                m_programCodeSize; // code, lines, strings and data of the program (execute() adds after)
   uint32_t                m_programLines;
   uint32_t                m_programStrings;

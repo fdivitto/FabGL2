@@ -349,7 +349,8 @@ def checkPrograms(rtNatives, names, refExamples):
   with open(nat, "w") as f:
     for name, mn, mx, flags in rtNatives:
       fl = (1 if "BasicFunction" in flags else 0) | (2 if "BasicStatement" in flags else 0) | \
-           (3 if "BasicBoth" in flags else 0)
+           (3 if "BasicBoth" in flags else 0) | (4 if "BasicUsesScreen" in flags else 0) | \
+           (8 if "BasicUsesGraphics" in flags else 0)
       f.write("%s %d %d %d\n" % (name, mn, mx, fl))
 
   progs = []           # (label, source, run, expected output or None)

@@ -278,6 +278,7 @@ BasicRuntime::BasicRuntime()
   : m_display(nullptr),
     m_canvas(nullptr),
     m_keyboard(nullptr),
+    m_screenOn(false),
     m_mouse(nullptr),
     m_sound(nullptr),
     m_wifi(nullptr),
@@ -357,14 +358,15 @@ BasicResult BasicRuntime::run()
 }
 
 
-void BasicRuntime::begin(bool screen)
+void BasicRuntime::begin(bool screen, bool keepFolder)
 {
-  if (screen || !m_curDir[0])
+  if (!keepFolder || !m_curDir[0])
     snprintf(m_curDir, sizeof(m_curDir), "%s", m_basePath);
   m_httpStatus = 0;
+  m_screenOn = screen && m_canvas;
   if (m_keyboard)
     m_keyboard->emptyVirtualKeyQueue();
-  if (!m_canvas || !screen)
+  if (!m_screenOn)
     return;
   resetDefaultPalette();
   m_canvas->reset();
@@ -417,7 +419,8 @@ void BasicRuntime::end()
     delete b;
     b = nullptr;
   }
-  if (m_canvas) {
+  if (m_canvas && m_screenOn) {
+    m_screenOn = false;
     m_canvas->waitCompletion(false);
     resetDefaultPalette();
     m_canvas->reset();
@@ -558,6 +561,11 @@ bool BasicRuntime::readLine(char * buffer, int size)
 {
   int len = 0;
   buffer[0] = 0;
+  if (onReadLine) {
+    bool ok = false;
+    onReadLine(buffer, size, &ok);
+    return ok;
+  }
   if (!m_keyboard || !m_canvas)
     return false;
   bool cursorOn = false;
@@ -644,6 +652,7 @@ bool BasicRuntime::getKey(VirtualKeyItem * item, int timeOutMS)
     if (timeOutMS < 0 && breakPressed())
       return false;
     updateSprites();
+    onPoll();
   }
 }
 
@@ -701,6 +710,7 @@ bool BasicRuntime::poll()
 {
   updateSprites();
   serviceNetwork();
+  onPoll();
   int64_t now = esp_timer_get_time();
   if (now - m_lastYield > 100000) {
     // let the lower priority tasks run (watchdog, drawing)
@@ -725,6 +735,7 @@ bool BasicRuntime::waitMS(int ms)
       return false;
     updateSprites();
     serviceNetwork();
+    onPoll();
   }
   m_lastYield = esp_timer_get_time();
   return true;
@@ -751,6 +762,10 @@ struct BasicRuntimeNatives {
 
   NATIVE(CLS)
   {
+    if (RT->onClear) {
+      RT->onClear();
+      return true;
+    }
     NEED_CANVAS();
     RT->consoleClear();
     return true;
@@ -3074,12 +3089,12 @@ void BasicRuntime::registerNatives()
   static const Entry entries[] = {
     // console
     { "CLS",           N::CLS,           0, 0, BasicStatement | BasicUsesScreen },
-    { "LOCATE",        N::LOCATE,        2, 2, BasicStatement | BasicUsesScreen },
-    { "COLOR",         N::COLOR,         1, 2, BasicStatement | BasicUsesScreen },
-    { "CSRLIN",        N::CSRLIN,        0, 0, BasicFunction | BasicUsesScreen },
-    { "POS",           N::POS,           0, 0, BasicFunction | BasicUsesScreen },
-    { "ROWS",          N::ROWS,          0, 0, BasicFunction | BasicUsesScreen },
-    { "COLUMNS",       N::COLUMNS,       0, 0, BasicFunction | BasicUsesScreen },
+    { "LOCATE",        N::LOCATE,        2, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "COLOR",         N::COLOR,         1, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "CSRLIN",        N::CSRLIN,        0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "POS",           N::POS,           0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "ROWS",          N::ROWS,          0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "COLUMNS",       N::COLUMNS,       0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     { "INKEY",         N::INKEY_,        0, 0, BasicFunction | BasicUsesScreen },
     { "GETKEY",        N::GETKEY_,       0, 0, BasicFunction | BasicUsesScreen },
     { "KEYDOWN",       N::KEYDOWN,       1, 1, BasicFunction | BasicUsesScreen },
@@ -3101,52 +3116,52 @@ void BasicRuntime::registerNatives()
     { "BRIGHTCYAN",    N::BRIGHTCYAN,    0, 0, BasicFunction },
     { "BRIGHTWHITE",   N::BRIGHTWHITE,   0, 0, BasicFunction },
     { "RGB",           N::RGB,           3, 3, BasicFunction },
-    { "PALETTE",       N::PALETTE,       4, 4, BasicStatement | BasicUsesScreen },
+    { "PALETTE",       N::PALETTE,       4, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     // graphics
-    { "PEN",           N::PEN,           1, 1, BasicStatement | BasicUsesScreen },
-    { "BRUSH",         N::BRUSH,         1, 1, BasicStatement | BasicUsesScreen },
-    { "PENWIDTH",      N::PENWIDTH,      1, 1, BasicStatement | BasicUsesScreen },
-    { "WIDTH",         N::WIDTH,         0, 0, BasicFunction | BasicUsesScreen },
-    { "HEIGHT",        N::HEIGHT,        0, 0, BasicFunction | BasicUsesScreen },
-    { "PSET",          N::PSET,          2, 3, BasicStatement | BasicUsesScreen },
-    { "POINT",         N::POINT,         2, 2, BasicFunction | BasicUsesScreen },
-    { "LINE",          N::LINE,          4, 5, BasicStatement | BasicUsesScreen },
-    { "MOVETO",        N::MOVETO,        2, 2, BasicStatement | BasicUsesScreen },
-    { "LINETO",        N::LINETO,        2, 3, BasicStatement | BasicUsesScreen },
-    { "RECT",          N::RECT,          4, 5, BasicStatement | BasicUsesScreen },
-    { "FILLRECT",      N::FILLRECT,      4, 5, BasicStatement | BasicUsesScreen },
-    { "CIRCLE",        N::CIRCLE,        3, 4, BasicStatement | BasicUsesScreen },
-    { "FILLCIRCLE",    N::FILLCIRCLE,    3, 4, BasicStatement | BasicUsesScreen },
-    { "ELLIPSE",       N::ELLIPSE,       4, 5, BasicStatement | BasicUsesScreen },
-    { "FILLELLIPSE",   N::FILLELLIPSE,   4, 5, BasicStatement | BasicUsesScreen },
-    { "POLYGON",       N::POLYGON,       2, 3, BasicStatement | BasicUsesScreen },
-    { "FILLPOLYGON",   N::FILLPOLYGON,   2, 3, BasicStatement | BasicUsesScreen },
-    { "FONT",          N::FONT,          1, 1, BasicStatement | BasicUsesScreen },
-    { "TEXT",          N::TEXT,          3, 4, BasicStatement | BasicUsesScreen },
-    { "TEXTWIDTH",     N::TEXTWIDTH,     1, 1, BasicFunction | BasicUsesScreen },
-    { "TEXTHEIGHT",    N::TEXTHEIGHT,    0, 0, BasicFunction | BasicUsesScreen },
-    { "SCROLL",        N::SCROLL,        2, 2, BasicStatement | BasicUsesScreen },
-    { "WAITVSYNC",     N::WAITVSYNC,     0, 0, BasicStatement | BasicUsesScreen },
+    { "PEN",           N::PEN,           1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "BRUSH",         N::BRUSH,         1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "PENWIDTH",      N::PENWIDTH,      1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "WIDTH",         N::WIDTH,         0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "HEIGHT",        N::HEIGHT,        0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "PSET",          N::PSET,          2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "POINT",         N::POINT,         2, 2, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "LINE",          N::LINE,          4, 5, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "MOVETO",        N::MOVETO,        2, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "LINETO",        N::LINETO,        2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "RECT",          N::RECT,          4, 5, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "FILLRECT",      N::FILLRECT,      4, 5, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "CIRCLE",        N::CIRCLE,        3, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "FILLCIRCLE",    N::FILLCIRCLE,    3, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "ELLIPSE",       N::ELLIPSE,       4, 5, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "FILLELLIPSE",   N::FILLELLIPSE,   4, 5, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "POLYGON",       N::POLYGON,       2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "FILLPOLYGON",   N::FILLPOLYGON,   2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "FONT",          N::FONT,          1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "TEXT",          N::TEXT,          3, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "TEXTWIDTH",     N::TEXTWIDTH,     1, 1, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "TEXTHEIGHT",    N::TEXTHEIGHT,    0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "SCROLL",        N::SCROLL,        2, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "WAITVSYNC",     N::WAITVSYNC,     0, 0, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     // sprites
-    { "BITMAP",        N::BITMAP,        4, 4, BasicStatement | BasicUsesScreen },
-    { "DRAWBITMAP",    N::DRAWBITMAP,    3, 3, BasicStatement | BasicUsesScreen },
-    { "SPRITE",        N::SPRITE,        2, -1, BasicStatement | BasicUsesScreen },
-    { "SPRITEPOS",     N::SPRITEPOS,     3, 3, BasicStatement | BasicUsesScreen },
-    { "SPRITESHOW",    N::SPRITESHOW,    2, 2, BasicStatement | BasicUsesScreen },
-    { "SPRITEFRAME",   N::SPRITEFRAME,   2, 2, BasicStatement | BasicUsesScreen },
-    { "SPRITEX",       N::SPRITEX,       1, 1, BasicFunction | BasicUsesScreen },
-    { "SPRITEY",       N::SPRITEY,       1, 1, BasicFunction | BasicUsesScreen },
-    { "SPRITEHIT",     N::SPRITEHIT,     2, 2, BasicFunction | BasicUsesScreen },
+    { "BITMAP",        N::BITMAP,        4, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "DRAWBITMAP",    N::DRAWBITMAP,    3, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "SPRITE",        N::SPRITE,        2, -1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "SPRITEPOS",     N::SPRITEPOS,     3, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "SPRITESHOW",    N::SPRITESHOW,    2, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "SPRITEFRAME",   N::SPRITEFRAME,   2, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "SPRITEX",       N::SPRITEX,       1, 1, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "SPRITEY",       N::SPRITEY,       1, 1, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "SPRITEHIT",     N::SPRITEHIT,     2, 2, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     // sound
     { "SOUND",         N::SOUND,         2, 4, BasicStatement },
     { "PLAY",          N::PLAY,          1, 1, BasicStatement },
     { "BEEP",          N::BEEP,          0, 0, BasicStatement },
     { "SILENCE",       N::SILENCE,       0, 0, BasicStatement },
     // mouse
-    { "MOUSE",         N::MOUSE,         1, 1, BasicStatement | BasicUsesScreen },
-    { "MOUSEX",        N::MOUSEX,        0, 0, BasicFunction | BasicUsesScreen },
-    { "MOUSEY",        N::MOUSEY,        0, 0, BasicFunction | BasicUsesScreen },
-    { "MOUSEB",        N::MOUSEB,        0, 0, BasicFunction | BasicUsesScreen },
+    { "MOUSE",         N::MOUSE,         1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "MOUSEX",        N::MOUSEX,        0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "MOUSEY",        N::MOUSEY,        0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "MOUSEB",        N::MOUSEB,        0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     // time
     { "DELAY",         N::DELAY,         1, 1, BasicStatement },
     // files

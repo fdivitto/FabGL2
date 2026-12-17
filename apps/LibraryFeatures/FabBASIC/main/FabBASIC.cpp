@@ -178,10 +178,11 @@ class IDEApp : public uiApp {
   char           m_history[HistorySize][128];  // Immediate lines
   int            m_historyCount;
   int            m_historyPos;
-  char *         m_output;                     // Immediate output while running
+  char *         m_output;                     // text written while running in the Immediate pane, not shown yet
   int            m_outputLength;
+  int64_t        m_lastFlush;                  // time m_output was last shown
 
-  static constexpr int OutputSize = 4096;
+  static constexpr int OutputSize = 2048;
 
   void init() {
     theme.apply(this);
@@ -190,6 +191,8 @@ class IDEApp : public uiApp {
     m_historyCount = 0;
     m_historyPos   = 0;
     m_output       = nullptr;
+    m_outputLength = 0;
+    m_lastFlush    = 0;
 
     Size ss = rootWindow()->size();
 
@@ -1017,7 +1020,20 @@ class IDEApp : public uiApp {
       return;
     }
     m_programDirty = false;
-    BasicResult r = runOnScreen(true);
+    BasicResult r;
+    bool inPane = basic.graphicsOff();
+    if (inPane) {
+      // GRAPHICS OFF: the program runs in the Immediate pane
+      if (!settings.immediate) {
+        settings.immediate = true;
+        settings.save();
+        applySettings();
+      }
+      immediateOutput("> RUN\n");
+      setMessage("Running... (CTRL+C stops)", false);
+      r = runInPane(true);
+    } else
+      r = runOnScreen(true);
     if (r == BasicResult::Error) {
       int errorLine = basic.errorLine();
       char msg[160];
@@ -1025,8 +1041,134 @@ class IDEApp : public uiApp {
       m_editor->gotoLine(errorLine - 1);
       m_editor->setMarkedLine(errorLine - 1);
       setMessage(msg, true);
-    } else
+      if (inPane) {
+        immediateOutput(msg);
+        immediateOutput("\n");
+      }
+    } else {
       setMessage(r == BasicResult::Stopped ? "Stopped (CTRL+C)" : "Program ended", false);
+      if (inPane && r == BasicResult::Stopped)
+        immediateOutput("Stopped\n");
+    }
+  }
+
+  // shows the text written by the program running in the Immediate pane
+  void flushOutput() {
+    if (m_output && m_outputLength > 0) {
+      m_output[m_outputLength] = 0;
+      m_outputLength = 0;
+      immediateOutput(m_output);
+    }
+    processEvents();    // repaints (keyboard and mouse events are disabled while running)
+    m_lastFlush = esp_timer_get_time();
+  }
+
+  // INPUT of a program running in the Immediate pane: the line is typed in the input box
+  bool paneReadLine(char * buffer, int size) {
+    flushOutput();
+    auto kbd = PS2Controller.keyboard();
+    int len = 0;
+    buffer[0] = 0;
+    m_immIn->setText("");
+    setFocusedWindow(m_immIn);
+    showCaret(m_immIn);
+    m_immIn->repaint();
+    bool result = false;
+    while (kbd) {
+      processEvents();
+      VirtualKeyItem item;
+      if (!kbd->getNextVirtualKey(&item, 50)) {
+        if (!runtime.poll())   // CTRL+C, network service
+          break;
+        continue;
+      }
+      if (!item.down)
+        continue;
+      if (item.CTRL && (item.vk == fabgl::VK_c || item.vk == fabgl::VK_C))
+        break;
+      if (item.vk == fabgl::VK_RETURN || item.vk == fabgl::VK_KP_ENTER) {
+        result = true;
+        break;
+      }
+      if (item.vk == fabgl::VK_BACKSPACE) {
+        if (len > 0)
+          --len;
+      } else if (item.vk == fabgl::VK_ESCAPE)
+        len = 0;
+      else if (item.ASCII >= 0x20 && item.ASCII != 0x7f && len < size - 1)
+        buffer[len++] = item.ASCII;
+      else
+        continue;
+      buffer[len] = 0;
+      m_immIn->setText(buffer);
+      m_immIn->repaint();
+    }
+    buffer[len] = 0;
+    if (result) {
+      immediateOutput(buffer);    // the typed line stays after the prompt
+      immediateOutput("\n");
+    }
+    m_immIn->setText("");
+    m_immIn->repaint();
+    showCaret(nullptr);
+    flushOutput();
+    return result;
+  }
+
+  // runs the compiled program (restart = true, it has GRAPHICS OFF) or the statements of FabBasic::execute() in the
+  // Immediate pane: the text appears while it runs, INPUT reads the line in the input box, CLS clears the pane
+  BasicResult runInPane(bool restart) {
+    auto & basic = runtime.basic();
+    auto prevFocus = focusedWindow();
+    m_output       = (char *) malloc(OutputSize);
+    m_outputLength = 0;
+    m_lastFlush    = esp_timer_get_time();
+    runtime.onOutput = [&](char const * text, int length) {
+      while (m_output && length > 0) {
+        int n = imin(length, OutputSize - 1 - m_outputLength);
+        memcpy(m_output + m_outputLength, text, n);
+        m_outputLength += n;
+        text   += n;
+        length -= n;
+        if (m_outputLength == OutputSize - 1)
+          flushOutput();
+      }
+    };
+    runtime.onPoll = [&]() {
+      if (esp_timer_get_time() - m_lastFlush > 100000)
+        flushOutput();
+    };
+    runtime.onClear = [&]() {
+      m_outputLength = 0;
+      m_immOut->setText("");
+      m_immOut->repaint();
+      flushOutput();
+    };
+    runtime.onReadLine = [&](char * buffer, int size, bool * ok) {
+      *ok = paneReadLine(buffer, size);
+    };
+    showCaret(nullptr);
+    enableKeyboardAndMouseEvents(false);
+    runtime.begin(false, !restart);
+    if (restart)
+      basic.restart();
+    BasicResult r = basic.run();
+    if (restart)
+      runtime.end();    // closes the files, stops the network and the hardware used by the program
+    flushOutput();
+    if (m_immOut->lineLength(m_immOut->lineCount() - 1) > 0)
+      immediateOutput("\n");
+    runtime.onOutput.clear();
+    runtime.onPoll.clear();
+    runtime.onClear.clear();
+    runtime.onReadLine.clear();
+    free(m_output);
+    m_output = nullptr;
+    enableKeyboardAndMouseEvents(true);
+    if (focusedWindow() != prevFocus)
+      setFocusedWindow(prevFocus);    // INPUT moved it to the input line
+    showCaret(prevFocus);
+    return r;
   }
 
   ////////////////////////////////////////////////////////////////////////////////////
@@ -1111,34 +1253,10 @@ class IDEApp : public uiApp {
     }
 
     BasicResult r;
-    if (basic.usedNativeFlags() & fabgl::BasicUsesScreen) {
-      // draws or reads the keyboard: on the whole screen, like a program
-      r = runOnScreen(false);
-    } else {
-      // the text goes to the pane
-      m_output = (char *) malloc(OutputSize);
-      m_outputLength = 0;
-      runtime.onOutput = [&](char const * text, int length) {
-        if (m_output) {
-          int n = imin(length, OutputSize - 1 - m_outputLength);
-          memcpy(m_output + m_outputLength, text, n);
-          m_outputLength += n;
-        }
-      };
-      enableKeyboardAndMouseEvents(false);
-      runtime.begin(false);
-      r = basic.run();
-      enableKeyboardAndMouseEvents(true);
-      runtime.onOutput.clear();
-      if (m_output) {
-        if (m_outputLength > 0 && m_output[m_outputLength - 1] != '\n')
-          m_output[m_outputLength++] = '\n';
-        m_output[m_outputLength] = 0;
-        immediateOutput(m_output);
-        free(m_output);
-        m_output = nullptr;
-      }
-    }
+    if (basic.usedNativeFlags() & fabgl::BasicUsesGraphics)
+      r = runOnScreen(false);   // draws: on the whole screen, like a program
+    else
+      r = runInPane(false);     // the text (and INPUT) in the pane
     if (r == BasicResult::Error) {
       char msg[160];
       snprintf(msg, sizeof(msg), "Error: %s\n", basic.errorMessage());

@@ -42,8 +42,9 @@ static const char HelpText[] = R"FABBASIC(' FabBASIC reference
 
 ' ---- Immediate pane ------------------------------------------------------
 ' Enter runs the line, UP / DOWN recall the previous lines.
-' Statements that draw, use the keyboard (INPUT, INKEY...) or the
-' mouse run on the whole screen, the others print in the pane.
+' Statements that draw or use the mouse run on the whole screen,
+' the others print in the pane (INPUT is typed in the input line,
+' CLS clears the pane).
 ' The program in the editor is compiled (not run) when it changes:
 ' its SUBs, FUNCTIONs and CONSTs can be used. After a run its
 ' variables keep their last values. Drag the bar above the pane
@@ -65,6 +66,11 @@ CIRCLE 100, 100, 50, RED
 ' continues it, ":" separates statements on the same line.
 ' The program runs from the first line; SUBs and FUNCTIONs can be
 ' anywhere (they run only when called). END stops the program.
+' GRAPHICS OFF (anywhere outside SUBs, usually on the first line):
+' the program doesn't use the graphic screen and runs in the
+' Immediate pane, next to the code. PRINT, INPUT, INKEY, GETKEY,
+' KEYDOWN and CLS work; drawing, COLOR, LOCATE, sprites and the
+' mouse are compile errors.
 '
 ' Values: integers (32 bit), floating point numbers, strings, arrays.
 ' Integer results that overflow become floating point.

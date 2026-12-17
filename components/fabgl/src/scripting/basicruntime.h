@@ -169,11 +169,12 @@ public:
    *
    * Called by run(). Call it directly to use FabBasic::run() or FabBasic::call() step by step.
    *
-   * @param screen If false the screen is not touched and the current folder is kept: for code that doesn't use
-   *   the screen (see FabBasic::usedNativeFlags()), for example statements run with FabBasic::execute() whose
-   *   output goes to onOutput
+   * @param screen If false the screen is not touched (neither here nor by end()): for code that doesn't use the
+   *   screen (see FabBasic::usedNativeFlags() and FabBasic::graphicsOff()) whose output goes to onOutput
+   * @param keepFolder If true the current folder (CHDIR) of the previous run is kept, for example for statements run
+   *   with FabBasic::execute()
    */
-  void begin(bool screen = true);
+  void begin(bool screen = true, bool keepFolder = false);
 
   /**
    * @brief Releases what the program used: sprites, sounds, mouse pointer, files; restores the default palette
@@ -214,6 +215,24 @@ public:
    * Parameters: the text and its length. Used by the IDE of the FabBASIC app for its Immediate pane.
    */
   Delegate<char const *, int> onOutput;
+
+  /**
+   * @brief When set, INPUT and LINE INPUT read the line with this function instead of the console editor
+   *
+   * Parameters: the buffer, its size and a pointer to the result (set it to true when a line has been read, leave it
+   * false to stop the program). Used with onOutput.
+   */
+  Delegate<char *, int, bool *> onReadLine;
+
+  /** @brief When set, CLS calls this function instead of clearing the screen (used with onOutput) */
+  Delegate<> onClear;
+
+  /**
+   * @brief Called while the program runs: by poll() and inside the waits (DELAY, INPUT, GETKEY, network...)
+   *
+   * Called often (up to thousands of times per second): use it to show the text of onOutput from time to time.
+   */
+  Delegate<> onPoll;
 
 
   // BasicHost
@@ -264,6 +283,7 @@ private:
   BitmappedDisplayController * m_display;
   Canvas *                     m_canvas;
   Keyboard *                   m_keyboard;
+  bool                         m_screenOn;      // begin(true): end() restores the screen
   Mouse *                      m_mouse;
   SoundGenerator *             m_sound;
   WiFiManager *                m_wifi;

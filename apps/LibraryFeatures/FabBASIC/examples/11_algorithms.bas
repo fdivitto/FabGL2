@@ -1,6 +1,8 @@
 ' Algorithms
 ' Recursion, arrays passed by reference, local variables, typed functions, SELECT CASE.
 
+GRAPHICS OFF    ' text only: runs in the Immediate pane, next to the code
+
 ' quicksort: arrays are passed by reference
 SUB QuickSort(a, lo, hi)
   IF lo >= hi THEN EXIT SUB

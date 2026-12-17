@@ -4,6 +4,42 @@ The console is the text screen of the programs: `PRINT` writes on it, `INPUT` re
 
 The commands of this chapter need a screen and a keyboard: they work in the FabBASIC app and in applications that give a display to the interpreter. When FabBASIC runs without a screen, `PRINT` goes to the output chosen by the application (the Immediate pane, a serial port...).
 
+== Programs without graphics
+
+### GRAPHICS OFF
+syntax: GRAPHICS OFF
+
+Says that the program doesn't use the graphic screen. In the FabBASIC app such a program runs in the Immediate pane, below the editor, instead of taking the whole screen: its text appears while it runs, next to the code, and when it ends the editor is back at once (no "Press a key"). If the Immediate pane is hidden, `RUN` shows it.
+
+`GRAPHICS OFF` is a directive: it is read when the program is compiled and it is valid for the whole program, wherever it is written (usually on the first line). It can't be inside a `SUB` or `FUNCTION`, and it has no effect when typed in the Immediate pane.
+
+In such a program:
+
+- `PRINT` writes in the pane; `CLS` clears the pane.
+- `INPUT` and `LINE INPUT` show the prompt in the pane and read the line typed in the input line of the pane (Backspace deletes, ESC clears, Enter confirms).
+- `INKEY`, `GETKEY` and `KEYDOWN` read the keyboard as usual.
+- Files, sound, network, web server, MQTT and hardware commands work as usual.
+- The commands that need the screen (drawing, `COLOR`, `LOCATE`, `CSRLIN`, `POS`, `ROWS`, `COLUMNS`, `FONT`, `TEXT`, bitmaps, sprites, the mouse...) are compile errors, reported at the line that uses them.
+
+CTRL+C stops the program, as on the screen. `graphics` and `off` are still usable as variable names.
+
+> Good for programs that only compute, read files or talk to the network: their output stays visible next to the code.
+
+example:
+  GRAPHICS OFF
+  total = 0
+  FOR i = 1 TO 5
+    total += i * i
+    PRINT "{i}: {total}"
+  NEXT
+output:
+  1: 1
+  2: 5
+  3: 14
+  4: 30
+  5: 55
+see: PRINT, INPUT, CLS
+
 == Text output
 
 ### PRINT, ;, ,
@@ -37,11 +73,13 @@ syntax: CLS
 
 Clears the console with the background color set by `COLOR` and moves the cursor to the top left corner (row 1, column 1). Graphics on the screen are cleared too.
 
+In a program with `GRAPHICS OFF` (and in the Immediate pane) `CLS` clears the text of the pane.
+
 example:
   COLOR WHITE, BLUE
   CLS
   PRINT "A blue screen"
-see: COLOR, LOCATE
+see: COLOR, LOCATE, GRAPHICS OFF
 
 ### LOCATE
 syntax: LOCATE row, column
@@ -117,7 +155,7 @@ Waits until the user types a line and presses ENTER, then assigns what was typed
 
 The prompt is written before the input: followed by `;` it gets a question mark (`Name? `), followed by `,` it is written as it is. Without a prompt only `? ` is shown. The prompt can contain `{expressions}`.
 
-While typing, BACKSPACE deletes the last character; CTRL+C stops the program. `INPUT #n` reads from a file (see "Files").
+While typing, BACKSPACE deletes the last character; CTRL+C stops the program. In a program with `GRAPHICS OFF` the line is typed in the input line of the Immediate pane. `INPUT #n` reads from a file (see "Files").
 
 example:
   INPUT "What is your name"; nm
@@ -125,7 +163,7 @@ example:
   PRINT "In ten years you'll be "; age + 10
   INPUT "Two numbers (a, b)"; a, b
   PRINT "Sum: "; a + b
-see: LINE INPUT, INKEY, GETKEY
+see: LINE INPUT, INKEY, GETKEY, GRAPHICS OFF
 
 ### LINE INPUT
 syntax: LINE INPUT variable

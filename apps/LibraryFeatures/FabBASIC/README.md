@@ -59,9 +59,15 @@ numbers.
 Drag the bar above the "Immediate" title with the mouse to make the pane taller or shorter (the editor gets the rest;
 the height is saved). The line at the bottom runs BASIC statements at once: type `PRINT 2 ^ 10` or `FILES` and press `Enter`; `Up`/`Down`
 recall the previous lines. The statements see the SUBs, FUNCTIONs and CONSTs of the program in the editor (it is
-compiled, not run) and, after a run, its variables. Statements that only print (math, strings, files, network, sound)
-write in the pane; those that draw, use the console or read the keyboard/mouse (`CIRCLE`, `CLS`, `INPUT`, `INKEY`...)
-run on the whole screen like a program. SUB and FUNCTION can't be defined there.
+compiled, not run) and, after a run, its variables. Statements that print (math, strings, files, network, sound)
+write in the pane, `INPUT` reads the line typed at the bottom and `CLS` clears the pane; those that draw or use the
+mouse (`CIRCLE`, `COLOR`, `LOCATE`, `MOUSE`...) run on the whole screen like a program. SUB and FUNCTION can't be
+defined there.
+
+A program with `GRAPHICS OFF` (usually its first line) runs in the pane too: `F5` keeps the code in view, the text
+appears while the program runs and `INPUT` is typed at the bottom of the pane; when it ends the editor is back at once.
+Drawing commands, `COLOR`, `LOCATE`, sprites and the mouse are compile errors in such a program. The Algorithms
+example uses it.
 
 ### Options
 

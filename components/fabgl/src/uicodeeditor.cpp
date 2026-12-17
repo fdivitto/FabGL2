@@ -1690,8 +1690,17 @@ void uiCodeEditor::processEvent(uiEvent * event)
       break;
 
     case UIEVT_RESHAPEWINDOW:
+    {
+      // taller: show the hidden lines above instead of empty rows below the last line
+      int top = imax(0, imin(m_topLine, lineCount() - rows()));
+      if (top != m_topLine) {
+        m_topLine = top;
+        repaintText();
+        updateCaret();
+      }
       updateScrollBars();
       break;
+    }
 
     case UIEVT_MOUSEBUTTONDOWN:
       if (event->params.mouse.changedButton == 1)

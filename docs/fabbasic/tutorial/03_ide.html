@@ -70,11 +70,30 @@ FILES
 CIRCLE 100, 100, 50, RED
 </pre>
 
-<p>Statements that only print (math, strings, files, network) write in the pane. Statements that draw or use the
-keyboard (<code>CIRCLE</code>, <code>CLS</code>, <code>INPUT</code>...) take the whole screen, like a program. Up and
-Down recall the lines you typed. The statements can call the SUBs and FUNCTIONs of the program in the editor, and
+<p>Statements that print (math, strings, files, network) write in the pane, <code>INPUT</code> reads the line typed
+in the input line and <code>CLS</code> clears the pane. Statements that draw or use the mouse (<code>CIRCLE</code>,
+<code>COLOR</code>, <code>MOUSE</code>...) take the whole screen, like a program. Up and Down recall the lines you
+typed. The statements can call the SUBs and FUNCTIONs of the program in the editor, and
 after a run they see its variables with their last values: a quick way to look inside a program that did something
 unexpected. Drag the bar above the pane title to make it taller.</p>
+
+<h3>Programs in the Immediate pane</h3>
+
+<p>A program that doesn't draw can run in the pane too: write <code>GRAPHICS OFF</code> on its first line. F5 then
+runs it below the editor, its text appears while it runs and the code stays in view; when it ends you are back in
+the editor at once. If the pane is hidden, F5 shows it.</p>
+
+<pre class="bas prog">
+GRAPHICS OFF
+INPUT "How many squares"; n
+FOR i = 1 TO n
+  PRINT i, i * i
+NEXT
+</pre>
+
+<p><code>INPUT</code> shows its prompt in the pane and reads the line typed in the input line at the bottom. Drawing
+commands, <code>COLOR</code>, <code>LOCATE</code>, sprites and the mouse are not allowed in such a program: the
+editor reports them as errors before running it. See <code>GRAPHICS OFF</code> in Part V.</p>
 
 <h2>Examples and help</h2>
 

@@ -194,7 +194,8 @@ if (script.compile(source)) {
 
 - Natives are added before compile(); one with the name of a core function replaces it. Names are case insensitive,
   at most 15 characters (letters, digits and `_`). `maxArgs` -1 = any number of arguments. Add
-  fabgl::BasicUsesScreen to the flags of a native that draws or reads the keyboard (see @ref basic_immediate).
+  fabgl::BasicUsesScreen to the flags of a native that draws or reads the keyboard, and fabgl::BasicUsesGraphics
+  to one that needs the graphic screen (see @ref basic_immediate).
 - `run(maxSteps)` runs at most maxSteps instructions and returns BasicResult::Running when they are done: call it
   again from a loop or a timer to run a script without blocking the application. fabgl::FabBasic::stop() stops it
   from another task.
@@ -214,25 +215,39 @@ program and its variables unchanged; SUB and FUNCTION can't be defined there.
 auto & basic = runtime.basic();
 if (!basic.execute(line))
   printf("Error: %s\n", basic.errorMessage());
-else if (basic.usedNativeFlags() & fabgl::BasicUsesScreen) {
-  // draws, uses the console, the keyboard or the mouse: give it the screen like a program
+else if (basic.usedNativeFlags() & fabgl::BasicUsesGraphics) {
+  // draws or uses the mouse: give it the screen like a program
   runtime.begin();
   basic.run();
   runtime.end();
 } else {
-  // prints only: catch the output, the screen is left as it is
-  runtime.onOutput = [&](char const * text, int length) { appendToPane(text, length); };
-  runtime.begin(false);
+  // text only: catch the output, the screen is left as it is
+  runtime.onOutput   = [&](char const * text, int length) { appendToPane(text, length); };
+  runtime.onReadLine = [&](char * buffer, int size, bool * ok) { *ok = readLineInPane(buffer, size); };
+  runtime.onClear    = [&]() { clearPane(); };
+  runtime.onPoll     = [&]() { showPaneEvery100ms(); };
+  runtime.begin(false, true);
   basic.run();
   runtime.onOutput.clear();
+  runtime.onReadLine.clear();
+  runtime.onClear.clear();
+  runtime.onPoll.clear();
 }
 ```
 
 usedNativeFlags() ORs the flags of the natives used by the last compile() or execute(): fabgl::BasicRuntime marks the
-console, graphics, sprites, mouse and keyboard commands with fabgl::BasicUsesScreen (INPUT too); sound, files, network
-and the core functions don't use the screen. fabgl::BasicRuntime::onOutput receives the console text (PRINT, FILES...)
-instead of the screen, and `begin(false)` prepares the runtime without touching the screen and keeps
-the current directory. The Immediate pane of the @ref app_FabBASIC IDE works this way.
+console, graphics, sprites, mouse and keyboard commands with fabgl::BasicUsesScreen (INPUT too) and, among them, those
+that need the graphic screen with fabgl::BasicUsesGraphics (all but CLS, INKEY, GETKEY, KEYDOWN and INPUT); sound,
+files, network and the core functions don't use the screen. fabgl::BasicRuntime::onOutput receives the console text
+(PRINT, FILES...) instead of the screen, fabgl::BasicRuntime::onReadLine reads the lines of INPUT,
+fabgl::BasicRuntime::onClear replaces CLS and fabgl::BasicRuntime::onPoll is called while the program runs and waits
+(show the collected text from there, a few times per second). `begin(false)` prepares the runtime without touching
+the screen (end() then leaves it too), `begin(false, true)` also keeps the current directory. The Immediate pane of
+the @ref app_FabBASIC IDE works this way.
+
+A program can declare that it doesn't use the graphic screen with the `GRAPHICS OFF` directive:
+fabgl::FabBasic::graphicsOff() is then true after compile() and the natives with fabgl::BasicUsesGraphics are
+compile errors. The IDE runs such programs in the Immediate pane, with the same delegates.
 
 # Memory and speed {#basic_memory}
 

@@ -393,7 +393,7 @@ static char const * const Keywords[K_COUNT] = {
 
 
 // words with a meaning only in some statements (highlighted as keywords, usable as names)
-static char const * const ContextWords[] = { "REM", "EACH", "IN", "OUTPUT", "APPEND" };
+static char const * const ContextWords[] = { "REM", "EACH", "IN", "OUTPUT", "APPEND", "GRAPHICS", "OFF" };
 
 
 struct FabBasic::Token {
@@ -605,6 +605,7 @@ FabBasic::FabBasic()
     m_coreNatives(0),
     m_usedNativeFlags(0),
     m_immediate(false),
+    m_graphicsOff(false),
     m_programCodeSize(0),
     m_programLines(0),
     m_programStrings(0),
@@ -1631,6 +1632,7 @@ bool FabBasic::compile(char const * source)
   m_errorLine = 0;
   m_errorCol  = 0;
   m_usedNativeFlags = 0;
+  m_graphicsOff = false;
   m_source = source;
   bool ok = tokenize(source);
   if (ok) {
@@ -1814,11 +1816,42 @@ void FabBasic::parseBlock()
 }
 
 
+// GRAPHICS OFF: the program doesn't use the graphic screen (a directive: valid for the whole program)
+bool FabBasic::stGraphics()
+{
+  auto & t = tok();
+  auto & n = peekTok(1);
+  if (!(t.len == 8 && strncasecmp(m_source + t.start, "GRAPHICS", 8) == 0 &&
+        n.type == T_IDENT && n.len == 3 && strncasecmp(m_source + n.start, "OFF", 3) == 0))
+    return false;
+  if (m_immediate)
+    compileError("GRAPHICS OFF works only in a program");
+  if (m_curFunc >= 0)
+    compileError("GRAPHICS OFF can't be inside a SUB or FUNCTION");
+  next();
+  next();
+  m_graphicsOff = true;
+  return true;
+}
+
+
+// records the flags of a used native; with GRAPHICS OFF the natives that need the screen are errors
+void FabBasic::useNative(char const * name, uint8_t flags)
+{
+  if ((flags & BasicUsesGraphics) && m_graphicsOff && !m_immediate && m_pass == 2) {
+    m_tokPos -= 1;    // error at the name
+    compileError("%s needs the graphic screen (the program has GRAPHICS OFF)", name);
+  }
+  m_usedNativeFlags |= flags;
+}
+
+
 void FabBasic::statement()
 {
   auto & t = tok();
   if (t.type == T_IDENT) {
-    stIdentifier();
+    if (!stGraphics())
+      stIdentifier();
     return;
   }
   if (t.type != T_KW) {
@@ -1977,10 +2010,10 @@ void FabBasic::callStatement(char const * name)
     auto & nat = m_natives[n];
     if (!(nat.flags & BasicStatement))
       compileError("%s is a function: use it in an expression", name);
+    useNative(name, nat.flags);
     int argc = parseArgs(true);
     if (argc < nat.minArgs || (nat.maxArgs >= 0 && argc > nat.maxArgs))
       compileError("Wrong number of arguments for %s", name);
-    m_usedNativeFlags |= nat.flags;
     emit8(OP_NATIVE);
     emit16(n);
     emit8(argc);
@@ -3212,6 +3245,7 @@ void FabBasic::identifierExpr()
       m_tokPos -= 1;
       compileError("%s is a command: it has no value", name);
     }
+    useNative(name, nv.flags);
     int argc = 0;
     if (paren) {
       next();
@@ -3227,7 +3261,6 @@ void FabBasic::identifierExpr()
       m_tokPos -= 1;
       compileError("Wrong number of arguments for %s", name);
     }
-    m_usedNativeFlags |= nv.flags;
     emit8(OP_NATIVE);
     emit16(nat);
     emit8(argc);
