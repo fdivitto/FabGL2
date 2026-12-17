@@ -1,0 +1,110 @@
+<section class="chapter">
+<h1>A tour of the IDE</h1>
+
+<p class="lead">The FabBASIC app is an IDE (integrated development environment): an editor with syntax coloring, a
+menu bar, an Immediate pane for direct commands, the examples, the help and the options. This chapter shows how to
+use them.</p>
+
+<figure class="shot w80"><img src="apps/LibraryFeatures/FabBASIC/screenshots/fabbasic_1.webp">
+<figcaption>The IDE: menu bar, editor, Immediate pane and status line</figcaption></figure>
+
+<h2>The screen</h2>
+
+<p>From the top:</p>
+
+<ul>
+<li>the <b>menu bar</b>: File, Edit, View, Run, Tools, Help;</li>
+<li>the <b>editor</b>, where you write the program. Keywords, commands, numbers, strings and comments have different
+colors;</li>
+<li>the <b>Immediate pane</b>: the statements you type in its bottom line run at once;</li>
+<li>the <b>status line</b>: cursor position, messages and errors.</li>
+</ul>
+
+<p>At the first start the editor shows the Hello World example. Later the app reopens the last program you saved or
+opened.</p>
+
+<h2>Running a program</h2>
+
+<p>Press <b>F5</b> (or <b>CTRL+R</b>, or Run in the menu). The program takes the whole screen; when it ends, "Press
+a key" brings you back to the editor. <b>CTRL+C</b> stops a running program at any moment.</p>
+
+<p>If the program has an error, the status line shows the message and the editor highlights the line. Try it: type
+<code>PRINT 10 / </code> and press F5.</p>
+
+<h2>Menus and keys</h2>
+
+<p>The menus open with the mouse, with <b>ALT</b> + the underlined letter of the title (ALT+F opens File) or with
+<b>F10</b>. Every command also has a key:</p>
+
+<table class="compact">
+<thead><tr><th>Key</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>F5, CTRL+R</td><td>Run the program (CTRL+C stops it)</td></tr>
+<tr><td>CTRL+S</td><td>Save (asks for a name only the first time)</td></tr>
+<tr><td>F2</td><td>Save as: choose a name and a folder on the SD card (<code>.bas</code> is added)</td></tr>
+<tr><td>CTRL+O</td><td>Open a program from the SD card</td></tr>
+<tr><td>CTRL+N</td><td>New program</td></tr>
+<tr><td>F4</td><td>Examples: open one of the included programs</td></tr>
+<tr><td>CTRL+F, F3</td><td>Find, find next</td></tr>
+<tr><td>CTRL+G</td><td>Go to a line</td></tr>
+<tr><td>F6</td><td>Switch between the editor and the Immediate pane</td></tr>
+<tr><td>F9</td><td>Options</td></tr>
+<tr><td>F1</td><td>Help: the quick reference</td></tr>
+</tbody>
+</table>
+
+<p>In the editor: the arrows, Home/End, PgUp/PgDn and CTRL+arrows move the cursor, SHIFT selects, CTRL+C, CTRL+X and
+CTRL+V copy, cut and paste, CTRL+Z and CTRL+Y undo and redo, CTRL+D duplicates the line, CTRL+L deletes it, TAB and
+SHIFT+TAB indent the selected lines. Enter keeps the indentation of the line above. The mouse selects text and the
+wheel scrolls.</p>
+
+<h2>The Immediate pane</h2>
+
+<p>Type a statement in the bottom line of the pane and press Enter: it runs at once. It is a calculator, a quick way
+to try a command and a window on the variables of your program.</p>
+
+<pre class="bas">
+PRINT 2 ^ 10, SQR(2)
+PRINT UCASE("fabgl"), LEN("hello")
+FILES
+CIRCLE 100, 100, 50, RED
+</pre>
+
+<p>Statements that only print (math, strings, files, network) write in the pane. Statements that draw or use the
+keyboard (<code>CIRCLE</code>, <code>CLS</code>, <code>INPUT</code>...) take the whole screen, like a program. Up and
+Down recall the lines you typed. The statements can call the SUBs and FUNCTIONs of the program in the editor, and
+after a run they see its variables with their last values: a quick way to look inside a program that did something
+unexpected. Drag the bar above the pane title to make it taller.</p>
+
+<h2>Examples and help</h2>
+
+<div class="shots2">
+<figure class="shot"><img src="apps/LibraryFeatures/FabBASIC/screenshots/fabbasic_2.webp">
+<figcaption>F4: the included examples</figcaption></figure>
+<figure class="shot"><img src="apps/LibraryFeatures/FabBASIC/screenshots/fabbasic_7.webp">
+<figcaption>F1: the help</figcaption></figure>
+</div>
+
+<p><b>F4</b> lists the included programs: Hello World, graphics, the Mandelbrot set, sprites, music, a Snake game, an
+analog clock, a paint program, files, network, algorithms, a starfield, a web server, an MQTT chat, hardware I/O and a
+serial terminal. Open one, run it, change it: it is the fastest way to learn. Saving an example writes your copy to
+the SD card.</p>
+
+<p><b>F1</b> opens the help: a list of topics on the left (the IDE, the language, every group of commands) and the
+quick reference on the right: the syntax of every command and function. Their detailed descriptions, with
+examples, are in Part V of this manual.</p>
+
+<h2>Options</h2>
+
+<figure class="shot w60"><img src="apps/LibraryFeatures/FabBASIC/screenshots/fabbasic_6.webp">
+<figcaption>F9: the options</figcaption></figure>
+
+<p><b>F9</b> (Tools, Options) sets the color theme (light, dark, blue) and the accent color, the editor font and its
+size, line numbers, automatic indentation, the indentation size, the cursor shape, the Immediate pane, the keyboard
+layout and the WiFi network used by the <code>WIFI</code> command. The settings are saved for the next start;
+Defaults puts back the original values.</p>
+
+<div class="note"><p>Set the keyboard layout first: with the wrong layout some symbols (quotes, brackets, colons) are
+on unexpected keys.</p></div>
+
+</section>

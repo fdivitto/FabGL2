@@ -7,7 +7,8 @@
 
 static const char HelpText[] = R"FABBASIC(' FabBASIC reference
 ' Choose a topic on the left. ESC or F1 closes the help.
-' Full guide: https://www.fabglib.org (User Guide, "FabBASIC")
+' Manual (PDF, tutorial + detailed reference with examples):
+'   www.fabglib.org/FabBASIC_Manual.pdf
 '
 ' FabBASIC is a structured BASIC: no line numbers, SUB and FUNCTION
 ' with local variables, IF / SELECT CASE, FOR, WHILE, DO, REPEAT.
@@ -234,7 +235,7 @@ SCROLL dx, dy                ' moves the screen content
 WAITVSYNC                    ' waits the end of the frame
 
 ' ---- Text and fonts ------------------------------------------------------
-FONT n                       ' font of TEXT and of the console
+FONT n                       ' font of TEXT (not of the console)
 ' 0 = 4x6, 1 = 6x8, 2 = 8x8, 3 = 8x14, 4 = 8x16, 5 = 10x20,
 ' 6 = proportional 16, 7 = proportional 24
 TEXT x, y, s [, c]           ' draws s (or a number) at x, y

@@ -1,0 +1,160 @@
+<section class="chapter">
+<h1>Keyboard and mouse</h1>
+
+<p class="lead">Interactive programs read the keys and the mouse while they run, without stopping like
+<code>INPUT</code>. FabBASIC gives three ways to read the keyboard and four functions for the mouse.</p>
+
+<h2>INKEY, GETKEY and KEYDOWN</h2>
+
+<ul>
+<li><code>INKEY</code> returns the last key pressed, or an empty string if there is none. It never waits: it is the
+function for game loops;</li>
+<li><code>GETKEY</code> waits for a key and returns it;</li>
+<li><code>KEYDOWN(name)</code> is TRUE while a key is held down. It is the way to move something smoothly, and to
+read several keys at the same time.</li>
+</ul>
+
+<p>Letters, digits and symbols are returned as they are (<code>"a"</code>, <code>"A"</code>, <code>"?"</code>);
+the other keys have names: <code>UP DOWN LEFT RIGHT ENTER ESC SPACE TAB BACKSPACE DEL INS HOME END PGUP PGDN F1</code>
+... <code>F12</code>. <code>KEYDOWN</code> also knows <code>SHIFT</code>, <code>CTRL</code> and
+<code>ALT</code>.</p>
+
+<pre class="bas prog">
+' what key?
+CLS
+PRINT "Press keys, ESC to exit"
+DO
+  k = GETKEY
+  PRINT "[{k}] ";
+LOOP UNTIL k = "ESC"
+</pre>
+
+<h2>Moving with the arrow keys</h2>
+
+<p>With <code>KEYDOWN</code> a ship moves as long as an arrow is held, also diagonally, and SHIFT makes it
+faster:</p>
+
+<pre class="bas prog">
+' ship
+CLS
+x = WIDTH \ 2 : y = HEIGHT \ 2
+TEXT 4, 4, "Arrows move, SHIFT is faster, ESC exits", GRAY
+DO
+  FILLCIRCLE x, y, 8, BLACK
+  speed = IIF(KEYDOWN("SHIFT"), 6, 2)
+  IF KEYDOWN("LEFT") THEN x -= speed
+  IF KEYDOWN("RIGHT") THEN x += speed
+  IF KEYDOWN("UP") THEN y -= speed
+  IF KEYDOWN("DOWN") THEN y += speed
+  x = CLAMP(x, 8, WIDTH - 9)
+  y = CLAMP(y, 20, HEIGHT - 9)
+  FILLCIRCLE x, y, 8, BRIGHTCYAN
+  WAITVSYNC
+LOOP UNTIL KEYDOWN("ESC")
+
+FUNCTION IIF(cond, a, b)
+  IF cond THEN RETURN a ELSE RETURN b
+END FUNCTION
+</pre>
+
+<h2>A menu</h2>
+
+<p><code>INKEY</code> and <code>SELECT CASE</code> make a menu that reacts to single keys:</p>
+
+<pre class="bas prog">
+' menu
+DO
+  CLS
+  COLOR BRIGHTYELLOW
+  PRINT "MAIN MENU"
+  COLOR WHITE
+  PRINT "1 - Draw circles"
+  PRINT "2 - Draw squares"
+  PRINT "ESC - Exit"
+  k = GETKEY
+  SELECT CASE k
+    CASE "1"
+      CLS
+      FOR i = 1 TO 50 : CIRCLE RND(WIDTH), RND(HEIGHT), 5 + RND(40), RND(16) : NEXT
+      k = GETKEY
+    CASE "2"
+      CLS
+      FOR i = 1 TO 50
+        x = RND(WIDTH) : y = RND(HEIGHT) : s = 5 + RND(40)
+        RECT x, y, x + s, y + s, RND(16)
+      NEXT
+      k = GETKEY
+  END SELECT
+LOOP UNTIL k = "ESC"
+</pre>
+
+<h2>The mouse</h2>
+
+<p><code>MOUSE TRUE</code> shows the mouse pointer. <code>MOUSEX</code> and <code>MOUSEY</code> give its position,
+<code>MOUSEB</code> its buttons: 1 left, 2 right, 4 middle, added together when more are pressed. Test a button
+with <code>AND</code>: <code>IF MOUSEB AND 1 THEN</code>.</p>
+
+<p>This program is a small drawing board: the left button draws, the right one clears, the keys 1 to 9 change the
+color.</p>
+
+<pre class="bas prog">
+' drawing board
+CLS
+MOUSE TRUE
+c = BRIGHTYELLOW
+TEXT 4, 4, "Left: draw  Right: clear  1-9: color  ESC: exit", GRAY
+lastX = -1
+DO
+  b = MOUSEB
+  x = MOUSEX : y = MOUSEY
+  IF b AND 1 THEN
+    IF lastX >= 0 THEN LINE lastX, lastY, x, y, c
+    lastX = x : lastY = y
+  ELSE
+    lastX = -1
+  END IF
+  IF b AND 2 THEN
+    CLS
+    TEXT 4, 4, "Left: draw  Right: clear  1-9: color  ESC: exit", GRAY
+  END IF
+  k = INKEY
+  IF k >= "1" AND k <= "9" AND LEN(k) = 1 THEN c = VAL(k) + 6
+  DELAY 5
+LOOP UNTIL k = "ESC"
+</pre>
+
+<p>The included example "Paint" (F4) is a more complete version, with a color bar and thick lines.</p>
+
+<h2>Buttons on the screen</h2>
+
+<p>A button is a rectangle and a test of the mouse position. With a few SUBs and FUNCTIONs a program gets a small
+user interface:</p>
+
+<pre class="bas prog">
+' buttons
+SUB DrawButton(x, y, label, c)
+  FILLRECT x, y, x + 119, y + 39, c
+  RECT x, y, x + 119, y + 39, BRIGHTWHITE
+  FONT 6
+  TEXT x + (120 - TEXTWIDTH(label)) \ 2, y + 12, label, BRIGHTWHITE
+END SUB
+
+FUNCTION Inside(x, y, bx, by)
+  RETURN x >= bx AND x < bx + 120 AND y >= by AND y < by + 40
+END FUNCTION
+
+CLS
+MOUSE TRUE
+DrawButton 40, 40, "Beep", BLUE
+DrawButton 180, 40, "Exit", RED
+DO
+  IF MOUSEB AND 1 THEN
+    IF Inside(MOUSEX, MOUSEY, 40, 40) THEN BEEP
+    IF Inside(MOUSEX, MOUSEY, 180, 40) THEN EXIT DO
+    DO : DELAY 10 : LOOP WHILE MOUSEB AND 1     ' wait for the release
+  END IF
+  DELAY 10
+LOOP
+</pre>
+
+</section>

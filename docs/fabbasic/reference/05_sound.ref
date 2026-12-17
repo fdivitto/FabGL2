@@ -1,0 +1,85 @@
+= Sound
+
+The boards play sounds with a few voices that sound together: tones of the five basic waveforms, noise for effects, and melodies written as text. The sound goes to the audio output of the board (the DAC pin on the VGA boards, the audio codec or amplifier on the ESP32-S3 display boards).
+
+### SOUND
+syntax: SOUND frequency, duration [, volume [, wave]]
+
+Plays a tone of the given frequency (in hertz: 440 is the A of the tuning fork, 261 the middle C) for `duration` milliseconds. `volume` goes from 0 to 127 (100 when missing). `wave` chooses the waveform, that is the timbre:
+
+| Wave | Timbre |
+| 0 | sine: soft and pure (the default) |
+| 1 | square: the sound of old video games |
+| 2 | triangle: between sine and square, like a flute |
+| 3 | sawtooth: bright, like a string or a brass |
+| 4 | noise: explosions, wind, drums (the frequency changes its color) |
+
+`SOUND` doesn't wait: the program continues while the tone plays, and more `SOUND`s play together (chords, effects over music). To play notes one after the other, wait with `DELAY` between them, or use `PLAY`. Nothing happens when the frequency or the duration are 0 or less.
+
+example:
+  ' a rising siren
+  FOR f = 200 TO 1200 STEP 20
+    SOUND f, 30, 80, 1
+    DELAY 15
+  NEXT
+  ' a chord: three notes together
+  SOUND 262, 1000 : SOUND 330, 1000 : SOUND 392, 1000
+  DELAY 1200
+  ' an explosion
+  SOUND 100, 600, 127, 4
+see: PLAY, BEEP, SILENCE
+
+### BEEP
+syntax: BEEP
+
+Plays a short beep (a square tone at 880 Hz for 120 ms). Use it to signal an error, a wrong key, the end of a long operation.
+
+example:
+  INPUT "A number from 1 to 10"; n
+  WHILE n < 1 OR n > 10
+    BEEP
+    INPUT "From 1 to 10, please"; n
+  WEND
+  PRINT "Thanks"
+see: SOUND
+
+### SILENCE
+syntax: SILENCE
+
+Stops at once all the sounds that are playing. Sounds also stop when the program ends.
+
+example:
+  SOUND 440, 10000
+  PRINT "Press a key to stop the tone"
+  k = GETKEY
+  SILENCE
+see: SOUND
+
+### PLAY
+syntax: PLAY music
+
+Plays a melody written in a string, with the music language of the classic BASICs, and waits until it ends (CTRL+C stops it). The string is a sequence of notes and commands, upper or lower case; spaces, commas and semicolons are ignored and can separate the parts.
+
+| Command | Meaning |
+| `C` `D` `E` `F` `G` `A` `B` | a note; `+` or `#` after it raises it a semitone (sharp), `-` lowers it (flat); a number after it is its length (4 = quarter, 8 = eighth...); each `.` after it adds half of the length |
+| `R` or `P` | a rest (pause), with an optional length and dots like the notes |
+| `N`n | note number n, 1 to 84 (N49 is the middle C, N58 the A at 440 Hz); N0 is a rest |
+| `O`n | octave 0 to 7 (the middle C is in octave 4, the start) |
+| `<` `>` | one octave down, one octave up |
+| `L`n | the length of the notes without their own length: 1 whole, 2 half, 4 quarter (the start), 8, 16, up to 64 |
+| `T`n | tempo: quarters per minute, 32 to 255 (120 at the start) |
+| `V`n | volume 0 to 15 (12 at the start) |
+| `W`n | waveform 0 to 4, like `SOUND` (0 sine at the start) |
+| `MS` `MN` `ML` | staccato (notes sound half of their length), normal (7/8), legato (the whole length) |
+
+Every `PLAY` starts again from octave 4, length 4, tempo 120, volume 12, sine wave, normal.
+
+example:
+  ' "Ode to joy" (Beethoven)
+  PLAY "T140 L4 E E F G G F E D C C D E E. D8 D2"
+  PLAY "E E F G G F E D C C D E D. C8 C2"
+  ' a scale with a square wave, staccato
+  PLAY "W1 MS L8 O4 C D E F G A B > C"
+  ' sharps, flats, rests and dots
+  PLAY "T100 O3 G#8 A-8 R8 C4. R4 N49 N0 N52"
+see: SOUND

@@ -1,0 +1,502 @@
+= Colors and graphics
+
+The screen is a grid of pixels: `WIDTH` x `HEIGHT` (640 x 480 on the boards with PSRAM, 400 x 300 on the others, 480 x 320 on small TFT displays). The point 0, 0 is the top left corner; x grows to the right and y grows **down**. Coordinates out of the screen are allowed: the parts out of the screen are simply not drawn.
+
+Lines and outlines are drawn with the **pen** color, filled shapes with the **brush** color. Every drawing command accepts an optional last color argument, which is used for that command only.
+
+== Colors
+
+### Colors, BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, GRAY, BRIGHTRED, BRIGHTGREEN, BRIGHTYELLOW, BRIGHTBLUE, BRIGHTMAGENTA, BRIGHTCYAN, BRIGHTWHITE
+syntax: BLACK -> 0     RED -> 1    ...    BRIGHTWHITE -> 15
+
+The screen shows 16 colors at the same time. Each color has a number and a function that returns it:
+
+| Number | Function | Number | Function |
+| 0 | `BLACK` | 8 | `GRAY` |
+| 1 | `RED` | 9 | `BRIGHTRED` |
+| 2 | `GREEN` | 10 | `BRIGHTGREEN` |
+| 3 | `YELLOW` | 11 | `BRIGHTYELLOW` |
+| 4 | `BLUE` | 12 | `BRIGHTBLUE` |
+| 5 | `MAGENTA` | 13 | `BRIGHTMAGENTA` |
+| 6 | `CYAN` | 14 | `BRIGHTCYAN` |
+| 7 | `WHITE` | 15 | `BRIGHTWHITE` |
+
+Every command that takes a color (`COLOR`, `PEN`, `BRUSH`, the last argument of the drawing commands) accepts the number, the function, or an `RGB` value. The numbers are not the ones of other BASICs (in QBASIC 1 is blue): use the names, which also make the program easier to read. `WHITE` is a light gray; the pure white is `BRIGHTWHITE`.
+
+example:
+  PRINT RED, BRIGHTWHITE
+  FOR c = 0 TO 15
+    FILLRECT c * 40, 0, c * 40 + 38, 40, c
+  NEXT
+  COLOR BRIGHTCYAN
+  LOCATE 5, 1
+  PRINT "The 16 colors"
+see: RGB, PALETTE, COLOR
+
+### RGB
+syntax: RGB(red, green, blue) -> color
+
+Returns a color described by its red, green and blue components, each from 0 (none) to 255 (full): `RGB(255, 128, 0)` is orange. The screen shows the nearest of its 16 colors; to really show a new color, change one of the 16 with `PALETTE`.
+
+The value returned can be used wherever a color is expected, and it is different from the numbers 0..15.
+
+example:
+  orange = RGB(255, 128, 0)
+  FILLCIRCLE 100, 100, 50, orange
+  FOR i = 0 TO 7
+    FILLRECT i * 40, 200, i * 40 + 38, 240, RGB(i * 36, 0, 255 - i * 36)
+  NEXT
+see: PALETTE, Colors
+
+### PALETTE
+syntax: PALETTE index, red, green, blue
+
+Changes the color number `index` (0..15) to the color with the given components (0..255). Everything already drawn with that number changes at once, which allows tricks like color cycling (water, fire, blinking lights) without drawing again. The 16 standard colors are back at the next run of a program.
+
+The components are rounded to the levels the display can show (on VGA boards: 0, 85, 170, 255 for each component).
+
+example:
+  FOR i = 1 TO 15
+    FILLCIRCLE 320, 240, 240 - i * 15, i
+  NEXT
+  t = 0
+  DO
+    t += 1
+    FOR i = 1 TO 15
+      level = (i * 17 + t * 8) MOD 256
+      PALETTE i, level, 0, 255 - level
+    NEXT
+    WAITVSYNC
+  LOOP UNTIL INKEY = "ESC"
+see: RGB, Colors
+
+### PEN
+syntax: PEN color
+
+Sets the pen color: the color of points, lines, outlines (`RECT`, `CIRCLE`, `ELLIPSE`, `POLYGON`) and texts drawn with `TEXT`, when they are drawn without their own color argument.
+
+example:
+  PEN BRIGHTYELLOW
+  RECT 10, 10, 200, 100
+  LINE 10, 10, 200, 100
+  LINE 10, 100, 200, 10, BRIGHTRED   ' this one is red, the pen stays yellow
+  CIRCLE 105, 55, 40
+see: BRUSH, PENWIDTH
+
+### BRUSH
+syntax: BRUSH color
+
+Sets the brush color: the color of filled shapes (`FILLRECT`, `FILLCIRCLE`, `FILLELLIPSE`, `FILLPOLYGON`) drawn without their own color argument, and of the area uncovered by `SCROLL`.
+
+example:
+  BRUSH BLUE
+  FILLRECT 0, 0, 300, 200
+  BRUSH BRIGHTYELLOW
+  FILLCIRCLE 150, 100, 60
+see: PEN
+
+### PENWIDTH
+syntax: PENWIDTH pixels
+
+Sets the thickness of lines and outlines, in pixels (at least 1, the starting value).
+
+example:
+  FOR w = 1 TO 8
+    PENWIDTH w
+    LINE 20, w * 30, 400, w * 30, BRIGHTGREEN
+  NEXT
+  PENWIDTH 1
+see: PEN, LINE
+
+### WIDTH, HEIGHT
+syntax: WIDTH -> pixels
+syntax: HEIGHT -> pixels
+
+Return the size of the screen in pixels. The center of the screen is `WIDTH \ 2, HEIGHT \ 2`. Use them instead of fixed numbers, so that the program adapts to every board.
+
+example:
+  cx = WIDTH \ 2 : cy = HEIGHT \ 2
+  LINE 0, cy, WIDTH - 1, cy, GRAY
+  LINE cx, 0, cx, HEIGHT - 1, GRAY
+  CIRCLE cx, cy, MIN(cx, cy) - 10, BRIGHTWHITE
+  PRINT "Screen: {WIDTH} x {HEIGHT}"
+see: COLUMNS, ROWS
+
+== Drawing
+
+### PSET
+syntax: PSET x, y [, color]
+
+Draws a single point (pixel) with the pen color, or with the given color.
+
+example:
+  RANDOMIZE
+  FOR i = 1 TO 2000
+    PSET RND(WIDTH), RND(HEIGHT), RND(16)
+  NEXT
+  FOR x = 0 TO WIDTH - 1
+    PSET x, HEIGHT \ 2 - 100 * SIN(x / 40), BRIGHTYELLOW
+  NEXT
+see: POINT, LINE
+
+### POINT
+syntax: POINT(x, y) -> color
+
+Returns the color of a pixel of the screen: a number 0..15 when the pixel has one of the 16 standard colors, otherwise an `RGB` value (after `PALETTE` changed the colors). Games use it to see if a place is free or a wall: `IF POINT(x, y) = BLUE THEN ...`.
+
+example:
+  FILLRECT 100, 100, 200, 200, BLUE
+  PRINT POINT(150, 150) = BLUE, POINT(10, 10) = BLACK
+  ' a falling ball that stops on the blue box
+  y = 0
+  WHILE POINT(150, y + 6) <> BLUE
+    FILLCIRCLE 150, y, 5, BLACK
+    y += 1
+    FILLCIRCLE 150, y, 5, BRIGHTRED
+    WAITVSYNC
+  WEND
+see: PSET
+
+### LINE
+syntax: LINE x1, y1, x2, y2 [, color]
+
+Draws a straight line from the point x1, y1 to the point x2, y2, with the pen color (and thickness) or with the given color. The current position for `LINETO` moves to x2, y2.
+
+example:
+  FOR i = 0 TO 20
+    LINE 0, i * 20, i * 30, 400, BRIGHTCYAN
+  NEXT
+  LINE 0, 0, WIDTH - 1, HEIGHT - 1, BRIGHTRED
+see: MOVETO, LINETO, PENWIDTH
+
+### MOVETO, LINETO
+syntax: MOVETO x, y
+syntax: LINETO x, y [, color]
+
+`MOVETO` sets the current position of the pen without drawing. `LINETO` draws a line from the current position to x, y, and makes x, y the new current position. A sequence of `LINETO` draws a connected path, like a pen that never leaves the paper: charts, graphs, star shapes.
+
+example:
+  ' a five-pointed star
+  cx = 200 : cy = 200 : r = 150
+  MOVETO cx, cy - r
+  FOR i = 1 TO 5
+    a = i * 4 * PI / 5 - PI / 2
+    LINETO cx + r * COS(a), cy + r * SIN(a), BRIGHTYELLOW
+  NEXT
+  ' a chart of values
+  v = [3, 7, 4, 9, 6, 8]
+  MOVETO 400, 400 - v(0) * 30
+  FOR i = 1 TO UBOUND(v)
+    LINETO 400 + i * 40, 400 - v(i) * 30, BRIGHTGREEN
+  NEXT
+see: LINE, POLYGON
+
+### RECT, FILLRECT
+syntax: RECT x1, y1, x2, y2 [, color]
+syntax: FILLRECT x1, y1, x2, y2 [, color]
+
+`RECT` draws the outline of a rectangle with the pen; `FILLRECT` draws a rectangle filled with the brush. x1, y1 and x2, y2 are two opposite corners, both included: `FILLRECT 0, 0, 9, 9` is a square of 10 x 10 pixels.
+
+`FILLRECT` with the background color is also the quickest way to erase a part of the screen.
+
+example:
+  FILLRECT 50, 50, 300, 200, BLUE
+  RECT 50, 50, 300, 200, BRIGHTWHITE
+  FILLRECT 60, 60, 120, 80, BRIGHTGREEN
+  ' a bar chart
+  values = [5, 9, 3, 7]
+  FOR i = 0 TO 3
+    FILLRECT 350 + i * 60, 300 - values(i) * 25, 390 + i * 60, 300, i + 9
+  NEXT
+see: PEN, BRUSH
+
+### CIRCLE, FILLCIRCLE
+syntax: CIRCLE x, y, radius [, color]
+syntax: FILLCIRCLE x, y, radius [, color]
+
+`CIRCLE` draws the outline of a circle with center x, y and the given radius with the pen; `FILLCIRCLE` draws it filled with the brush.
+
+example:
+  FOR r = 10 TO 200 STEP 10
+    CIRCLE 320, 240, r, r \ 10
+  NEXT
+  FILLCIRCLE 320, 240, 30, BRIGHTYELLOW
+  ' eyes of a smiley
+  FILLCIRCLE 308, 232, 4, BLACK
+  FILLCIRCLE 332, 232, 4, BLACK
+see: ELLIPSE
+
+### ELLIPSE, FILLELLIPSE
+syntax: ELLIPSE x, y, width, height [, color]
+syntax: FILLELLIPSE x, y, width, height [, color]
+
+`ELLIPSE` draws the outline of an ellipse with center x, y, the given width and height (the whole size, not the radius); `FILLELLIPSE` draws it filled. With width equal to height it is a circle.
+
+example:
+  FILLELLIPSE 320, 240, 400, 150, BLUE
+  ELLIPSE 320, 240, 400, 150, BRIGHTCYAN
+  FOR w = 20 TO 380 STEP 40
+    ELLIPSE 320, 240, w, 150, CYAN
+  NEXT
+see: CIRCLE
+
+### POLYGON, FILLPOLYGON
+syntax: POLYGON xs, ys [, color]
+syntax: FILLPOLYGON xs, ys [, color]
+
+Draw a closed shape through the points whose x coordinates are in the array `xs` and the y coordinates in the array `ys` (the first point is xs(0), ys(0), and so on). `POLYGON` draws the outline with the pen, joining the last point to the first; `FILLPOLYGON` fills it with the brush. With fewer than 2 points nothing is drawn; when the arrays have different lengths the extra elements are ignored.
+
+example:
+  ' a triangle and a house
+  FILLPOLYGON [100, 200, 150], [200, 200, 100], BRIGHTRED
+  xs = [300, 400, 400, 350, 300]
+  ys = [300, 300, 200, 150, 200]
+  FILLPOLYGON xs, ys, YELLOW
+  POLYGON xs, ys, BRIGHTWHITE
+  ' a regular hexagon
+  DIM hx(5), hy(5)
+  FOR i = 0 TO 5
+    hx(i) = 520 + 80 * COS(i * PI / 3)
+    hy(i) = 240 + 80 * SIN(i * PI / 3)
+  NEXT
+  POLYGON hx, hy, BRIGHTGREEN
+see: LINETO
+
+### SCROLL
+syntax: SCROLL dx, dy
+
+Moves the whole content of the screen by dx pixels horizontally and dy vertically (negative values move left and up). The part uncovered is filled with the brush color. It is the base of scrolling games and of charts that move: draw the new column at the edge, then scroll.
+
+example:
+  BRUSH BLACK
+  y = HEIGHT \ 2
+  DO
+    SCROLL -2, 0
+    y = CLAMP(y + RND(9) - 4, 50, HEIGHT - 50)
+    LINE WIDTH - 2, y, WIDTH - 1, y, BRIGHTGREEN
+    WAITVSYNC
+  LOOP UNTIL INKEY = "ESC"
+see: BRUSH
+
+### WAITVSYNC
+syntax: WAITVSYNC
+
+Waits until all the drawing commands given so far are done and the monitor starts a new frame (60 times per second), and updates the sprites. Put it once in the main loop of animations and games: the speed becomes the same on every board (60 rounds per second), and drawing right after it reduces flickering. CTRL+C stops the program while it waits.
+
+example:
+  x = 0
+  DO
+    FILLCIRCLE x, 240, 20, BLACK
+    x = (x + 3) MOD WIDTH
+    FILLCIRCLE x, 240, 20, BRIGHTRED
+    WAITVSYNC
+  LOOP UNTIL INKEY = "ESC"
+see: DELAY, SPRITE
+
+== Text on the screen
+
+### FONT
+syntax: FONT number
+
+Chooses the font used by `TEXT` (and measured by `TEXTWIDTH` and `TEXTHEIGHT`). The console (`PRINT`) keeps its own font. Numbers out of the range are limited to 0..7:
+
+| Number | Font |
+| 0 | 4 x 6, tiny |
+| 1 | 6 x 8 |
+| 2 | 8 x 8 |
+| 3 | 8 x 14 |
+| 4 | 8 x 16 (the starting font) |
+| 5 | 10 x 20 |
+| 6 | proportional, 16 pixels high |
+| 7 | proportional, 24 pixels high |
+
+In proportional fonts each character has its own width (an "i" is narrower than an "m"), as in books: use `TEXTWIDTH` to measure texts.
+
+example:
+  y = 10
+  FOR f = 0 TO 7
+    FONT f
+    TEXT 10, y, "Font {f}: The quick brown fox", BRIGHTWHITE
+    y += TEXTHEIGHT + 6
+  NEXT
+see: TEXT, TEXTWIDTH
+
+### TEXT
+syntax: TEXT x, y, text [, color]
+
+Draws a text (or a number) at the pixel position x, y (the top left corner of the first character), with the font chosen by `FONT` and the pen color or the given color. The background is transparent: the text is drawn over what is already there. Unlike `PRINT`, `TEXT` places the text at any pixel and doesn't move the cursor of the console.
+
+example:
+  FILLRECT 0, 0, WIDTH - 1, 60, BLUE
+  FONT 7
+  title = "My Game"
+  TEXT (WIDTH - TEXTWIDTH(title)) \ 2, 18, title, BRIGHTYELLOW
+  FONT 4
+  score = 1250
+  TEXT 10, 80, "Score: {score}", BRIGHTWHITE
+  TEXT 10, 100, score * 2, BRIGHTGREEN
+see: FONT, TEXTWIDTH, PRINT
+
+### TEXTWIDTH, TEXTHEIGHT
+syntax: TEXTWIDTH(text) -> pixels
+syntax: TEXTHEIGHT -> pixels
+
+`TEXTWIDTH` returns the width in pixels of a text written with the current font; `TEXTHEIGHT` returns the height of the font. They center texts (`x = (WIDTH - TEXTWIDTH(s)) \ 2`), align them to the right, and draw boxes around them.
+
+example:
+  FONT 6
+  msg = "Centered in a box"
+  w = TEXTWIDTH(msg) : h = TEXTHEIGHT
+  x = (WIDTH - w) \ 2 : y = (HEIGHT - h) \ 2
+  FILLRECT x - 10, y - 6, x + w + 10, y + h + 6, BLUE
+  RECT x - 10, y - 6, x + w + 10, y + h + 6, BRIGHTWHITE
+  TEXT x, y, msg, BRIGHTWHITE
+see: TEXT, FONT
+
+== Bitmaps and sprites
+
+A bitmap is a small picture defined in the program with a string, one character per pixel. Bitmaps are drawn on the screen with `DRAWBITMAP`, or become sprites: pictures that move over the screen without erasing what is under them. Up to 64 bitmaps (0..63) and 32 sprites (0..31) can be defined.
+
+### BITMAP
+syntax: BITMAP number, width, height, pixels
+
+Defines the bitmap `number` (0..63) of the given size (up to 320 x 240) from a string with one character per pixel, row after row from the top: the digits `0`..`9` and the letters `A`..`F` (or `a`..`f`) are the colors 0..15 (A = 10 ... F = 15), and a point `.` or a space is a transparent pixel. The string must have at least width x height characters, otherwise the program stops with "Bitmap data needs n characters".
+
+Writing the string over more lines, one row per line, makes the picture visible in the program. A bitmap can be defined again with other pixels, unless it is used by a sprite.
+
+example:
+  heart = "..CC.CC.." & _
+          ".CCCCCCC." & _
+          ".CCCCCCC." & _
+          "..CCCCC.." & _
+          "...CCC..." & _
+          "....C...."
+  BITMAP 0, 9, 6, heart
+  FOR i = 0 TO 9
+    DRAWBITMAP 0, 20 + i * 14, 20
+  NEXT
+see: DRAWBITMAP, SPRITE
+
+### DRAWBITMAP
+syntax: DRAWBITMAP number, x, y
+
+Draws the bitmap `number` with its top left corner at x, y. Transparent pixels leave the screen as it is. The bitmap becomes part of the screen, like any drawing: to move it, erase it and draw it again, or use a sprite.
+
+example:
+  BITMAP 1, 4, 4, "F..F" & ".FF." & ".FF." & "F..F"
+  FILLRECT 0, 0, 200, 200, BLUE
+  FOR y = 0 TO 9
+    FOR x = 0 TO 9
+      DRAWBITMAP 1, x * 20 + 8, y * 20 + 8
+    NEXT
+  NEXT
+see: BITMAP
+
+### SPRITE
+syntax: SPRITE number, bitmap [, bitmap...]
+
+Defines the sprite `number` (0..31) with one or more bitmaps, its frames, and shows it (at 0, 0 until it is moved with `SPRITEPOS`). A sprite floats over the screen: moving it restores what was under it, so there is no need to erase and redraw. More frames animate it: `SPRITEFRAME` chooses the frame shown.
+
+Sprites are shown in the order of their number: higher numbers are in front. Changes to sprites appear at the next `WAITVSYNC` (or `INKEY`, `DELAY`...).
+
+example:
+  BITMAP 0, 8, 8, "..AAAA.." & ".AAAAAA." & "AA0AA0AA" & "AAAAAAAA" & "AAAAAAAA" & "AA0000AA" & ".AAAAAA." & "..AAAA.."
+  BITMAP 1, 8, 8, "..AAAA.." & ".AAAAAA." & "AA0AA0AA" & "AAAAAAAA" & "AA0000AA" & "AAA00AAA" & ".AAAAAA." & "..AAAA.."
+  SPRITE 0, 0, 1
+  FOR i = 1 TO 100
+    LINE RND(WIDTH), RND(HEIGHT), RND(WIDTH), RND(HEIGHT), RND(15) + 1
+  NEXT
+  x = 0
+  DO
+    x = (x + 2) MOD WIDTH
+    SPRITEPOS 0, x, 200
+    IF x MOD 16 = 0 THEN SPRITEFRAME 0, -1
+    WAITVSYNC
+  LOOP UNTIL INKEY = "ESC"
+see: BITMAP, SPRITEPOS, SPRITEFRAME, SPRITEHIT
+
+### SPRITEPOS
+syntax: SPRITEPOS number, x, y
+
+Moves a sprite: its top left corner goes to x, y. Positions partly or totally out of the screen are allowed (a sprite can enter from a border).
+
+example:
+  BITMAP 0, 6, 6, "EEEEEE" & "E....E" & "E.EE.E" & "E.EE.E" & "E....E" & "EEEEEE"
+  SPRITE 0, 0
+  x = 100 : y = 100 : dx = 3 : dy = 2
+  DO
+    x += dx : y += dy
+    IF x < 0 OR x > WIDTH - 6 THEN dx = -dx
+    IF y < 0 OR y > HEIGHT - 6 THEN dy = -dy
+    SPRITEPOS 0, x, y
+    WAITVSYNC
+  LOOP UNTIL INKEY = "ESC"
+see: SPRITE, SPRITEX
+
+### SPRITESHOW
+syntax: SPRITESHOW number, visible
+
+Shows (`TRUE`) or hides (`FALSE`) a sprite. A hidden sprite keeps its position and frames, and never collides (`SPRITEHIT` is false). Use it for objects that appear and disappear: shots, bonuses, explosions.
+
+example:
+  BITMAP 0, 4, 4, "BBBB" & "BBBB" & "BBBB" & "BBBB"
+  SPRITE 0, 0
+  SPRITEPOS 0, 300, 200
+  FOR i = 1 TO 10
+    SPRITESHOW 0, i MOD 2
+    DELAY 300
+  NEXT
+see: SPRITE, SPRITEHIT
+
+### SPRITEFRAME
+syntax: SPRITEFRAME number, frame
+
+Chooses the frame (the bitmap) shown by a sprite: 0 is the first bitmap given to `SPRITE`, 1 the second and so on (numbers beyond the last start again from the first). A negative frame goes to the next frame, and after the last one back to the first: calling `SPRITEFRAME n, -1` regularly animates a sprite.
+
+example:
+  BITMAP 0, 5, 5, "..9.." & "..9.." & "99999" & "..9.." & "..9.."
+  BITMAP 1, 5, 5, "9...9" & ".9.9." & "..9.." & ".9.9." & "9...9"
+  SPRITE 0, 0, 1
+  SPRITEPOS 0, 300, 200
+  FOR i = 1 TO 20
+    SPRITEFRAME 0, -1
+    DELAY 150
+  NEXT
+  SPRITEFRAME 0, 0
+see: SPRITE
+
+### SPRITEX, SPRITEY
+syntax: SPRITEX(number) -> x
+syntax: SPRITEY(number) -> y
+
+Return the position of a sprite (its top left corner), as set by `SPRITEPOS`. They save keeping the position in separate variables.
+
+example:
+  BITMAP 0, 4, 4, "DDDD" & "DDDD" & "DDDD" & "DDDD"
+  SPRITE 0, 0
+  SPRITEPOS 0, 10, 100
+  WHILE SPRITEX(0) < WIDTH - 4
+    SPRITEPOS 0, SPRITEX(0) + 4, SPRITEY(0)
+    WAITVSYNC
+  WEND
+see: SPRITEPOS
+
+### SPRITEHIT
+syntax: SPRITEHIT(number1, number2) -> TRUE or FALSE
+
+Returns TRUE when two sprites touch: their rectangles overlap and both are visible. It is the collision test of games: a shot and an enemy, the player and a coin. The test uses the rectangles of the bitmaps, transparent pixels included: draw sprites that fill their rectangle well.
+
+example:
+  BITMAP 0, 8, 8, STRING(64, "C")
+  BITMAP 1, 8, 8, STRING(64, "A")
+  SPRITE 0, 0 : SPRITE 1, 1
+  SPRITEPOS 1, 400, 200
+  x = 0
+  DO
+    x += 2
+    SPRITEPOS 0, x, 202
+    WAITVSYNC
+  LOOP UNTIL SPRITEHIT(0, 1)
+  SPRITESHOW 1, FALSE
+  PRINT "Hit at x = "; x
+see: SPRITE, SPRITESHOW

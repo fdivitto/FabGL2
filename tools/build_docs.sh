@@ -66,6 +66,11 @@ done
 VERSION="$(sed -n 's/^PROJECT_NUMBER *= *//p' "${DOCS}/Doxyfile" | tr -d '"[:space:]')"
 MANIFEST_VERSION="$(sed -n 's/^version: *//p' "${ROOT}/components/fabgl/idf_component.yml" | tr -d '"[:space:]')"
 [ "${VERSION}" = "${MANIFEST_VERSION}" ] || fail "PROJECT_NUMBER in docs/Doxyfile (${VERSION}) differs from the version in components/fabgl/idf_component.yml (${MANIFEST_VERSION})"
+# the FabBASIC manual must be rebuilt after every change of FabBASIC (tools/build_basic_docs.py)
+BASIC_HASH="$(python3 "${ROOT}/tools/build_basic_docs.py" --hash)" || fail "tools/build_basic_docs.py --hash failed"
+[ "${BASIC_HASH}" = "$(cat "${DOCS}/fabbasic/sources.sha256" 2>/dev/null)" ] || \
+  fail "the FabBASIC manual (docs/fabbasic/FabBASIC_Manual.pdf) is older than the FabBASIC sources: run tools/build_basic_docs.py"
+
 echo "FabGL2 documentation ${VERSION}"
 echo "  doxygen $(doxygen --version), $(dot -V 2>&1 | head -1)"
 

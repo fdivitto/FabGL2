@@ -18,8 +18,10 @@
 #
 # Usage:
 #   tools/build_tutorial.py              # writes docs/tutorial/FabGL2_Tutorial.pdf
-#   tools/build_tutorial.py --html       # also keeps the assembled HTML (build_docs/tutorial/tutorial.html)
+#   tools/build_tutorial.py --html       # also keeps the assembled HTML (build_docs/tutorial/FabGL2_Tutorial.html)
 #   CHROME=/path/to/chrome tools/build_tutorial.py
+#
+# The same machinery builds the FabBASIC manual (tools/build_basic_docs.py imports this file and calls build()).
 
 import html
 import os
@@ -116,10 +118,44 @@ def highlightHash(code):
   return "\n".join(lines)
 
 
+# FabBASIC: keywords and natives are set by the caller (tools/build_basic_docs.py reads them from the sources)
+BASIC_KEYWORDS = set()
+BASIC_NATIVES  = set()
+
+TOKEN_BAS = re.compile(r"""
+  (?P<comment>'[^\n]*|\bREM\b[^\n]*)
+ |(?P<string>"(?:""|[^"\n])*")
+ |(?P<number>&[hH][0-9a-fA-F]+|&[bB][01]+|\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)
+ |(?P<ident>[A-Za-z_]\w*)
+""", re.X | re.I)
+
+
+def highlightBasic(code):
+  out, pos = [], 0
+  for m in TOKEN_BAS.finditer(code):
+    out.append(html.escape(code[pos:m.start()], quote=False))
+    kind, text = m.lastgroup, m.group(0)
+    if kind == "ident":
+      up = text.upper()
+      if up in BASIC_KEYWORDS:
+        out.append(span("kw", text))
+      elif up in BASIC_NATIVES:
+        out.append(span("ty", text))
+      else:
+        out.append(html.escape(text, quote=False))
+    else:
+      out.append(span({"comment": "cm", "string": "st", "number": "nu"}[kind], text))
+    pos = m.end()
+  out.append(html.escape(code[pos:], quote=False))
+  return "".join(out)
+
+
 def highlight(lang, code):
   code = code.strip("\n")
   if lang == "cpp":
     return highlightCpp(code)
+  if lang == "bas":
+    return highlightBasic(code)
   if lang in ("sh", "cmake", "conf", "ps"):
     return highlightHash(code)
   return html.escape(code, quote=False)
@@ -136,11 +172,11 @@ def processPre(text):
 # ------------------------------------------------------------------------------------------------------------
 # assembling, numbering, table of contents
 
-def assemble():
-  files = sorted(f for f in os.listdir(SRCDIR) if f.endswith(".html"))
+def assemble(srcdir):
+  files = sorted(f for f in os.listdir(srcdir) if f.endswith(".html"))
   if not files:
-    fail("no chapters in %s" % SRCDIR)
-  body = "\n".join(open(os.path.join(SRCDIR, f), encoding="utf-8").read() for f in files)
+    fail("no chapters in %s" % srcdir)
+  body = "\n".join(open(os.path.join(srcdir, f), encoding="utf-8").read() for f in files)
   body = processPre(body)
 
   toc      = []       # (level, number, title, id): level 0 = part, 1 = chapter / appendix, 2 = section
@@ -202,11 +238,11 @@ def tocHTML(toc, pages):
   return '<section class="toc"><h1 class="toc-title">Contents</h1>%s</section>' % "\n".join(rows)
 
 
-def optimizeImages(text):
+def optimizeImages(text, workdir):
   # Chrome stores WebP images in the PDF uncompressed: convert screenshots and photos to JPEG, which are embedded
   # as they are (a few MB instead of tens). Line drawings (PNG) stay as they are.
   tool = shutil.which("magick") or shutil.which("convert")
-  imgdir = os.path.join(WORKDIR, "img")
+  imgdir = os.path.join(workdir, "img")
   os.makedirs(imgdir, exist_ok=True)
 
   def repl(m):
@@ -230,15 +266,18 @@ def optimizeImages(text):
   return re.sub(r'src="([^"]+)"', repl, text)
 
 
-def document(body, toc, pages, version):
-  css = open(CSS, encoding="utf-8").read()
+def document(body, toc, pages, book):
+  css = "\n".join(open(f, encoding="utf-8").read() for f in book["css"])
+  css = css.replace('content: "FabGL2 Tutorial";', 'content: "%s";' % book["title"])
   date = datetime.date.today().strftime("%B %Y")
-  cover = open(os.path.join(TUTDIR, "cover.html"), encoding="utf-8").read()
-  cover = cover.replace("{{VERSION}}", version).replace("{{DATE}}", date)
+  cover = open(book["cover"], encoding="utf-8").read()
+  cover = cover.replace("{{VERSION}}", book["version"]).replace("{{DATE}}", date)
+  # {{PAGE:id}}: page of the marker @@id@@ (index entries)
+  body = re.sub(r"\{\{PAGE:([\w-]+)\}\}", lambda m: pages.get(m.group(1), "000"), body)
   return optimizeImages('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
                         '<base href="file://%s/">'
-                        '<title>FabGL2 Tutorial</title><style>%s</style></head><body>\n%s\n%s\n%s\n</body></html>' %
-                        (ROOT, css, cover, tocHTML(toc, pages), body))
+                        '<title>%s</title><style>%s</style></head><body>\n%s\n%s\n%s\n</body></html>' %
+                        (ROOT, book["title"], css, cover, tocHTML(toc, pages), body), book["workdir"])
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -251,10 +290,10 @@ def findChrome():
   fail("Google Chrome, Chromium or Microsoft Edge not found (set the CHROME environment variable)")
 
 
-def printPDF(chrome, htmlPath, pdfPath):
+def printPDF(chrome, htmlPath, pdfPath, workdir):
   if os.path.exists(pdfPath):
     os.remove(pdfPath)
-  profile = os.path.join(WORKDIR, "chrome-profile")
+  profile = os.path.join(workdir, "chrome-profile")
   cmd = [chrome, "--headless", "--disable-gpu", "--no-pdf-header-footer", "--no-first-run",
          "--user-data-dir=" + profile, "--allow-file-access-from-files", "--virtual-time-budget=10000",
          "--print-to-pdf=" + pdfPath, "file://" + htmlPath]
@@ -275,19 +314,20 @@ def headingPages(pdfPath):
   return pages
 
 
-def main():
-  keepHTML = "--html" in sys.argv
-  os.makedirs(WORKDIR, exist_ok=True)
+def build(book, keepHTML=False):
+  """book: dict with srcdir, css (list of files), cover, out (PDF path), title, version, workdir"""
+  workdir = book["workdir"]
+  os.makedirs(workdir, exist_ok=True)
   chrome  = findChrome()
-  version = projectVersion()
-  body, toc = assemble()
+  body, toc = assemble(book["srcdir"])
 
-  htmlPath = os.path.join(WORKDIR, "tutorial.html")
-  pdfPath  = os.path.join(WORKDIR, "tutorial.pdf")
+  name     = os.path.splitext(os.path.basename(book["out"]))[0]
+  htmlPath = os.path.join(workdir, name + ".html")
+  pdfPath  = os.path.join(workdir, name + ".pdf")
   pages = {}
   for attempt in range(4):
-    open(htmlPath, "w", encoding="utf-8").write(document(body, toc, pages, version))
-    printPDF(chrome, htmlPath, pdfPath)
+    open(htmlPath, "w", encoding="utf-8").write(document(body, toc, pages, book))
+    printPDF(chrome, htmlPath, pdfPath, workdir)
     newPages = headingPages(pdfPath)
     missing = [hid for _, _, _, hid in toc if hid not in newPages]
     if missing:
@@ -298,13 +338,26 @@ def main():
   else:
     fail("the page numbers of the table of contents do not converge")
 
-  shutil.copyfile(pdfPath, OUTPDF)
-  info = subprocess.run(["pdfinfo", OUTPDF], stdout=subprocess.PIPE).stdout.decode()
+  out = book["out"]
+  shutil.copyfile(pdfPath, out)
+  info = subprocess.run(["pdfinfo", out], stdout=subprocess.PIPE).stdout.decode()
   npages = re.search(r"Pages:\s+(\d+)", info)
-  print("Written %s (%s pages, %d KB)" % (os.path.relpath(OUTPDF, ROOT), npages.group(1) if npages else "?",
-                                          os.path.getsize(OUTPDF) // 1024))
+  print("Written %s (%s pages, %d KB)" % (os.path.relpath(out, ROOT), npages.group(1) if npages else "?",
+                                          os.path.getsize(out) // 1024))
   if keepHTML:
     print("HTML: %s" % os.path.relpath(htmlPath, ROOT))
+
+
+def main():
+  build({
+    "srcdir":  SRCDIR,
+    "css":     [CSS],
+    "cover":   os.path.join(TUTDIR, "cover.html"),
+    "out":     OUTPDF,
+    "title":   "FabGL2 Tutorial",
+    "version": projectVersion(),
+    "workdir": WORKDIR,
+  }, "--html" in sys.argv)
 
 
 if __name__ == "__main__":

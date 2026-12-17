@@ -165,7 +165,8 @@ escape sequences for graphics, sound and GPIOs.<br>
 <b>Scripting</b><br>
 FabBASIC, a structured BASIC without line numbers (procedures, local variables, modern loops) with graphics, sprites,
 sound, files and network commands, a code editor control with syntax coloring and a complete IDE app.<br>
-@ref guide_basic "FabBASIC" &middot; @ref app_FabBASIC "IDE"
+@ref guide_basic "FabBASIC" &middot; @ref app_FabBASIC "IDE" &middot;
+<a href="FabBASIC_Manual.pdf">Manual (PDF)</a>
 </div>
 <div class="fabgl-feature">
 <b>Emulation</b><br>
@@ -213,7 +214,7 @@ extern "C" void app_main()
 The <a href="FabGL2_Tutorial.pdf">FabGL2 Tutorial</a> (PDF, about 100 pages) goes from the installation of ESP-IDF on
 macOS, Windows and Linux to complete applications: a game, a GUI application, a synthesizer, a drum machine, a Z80
 computer.
-Coming from FabGL 1.x? Read the [migration guide](https://github.com/fdivitto/FabGL2/blob/master/docs/MIGRATION.md).
+Coming from FabGL 1.x? Read the [migration guide](https://github.com/fdivitto/FabGL2/blob/main/docs/MIGRATION.md).
 
 
 # Try it on your Mac {#main_emulator}

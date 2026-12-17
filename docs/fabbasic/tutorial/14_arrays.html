@@ -1,0 +1,213 @@
+<section class="chapter">
+<h1>Arrays and data</h1>
+
+<p class="lead">An array holds many values under one name, numbered from 0. With arrays a program handles lists of
+scores, the cells of a board, the points of a drawing or the lines of a file.</p>
+
+<h2>Creating arrays</h2>
+
+<p><code>DIM name(n)</code> creates an array of n + 1 elements, from 0 to n, all 0. An array literal lists its
+values between square brackets.</p>
+
+<pre class="bas prog run">
+DIM scores(4)                     ' scores(0) .. scores(4)
+scores(0) = 120
+scores(3) = 75
+PRINT scores(0), scores(1), scores(3)
+
+colors = ["red", "green", "blue"]
+PRINT colors(1), LEN(colors), UBOUND(colors)
+
+DIM names(2) AS STRING            ' an array of strings
+names(0) = "Ann"
+PRINT "[" & names(0) & "][" & names(1) & "]"
+</pre>
+<pre class="output">
+120           0             75
+green         3             2
+[Ann][]
+</pre>
+
+<p><code>LEN(a)</code> is the number of elements, <code>UBOUND(a)</code> the last index.
+<code>REDIM a(n)</code> gives an array a new size (and clears it). An index outside the array is a runtime
+error.</p>
+
+<h2>FOREACH</h2>
+
+<p><code>FOREACH</code> runs a block for every element of an array, in order. An optional second variable counts
+the elements from 0.</p>
+
+<pre class="bas prog run">
+fruits = ["apple", "pear", "plum"]
+FOREACH f IN fruits
+  PRINT f; " ";
+NEXT
+PRINT
+FOREACH f, i IN fruits
+  PRINT i; ": "; UCASE(f)
+NEXT
+FOREACH ch IN "abc"               ' a string: one character at a time
+  PRINT ASC(ch); " ";
+NEXT
+PRINT
+</pre>
+<pre class="output">
+apple pear plum
+0: APPLE
+1: PEAR
+2: PLUM
+97 98 99
+</pre>
+
+<p>The variable is a copy of the element: to change the array, assign <code>fruits(i)</code>.</p>
+
+<h2>Arrays in SUBs and FUNCTIONs</h2>
+
+<p>Arrays are passed by reference: a SUB can fill or change the array of the caller.</p>
+
+<pre class="bas prog run">
+SUB FillSquares(a)
+  FOR i = 0 TO UBOUND(a)
+    a(i) = i * i
+  NEXT
+END SUB
+
+FUNCTION Sum(a)
+  total = 0
+  FOREACH v IN a
+    total += v
+  NEXT
+  RETURN total
+END FUNCTION
+
+DIM sq(5)
+FillSquares sq
+PRINT JOIN(sq, ", "); " -> sum "; Sum(sq)
+</pre>
+<pre class="output">
+0, 1, 4, 9, 16, 25 -> sum 55
+</pre>
+
+<h2>Sorting, splitting and joining</h2>
+
+<pre class="bas prog run">
+nums = [42, 7, 19, 3, 25]
+SORT nums
+PRINT JOIN(nums)
+SORT nums, TRUE                   ' descending
+PRINT JOIN(nums, " > ")
+PRINT MIN(nums), MAX(nums)
+
+words = SPLIT("the quick brown fox", " ")
+SORT words
+PRINT JOIN(words, "/"), LEN(words)
+</pre>
+<pre class="output">
+3,7,19,25,42
+42 > 25 > 19 > 7 > 3
+3             42
+brown/fox/quick/the         4
+</pre>
+
+<p><code>SPLIT</code> cuts a string into an array (at commas when no separator is given), <code>JOIN</code> makes a
+string from an array. They are handy to read and write data in text files.</p>
+
+<h2>Tables: arrays with more dimensions</h2>
+
+<p>An array can have up to 4 dimensions: <code>DIM board(7, 7)</code> is a chessboard of 8 x 8 cells.</p>
+
+<pre class="bas prog run">
+' Pascal's triangle
+CONST N = 6
+DIM p(N, N)
+FOR r = 0 TO N
+  p(r, 0) = 1
+  FOR c = 1 TO r
+    p(r, c) = p(r - 1, c - 1) + p(r - 1, c)
+  NEXT
+NEXT
+FOR r = 0 TO N
+  PRINT SPACE((N - r) * 2);
+  FOR c = 0 TO r
+    PRINT RIGHT("   " & p(r, c), 4);
+  NEXT
+  PRINT
+NEXT
+</pre>
+<pre class="output">
+               1
+             1   1
+           1   2   1
+         1   3   3   1
+       1   4   6   4   1
+     1   5  10  10   5   1
+   1   6  15  20  15   6   1
+</pre>
+
+<h2>DATA and READ</h2>
+
+<p><code>DATA</code> lines hold constant values inside the program; <code>READ</code> takes them one after the
+other, <code>RESTORE</code> starts again from the first. They are good for levels, tables, melodies.</p>
+
+<pre class="bas prog run">
+' average and best of the grades
+DATA "Ann", 28, "Bob", 24, "Carl", 30, "Dora", 27
+CONST STUDENTS = 4
+total = 0
+best = ""
+bestGrade = 0
+FOR i = 1 TO STUDENTS
+  READ name, grade
+  total += grade
+  IF grade > bestGrade THEN bestGrade = grade : best = name
+NEXT
+PRINT "Average: {total / STUDENTS}"
+PRINT "Best: {best} ({bestGrade})"
+</pre>
+<pre class="output">
+Average: 27.25
+Best: Carl (30)
+</pre>
+
+<h2>A word counter</h2>
+
+<p>A last example puts it together: it counts how many times each word appears in a text, and prints them from the
+most frequent.</p>
+
+<pre class="bas prog run">
+sentence = "the cat and the dog and the bird"
+words = SPLIT(sentence, " ")
+DIM seen(UBOUND(words)) AS STRING
+DIM counts(UBOUND(words))
+found = 0
+FOREACH w IN words
+  k = -1
+  FOR i = 0 TO found - 1
+    IF seen(i) = w THEN k = i : EXIT FOR
+  NEXT
+  IF k < 0 THEN
+    seen(found) = w
+    k = found
+    found += 1
+  END IF
+  counts(k) += 1
+NEXT
+' print from the most frequent (simple selection)
+FOR n = 1 TO found
+  b = 0
+  FOR i = 1 TO found - 1
+    IF counts(i) > counts(b) THEN b = i
+  NEXT
+  PRINT seen(b); ": "; counts(b)
+  counts(b) = -1
+NEXT
+</pre>
+<pre class="output">
+the: 3
+and: 2
+cat: 1
+dog: 1
+bird: 1
+</pre>
+
+</section>

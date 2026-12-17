@@ -1,0 +1,182 @@
+<section class="chapter">
+<h1>Procedures and functions</h1>
+
+<p class="lead">Long programs are built from small named pieces: a SUB does something, a FUNCTION computes a value.
+They make programs shorter, easier to read and easier to change.</p>
+
+<h2>SUB</h2>
+
+<p>A <code>SUB</code> is a named block of statements with parameters. It is called like a command, with or without
+parentheses:</p>
+
+<pre class="bas prog run">
+SUB Banner(title, size)
+  PRINT STRING(size, "=")
+  PRINT SPACE((size - LEN(title)) \ 2); title
+  PRINT STRING(size, "=")
+END SUB
+
+Banner "FabBASIC", 20
+Banner("Procedures", 24)
+</pre>
+<pre class="output">
+====================
+      FabBASIC
+====================
+========================
+       Procedures
+========================
+</pre>
+
+<p>SUBs and FUNCTIONs can be anywhere in the program, before or after the statements that use them: they run only
+when called. The program starts from its first statement that is not inside a SUB or FUNCTION. <code>CALL
+Banner("x", 10)</code> is the same as <code>Banner "x", 10</code>.</p>
+
+<h2>FUNCTION</h2>
+
+<p>A <code>FUNCTION</code> returns a value with <code>RETURN</code> and is used inside expressions:</p>
+
+<pre class="bas prog run">
+FUNCTION Hypotenuse(a, b)
+  RETURN SQR(a * a + b * b)
+END FUNCTION
+
+FUNCTION IsLeapYear(y)
+  RETURN (y MOD 4 = 0 AND y MOD 100 <> 0) OR y MOD 400 = 0
+END FUNCTION
+
+PRINT Hypotenuse(3, 4)
+FOR y = 1900 TO 2028 STEP 32
+  IF IsLeapYear(y) THEN PRINT y; " is a leap year" ELSE PRINT y; " is not"
+NEXT
+</pre>
+<pre class="output">
+5
+1900 is not
+1932 is a leap year
+1964 is a leap year
+1996 is a leap year
+2028 is a leap year
+</pre>
+
+<p><code>EXIT SUB</code> and <code>EXIT FUNCTION</code> return at once. A function without parameters is called
+without parentheses, like <code>PI</code> or <code>TIMER</code>.</p>
+
+<h2>Local and global variables</h2>
+
+<p>The parameters of a SUB or FUNCTION, the variables declared with <code>LOCAL</code> and the variables assigned for
+the first time inside it are <b>local</b>: they exist only while it runs, and don't disturb the variables with the
+same name elsewhere. Variables assigned outside any SUB are <b>global</b>: every SUB and FUNCTION can use them.</p>
+
+<pre class="bas prog run">
+score = 0                      ' global
+
+SUB AddPoints(n)
+  LOCAL bonus = 0
+  IF n >= 10 THEN bonus = 5
+  score += n + bonus           ' changes the global score
+END SUB
+
+AddPoints 3
+AddPoints 10
+PRINT "Score: {score}"
+</pre>
+<pre class="output">
+Score: 18
+</pre>
+
+<p>Numbers and strings are passed <b>by value</b>: the SUB gets a copy, changing it doesn't change the caller's
+variable. Arrays are passed <b>by reference</b>: the SUB works on the caller's array (see the next chapter).</p>
+
+<h2>Typed parameters and results</h2>
+
+<p>Parameters and results can be declared with <code>AS</code>, like variables: the values are converted when the
+SUB is called or the FUNCTION returns.</p>
+
+<pre class="bas prog run">
+FUNCTION Pad(n AS INTEGER, digits AS INTEGER) AS STRING
+  LOCAL s AS STRING = n
+  WHILE LEN(s) < digits
+    s = "0" & s
+  WEND
+  RETURN s
+END FUNCTION
+
+PRINT Pad(7, 3), Pad(42.4, 5)
+</pre>
+<pre class="output">
+007           00042
+</pre>
+
+<h2>Recursion</h2>
+
+<p>A FUNCTION or SUB can call itself. Each call has its own local variables, so problems that contain smaller copies
+of themselves are written naturally:</p>
+
+<pre class="bas prog run">
+FUNCTION Factorial(n)
+  IF n <= 1 THEN RETURN 1
+  RETURN n * Factorial(n - 1)
+END FUNCTION
+
+' towers of Hanoi: move n disks from one peg to another
+SUB Hanoi(n, source, target, via)
+  IF n = 0 THEN EXIT SUB
+  Hanoi n - 1, source, via, target
+  PRINT "disk {n}: {source} -> {target}"
+  Hanoi n - 1, via, target, source
+END SUB
+
+PRINT Factorial(10)
+Hanoi 3, "A", "C", "B"
+</pre>
+<pre class="output">
+3628800
+disk 1: A -> C
+disk 2: A -> B
+disk 1: C -> B
+disk 3: A -> C
+disk 1: B -> A
+disk 2: B -> C
+disk 1: A -> C
+</pre>
+
+<div class="note"><p>Recursion doesn't use the stack of the ESP32: FabBASIC has its own, so a recursion that never ends stops with
+the error "Too many nested calls" instead of crashing the board.</p></div>
+
+<h2>Organizing a program</h2>
+
+<p>A good habit for programs longer than a page: constants and global variables at the top, then the main part,
+short, written with calls to SUBs and FUNCTIONs that have clear names; the SUBs and FUNCTIONs below.</p>
+
+<pre class="bas prog">
+' structure of a program
+CONST MAX_LEVEL = 5
+
+level = 1
+score = 0
+
+Setup
+WHILE level <= MAX_LEVEL
+  PlayLevel level
+  level += 1
+WEND
+ShowResult
+END
+
+SUB Setup
+  CLS
+  RANDOMIZE TIMER
+END SUB
+
+SUB PlayLevel(n)
+  PRINT "Level {n}"
+  score += n * 10
+END SUB
+
+SUB ShowResult
+  PRINT "Final score: {score}"
+END SUB
+</pre>
+
+</section>

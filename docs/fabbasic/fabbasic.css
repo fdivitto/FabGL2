@@ -1,0 +1,99 @@
+/* FabBASIC manuals: added to docs/tutorial/tutorial.css by tools/build_basic_docs.py */
+
+:root {
+  --accent:     #1f8fd0;
+  --accent-dk:  #156a9e;
+}
+
+pre.code.bas { border-left-color: var(--accent); }
+pre.code.bas .ty { color: #1a6fa8; font-weight: 600; }
+pre.code.text.aligned { border-left-color: #b9c2cc; }
+
+/* reference tables: syntax | description */
+table.ref { margin: 2mm 0 4mm 0; font-size: 8.7pt; }
+table.ref td { padding: 1.2mm 2.5mm; }
+table.ref td.syn { width: 48%; }
+table.ref td.syn code {
+  background: none;
+  padding: 0;
+  font-size: 8pt;
+  white-space: pre-wrap;
+  color: #1f2933;
+}
+table.ref .kw { color: #8e3ab8; font-weight: 600; }
+table.ref .ty { color: #1a6fa8; font-weight: 600; }
+table.ref .st { color: #2a7f3e; }
+table.ref .nu { color: #c2410c; }
+table.ref .cm { color: #8a96a3; font-style: italic; }
+table.ref tbody tr:first-child td { border-top: 0.25mm solid var(--rule); }
+
+ul.keys { list-style: none; padding-left: 0; }
+ul.keys li { margin-bottom: 1mm; }
+
+/* index */
+.index { columns: 3; column-gap: 8mm; font-size: 8.6pt; }
+.index .ix-letter {
+  font-weight: 700;
+  color: var(--accent-dk);
+  margin: 2.5mm 0 0.5mm 0;
+  break-after: avoid;
+}
+.index .ix {
+  display: block;
+  break-inside: avoid;
+  font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  font-size: 7.8pt;
+  line-height: 1.5;
+}
+.index .ix .tp { float: right; color: var(--ink-soft); }
+
+/* program output (tutorial) */
+pre.code.output {
+  background: #10161d;
+  color: #d6e2ee;
+  border-left-color: #4a5563;
+}
+
+/* cover */
+.cover .bigshot {
+  position: absolute;
+  left: 22mm; right: 22mm; top: 108mm;
+}
+.cover .bigshot img {
+  width: 100%;
+  display: block;
+  border-radius: 2.5mm;
+  box-shadow: 0 2mm 6mm rgba(0, 0, 0, 0.55);
+}
+.cover .shots.two { grid-template-columns: 1fr 1fr; }
+
+/* reference entries */
+.entry { margin-top: 5mm; }
+.entry h3 {
+  font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  font-size: 10.5pt;
+  color: var(--accent-dk);
+  border-top: 0.3mm solid var(--rule);
+  padding-top: 2.5mm;
+  margin: 0 0 2mm 0;
+}
+.syntax {
+  font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  font-size: 8.3pt;
+  line-height: 1.55;
+  background: #eef5fb;
+  border-left: 1mm solid var(--accent);
+  padding: 1.6mm 3mm;
+  margin: 0 0 2.5mm 0;
+  break-inside: avoid;
+  break-after: avoid;
+}
+.syntax .kw { color: #8e3ab8; font-weight: 600; }
+.syntax .ty { color: #1a6fa8; font-weight: 600; }
+.syntax .st { color: #2a7f3e; }
+.syntax .nu { color: #c2410c; }
+.syntax .cm { color: #8a96a3; font-style: italic; }
+.entry .codecap { margin-top: 2.5mm; }
+p.see { font-size: 8.6pt; color: var(--ink-soft); }
+p.see b { font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace; font-size: 8pt; color: var(--ink); }
+p.see .sp { color: var(--ink-soft); }

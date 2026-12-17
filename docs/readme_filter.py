@@ -18,7 +18,7 @@ import re
 import sys
 
 # GitHub location of the repository files (used for links to files that are not part of the documentation)
-GITHUB_TREE = "https://github.com/fdivitto/FabGL2/tree/master"
+GITHUB_TREE = "https://github.com/fdivitto/FabGL2/tree/main"
 
 path    = os.path.abspath(sys.argv[1])
 appDir  = os.path.dirname(path)                                      # .../apps/<Category>/<Name>[/<Version>]
@@ -62,6 +62,10 @@ def fixLink(m):
     return "[%s](@ref apps_build)" % label
   if full == os.path.join(repoRoot, "README.md") and anchor == "esp32-or-esp32-s3":
     return "[%s](@ref apps_build_s3)" % label
+  # PDF manuals copied to the root of the site (HTML_EXTRA_FILES)
+  if os.path.dirname(full) in (os.path.join(repoRoot, "docs", "fabbasic"), os.path.join(repoRoot, "docs", "tutorial")) \
+     and full.endswith(".pdf"):
+    return '<a href=%s>%s</a>' % (os.path.basename(full), label)     # no quotes: escaped below
   # another app (its folder or its README)
   folder = os.path.dirname(full) if os.path.basename(full) == "README.md" else full
   if isApp(folder):

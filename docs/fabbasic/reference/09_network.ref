@@ -1,0 +1,97 @@
+= Network
+
+The ESP32 connects to a WiFi network: programs can then read web pages and web services (weather, time, data), download files, offer their own web pages to the browsers of the network and exchange messages with MQTT.
+
+The network commands connect by themselves to the network saved in the IDE (Tools, Options, WiFi Setup) or by the last `WIFI` command; without a saved network they stop the program with "Network not connected (use WIFI)". Secure connections (https) are supported, with the certificates of the main authorities.
+
+== WiFi
+
+### WIFI
+syntax: WIFI
+syntax: WIFI network, password
+
+Connects to a WiFi network. With the name of the network and its password, the connection is also saved, and used by the next programs and after a restart. Without arguments, it connects to the saved network. The program waits until the connection is made; a failure (wrong password, network out of reach) stops the program with "Network connection failed".
+
+Calling `WIFI` is needed only to change network or to connect at the start of the program: the other network commands connect by themselves.
+
+example:
+  WIFI "MyHome", "my secret password"
+  PRINT "Connected, address "; IPADDRESS
+see: NETCONNECTED, IPADDRESS
+
+### NETCONNECTED
+syntax: NETCONNECTED -> TRUE or FALSE
+
+Returns TRUE when the board is connected to the WiFi network. Programs that run for a long time test it to detect a lost connection, and call `WIFI` to connect again.
+
+example:
+  IF NOT NETCONNECTED THEN
+    PRINT "Connecting..."
+    WIFI
+  END IF
+  PRINT "Online: "; IPADDRESS
+see: WIFI
+
+### IPADDRESS
+syntax: IPADDRESS -> string
+
+Returns the IP address of the board in the network (for example "192.168.1.34"), or "" when it is not connected. It is the address to type in a browser to reach the web server of the program.
+
+example:
+  WIFI
+  PRINT "Open http://"; IPADDRESS; "/ in your browser"
+see: WEBSTART
+
+== Web pages and files
+
+### HTTPGET
+syntax: HTTPGET(url [, max]) -> string
+
+Reads a web page or a web service (http or https) and returns its content as a string: HTML, plain text, JSON, CSV. At most `max` bytes are read (from 1 to 1 MB, 32768 when missing): the rest is ignored, to protect the memory. When the server answers with an error (a status not 2xx) or can't be reached, the result is "": `HTTPSTATUS` tells why.
+
+Many web services answer in JSON; for simple values the string functions are enough to find them (`INSTR`, `MID`, `SPLIT`).
+
+example:
+  ' the public IP address of the network, from a free service
+  ip = HTTPGET("https://api.ipify.org")
+  IF ip = "" THEN
+    PRINT "Error "; HTTPSTATUS
+  ELSE
+    PRINT "Public address: "; ip
+  END IF
+  ' a value from a JSON answer
+  j = HTTPGET("https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current=temperature_2m")
+  c = INSTR(j, """current"":{{")
+  p = INSTR(c, j, """temperature_2m"":")
+  IF c > 0 AND p > 0 THEN PRINT "Milan: "; VAL(MID(j, p + 17)); " C"
+see: HTTPSTATUS, DOWNLOAD
+
+### HTTPSTATUS
+syntax: HTTPSTATUS -> integer
+
+Returns the status code of the last `HTTPGET` or `DOWNLOAD`: 200 means success, 404 page not found, 401 and 403 access refused, 500 and up an error of the server; 0 or a negative number means that the server couldn't be reached (wrong name, no network, timeout).
+
+example:
+  page = HTTPGET("https://www.fabglib.org/no-such-page")
+  SELECT CASE HTTPSTATUS
+    CASE 200 TO 299 : PRINT "OK, "; LEN(page); " bytes"
+    CASE 404        : PRINT "Page not found"
+    CASE IS <= 0    : PRINT "Server not reachable"
+    CASE ELSE       : PRINT "Error "; HTTPSTATUS
+  END SELECT
+see: HTTPGET
+
+### DOWNLOAD
+syntax: DOWNLOAD url, path
+syntax: DOWNLOAD(url, path) -> TRUE or FALSE
+
+Downloads a file from the web and saves it on the SD card (or in the flash memory) with the given path: images, sounds, BASIC programs, data. Unlike `HTTPGET` the file can be of any size and doesn't stay in memory. Used as a statement, a failure stops the program; used as a function it returns TRUE on success and FALSE on failure (the reason is in `HTTPSTATUS`), and the program continues.
+
+example:
+  url = "https://www.fabglib.org/FabGL2_Tutorial.pdf"
+  IF DOWNLOAD(url, "tutorial.pdf") THEN
+    PRINT "Saved, "; DISKFREE; " KB free"
+  ELSE
+    PRINT "Download failed: "; HTTPSTATUS
+  END IF
+see: HTTPGET, HTTPSTATUS

@@ -1,0 +1,152 @@
+<section class="chapter">
+<h1>Your first programs</h1>
+
+<p class="lead">Text on the screen, colors, variables, questions to the user and strings that contain values: the
+basic tools of every program.</p>
+
+<h2>PRINT</h2>
+
+<p>Press CTRL+N for a new program, type this line and press F5:</p>
+
+<pre class="bas prog run">
+PRINT "Hello, world!"
+</pre>
+<pre class="output">
+Hello, world!
+</pre>
+
+<p><code>PRINT</code> writes on the screen and goes to a new line. It can print several values: a semicolon puts
+them one after the other, a comma moves to the next column zone. A semicolon at the end keeps the cursor on the same
+line.</p>
+
+<pre class="bas prog run">
+PRINT "One"; "Two"; "Three"
+PRINT "Name", "Age"
+PRINT "Ann", 31
+PRINT "2 + 3 = "; 2 + 3
+PRINT "same ";
+PRINT "line"
+</pre>
+<pre class="output">
+OneTwoThree
+Name          Age
+Ann           31
+2 + 3 = 5
+same line
+</pre>
+
+<p>Lines that start with <code>'</code> (or <code>REM</code>) are comments: FabBASIC ignores them. A
+<code>'</code> after a statement starts a comment too. Use them to explain what the program does.</p>
+
+<h2>The screen</h2>
+
+<p>The console commands work on the text screen: <code>CLS</code> clears it, <code>COLOR</code> sets the colors of
+the text (and of its background), <code>LOCATE row, column</code> moves the cursor (1, 1 is the top left
+corner).</p>
+
+<pre class="bas prog">
+' colors and positions
+CLS
+COLOR BRIGHTYELLOW, BLUE
+PRINT " FabBASIC "
+COLOR WHITE, BLACK
+LOCATE 5, 10
+PRINT "Row 5, column 10"
+FOR c = 0 TO 15
+  COLOR c
+  PRINT "Color "; c
+NEXT
+</pre>
+
+<p>The colors are numbered from 0 to 15, and each one has a name: <code>BLACK</code>, <code>BLUE</code>,
+<code>RED</code>, <code>BRIGHTYELLOW</code>... (see "Colors" in the reference, Part V). The console always uses
+the same font; texts with other fonts and sizes are drawn with <code>TEXT</code> (chapter "Graphics").</p>
+
+<h2>Variables</h2>
+
+<p>A variable is a name that holds a value. It is created the first time you assign it:</p>
+
+<pre class="bas prog run">
+lives = 3
+playerName = "Ann"
+speed = 2.5
+lives = lives - 1
+PRINT playerName; " has "; lives; " lives, speed "; speed
+</pre>
+<pre class="output">
+Ann has 2 lives, speed 2.5
+</pre>
+
+<p>Names may have any length, letters, digits and <code>_</code>, and upper and lower case are the same
+(<code>Lives</code> and <code>lives</code> are one variable). A variable holds whatever you put in it: an integer, a
+floating point number, a string or an array. Some words are reserved, like <code>PRINT</code>, <code>FOR</code> or
+<code>LINE</code>: they can't be used as names.</p>
+
+<p>Changing a variable by a quantity is so common that it has short forms:</p>
+
+<pre class="bas prog run">
+score = 10
+score += 5          ' the same as score = score + 5
+score *= 2
+msg = "Score"
+msg &= ": " & score
+PRINT msg
+</pre>
+<pre class="output">
+Score: 30
+</pre>
+
+<p><code>&amp;</code> joins strings: numbers joined to a string become text. <code>+</code> joins strings too.</p>
+
+<h2>Values inside strings</h2>
+
+<p>An expression between braces inside a string is replaced by its value. It is the easiest way to build
+messages:</p>
+
+<pre class="bas prog run">
+name = "Bob"
+age = 41
+PRINT "Hello {name}, next year you will be {age + 1}"
+PRINT "{age} * 2 = {age * 2}"
+</pre>
+<pre class="output">
+Hello Bob, next year you will be 42
+41 * 2 = 82
+</pre>
+
+<p>To write a brace in a string, double it: <code>"{{"</code> is <code>{</code>.</p>
+
+<h2>Asking the user</h2>
+
+<p><code>INPUT</code> shows a prompt, waits for the user to type a value and Enter, and stores it in a variable. A
+value that looks like a number is stored as a number:</p>
+
+<pre class="bas prog">
+' greetings
+CLS
+INPUT "What is your name"; name
+INPUT "How old are you"; age
+PRINT "Hello {name}!"
+PRINT "In ten years you will be {age + 10}."
+</pre>
+
+<p><code>LINE INPUT</code> reads the whole line, commas included, always as a string.</p>
+
+<h2>Errors</h2>
+
+<p>Nobody writes programs without errors. FabBASIC finds two kinds:</p>
+
+<ul>
+<li><b>compile errors</b>, found before the program starts: a misspelled keyword, a missing parenthesis, a
+<code>FOR</code> without <code>NEXT</code>. The program doesn't start;</li>
+<li><b>runtime errors</b>, found while the program runs: a division by zero, an index outside an array, a file that
+doesn't exist.</li>
+</ul>
+
+<p>In both cases the status line shows the message and the line, and the editor moves the cursor there. A program
+can stop itself with an error of its own: <code>ERROR "No SD card"</code>.</p>
+
+<div class="tip"><p>When a program doesn't do what you expect, add <code>PRINT</code> statements to see the values
+of the variables, or look at them from the Immediate pane after the run: <code>PRINT score, lives</code>.</p></div>
+
+</section>

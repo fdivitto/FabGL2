@@ -1,0 +1,121 @@
+<section class="chapter">
+<h1>FabBASIC in your application</h1>
+
+<p class="lead">FabBASIC is part of the FabGL2 library, not only an app: your own ESP-IDF applications can run BASIC
+programs, add their own commands and call the SUBs and FUNCTIONs of a script. This chapter is for C++ programmers;
+the FabGL2 User Guide ("Scripting with FabBASIC") has all the details.</p>
+
+<h2>The classes</h2>
+
+<table class="compact">
+<thead><tr><th>Class</th><th>Header</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><code>fabgl::FabBasic</code></td><td><code>scripting/fabbasic.h</code></td><td>The language: compiler,
+virtual machine and the core functions (math, strings, arrays, files, time)</td></tr>
+<tr><td><code>fabgl::BasicRuntime</code></td><td><code>scripting/basicruntime.h</code></td><td>FabBasic plus the
+library commands of this tutorial: console, graphics, sprites, sound, keyboard, mouse, SD card, network,
+hardware</td></tr>
+<tr><td><code>fabgl::uiCodeEditor</code></td><td><code>fabgl.h</code></td><td>The editor with syntax coloring of the
+IDE, a GUI control</td></tr>
+</tbody>
+</table>
+
+<h2>Running a program</h2>
+
+<p><code>BasicRuntime</code> needs the display, the keyboard, the mouse and the sound generator. Then
+<code>compile()</code> and <code>run()</code>:</p>
+
+<pre class="cpp">
+#include "fabgl.h"
+#include "scripting/basicruntime.h"
+
+fabgl::VGA16Controller DisplayController;
+fabgl::PS2Controller   PS2Controller;
+fabgl::SoundGenerator  soundGenerator;
+fabgl::BasicRuntime    runtime;
+
+static const char * program = R"BAS(
+FOR r = 10 TO 200 STEP 10
+  CIRCLE WIDTH / 2, HEIGHT / 2, r, 9 + r \ 10 MOD 7
+NEXT
+k = GETKEY
+)BAS";
+
+extern "C" void app_main()
+{
+  PS2Controller.begin(fabgl::PS2Preset::KeyboardPort0_MousePort1, fabgl::KbdMode::CreateVirtualKeysQueue);
+  DisplayController.begin();
+  DisplayController.setResolution(VGA_640x480_60Hz);
+
+  runtime.setDisplay(&DisplayController);
+  runtime.setPaletteDisplay(&DisplayController);
+  runtime.setKeyboard(PS2Controller.keyboard());
+  runtime.setMouse(PS2Controller.mouse());
+  runtime.setSoundGenerator(&soundGenerator);
+
+  if (runtime.compile(program))
+    runtime.run();
+  else
+    printf("Line %d: %s\n", runtime.basic().errorLine(), runtime.basic().errorMessage());
+}
+</pre>
+
+<p>A program can also be read from the SD card, received from the network or typed by the user: a device can be
+reprogrammed in BASIC without rebuilding the firmware.</p>
+
+<h2>Adding your own commands</h2>
+
+<p>Your application adds commands and functions to the language with <code>addNative()</code>, before
+<code>compile()</code>. A native receives the arguments already evaluated and returns its result in
+<code>result</code>:</p>
+
+<pre class="cpp">
+// LAMP n, on: a statement
+static bool lamp(fabgl::FabBasic * basic, fabgl::BasicValue * args, int argc, fabgl::BasicValue & result, void * ctx)
+{
+  int n = args[0].toInt();
+  if (n < 0 || n > 3) {
+    basic->setError("LAMP: invalid lamp %d", n);
+    return false;                                  // stops the program with the error
+  }
+  gpio_set_level(LampPins[n], args[1].toInt() != 0);
+  return true;
+}
+
+// TEMPERATURE: a function without arguments
+static bool temperature(fabgl::FabBasic * basic, fabgl::BasicValue * args, int argc, fabgl::BasicValue & result, void * ctx)
+{
+  result = fabgl::BasicValue(readSensor());          // a float
+  return true;
+}
+
+runtime.basic().addNative("LAMP", lamp, 2, 2, fabgl::BasicStatement);
+runtime.basic().addNative("TEMPERATURE", temperature, 0, 0, fabgl::BasicFunction);
+</pre>
+
+<p>The user of your device then writes:</p>
+
+<pre class="bas">
+IF TEMPERATURE > 25 THEN LAMP 1, TRUE ELSE LAMP 1, FALSE
+</pre>
+
+<h2>Calling the script</h2>
+
+<p>An application can also use a script as a set of functions: run it once to initialize its variables, then call
+its SUBs and FUNCTIONs when something happens.</p>
+
+<pre class="cpp">
+fabgl::FabBasic script;
+if (script.compile(source)) {
+  script.run();                                          // the main code of the script
+  fabgl::BasicValue args[1] = { fabgl::BasicValue(22) }, r;
+  if (script.hasFunction("OnTimer"))
+    script.call("OnTimer", args, 1, &r);                // FUNCTION OnTimer(t) in the script
+}
+</pre>
+
+<p><code>run(maxSteps)</code> runs a limited number of instructions and returns: call it from a loop or a timer to
+run a script without blocking the application. <code>global()</code> reads and changes the global variables of the
+script, <code>execute()</code> runs single statements like the Immediate pane.</p>
+
+</section>

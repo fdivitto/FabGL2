@@ -1,0 +1,232 @@
+<section class="chapter">
+<h1>Hardware: pins, sensors and serial devices</h1>
+
+<p class="lead">The ESP32 is a microcontroller: its pins turn LEDs and relays on and off, read buttons, measure
+voltages, drive servo motors and talk to sensors and modules. FabBASIC has commands for all of them.</p>
+
+<div class="warn"><p>Check the pins of your board before connecting anything. On the TTGO VGA32 most pins are used by
+the VGA output, the PS/2 ports, the audio output and the SD card; boards with free headers (for example the
+ESP32-S3 display boards) have more. The ESP32 pins work at 3.3 V: never connect 5 V signals directly. The programs
+here put the pin numbers in constants at the top: change them for your board.</p></div>
+
+<h2>Digital outputs: an LED</h2>
+
+<p><code>PINMODE pin, "OUTPUT"</code> makes a pin an output; <code>PINWRITE pin, value</code> sets it high (1, 3.3 V)
+or low (0). An LED with a resistor of 220-470 ohm between the pin and GND blinks with:</p>
+
+<pre class="bas prog">
+' blink
+CONST LED = 2
+PINMODE LED, "OUTPUT"
+DO
+  PINWRITE LED, 1
+  DELAY 500
+  PINWRITE LED, 0
+  DELAY 500
+LOOP UNTIL INKEY = "ESC"
+</pre>
+
+<p>When the program ends, the pins it configured are reset: the LED turns off.</p>
+
+<h2>Digital inputs: a button</h2>
+
+<p><code>PINMODE pin, "INPUT_PULLUP"</code> makes the pin an input with an internal resistor to 3.3 V: a button
+between the pin and GND reads 1 when released and 0 when pressed. <code>PINREAD(pin)</code> reads it.</p>
+
+<pre class="bas prog">
+' button counter
+CONST BUTTON = 0                       ' the BOOT button of many boards
+PINMODE BUTTON, "INPUT_PULLUP"
+count = 0
+CLS
+PRINT "Press the button, ESC exits"
+last = 1
+DO
+  b = PINREAD(BUTTON)
+  IF b = 0 AND last = 1 THEN           ' pressed now
+    count += 1
+    LOCATE 3, 1
+    PRINT "Pressed {count} times"
+    DELAY 30                           ' ignore the bounces of the contact
+  END IF
+  last = b
+LOOP UNTIL INKEY = "ESC"
+</pre>
+
+<h2>Analog inputs: measuring voltages</h2>
+
+<p><code>ADCREAD(pin)</code> reads the voltage of an analog pin as a number from 0 to 4095;
+<code>ADCVOLTAGE(pin)</code> gives it in millivolts (0 to about 3100). Only the ADC1 pins work: GPIO 32 to 39 on the
+ESP32, GPIO 1 to 10 on the ESP32-S3. A potentiometer between 3.3 V and GND with the middle pin on the ADC is the
+classic test; a light sensor (an LDR with a resistor) works the same way.</p>
+
+<pre class="bas prog">
+' voltmeter with a graph
+CONST INPUT_PIN = 36
+CLS
+w = WIDTH : h = HEIGHT
+x = 0
+DO
+  mv = ADCVOLTAGE(INPUT_PIN)
+  y = h - 1 - mv * (h - 40) / 3300
+  LINE x, 30, x, h - 1, BLACK              ' erase the old column
+  PSET x, y, BRIGHTGREEN
+  FILLRECT 0, 0, 200, 24, BLUE
+  TEXT 4, 6, "{mv} mV", BRIGHTWHITE
+  x = (x + 1) MOD w
+  DELAY 20
+LOOP UNTIL INKEY = "ESC"
+</pre>
+
+<h2>PWM: brightness and servo motors</h2>
+
+<p>PWM (pulse width modulation) switches a pin on and off very fast: the percentage of time it is on (the
+<b>duty</b>) sets the brightness of an LED or the speed of a motor. <code>PWM pin, frequency, duty</code> starts it
+(duty in percent, also with decimals), <code>PWMSTOP pin</code> stops it.</p>
+
+<pre class="bas prog">
+' fading LED
+CONST LED = 2
+DO
+  FOR d = 0 TO 100 STEP 2
+    PWM LED, 1000, d
+    DELAY 10
+  NEXT
+  FOR d = 100 TO 0 STEP -2
+    PWM LED, 1000, d
+    DELAY 10
+  NEXT
+LOOP UNTIL INKEY = "ESC"
+</pre>
+
+<p>A hobby servo motor wants 50 pulses per second, 1 to 2 milliseconds long: at 50 Hz (20 ms) that is a duty of
+5% to 10%. This SUB turns a servo to an angle from 0 to 180 degrees:</p>
+
+<pre class="bas prog">
+' servo
+CONST SERVO = 4
+SUB ServoAngle(angle)
+  PWM SERVO, 50, 5 + CLAMP(angle, 0, 180) * 5 / 180
+END SUB
+
+FOR a = 0 TO 180 STEP 30
+  ServoAngle a
+  DELAY 500
+NEXT
+</pre>
+
+<p>Up to 7 PWM pins can be active, with up to 3 different frequencies.</p>
+
+<h2>I2C: sensors and modules</h2>
+
+<p>I2C connects many devices to two wires, SDA (data) and SCL (clock), each device with its own address: sensors of
+temperature, pressure and light, real time clocks, displays, port expanders. <code>I2CBEGIN sda, scl</code> starts
+the bus; <code>I2CSCAN</code> returns the array of the addresses that answer, the first thing to try with a new
+device:</p>
+
+<pre class="bas prog">
+' I2C scanner
+CONST SDA = 21, SCL = 22
+I2CBEGIN SDA, SCL
+found = I2CSCAN
+IF LEN(found) = 0 THEN PRINT "No devices"
+FOREACH a IN found
+  PRINT "Device at address &H"; HEX(a, 2)
+NEXT
+k = GETKEY
+</pre>
+
+<p>Most devices are read by writing the number of a register and reading bytes: <code>I2CWRITEREAD(address,
+register, n)</code> does both and returns an array of n bytes. A DS3231 real time clock module (address &amp;H68)
+keeps seconds, minutes and hours in its registers 0, 1 and 2, as BCD numbers:</p>
+
+<pre class="bas prog">
+' DS3231 clock
+CONST SDA = 21, SCL = 22, RTC = &H68
+FUNCTION FromBCD(b)
+  RETURN (b \ 16) * 10 + (b AND 15)
+END FUNCTION
+
+I2CBEGIN SDA, SCL
+IF NOT I2CPROBE(RTC) THEN ERROR "DS3231 not found"
+CLS
+FONT 7
+DO
+  t = I2CWRITEREAD(RTC, 0, 3)
+  s = RIGHT("0" & FromBCD(t(2)), 2) & ":" & RIGHT("0" & FromBCD(t(1)), 2) & ":" & _
+      RIGHT("0" & FromBCD(t(0)), 2)
+  FILLRECT 20, 20, 300, 60, BLACK
+  TEXT 20, 20, s, BRIGHTYELLOW
+  DELAY 200
+LOOP UNTIL INKEY = "ESC"
+</pre>
+
+<p><code>I2CWRITE address, data</code> writes bytes (an array, a string or one number) and <code>I2CREAD(address,
+n)</code> reads them. Use the datasheet of the device to know its registers.</p>
+
+<h2>SPI</h2>
+
+<p>SPI is faster than I2C and uses four wires: clock, MOSI (data to the device), MISO (data from the device) and a
+chip select for each device. <code>SPIBEGIN clk, mosi, miso, cs</code> starts it (optional frequency and mode),
+<code>SPITRANSFER(data)</code> sends bytes and returns the bytes received at the same time:</p>
+
+<pre class="bas prog">
+' read the ID of an SPI flash chip (command &H9F)
+CONST CLK = 18, MOSI = 23, MISO = 19, CS = 5
+SPIBEGIN CLK, MOSI, MISO, CS, 1000000
+r = SPITRANSFER([&H9F, 0, 0, 0])
+PRINT "Manufacturer &H"; HEX(r(1), 2); ", device &H"; HEX(r(2), 2); HEX(r(3), 2)
+SPIEND
+</pre>
+
+<h2>Serial ports: GPS and other modules</h2>
+
+<p>Many modules talk over a serial port (UART): GPS receivers, Bluetooth and LoRa modules, other microcontrollers.
+<code>UARTBEGIN port, baud, tx, rx</code> opens port 1 or 2 (port 0 is the console of the board) on the given pins;
+<code>UARTPRINT</code> sends a line, <code>UARTREADLINE(port, timeout)</code> waits for a line and returns it
+(<code>""</code> when the time runs out), <code>UARTREAD</code> returns what arrived, <code>UARTAVAILABLE</code> how
+many bytes are waiting.</p>
+
+<p>A GPS module sends lines of text (NMEA sentences) every second. The <code>$GPRMC</code> (or
+<code>$GNRMC</code>) line contains time, position and speed, separated by commas:</p>
+
+<pre class="bas prog">
+' GPS reader
+CONST GPS_RX = 16                      ' the TX pin of the GPS goes here
+UARTBEGIN 1, 9600, -1, GPS_RX          ' -1: no transmit pin
+CLS
+PRINT "Waiting for the GPS... ESC exits"
+DO
+  nmea = UARTREADLINE(1, 2000)
+  IF MID(nmea, 4, 3) = "RMC" THEN
+    f = SPLIT(nmea, ",")
+    LOCATE 3, 1
+    IF f(2) = "A" THEN
+      PRINT "Time (UTC): "; LEFT(f(1), 2); ":"; MID(f(1), 3, 2); ":"; MID(f(1), 5, 2)
+      PRINT "Latitude:   "; f(3); " "; f(4)
+      PRINT "Longitude:  "; f(5); " "; f(6)
+      PRINT "Speed:      "; ROUND(VAL(f(7)) * 1.852, 1); " km/h   "
+    ELSE
+      PRINT "No fix yet"
+    END IF
+  END IF
+LOOP UNTIL INKEY = "ESC"
+UARTEND 1
+</pre>
+
+<p>The included example "Serial Terminal" (F4) is a small terminal: what you type is sent, what arrives is shown.
+Connect TX to RX with a wire and it shows its own lines.</p>
+
+<h2>Information about the board</h2>
+
+<p>A last group of functions tells about the board itself: memory, chip, time since the start.</p>
+
+<pre class="bas prog">
+PRINT CHIPMODEL; " rev "; CHIPREVISION; ", "; CPUCORES; " cores at "; CPUFREQ; " MHz"
+PRINT "Free memory: {FREEMEM \ 1024} KB, internal {FREEMEM("INTERNAL") \ 1024} KB"
+PRINT "Largest block: {MAXALLOC \ 1024} KB"
+PRINT "Running for {UPTIME} s, last reset: {RESETREASON}"
+PRINT "MAC "; MACADDRESS; ", ESP-IDF "; IDFVERSION
+</pre>
+
+</section>

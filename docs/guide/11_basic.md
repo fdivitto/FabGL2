@@ -11,6 +11,10 @@ virtual machine. It has two uses:
 - the scripting language of your own application: add your commands with fabgl::FabBasic::addNative(), call the SUBs
   and FUNCTIONs of the script with fabgl::FabBasic::call().
 
+The <a href="FabBASIC_Manual.pdf">FabBASIC Manual</a> (PDF) describes the language for the users of the IDE: a
+tutorial (programming step by step, from the first PRINT to games, files, network and hardware) and the complete
+reference (every statement, command and function in detail, each with an example, and an index).
+
 | Class | Header | Description |
 |---|---|---|
 | fabgl::FabBasic | `scripting/fabbasic.h` | The language: compiler, virtual machine, core functions (math, strings, arrays, files, time) |

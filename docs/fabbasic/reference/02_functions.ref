@@ -1,0 +1,679 @@
+= Built-in functions
+
+The functions of this chapter are part of the language: they work in every program and also when FabBASIC is used as the scripting language of another application. They compute numbers, work on strings and arrays, measure time.
+
+A function is used inside an expression, with its arguments between parentheses; a function without arguments is written by its name alone (`PI`, `TIMER`). Passing a string where a number is needed (or the opposite) stops the program with "Argument n must be a number" (or "a string").
+
+== Math functions
+
+### ABS
+syntax: ABS(number) -> number
+
+Returns the absolute value of a number: the number without its sign. The result has the same type as the argument (an integer stays an integer).
+
+example:
+  PRINT ABS(-7), ABS(3.5), ABS(0)
+  distance = ABS(10 - 25)
+  PRINT "Distance: "; distance
+output:
+  7             3.5           0
+  Distance: 15
+see: SGN
+
+### SGN
+syntax: SGN(number) -> -1, 0 or 1
+
+Returns the sign of a number: -1 when it is negative, 0 when it is zero, 1 when it is positive. It is useful to move something one step toward a target: `x += SGN(target - x)`.
+
+example:
+  PRINT SGN(-12), SGN(0), SGN(0.5)
+  x = 3 : target = 6
+  WHILE x <> target
+    x += SGN(target - x)
+    PRINT x; " ";
+  WEND
+  PRINT
+output:
+  -1            0             1
+  4 5 6
+see: ABS
+
+### INT
+syntax: INT(number) -> integer
+
+Returns the largest integer that is not greater than the number: it removes the decimals rounding down, also for negative numbers (`INT(-2.5)` is -3). An integer argument is returned as it is. For numbers beyond the integer range the result stays a float.
+
+example:
+  PRINT INT(2.7), INT(-2.5), INT(5)
+  price = 7.85
+  PRINT "Euros: "; INT(price); ", cents: "; ROUND((price - INT(price)) * 100)
+output:
+  2             -3            5
+  Euros: 7, cents: 85
+see: FIX, CINT, ROUND
+
+### FIX
+syntax: FIX(number) -> integer
+
+Returns the integer part of a number: it removes the decimals rounding toward zero (`FIX(-2.5)` is -2, while `INT(-2.5)` is -3). For positive numbers FIX and INT are the same.
+
+example:
+  PRINT FIX(2.7), FIX(-2.7), INT(-2.7)
+output:
+  2             -2            -3
+see: INT, CINT
+
+### CINT
+syntax: CINT(number) -> integer
+
+Returns the integer nearest to the number. Halves are rounded away from zero: `CINT(2.5)` is 3, `CINT(-2.5)` is -3.
+
+example:
+  PRINT CINT(2.4), CINT(2.5), CINT(-2.5), CINT(7)
+output:
+  2             3             -3            7
+see: ROUND, INT, FIX
+
+### ROUND
+syntax: ROUND(number) -> integer
+syntax: ROUND(number, digits) -> number
+
+Without `digits`, the same as `CINT`: the nearest integer. With `digits`, rounds to that number of decimals (`ROUND(3.14159, 2)` is 3.14); a negative number of digits rounds to tens, hundreds... (`ROUND(1234, -2)` is 1200). Use it before printing results with many decimals.
+
+example:
+  PRINT ROUND(2.5), ROUND(3.14159, 2), ROUND(1234, -2)
+  average = 17 / 3
+  PRINT "Average: "; ROUND(average, 1)
+output:
+  3             3.14          1200
+  Average: 5.7
+see: CINT, INT
+
+### SQR
+syntax: SQR(number) -> float
+
+Returns the square root of a number. The argument can't be negative: that stops the program with "Square root of a negative number".
+
+example:
+  PRINT SQR(16), SQR(2)
+  dx = 3 : dy = 4
+  PRINT "Distance: "; SQR(dx * dx + dy * dy)
+output:
+  4             1.414214
+  Distance: 5
+
+### SIN, COS, TAN
+syntax: SIN(angle) -> float
+syntax: COS(angle) -> float
+syntax: TAN(angle) -> float
+
+The trigonometric functions: sine, cosine and tangent of an angle in **radians** (a full turn is `2 * PI` radians; degrees are converted with `angle * PI / 180`).
+
+In graphics, `x = cx + r * COS(a)` and `y = cy + r * SIN(a)` give the point at angle `a` on a circle of center cx, cy and radius r (with y growing down, positive angles turn clockwise).
+
+example:
+  deg = 30
+  rad = deg * PI / 180
+  PRINT ROUND(SIN(rad), 3), ROUND(COS(rad), 3), ROUND(TAN(rad), 3)
+  FOR a = 0 TO 270 STEP 90
+    PRINT a; ": "; ROUND(100 * COS(a * PI / 180)); ", "; ROUND(100 * SIN(a * PI / 180))
+  NEXT
+output:
+  0.5           0.866         0.577
+  0: 100, 0
+  90: 0, 100
+  180: -100, 0
+  270: 0, -100
+see: ATN, ATAN2, PI
+
+### ATN
+syntax: ATN(number) -> float
+
+Returns the arc tangent of a number: the angle (in radians, between -PI/2 and PI/2) whose tangent is the number. `ATN(1) * 4` is PI.
+
+example:
+  PRINT ATN(1), ATN(1) * 4
+  slope = 0.5
+  PRINT "Angle of the slope: "; ROUND(ATN(slope) * 180 / PI, 1); " degrees"
+output:
+  0.7853982     3.141593
+  Angle of the slope: 26.6 degrees
+see: ATAN2, TAN
+
+### ATAN2
+syntax: ATAN2(y, x) -> float
+
+Returns the angle (in radians, between -PI and PI) of the point x, y seen from the origin. Unlike `ATN(y / x)` it works in all four quadrants and when x is 0. Games use it to aim at a target: `angle = ATAN2(ty - y, tx - x)`.
+
+example:
+  PRINT ROUND(ATAN2(1, 1) * 180 / PI), ROUND(ATAN2(1, -1) * 180 / PI), ROUND(ATAN2(-1, 0) * 180 / PI)
+output:
+  45            135           -90
+see: ATN, SIN, COS
+
+### EXP
+syntax: EXP(number) -> float
+
+Returns e (2.718282...) raised to the number. It describes growth and decay: `EXP(-t / tau)` is the level of something that fades with the time t.
+
+example:
+  PRINT EXP(0), EXP(1), ROUND(EXP(2), 3)
+output:
+  1             2.718282      7.389
+see: LOG
+
+### LOG
+syntax: LOG(number) -> float
+
+Returns the natural logarithm (base e) of a number, the inverse of `EXP`. The number must be greater than 0, otherwise the program stops with "Logarithm of a number <= 0". The logarithm in another base b is `LOG(n) / LOG(b)`.
+
+example:
+  PRINT LOG(1), LOG(EXP(3))
+  PRINT "Bits for 1000 values: "; INT(LOG(1000) / LOG(2)) + 1
+output:
+  0             3
+  Bits for 1000 values: 10
+see: LOG10, EXP
+
+### LOG10
+syntax: LOG10(number) -> float
+
+Returns the base 10 logarithm of a number (greater than 0). `INT(LOG10(n)) + 1` is the number of digits of a positive integer n.
+
+example:
+  PRINT LOG10(1000), LOG10(2)
+  n = 45678
+  PRINT n; " has "; INT(LOG10(n)) + 1; " digits"
+output:
+  3             0.30103
+  45678 has 5 digits
+see: LOG
+
+### PI
+syntax: PI -> 3.141593
+
+Returns the number pi, the ratio between a circle and its diameter.
+
+example:
+  r = 10
+  PRINT "Circumference: "; 2 * PI * r
+  PRINT "Area: "; PI * r ^ 2
+output:
+  Circumference: 62.83186
+  Area: 314.1593
+
+### MIN, MAX
+syntax: MIN(number, number [, number...]) -> number
+syntax: MAX(number, number [, number...]) -> number
+syntax: MIN(array)    MAX(array)
+
+Return the smallest (`MIN`) or the largest (`MAX`) of their arguments, which can be any number of numbers, or a single array of numbers. The result is one of the values, with its type. An empty array stops the program with "Empty array".
+
+example:
+  PRINT MIN(4, -2, 7), MAX(4, -2, 7), MAX(2, 2.5)
+  temps = [18.5, 21, 16, 24.5, 19]
+  PRINT "From "; MIN(temps); " to "; MAX(temps)
+output:
+  -2            7             2.5
+  From 16 to 24.5
+see: CLAMP
+
+### CLAMP
+syntax: CLAMP(number, low, high) -> number
+
+Returns the number limited to the range low..high: `low` when the number is smaller, `high` when it is greater, the number itself otherwise. Games use it to keep a ship on the screen: `x = CLAMP(x, 0, WIDTH - 1)`.
+
+example:
+  PRINT CLAMP(15, 0, 10), CLAMP(-3, 0, 10), CLAMP(4, 0, 10)
+  volume = 120
+  volume = CLAMP(volume, 0, 100)
+  PRINT "Volume: "; volume
+output:
+  10            0             4
+  Volume: 100
+see: MIN, MAX
+
+== Random numbers
+
+### RND
+syntax: RND -> float, 0 <= value < 1
+syntax: RND(n) -> integer, 0 .. n-1
+
+Returns a random number. Without argument, a float from 0 (included) to 1 (excluded). With an argument n, an integer from 0 to n-1: `RND(6) + 1` throws a dice, `RND(WIDTH)` is a random x on the screen, `items(RND(LEN(items)))` picks an element of an array. With n <= 0 the result is 0.
+
+The numbers come from a sequence that looks random. At the start of every program the sequence is different; `RANDOMIZE` with a number repeats the same sequence.
+
+example:
+  dice = RND(6) + 1
+  colors = ["red", "green", "blue"]
+  PRINT "Dice: "; dice; ", color: "; colors(RND(3))
+  IF RND < 0.5 THEN PRINT "heads" ELSE PRINT "tails"
+see: RANDOMIZE
+
+### RANDOMIZE
+syntax: RANDOMIZE [seed]
+
+Starts a new sequence of random numbers. With a number (the seed), the sequence is always the same for the same seed: useful to repeat a test, or to generate the same "random" level every time. Without argument, the seed comes from the clock.
+
+example:
+  RANDOMIZE 1
+  PRINT RND(100), RND(100), RND(100)
+  RANDOMIZE 1
+  PRINT RND(100), RND(100), RND(100)
+output:
+  29            32            99
+  29            32            99
+see: RND
+
+== Strings
+
+Positions in strings start from 1: the first character of "Hello" is at position 1. Functions that take a part of a string never stop the program for positions or lengths out of the string: they return what is there (possibly an empty string).
+
+### LEN
+syntax: LEN(string) -> integer
+syntax: LEN(array) -> integer
+
+Returns the number of characters of a string, or the number of elements of an array (all the elements, for a multi-dimensional array).
+
+example:
+  PRINT LEN("Hello"), LEN(""), LEN([10, 20, 30])
+  name = "FabBASIC"
+  PRINT name; " has "; LEN(name); " letters"
+output:
+  5             0             3
+  FabBASIC has 8 letters
+see: UBOUND
+
+### LEFT
+syntax: LEFT(string, n) -> string
+
+Returns the first n characters of a string (the whole string when it is shorter, "" when n is 0 or less).
+
+example:
+  PRINT LEFT("FabBASIC", 3)
+  day = "Wednesday"
+  PRINT LEFT(day, 3); "."
+output:
+  Fab
+  Wed.
+see: RIGHT, MID
+
+### RIGHT
+syntax: RIGHT(string, n) -> string
+
+Returns the last n characters of a string. With a string of zeros it pads numbers: `RIGHT("000" & n, 3)` writes 7 as "007".
+
+example:
+  PRINT RIGHT("FabBASIC", 5)
+  n = 7
+  PRINT RIGHT("000" & n, 3)
+  file = "photo.jpg"
+  PRINT "Extension: "; RIGHT(file, 3)
+output:
+  BASIC
+  007
+  Extension: jpg
+see: LEFT, MID
+
+### MID
+syntax: MID(string, start [, n]) -> string
+
+Returns n characters of a string starting from position `start` (the first character is 1). Without n, returns everything from `start` to the end.
+
+example:
+  s = "Hello, world"
+  PRINT MID(s, 8, 5)
+  PRINT MID(s, 8)
+  FOR i = 1 TO 5 : PRINT MID("ABCDE", i, 1); " "; : NEXT
+  PRINT
+output:
+  world
+  world
+  A B C D E
+see: LEFT, RIGHT, INSTR
+
+### INSTR
+syntax: INSTR(string, find) -> position
+syntax: INSTR(start, string, find) -> position
+
+Searches the text `find` inside `string` and returns the position of its first character, or 0 when it isn't there. With `start`, the search begins at that position: it finds the next occurrences. Upper and lower case are different (use `UCASE` on both strings to ignore the case).
+
+example:
+  s = "banana"
+  PRINT INSTR(s, "an"), INSTR(3, s, "an"), INSTR(s, "x")
+  mail = "anna@example.com"
+  at = INSTR(mail, "@")
+  PRINT "User: "; LEFT(mail, at - 1); ", domain: "; MID(mail, at + 1)
+output:
+  2             4             0
+  User: anna, domain: example.com
+see: MID, REPLACE, SPLIT
+
+### UCASE, LCASE
+syntax: UCASE(string) -> string
+syntax: LCASE(string) -> string
+
+Return the string with all the letters in upper case (`UCASE`) or in lower case (`LCASE`). Other characters are not changed. Compare `UCASE(answer) = "YES"` to accept "yes", "Yes" and "YES".
+
+example:
+  PRINT UCASE("Hello 123"), LCASE("FabBASIC")
+  answer = "Yes"
+  IF UCASE(answer) = "YES" THEN PRINT "ok"
+output:
+  HELLO 123     fabbasic
+  ok
+
+### TRIM, LTRIM, RTRIM
+syntax: TRIM(string) -> string
+syntax: LTRIM(string) -> string
+syntax: RTRIM(string) -> string
+
+Return the string without the spaces (and tabs, line ends) at both ends (`TRIM`), at the start (`LTRIM`) or at the end (`RTRIM`). Use them on text typed by the user or read from files.
+
+example:
+  s = "   lots of space   "
+  PRINT "[" & TRIM(s) & "]"
+  PRINT "[" & LTRIM(s) & "]"
+  PRINT "[" & RTRIM(s) & "]"
+output:
+  [lots of space]
+  [lots of space   ]
+  [   lots of space]
+
+### STR
+syntax: STR(value) -> string
+
+Returns a number as text, written as `PRINT` would write it (without spaces). A string is returned as it is. To join numbers to strings, `&` and `{expression}` do the same conversion automatically.
+
+example:
+  s = STR(3.5) & "|" & STR(42)
+  PRINT s, LEN(STR(1 / 3))
+output:
+  3.5|42        9
+see: VAL, HEX
+
+### VAL
+syntax: VAL(string) -> number
+
+Returns the number written at the start of a string, as an integer or a float: spaces before it are skipped, the reading stops at the first character that can't be part of the number. Hexadecimal `&H` and binary `&B` numbers are accepted. A string that doesn't start with a number gives 0.
+
+example:
+  PRINT VAL("42"), VAL(" 3.5 kg"), VAL("&HFF"), VAL("-2e3"), VAL("abc")
+  total = VAL("12") + VAL("30")
+  PRINT total
+output:
+  42            3.5           255           -2000         0
+  42
+see: STR
+
+### CHR
+syntax: CHR(code) -> string
+
+Returns the string of one character with the given code (32 is a space, 65 is "A", 97 is "a"; codes 0..127 are ASCII, 128..255 depend on the font).
+
+example:
+  PRINT CHR(65); CHR(66); CHR(67)
+  FOR c = 97 TO 101 : PRINT CHR(c); : NEXT
+  PRINT
+output:
+  ABC
+  abcde
+see: ASC
+
+### ASC
+syntax: ASC(string) -> code
+
+Returns the code of the first character of a string (0 for an empty string). With `CHR` it converts between characters and codes: `CHR(ASC(c) + 1)` is the next letter.
+
+example:
+  PRINT ASC("A"), ASC("a"), ASC("")
+  c = "F"
+  PRINT "After "; c; " comes "; CHR(ASC(c) + 1)
+output:
+  65            97            0
+  After F comes G
+see: CHR
+
+### HEX
+syntax: HEX(number [, digits]) -> string
+
+Returns an integer written in hexadecimal (digits 0-9 and A-F), with at least `digits` digits (zeros added at the left). Negative numbers are written as 32 bit values (`HEX(-1)` is "FFFFFFFF").
+
+example:
+  PRINT HEX(255), HEX(10, 4), HEX(-1)
+  PRINT "Color: #"; HEX(255, 2); HEX(128, 2); HEX(0, 2)
+output:
+  FF            000A          FFFFFFFF
+  Color: #FF8000
+see: BIN, VAL
+
+### BIN
+syntax: BIN(number [, digits]) -> string
+
+Returns an integer written in binary (digits 0 and 1), with at least `digits` digits. Useful to see the single bits of a value read from a sensor or a port.
+
+example:
+  PRINT BIN(5), BIN(5, 8), BIN(255)
+output:
+  101           00000101      11111111
+see: HEX
+
+### SPACE
+syntax: SPACE(n) -> string
+
+Returns a string of n spaces. It aligns texts in columns: `name & SPACE(10 - LEN(name))`.
+
+example:
+  FOREACH f IN ["fig", "banana", "kiwi"]
+    PRINT f; SPACE(8 - LEN(f)); "|"
+  NEXT
+output:
+  fig     |
+  banana  |
+  kiwi    |
+see: STRING
+
+### STRING
+syntax: STRING(n, character) -> string
+syntax: STRING(n, code) -> string
+
+Returns a string made of n times the same character, given as a string (its first character is used) or as a code.
+
+example:
+  PRINT STRING(10, "-")
+  PRINT STRING(3, 42)
+  score = 4
+  PRINT "Rating: "; STRING(score, "*"); STRING(5 - score, ".")
+output:
+  ----------
+  ***
+  Rating: ****.
+see: SPACE
+
+### REPLACE
+syntax: REPLACE(string, find, new) -> string
+
+Returns the string with every occurrence of `find` replaced by `new` (which may be empty, to remove `find`). Upper and lower case are different.
+
+example:
+  PRINT REPLACE("2026-12-17", "-", "/")
+  PRINT REPLACE("a  b   c", " ", "")
+  PRINT REPLACE("cat and cat", "cat", "dog")
+output:
+  2026/12/17
+  abc
+  dog and dog
+see: INSTR
+
+### SPLIT
+syntax: SPLIT(string [, separator]) -> array
+
+Splits a string at every occurrence of the separator (a comma when missing) and returns the array of the parts, without the separators. Two separators in a row give an empty part. With an empty separator the whole string is the only element. It is the way to read CSV lines and lists typed by the user.
+
+example:
+  parts = SPLIT("red,green,,blue")
+  PRINT LEN(parts); " parts: "; parts(0); " "; parts(1); " ["; parts(2); "] "; parts(3)
+  words = SPLIT("the quick brown fox", " ")
+  FOREACH w IN words : PRINT UCASE(LEFT(w, 1)); : NEXT
+  PRINT
+output:
+  4 parts: red green [] blue
+  TQBF
+see: JOIN, INSTR
+
+### JOIN
+syntax: JOIN(array [, separator]) -> string
+
+Returns the elements of an array joined in one string, with the separator (a comma when missing) between them. Numbers are written as text. It is the inverse of `SPLIT`.
+
+example:
+  PRINT JOIN([1, 2, 3])
+  PRINT JOIN(["a", "b", "c"], " - ")
+  PRINT JOIN(SPLIT("x y z", " "), "")
+output:
+  1,2,3
+  a - b - c
+  xyz
+see: SPLIT
+
+== Arrays
+
+### UBOUND
+syntax: UBOUND(array [, dimension]) -> integer
+
+Returns the last index of an array: for `DIM a(10)` it is 10. With `dimension` (1 to 4), returns the last index of that dimension of a multi-dimensional array. `FOR i = 0 TO UBOUND(a)` walks every element.
+
+example:
+  DIM grid(4, 9)
+  PRINT UBOUND(grid, 1), UBOUND(grid, 2)
+  v = [3, 1, 4, 1, 5]
+  FOR i = 0 TO UBOUND(v) : PRINT v(i) * 10; " "; : NEXT
+  PRINT
+output:
+  4             9
+  30 10 40 10 50
+see: LBOUND, LEN
+
+### LBOUND
+syntax: LBOUND(array [, dimension]) -> 0
+
+Returns the first index of an array, which is always 0 in FabBASIC. It exists for compatibility with programs written for other BASICs.
+
+example:
+  v = [7, 8, 9]
+  FOR i = LBOUND(v) TO UBOUND(v) : PRINT v(i); " "; : NEXT
+  PRINT
+output:
+  7 8 9
+see: UBOUND
+
+### SORT
+syntax: SORT array [, descending]
+
+Sorts the elements of an array in place, from the smallest to the largest (from the largest when `descending` is true). Numbers are sorted by value, strings by their character codes (upper case before lower case); in a mixed array the numbers come before the strings. Equal elements keep their order.
+
+example:
+  nums = [42, 7, 19, 3, 25]
+  SORT nums
+  PRINT JOIN(nums, " ")
+  SORT nums, TRUE
+  PRINT JOIN(nums, " ")
+  names = ["Paul", "anna", "Carl"]
+  SORT names
+  PRINT JOIN(names, " ")
+output:
+  3 7 19 25 42
+  42 25 19 7 3
+  Carl Paul anna
+
+== Types and errors
+
+### TYPENAME
+syntax: TYPENAME(value) -> "INTEGER", "FLOAT", "STRING" or "ARRAY"
+
+Returns the name of the type of a value. Useful in functions that accept values of different types, and to understand what a variable contains.
+
+example:
+  PRINT TYPENAME(1), TYPENAME(1.5), TYPENAME("s"), TYPENAME([1])
+  PRINT TYPENAME(6 / 2), TYPENAME(7 / 2)
+output:
+  INTEGER       FLOAT         STRING        ARRAY
+  INTEGER       FLOAT
+
+### ERROR
+syntax: ERROR message
+
+Stops the program with an error message, shown like the errors of the interpreter, with the line number. Use it when a program finds a situation it can't handle: a file with wrong content, a device that doesn't answer, an invalid value received from the network.
+
+example:
+  SUB SetSpeed(v)
+    IF v < 0 OR v > 10 THEN ERROR "Speed must be 0..10, not {v}"
+    PRINT "Speed set to "; v
+  END SUB
+  SetSpeed 5
+
+== Time
+
+### TIMER
+syntax: TIMER -> float
+
+Returns the seconds passed since the start (with the milliseconds as decimals). The difference between two readings measures how long something takes.
+
+example:
+  start = TIMER
+  total = 0
+  FOR i = 1 TO 10000 : total += i : NEXT
+  PRINT "10000 additions in "; ROUND(TIMER - start, 3); " s"
+see: MILLIS
+
+### MILLIS
+syntax: MILLIS -> integer
+
+Returns the milliseconds passed since the start, as an integer. Programs use it to do something at regular intervals without stopping, while they keep reading the keyboard: `IF MILLIS - last >= 1000 THEN ... last = MILLIS`.
+
+example:
+  last = MILLIS
+  ticks = 0
+  DO
+    IF MILLIS - last >= 200 THEN
+      ticks += 1
+      PRINT "tick "; ticks
+      last = MILLIS
+    END IF
+  LOOP UNTIL ticks = 5
+see: TIMER, DELAY
+
+### TIME
+syntax: TIME -> "hh:mm:ss"
+
+Returns the time of the clock of the board as a string of hours, minutes and seconds. The clock is not set when the board is switched on: it starts from 00:00:00 of 1 January 1970, unless the board set it from the network (the FabBASIC app doesn't do it by itself).
+
+example:
+  t = TIME
+  PRINT "Time: "; t
+  PRINT "Hours: "; VAL(LEFT(t, 2)); ", minutes: "; VAL(MID(t, 4, 2))
+see: DATE
+
+### DATE
+syntax: DATE -> "yyyy-mm-dd"
+
+Returns the date of the clock of the board as a string of year, month and day (the same clock as `TIME`). This format sorts correctly as a string, which makes it good for file names and logs.
+
+example:
+  d = DATE
+  parts = SPLIT(d, "-")
+  PRINT "Day "; parts(2); " of month "; parts(1); " of "; parts(0)
+see: TIME
+
+### DELAY
+syntax: DELAY ms
+
+Waits the given number of milliseconds (1000 = one second). The display, the sprites and the sound keep working while waiting, and CTRL+C still stops the program. For animations prefer `WAITVSYNC`, which follows the refresh of the monitor.
+
+example:
+  FOR i = 3 TO 1 STEP -1
+    PRINT i; "..."
+    DELAY 1000
+  NEXT
+  PRINT "Go!"
+see: MILLIS, WAITVSYNC

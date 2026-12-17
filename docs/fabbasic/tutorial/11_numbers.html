@@ -1,0 +1,140 @@
+<section class="chapter">
+<h1>Numbers and strings</h1>
+
+<p class="lead">FabBASIC has four kinds of values: integers, floating point numbers, strings and arrays. This
+chapter covers the first three, with their operators and functions.</p>
+
+<h2>Integers and floating point numbers</h2>
+
+<p>Integers are whole numbers of 32 bits (from about -2 billion to +2 billion). Floating point numbers have a
+decimal part. FabBASIC picks the right kind by itself: a division that doesn't give a whole number gives a floating
+point number, and an integer operation that overflows becomes floating point.</p>
+
+<pre class="bas prog run">
+PRINT 7 + 2, 7 - 2, 7 * 2
+PRINT 7 / 2, 6 / 2
+PRINT 7 \ 2, 7 MOD 2      ' integer division and remainder
+PRINT 2 ^ 10, 2 ^ 0.5     ' power
+PRINT 1.5E3, &HFF, &B1010
+PRINT 2000000000 + 2000000000
+</pre>
+<pre class="output">
+9             5             14
+3.5           3
+3             1
+1024          1.414214
+1500          255           10
+4e+09
+</pre>
+
+<p><code>&amp;H</code> starts a hexadecimal number, <code>&amp;B</code> a binary one. The operators have the usual
+priorities: <code>^</code> first, then <code>*</code> <code>/</code> <code>\</code> <code>MOD</code>, then
+<code>+</code> <code>-</code>. Use parentheses when in doubt: <code>(2 + 3) * 4</code>.</p>
+
+<h2>Math functions</h2>
+
+<pre class="bas prog run">
+PRINT ABS(-5), SGN(-5), SQR(16)
+PRINT INT(2.7), INT(-2.7), FIX(-2.7)
+PRINT CINT(2.5), ROUND(3.14159, 2)
+PRINT MIN(4, 9, 2), MAX(4, 9, 2), CLAMP(15, 0, 10)
+PRINT ROUND(SIN(PI / 6), 3), ROUND(COS(0), 3)
+</pre>
+<pre class="output">
+5             -1            4
+2             -3            -2
+3             3.14
+2             9             10
+0.5           1
+</pre>
+
+<p>The trigonometric functions use radians: degrees * <code>PI</code> / 180. <code>RND</code> gives a random number
+between 0 and 1, <code>RND(n)</code> a random integer from 0 to n - 1: <code>RND(6) + 1</code> throws a die.
+<code>RANDOMIZE TIMER</code> at the start of a program makes the random sequence different at every run.</p>
+
+<h2>Strings</h2>
+
+<p>A string is text between double quotes. Two double quotes inside a string are one quote:
+<code>"Say ""hi"""</code>. Strings are joined with <code>&amp;</code> or <code>+</code>, and compared with
+<code>=</code>, <code>&lt;</code>, <code>&gt;</code> (alphabetical order).</p>
+
+<pre class="bas prog run">
+s = "FabBASIC on ESP32"
+PRINT LEN(s)
+PRINT LEFT(s, 8); "|"; RIGHT(s, 5); "|"; MID(s, 10, 2)
+PRINT INSTR(s, "ESP"), INSTR(s, "Z80")
+PRINT UCASE(s); " "; LCASE("ABC")
+PRINT REPLACE(s, "ESP32", "the board")
+PRINT "[" & TRIM("   spaces   ") & "]"
+PRINT ASC("A"), CHR(66), STRING(5, "*")
+PRINT STR(3.5) & "!", VAL("42") + 1
+PRINT HEX(255), BIN(5, 8)
+</pre>
+<pre class="output">
+17
+FabBASIC|ESP32|on
+13            0
+FABBASIC ON ESP32 abc
+FabBASIC on the board
+[spaces]
+65            B             *****
+3.5!          43
+FF            00000101
+</pre>
+
+<p>Positions in a string start from 1. <code>INSTR</code> returns 0 when the text is not found.
+<code>STR</code> turns a number into text and <code>VAL</code> does the opposite.</p>
+
+<h2>Types</h2>
+
+<p>A variable takes the type of the value assigned to it, and can change type later. When you want a variable to
+always have the same type, declare it with <code>DIM ... AS</code>: it starts as 0, 0.0 or an empty string, and
+converts what you assign to it.</p>
+
+<pre class="bas prog run">
+DIM count AS INTEGER
+DIM title AS STRING = "Total"
+DIM average AS FLOAT
+count = 7.6              ' rounded: 8
+average = 10             ' 10.0
+title &= ": " & count
+PRINT title, average, TYPENAME(count), TYPENAME(average)
+</pre>
+<pre class="output">
+Total: 8      10            INTEGER       FLOAT
+</pre>
+
+<p>The types are <code>INTEGER</code>, <code>FLOAT</code>, <code>STRING</code> and <code>ANY</code> (any value, the
+default). <code>TYPENAME</code> tells the type of a value.</p>
+
+<h2>Constants</h2>
+
+<p><code>CONST</code> gives a name to a value that never changes: the program is easier to read and to modify.</p>
+
+<pre class="bas prog run">
+CONST TAX = 0.22, CURRENCY = "EUR"
+price = 50
+PRINT "Price with tax: {price * (1 + TAX)} {CURRENCY}"
+</pre>
+<pre class="output">
+Price with tax: 61 EUR
+</pre>
+
+<h2>A unit converter</h2>
+
+<p>A small complete program: it asks for a temperature and converts it.</p>
+
+<pre class="bas prog">
+' temperature converter
+CLS
+COLOR BRIGHTCYAN
+PRINT "Temperature converter"
+COLOR WHITE
+PRINT
+INPUT "Degrees Celsius"; c
+f = c * 9 / 5 + 32
+k = c + 273.15
+PRINT "{c} C = {ROUND(f, 1)} F = {ROUND(k, 2)} K"
+</pre>
+
+</section>

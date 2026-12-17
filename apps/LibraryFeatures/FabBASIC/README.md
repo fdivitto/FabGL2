@@ -11,6 +11,11 @@ declared with `DIM name AS INTEGER|FLOAT|STRING` (parameters and function result
 and the editor (`fabgl::uiCodeEditor`) are part of the library: your applications can use FabBASIC as their scripting
 language (see the User Guide, "Scripting with FabBASIC").
 
+**Manual (PDF):** the [FabBASIC Manual](../../../docs/fabbasic/FabBASIC_Manual.pdf) teaches programming in
+FabBASIC step by step, from the first `PRINT` to games, files, web servers, MQTT and sensors, and ends with the
+complete reference: every statement, command and function explained in detail with an example, and an index. The
+help of the IDE (`F1`) is a quick reference.
+
 ## Screenshots
 
 | | |

@@ -1,0 +1,80 @@
+<section class="chapter">
+<h1>Welcome to FabBASIC</h1>
+
+<p class="lead">FabBASIC turns an ESP32 board with a VGA monitor and a keyboard into a small home computer: you write
+a program on the board, press F5 and it runs. No PC, no compiler, no cables to flash: the editor, the interpreter
+and the help are all on the board.</p>
+
+<h2>What FabBASIC is</h2>
+
+<p>BASIC was the language of the home computers of the 1980s: you switched the computer on and it was waiting for
+your program. FabBASIC keeps that immediacy and adds what makes programs easy to read and to grow:</p>
+
+<ul>
+<li>no line numbers: programs are text, with <code>SUB</code> and <code>FUNCTION</code> instead of
+<code>GOSUB</code>, and blocks like <code>IF ... END IF</code>, <code>FOR ... NEXT</code>,
+<code>DO ... LOOP</code>, <code>SELECT CASE</code>;</li>
+<li>names of any length, without type signs: <code>score</code>, <code>playerName</code>,
+<code>lives</code>;</li>
+<li>integers, floating point numbers, strings and arrays, with <code>{expression}</code> inside strings:
+<code>"You have {lives} lives"</code>;</li>
+<li>commands for everything the board can do: graphics, sprites, sound, keyboard and mouse, files on the SD card,
+WiFi, web pages, a web server, MQTT messages, GPIO pins, ADC, PWM, I2C, SPI and serial ports.</li>
+</ul>
+
+<p>Here is a complete program. It draws circles of many colors in the middle of the screen:</p>
+
+<pre class="bas prog">
+' circles
+CLS
+FOR r = 10 TO 200 STEP 10
+  CIRCLE WIDTH / 2, HEIGHT / 2, r, 9 + r \ 10 MOD 7
+NEXT
+</pre>
+
+<p>Even if you have never seen BASIC you can guess what it does: for a radius <code>r</code> from 10 to 200, in steps
+of 10, draw a circle at the center of the screen. By the end of this tutorial you will write games, read sensors and
+serve web pages in the same plain way.</p>
+
+<h2>What you need</h2>
+
+<ul>
+<li><b>An ESP32 board with VGA output</b>, for example the TTGO VGA32 (the board used to test FabGL2), with a VGA
+monitor, a PS/2 keyboard and, optionally, a PS/2 mouse. A Bluetooth LE keyboard and mouse work too.</li>
+<li><b>Or an ESP32-S3 board with a display</b>, for example the Freenove ESP32-S3 Display boards (4" 480x320 or
+5" 800x480): the program uses the whole display, the keyboard and the mouse are Bluetooth LE.</li>
+<li><b>An SD card</b> (FAT formatted) to save your programs. Without it you can write and run programs, but not
+save them.</li>
+<li><b>Speakers</b> on the audio output for the sound commands (on the TTGO VGA32 the audio jack).</li>
+</ul>
+
+<div class="tip"><p>No board yet? On a Mac, the FabGL Emulator (www.fabglib.org, "Try it on your Mac") runs the
+FabBASIC app in a window, with the keyboard, the mouse, the sound and a folder of the Mac as SD card.</p></div>
+
+<h2>Installing the FabBASIC app</h2>
+
+<p>FabBASIC is one of the apps of FabGL2 (apps/LibraryFeatures/FabBASIC). Build and flash it once with ESP-IDF, as
+explained in the FabGL2 README ("Building the apps") and in the FabGL2 Tutorial:</p>
+
+<pre class="sh">
+cd apps/LibraryFeatures/FabBASIC
+idf.py build flash                         # ESP32 (TTGO VGA32...)
+idf.py set-target esp32s3 build flash      # ESP32-S3 boards
+</pre>
+
+<p>From now on the board starts directly in the FabBASIC editor. On boards with PSRAM the screen is 640x480 pixels;
+without PSRAM it is 400x300, to leave memory for WiFi and HTTPS. The programs in this tutorial use
+<code>WIDTH</code> and <code>HEIGHT</code>, so they work on every screen size.</p>
+
+<h2>How this manual is organized</h2>
+
+<p>Parts I to IV teach FabBASIC step by step, with complete programs: the first steps, the language, graphics and
+sound, files, network and hardware. Part V is the <b>reference</b>: every statement, command and function explained
+in detail, with its syntax and a short example, grouped by subject. The index at the end gives the page of each
+name. A short version of the reference is inside the app: press <b>F1</b>.</p>
+
+<p>Every program of this manual, the examples of the reference included, is checked by the FabBASIC interpreter
+when the manual is built: you can type them as they are. The outputs shown in dark boxes are the real outputs of
+the programs.</p>
+
+</section>

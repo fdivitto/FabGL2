@@ -1,0 +1,142 @@
+<section class="chapter">
+<h1>Sound and music</h1>
+
+<p class="lead">The board plays tones with five waveforms, noise and whole melodies written in a compact music
+language. Sounds play in the background while the program continues.</p>
+
+<h2>SOUND</h2>
+
+<p><code>SOUND frequency, duration [, volume [, wave]]</code> plays a tone of the given frequency (Hz) for duration
+milliseconds. The volume goes from 0 to 127 (100 when missing), the waves are 0 sine, 1 square, 2 triangle,
+3 sawtooth, 4 noise. <code>SOUND</code> doesn't wait: the program goes on while the sound plays, and more sounds play
+together. <code>BEEP</code> is a short beep, <code>SILENCE</code> stops everything.</p>
+
+<pre class="bas prog">
+' the five waves
+names = ["sine", "square", "triangle", "sawtooth", "noise"]
+CLS
+FOR wave = 0 TO 4
+  PRINT names(wave)
+  SOUND 440, 600, 100, wave
+  DELAY 800
+NEXT
+</pre>
+
+<h2>Sound effects</h2>
+
+<p>Short sounds with a changing frequency make good effects for games:</p>
+
+<pre class="bas prog">
+' effects
+SUB Laser
+  FOR f = 2000 TO 300 STEP -100
+    SOUND f, 10, 80, 1
+    DELAY 8
+  NEXT
+END SUB
+
+SUB PowerUp
+  FOR f = 300 TO 1500 STEP 60
+    SOUND f, 15, 70, 2
+    DELAY 10
+  NEXT
+END SUB
+
+SUB Explosion
+  SOUND 100, 500, 127, 4
+END SUB
+
+CLS
+PRINT "1 laser   2 power-up   3 explosion   ESC exit"
+DO
+  k = GETKEY
+  SELECT CASE k
+    CASE "1" : Laser
+    CASE "2" : PowerUp
+    CASE "3" : Explosion
+  END SELECT
+LOOP UNTIL k = "ESC"
+</pre>
+
+<h2>PLAY: music</h2>
+
+<p><code>PLAY</code> plays a melody written as a string of commands, and waits until it ends:</p>
+
+<table class="compact">
+<thead><tr><th>Command</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>C D E F G A B</code></td><td>a note; <code>#</code> or <code>+</code> after it is sharp, <code>-</code> flat; then an optional length and dots</td></tr>
+<tr><td><code>R</code></td><td>a rest (pause), with an optional length</td></tr>
+<tr><td><code>O0</code>..<code>O7</code>, <code>&lt;</code> <code>&gt;</code></td><td>the octave; one octave down or up</td></tr>
+<tr><td><code>L1</code>..<code>L64</code></td><td>the default length: 1 whole, 2 half, 4 quarter, 8 eighth...</td></tr>
+<tr><td><code>T32</code>..<code>T255</code></td><td>the tempo, in quarter notes per minute</td></tr>
+<tr><td><code>V0</code>..<code>V15</code>, <code>W0</code>..<code>W4</code></td><td>the volume and the waveform</td></tr>
+<tr><td><code>N0</code>..<code>N84</code></td><td>a note by its number</td></tr>
+<tr><td><code>MS MN ML</code></td><td>staccato, normal, legato</td></tr>
+</tbody>
+</table>
+
+<pre class="bas prog">
+' a melody
+PLAY "T120 O4 L4 C C G G A A G2 F F E E D D C2"
+PLAY "T160 W2 O5 L8 E D# E D# E < B > D C < A4"
+</pre>
+
+<p>Melodies are strings: they can be built with <code>&amp;</code>, kept in <code>DATA</code> lines or arrays, and
+transposed changing the octave command.</p>
+
+<h2>A keyboard piano</h2>
+
+<p>The row of keys A S D F G H J K plays the notes of an octave, and the screen shows the key being played:</p>
+
+<pre class="bas prog">
+' piano
+keys = "asdfghjk"
+DIM freq(7)
+DATA 262, 294, 330, 349, 392, 440, 494, 523
+FOR i = 0 TO 7 : READ freq(i) : NEXT
+names = SPLIT("C,D,E,F,G,A,B,C")
+
+SUB DrawKey(i, pressed)
+  x = 20 + i * 44
+  FILLRECT x, 60, x + 40, 200, IIF(pressed, BRIGHTCYAN, BRIGHTWHITE)
+  RECT x, 60, x + 40, 200, GRAY
+  FONT 6
+  TEXT x + 14, 170, names(i), BLACK
+  TEXT x + 15, 210, UCASE(MID(keys, i + 1, 1)), GRAY
+END SUB
+
+FUNCTION IIF(cond, a, b)
+  IF cond THEN RETURN a ELSE RETURN b
+END FUNCTION
+
+CLS
+FONT 6
+TEXT 20, 20, "Play with A S D F G H J K - ESC exits", BRIGHTWHITE
+FOR i = 0 TO 7 : DrawKey i, FALSE : NEXT
+lastKey = -1
+DO
+  k = LCASE(INKEY)
+  IF LEN(k) = 1 THEN
+    p = INSTR(keys, k) - 1
+    IF p >= 0 THEN
+      IF lastKey >= 0 THEN DrawKey lastKey, FALSE
+      SOUND freq(p), 300, 100, 2
+      DrawKey p, TRUE
+      lastKey = p
+      t = MILLIS
+    END IF
+  END IF
+  IF lastKey >= 0 ANDALSO MILLIS - t > 300 THEN
+    DrawKey lastKey, FALSE
+    lastKey = -1
+  END IF
+  DELAY 5
+LOOP UNTIL k = "esc"
+</pre>
+
+<p><code>INKEY</code> returns the name of special keys in upper case, so after <code>LCASE</code> ESC becomes
+<code>"esc"</code>. <code>MILLIS</code> measures how long the key has been shown pressed. The included example
+"Music" (F4) has a longer piece and a piano with two octaves.</p>
+
+</section>

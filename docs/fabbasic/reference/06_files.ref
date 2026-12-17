@@ -1,0 +1,298 @@
+= Files and folders
+
+Programs read and write text files on the SD card (the folder `/SD`) or in the internal flash memory (`/spiffs`, when the board has it). A file name without a starting `/` is relative to the current folder, which is `/SD` when the program starts and is changed by `CHDIR`. Up to 8 files can be open at the same time, each with its number (1 to 8).
+
+== Reading and writing files
+
+### OPEN, FOR INPUT, FOR OUTPUT, FOR APPEND, AS #
+syntax: OPEN path FOR INPUT AS #number
+syntax: OPEN path FOR OUTPUT AS #number
+syntax: OPEN path FOR APPEND AS #number
+
+Opens a file and gives it a number (1..8), used by the other file commands. The mode says what the program will do:
+
+- `INPUT` reads the file, from the start; the file must exist, otherwise the program stops with "Can't open".
+- `OUTPUT` writes a new file: if a file with that name exists, its content is lost.
+- `APPEND` writes at the end of the file, keeping its content (the file is created if it doesn't exist). It is the mode of logs and records.
+
+A number already in use stops the program with "File #n is already open". Close the files when they are no longer needed (`CLOSE`); the end of the program closes them anyway.
+
+example:
+  OPEN "notes.txt" FOR OUTPUT AS #1
+  PRINT #1, "first line"
+  CLOSE #1
+  OPEN "notes.txt" FOR APPEND AS #1
+  PRINT #1, "second line"
+  CLOSE #1
+  OPEN "notes.txt" FOR INPUT AS #1
+  WHILE NOT EOF(1)
+    LINE INPUT #1, ln
+    PRINT ln
+  WEND
+  CLOSE #1
+  KILL "notes.txt"
+output:
+  first line
+  second line
+see: CLOSE, PRINT #, INPUT #, EOF
+
+### CLOSE
+syntax: CLOSE #number
+syntax: CLOSE
+
+Closes the file with the given number, or all the open files when no number is given. Data written to a file is sure to be on the card only after `CLOSE`: always close files before the program ends, and before removing the card. The number becomes free for another `OPEN`.
+
+example:
+  OPEN "a.txt" FOR OUTPUT AS #1
+  OPEN "b.txt" FOR OUTPUT AS #2
+  PRINT #1, "A"
+  PRINT #2, "B"
+  CLOSE
+  PRINT EXISTS("a.txt"), EXISTS("b.txt")
+  KILL "a.txt" : KILL "b.txt"
+output:
+  -1            -1
+see: OPEN
+
+### PRINT #
+syntax: PRINT #number, value [; value] [, value]... [;]
+
+Writes values into a file opened for `OUTPUT` or `APPEND`, like `PRINT` writes on the screen: values separated by `;` are written one after the other, a `,` writes a TAB character between them, and the line ends with a line end (unless the statement ends with `;`). Strings can contain `{expressions}`.
+
+To write data to read back later, write one value per line, or separate the values with commas written in the text (`PRINT #1, name; ","; age`): `INPUT #` splits the line at the commas.
+
+example:
+  OPEN "people.csv" FOR OUTPUT AS #1
+  DATA "Ann", 31, "Bob", 25
+  FOR i = 1 TO 2
+    READ nm, age
+    PRINT #1, nm; ","; age
+  NEXT
+  CLOSE #1
+  OPEN "people.csv" FOR INPUT AS #1
+  WHILE NOT EOF(1)
+    LINE INPUT #1, ln
+    PRINT ln
+  WEND
+  CLOSE #1
+  KILL "people.csv"
+output:
+  Ann,31
+  Bob,25
+see: OPEN, INPUT #
+
+### INPUT #
+syntax: INPUT #number, variable [, variable...]
+
+Reads the next line of a file opened for `INPUT` and assigns it to the variables. With one variable, the variable gets the whole line; with more variables the line is split at the commas, one part for each variable. Values that look like numbers become numbers, the others strings; spaces at the ends are removed. It is the way to read back CSV files written with `PRINT #`.
+
+Reading after the end of the file stops the program: test `EOF` before reading.
+
+example:
+  OPEN "scores.csv" FOR OUTPUT AS #1
+  PRINT #1, "Ann, 120"
+  PRINT #1, "Bob, 95"
+  CLOSE #1
+  total = 0
+  OPEN "scores.csv" FOR INPUT AS #1
+  WHILE NOT EOF(1)
+    INPUT #1, nm, points
+    PRINT nm; " has "; points
+    total += points
+  WEND
+  CLOSE #1
+  PRINT "Total: "; total
+  KILL "scores.csv"
+output:
+  Ann has 120
+  Bob has 95
+  Total: 215
+see: LINE INPUT #, EOF
+
+### LINE INPUT #
+syntax: LINE INPUT #number, variable
+
+Reads the next line of a file and assigns it to the variable as a string, exactly as it is (commas and spaces included, without the line end). It is the way to read text files line by line.
+
+example:
+  OPEN "poem.txt" FOR OUTPUT AS #1
+  PRINT #1, "Roses are red,"
+  PRINT #1, "  violets are blue"
+  CLOSE #1
+  OPEN "poem.txt" FOR INPUT AS #1
+  n = 0
+  WHILE NOT EOF(1)
+    LINE INPUT #1, ln
+    n += 1
+    PRINT n; ": ["; ln; "]"
+  WEND
+  CLOSE #1
+  KILL "poem.txt"
+output:
+  1: [Roses are red,]
+  2: [  violets are blue]
+see: INPUT #, EOF
+
+### EOF
+syntax: EOF(number) -> TRUE or FALSE
+
+Returns TRUE when a file opened for `INPUT` has no more data to read. `WHILE NOT EOF(n)` ... `WEND` reads a file to its end. A number that isn't an open file stops the program with "File #n is not open".
+
+example:
+  OPEN "nums.txt" FOR OUTPUT AS #1
+  FOR i = 1 TO 5 : PRINT #1, i * i : NEXT
+  CLOSE #1
+  OPEN "nums.txt" FOR INPUT AS #1
+  total = 0
+  WHILE NOT EOF(1)
+    INPUT #1, v
+    total += v
+  WEND
+  CLOSE #1
+  PRINT "Sum of the squares: "; total
+  KILL "nums.txt"
+output:
+  Sum of the squares: 55
+see: OPEN, LOF
+
+### LOF
+syntax: LOF(number) -> bytes
+
+Returns the length in bytes of an open file. Each line counts its characters plus one for the line end.
+
+example:
+  OPEN "size.txt" FOR OUTPUT AS #1
+  PRINT #1, "12345"
+  PRINT #1, "abc"
+  CLOSE #1
+  OPEN "size.txt" FOR INPUT AS #1
+  PRINT "The file has "; LOF(1); " bytes"
+  CLOSE #1
+  KILL "size.txt"
+output:
+  The file has 10 bytes
+see: EOF, DISKFREE
+
+== Managing files
+
+### EXISTS
+syntax: EXISTS(path) -> TRUE or FALSE
+
+Returns TRUE when a file (or a folder) exists. Test it before opening a file for `INPUT`, or to avoid overwriting a file.
+
+example:
+  IF EXISTS("config.txt") THEN
+    PRINT "Loading the configuration"
+  ELSE
+    PRINT "No configuration: using the defaults"
+  END IF
+output:
+  No configuration: using the defaults
+see: OPEN, KILL
+
+### KILL
+syntax: KILL path
+
+Deletes a file. The file must not be open. A file that doesn't exist (or can't be deleted) stops the program with "Can't delete".
+
+example:
+  OPEN "temp.txt" FOR OUTPUT AS #1
+  CLOSE #1
+  PRINT EXISTS("temp.txt")
+  KILL "temp.txt"
+  PRINT EXISTS("temp.txt")
+output:
+  -1
+  0
+see: EXISTS, RMDIR
+
+### RENAME
+syntax: RENAME old, new
+
+Changes the name of a file (or of a folder). With a path in the new name, the file can also be moved to another folder of the same card. A file with the new name must not exist.
+
+example:
+  OPEN "draft.txt" FOR OUTPUT AS #1
+  PRINT #1, "text"
+  CLOSE #1
+  IF EXISTS("final.txt") THEN KILL "final.txt"
+  RENAME "draft.txt", "final.txt"
+  PRINT EXISTS("draft.txt"), EXISTS("final.txt")
+  KILL "final.txt"
+output:
+  0             -1
+see: KILL
+
+== Folders
+
+### FILES
+syntax: FILES [folder]
+
+Lists on the console the content of a folder (the current folder when missing): one line for each file with its size in bytes, `<DIR>` for the folders. A folder that doesn't exist stops the program with "Folder not found".
+
+example:
+  PRINT "Current folder: "; CURDIR
+  FILES
+  FILES "/SD/basic"
+see: DIRLIST, CHDIR
+
+### DIRLIST
+syntax: DIRLIST([folder]) -> array
+
+Returns an array with the names of the files and folders of a folder (the current folder when missing); the names of the folders end with `/`. Use it to let the user choose a file, or to process all the files of a folder.
+
+example:
+  names = DIRLIST()
+  SORT names
+  FOREACH n IN names
+    IF RIGHT(n, 1) = "/" THEN
+      PRINT "[folder] "; n
+    ELSEIF UCASE(RIGHT(n, 4)) = ".BAS" THEN
+      PRINT "program: "; n
+    END IF
+  NEXT
+see: FILES
+
+### MKDIR, RMDIR
+syntax: MKDIR folder
+syntax: RMDIR folder
+
+`MKDIR` creates a new folder; `RMDIR` removes a folder, which must be empty. Errors stop the program ("Cannot create", "Cannot remove").
+
+example:
+  IF NOT EXISTS("logs") THEN MKDIR "logs"
+  OPEN "logs/today.txt" FOR APPEND AS #1
+  PRINT #1, TIME; " program started"
+  CLOSE #1
+  FILES "logs"
+see: CHDIR, KILL
+
+### CHDIR, CURDIR
+syntax: CHDIR folder
+syntax: CURDIR -> path
+
+`CHDIR` changes the current folder: the names without a starting `/` will be relative to it. `CHDIR ".."` goes up one folder. `CURDIR` returns the current folder (a full path, like `/SD/games`). A folder that doesn't exist stops the program with "Folder not found".
+
+example:
+  PRINT CURDIR
+  IF NOT EXISTS("games") THEN MKDIR "games"
+  CHDIR "games"
+  PRINT CURDIR
+  CHDIR ".."
+  PRINT CURDIR
+see: MKDIR, FILES
+
+### DISKFREE, DISKSIZE
+syntax: DISKFREE([path]) -> KB
+syntax: DISKSIZE([path]) -> KB
+
+Return the free space and the total size, in kilobytes (1024 bytes), of the card or memory that contains the path (the current folder when missing): `DISKFREE("/SD")` for the SD card, `DISKFREE("/spiffs")` for the internal flash. They return -1 when the space can't be read (no card inserted).
+
+example:
+  free = DISKFREE("/SD")
+  IF free < 0 THEN
+    PRINT "No SD card"
+  ELSE
+    PRINT "SD card: "; free \ 1024; " MB free of "; DISKSIZE("/SD") \ 1024; " MB"
+  END IF
+see: LOF, FREEMEM
