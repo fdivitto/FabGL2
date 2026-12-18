@@ -1,0 +1,24 @@
+name: Feature request / suggestion
+description: Propose a new feature, an improvement or a bugfix
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Pull requests are not accepted: describe your suggestion or fix here instead (code snippets are welcome)."
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What would you like to add or change?
+    validations:
+      required: true
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use case
+      description: Why is it useful? Which component does it affect?
+  - type: textarea
+    id: code
+    attributes:
+      label: Code (optional)
+      render: cpp
