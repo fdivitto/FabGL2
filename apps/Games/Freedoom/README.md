@@ -75,6 +75,9 @@ the original Doom) is off at startup to save 64 KB; it can be enabled from the o
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
 
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#Freedoom).
+
 ## Licenses
 
 - PrBoom: GPL v2 or later (see `main/src/COPYING` and `main/src/AUTHORS`).

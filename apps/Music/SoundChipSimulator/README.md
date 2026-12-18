@@ -38,3 +38,6 @@ waits until it ends. Copy these two functions to add the same effects to your ga
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#SoundChipSimulator).

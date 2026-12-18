@@ -41,3 +41,6 @@ The full list of supported sequences is in the [Terminal documentation](https://
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#LoopbackTerminal).

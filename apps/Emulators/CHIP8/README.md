@@ -138,3 +138,6 @@ automatically. The CHIP-8 screen is enlarged by the largest integer factor that 
 800x480).
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#CHIP8).

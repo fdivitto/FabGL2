@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FabGL2 Web Flasher</title>
+<meta name="description" content="Install the FabGL2 apps (emulators, games, music, GUI) on an ESP32 or ESP32-S3 board from the browser.">
+<link rel="stylesheet" href="flasher.css">
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><a href="../index.html">FabGL2</a> <span>Web Flasher</span></div>
+    <h1>Install the FabGL2 apps from your browser</h1>
+    <p class="lead">Connect the board with a USB cable, pick an app and press <b>Install</b>: the browser writes the
+    firmware to the ESP32. Nothing to install, no ESP-IDF needed.</p>
+    <div id="unsupported" class="alert" hidden>
+      This browser cannot talk to serial ports. Open this page with <b>Chrome</b> or <b>Edge</b> on a desktop
+      computer (Windows, macOS, Linux, ChromeOS). Safari and Firefox do not support Web Serial.
+    </div>
+    <div class="version" id="version"></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="steps">
+    <div class="step"><div class="num">1</div><div><b>Connect the board</b><br>
+      USB cable to the computer. Boards with a CH340 / CP210x chip may need its driver.</div></div>
+    <div class="step"><div class="num">2</div><div><b>Press Install</b><br>
+      Choose the serial port of the board. The first time, let it <i>erase the device</i>.</div></div>
+    <div class="step"><div class="num">3</div><div><b>Reset and play</b><br>
+      When writing ends the app starts. The dialog also has <i>Logs &amp; Console</i> for the serial apps.</div></div>
+  </section>
+
+  <section class="boards">
+    <div class="board">
+      <h3>ESP32</h3>
+      <p>Images built for the <b>TTGO VGA32</b> wiring (VGA, two PS/2 ports, audio on GPIO 25, SD card), the
+      default pins of every app. Other boards wired the same way work too (ESP32-SBC-FabGL, Olimex).
+      Emulators and Freedoom need <b>PSRAM</b> (marked below). See the
+      <a href="https://github.com/fdivitto/FabGL2/tree/main/apps#default-pins">default pins</a>.</p>
+    </div>
+    <div class="board">
+      <h3>ESP32-S3</h3>
+      <p>One image for the <b>Freenove ESP32-S3 Display</b> boards tested with FabGL2: 4" FNK0104S (SPI display, connect
+      its USB port) and 5" FNK0115Q (RGB display). The board is detected at start. Input from a <b>Bluetooth</b>
+      keyboard, mouse or gamepad and the touch screen.</p>
+    </div>
+  </section>
+
+  <nav class="toolbar">
+    <div class="filters" id="filters"></div>
+    <div class="right">
+      <select id="chip" title="Show the apps for this chip">
+        <option value="">All chips</option>
+        <option value="ESP32">ESP32</option>
+        <option value="ESP32-S3">ESP32-S3</option>
+      </select>
+      <input id="search" type="search" placeholder="Search apps" autocomplete="off">
+    </div>
+  </nav>
+
+  <div id="apps"><p class="loading">Loading the app list...</p></div>
+
+  <section class="notes">
+    <h2>Notes</h2>
+    <ul>
+      <li><b>The board does not connect?</b> Hold <b>BOOT</b> (GPIO 0), press and release <b>RESET</b>, release BOOT,
+        then press Install again. Close any other program using the serial port (serial monitors, idf.py monitor).</li>
+      <li><b>Erase</b> the device when installing a different app: settings saved by another app (NVS) may confuse it.
+        Files on the SD card are never touched.</li>
+      <li>Disk images, ROMs and game data are not in the firmware: the emulators and Freedoom download them from
+        www.fabglib.org to the SD card at the first start (WiFi setup in the app).</li>
+      <li>Apps marked <i>serial console</i> print to the USB serial port: open <i>Logs &amp; Console</i> in the
+        Install dialog, or any terminal at 115200 baud.</li>
+      <li>To change pins, resolution or features build the app yourself: every app is an ESP-IDF project,
+        see <a href="https://github.com/fdivitto/FabGL2#building-the-apps">Building the apps</a>.</li>
+      <li>Writing uses <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>. The apps are distributed
+        under the terms of the GPL v3 (Freedoom and the included games and ROMs keep their own licenses, listed in
+        each app page).</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <a href="../index.html">www.fabglib.org</a> &middot;
+  <a href="https://github.com/fdivitto/FabGL2">GitHub</a> &middot;
+  FabGL2 &copy; Fabrizio Di Vittorio
+</footer>
+
+<script src="flasher.js"></script>
+</body>
+</html>

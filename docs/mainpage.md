@@ -13,6 +13,7 @@ FabGL2 is a native <b>ESP-IDF</b> component (ESP-IDF 6.1 or newer), with no Ardu
 @ref guide "User Guide"
 <a href="FabGL2_Tutorial.pdf">Tutorial (PDF)</a>
 <a href="FabGL_Emulator_macOS.zip">Try it on your Mac</a>
+<a href="flasher/index.html">Web Flasher</a>
 @ref guide_apps "Apps"
 <a href="https://github.com/fdivitto/FabGL2">GitHub</a>
 </div>

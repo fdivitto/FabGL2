@@ -39,4 +39,7 @@ pressing and releasing `A` in set 2 prints `1C` and `F0 1C`.
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
 
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#KeyboardScanCodes).
+
 For a Bluetooth LE keyboard see [BTKeyboardScanCodes](../BTKeyboardScanCodes/README.md) (same code, Bluetooth enabled in sdkconfig.defaults).

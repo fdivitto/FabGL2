@@ -68,6 +68,9 @@ is not formatted when it can't be mounted (use the Format button). TLS and WiFi 
 The app ships a `partitions.csv` (2 MB application + SPIFFS).
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
 
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#FileBrowser).
+
 To build it for the ESP32-S3 board (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)), select the target in the build command; `sdkconfig.defaults.esp32s3` is then applied automatically:
 
 ```bash

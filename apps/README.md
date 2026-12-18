@@ -4,6 +4,8 @@ This folder contains 39 complete ESP-IDF projects built with FabGL2: emulators o
 instruments, terminals and file tools, and small programs that show one feature of the library at a time. They run on
 the TTGO VGA32 board (or any ESP32 wired the same way: VGA through resistors, two PS/2 ports, audio on GPIO 25, SD
 card), and most of them also run on the Mac in the [FabGL Emulator](../Extras/FabGLEmulator/README.md).
+They can be installed from the browser, without building them, with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/) (Chrome or Edge).
 
 ## Categories
 

@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/license-GPL%20v3-1F6FEB)](#license)
 [![Docs](https://img.shields.io/badge/docs-fabglib.org-F28C28)](https://www.fabglib.org)
 
-**[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[FabBASIC manual (PDF)](docs/fabbasic/FabBASIC_Manual.pdf)** &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Apps](#apps)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
+**[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[FabBASIC manual (PDF)](docs/fabbasic/FabBASIC_Manual.pdf)** &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Web Flasher](https://www.fabglib.org/flasher/)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Apps](#apps)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
 
 FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video output, PS/2 and Bluetooth (BLE) keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine, a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000).
 
@@ -18,6 +18,7 @@ FabGL2 is the successor of FabGL 1.x. It is a pure [ESP-IDF](https://github.com/
 - **Tutorial (PDF):** [FabGL2 Tutorial](docs/tutorial/FabGL2_Tutorial.pdf): installation on macOS, Windows and Linux, a tour of the library and of the apps, complete applications step by step (sources in [docs/tutorial](docs/tutorial), built by `tools/build_tutorial.py`)
 - **FabBASIC manual (PDF):** [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf), for the [FabBASIC](apps/LibraryFeatures/FabBASIC) IDE app: a tutorial (programming in BASIC on the board, from the first PRINT to games, web servers and sensors) and the complete reference of the language and of every command, each with an example
 - **Try it on your Mac:** [FabGL Emulator](https://www.fabglib.org/FabGL_Emulator_macOS.zip) (macOS 13 or newer, Apple silicon and Intel) runs the apps on the Mac, with no board: VGA monitor, sound, keyboard, mouse, SD card and network. See [Extras/FabGLEmulator](Extras/FabGLEmulator/README.md) (first launch, build from source)
+- **Web Flasher:** [install the apps from the browser](https://www.fabglib.org/flasher/) (Chrome or Edge, Web Serial): connect an ESP32 or ESP32-S3 board with USB, pick an app, press Install. No ESP-IDF needed
 - **Migrating from FabGL 1.x:** [docs/MIGRATION.md](docs/MIGRATION.md)
 
 If you find FabGL2 useful, you can support its development through [GitHub Sponsors](https://github.com/sponsors/fdivitto).
@@ -187,6 +188,9 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;<path to components/fabgl>/sdkc
 
 
 ## Building the apps
+
+To try the apps without building them, install them from the browser with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/) (Chrome or Edge).
 
 Every folder under `apps/` that contains an `sdkconfig.defaults` file is a standalone ESP-IDF project:
 

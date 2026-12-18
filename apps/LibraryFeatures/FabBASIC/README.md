@@ -183,3 +183,6 @@ idf.py set-target esp32s3 build flash
 
 The app ships a `partitions.csv` (one 4 MB flash application partition).
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#FabBASIC).

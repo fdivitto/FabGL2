@@ -120,3 +120,6 @@ PC: the `driveA` and `driveB` directories are normal FAT directories.
 
 The app ships a `partitions.csv` (2 MB application + SPIFFS).
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#MultitaskingCPM).

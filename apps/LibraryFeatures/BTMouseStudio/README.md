@@ -47,3 +47,6 @@ Commands (single characters typed in the serial monitor):
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
 Bluetooth takes about 86 KB of internal RAM: see "Bluetooth keyboard and mouse" in the User Guide.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#BTMouseStudio).

@@ -40,4 +40,7 @@ Commands (single characters typed in the serial monitor):
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
 
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#MouseStudio).
+
 For a Bluetooth LE mouse or touchpad see [BTMouseStudio](../BTMouseStudio/README.md) (same code, Bluetooth enabled in sdkconfig.defaults).

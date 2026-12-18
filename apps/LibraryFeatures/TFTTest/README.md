@@ -61,3 +61,6 @@ On the FNK0115Q (RGB panel, 800x480): 60 clears in 371 ms, 3000 rectangles in 85
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README. The target is already
 ESP32-S3 (set by `sdkconfig.defaults`): `idf.py build flash` is enough.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#TFTTest).

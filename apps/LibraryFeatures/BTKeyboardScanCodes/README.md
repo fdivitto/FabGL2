@@ -58,6 +58,9 @@ bit mask (bit 0 = HID button 1) and Home/Back. Use it to find the button numbers
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
 Bluetooth takes about 86 KB of internal RAM: see "Bluetooth keyboard and mouse" in the User Guide.
 
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#BTKeyboardScanCodes).
+
 ### ESP32-S3
 
 The app also builds for ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q). There is no VGA

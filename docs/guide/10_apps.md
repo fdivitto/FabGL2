@@ -6,6 +6,11 @@ computers, games, musical instruments, terminals and file tools, and small progr
 library at a time. Each app has its own page with its purpose, what it demonstrates, the required hardware and how to
 use it (commands, keys, disk images...). The page of each app ends with its source code.
 
+To try an app without building it, install it from the browser with the
+<a href="flasher/index.html">FabGL2 Web Flasher</a> (Chrome or Edge on a desktop computer, Web Serial): connect the
+board with a USB cable, pick the app and press Install. The ESP32 images use the pins of the TTGO VGA32, the ESP32-S3
+images run on the Freenove ESP32-S3 Display boards (FNK0104S, FNK0115Q).
+
 | Category | Folder | Apps |
 |---|---|---|
 | @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_CHIP8 "CHIP8", @ref app_MacEmulator "MacEmulator", @ref app_MSX "MSX", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20", @ref app_ZXSpectrum "ZXSpectrum" |

@@ -133,3 +133,6 @@ part of the border on the FNK0104S) or 1:1 with the full border: `F11` (or the *
 the two. A BLE gamepad drives the joystick (D-pad or left stick, buttons A/B = fire).
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#ZXSpectrum).

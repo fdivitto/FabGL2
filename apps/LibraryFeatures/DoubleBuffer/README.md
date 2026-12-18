@@ -37,3 +37,6 @@ Set `DOUBLEBUFFERING` to `0` in `DoubleBuffer.cpp` to see the same scene without
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#DoubleBuffer).

@@ -53,3 +53,6 @@ After *GAME OVER* press `Space` (or click) to return to the intro.
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#SpaceInvaders).

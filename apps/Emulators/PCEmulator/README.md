@@ -233,3 +233,6 @@ idf.py set-target esp32s3 build flash
 
 The app ships a `partitions.csv` with a 3 MB application partition, and an `sdkconfig.defaults` that enables
 PSRAM. See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#PCEmulator).

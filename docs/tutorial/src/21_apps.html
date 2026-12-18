@@ -7,6 +7,12 @@ present them by category, one chapter for each folder under <code>apps/</code>.<
 
 <h2>Building, flashing, configuring</h2>
 
+<p>To try an app before building it, open the FabGL2 Web Flasher at <b>www.fabglib.org/flasher</b> with Chrome or
+Edge: connect the board with a USB cable, pick the app and press <i>Install</i>. The browser writes the firmware
+through Web Serial, with no ESP-IDF on the computer. The ESP32 images use the default pins of the apps (TTGO VGA32
+wiring), the ESP32-S3 images run on the Freenove ESP32-S3 Display boards. To change anything, build the app
+yourself.</p>
+
 <p>From the folder of an app:</p>
 
 <pre class="sh">
