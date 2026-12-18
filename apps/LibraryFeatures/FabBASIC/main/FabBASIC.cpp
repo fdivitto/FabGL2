@@ -1289,7 +1289,7 @@ void setup()
   // WiFi and HTTPS). TFT: the whole panel
   #if FABGL_DISPLAY16_IS_TFT
   mountStorage();
-  fabgl::beginDisplay16(&DisplayController);
+  fabgl::beginDisplay16(&DisplayController, nullptr);   // nullptr: the whole panel (480x320, 800x480)
   #else
   bool const psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > 256 * 1024;
   // the PSRAM can't be read while the flash is accessed: storage mounted before the video

@@ -1450,6 +1450,13 @@ bool FileBrowser::mountSDCard(bool formatOnFail, char const * mountPath, size_t 
       host.max_freq_khz = SDMMC_FREQ_DEFAULT;
       s_SDCardMounted = (esp_vfs_fat_sdmmc_mount(mountPath, &host, &slot, &mount_config, &s_SDCard) == ESP_OK);
     }
+    if (!s_SDCardMounted && slot.width == 4) {
+      // some cards answer the commands but fail the 4 bit data transfers (first one: SSR read): 1 bit bus at 20 MHz
+      slot.width = 1;
+      s_SDCardMounted = (esp_vfs_fat_sdmmc_mount(mountPath, &host, &slot, &mount_config, &s_SDCard) == ESP_OK);
+      if (s_SDCardMounted)
+        ESP_LOGW("FabGL", "SD card: 4 bit bus failed, mounted with 1 bit bus (slower)");
+    }
     return s_SDCardMounted;
   }
   #endif

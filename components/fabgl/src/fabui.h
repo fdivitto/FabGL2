@@ -37,6 +37,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <ctype.h>
 
 #include <list>
 
@@ -175,6 +176,26 @@ struct uiKeyEventInfo {
   uint8_t    SHIFT : 1;  /**< Status of SHIFT (left or right) key */
   uint8_t    GUI   : 1;  /**< Status of GUI (Windows logo) key */
 };
+
+
+/**
+ * @brief True when a key is an ALT shortcut (for example ALT + F opens the File menu of a uiMenuBar), not a character
+ *
+ * Left ALT + any key is a shortcut. AltGr (right ALT, or CTRL + left ALT) + a key that gives a letter or a digit is a
+ * shortcut too: AltGr types the symbols of the keyboard layout ("@", "[", "#"...), and a plain letter means that the
+ * layout has nothing on that key. This lets keyboards without a left ALT (some compact Bluetooth keyboards have only
+ * AltGr) open the menus.
+ *
+ * @param key The key
+ * @param ASCII The character given by the key (key.ASCII, or the one of the font code page)
+ */
+inline bool uiIsAltShortcut(uiKeyEventInfo const & key, int ASCII)
+{
+  if (key.LALT && !key.RALT && !key.CTRL)
+    return true;
+  bool altGr = key.RALT || (key.LALT && key.CTRL);
+  return altGr && ASCII < 128 && isalnum(ASCII);
+}
 
 
 /** @brief Contains details about the mouse event */

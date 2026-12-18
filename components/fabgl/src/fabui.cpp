@@ -3241,9 +3241,9 @@ void uiTextEdit::handleKeyDown(uiKeyEventInfo const & key)
         // each textedit may have a different font and codepage
         auto ASCII = keyToASCII(key);
 
-        // left ALT + key is not a character (e.g. it opens the menus of a uiMenuBar), AltGr (right ALT or
-        // CTRL + left ALT) is
-        if (key.LALT && !key.RALT && !key.CTRL)
+        // ALT shortcuts are not characters (e.g. they open the menus of a uiMenuBar): left ALT + key, AltGr + a
+        // letter or digit. AltGr + a symbol of the layout ("@", "[", "#"...) is a character
+        if ((key.LALT || key.RALT) && uiIsAltShortcut(key, ASCII))
           ASCII = 0;
 
         if (ASCII >= 0x20 && ASCII != 0x7F) {

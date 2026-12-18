@@ -1076,6 +1076,26 @@ struct BasicRuntimeNatives {
     return true;
   }
 
+  // CTEXT y, text [, color]: TEXT centered horizontally on the screen
+  NATIVE(CTEXT)
+  {
+    NEED_CANVAS();
+    NEED_NUMBER(0);
+    char buf[24];
+    char const * s;
+    if (a[1].isString())
+      s = a[1].str();
+    else {
+      a[1].format(buf, sizeof(buf));
+      s = buf;
+    }
+    penArg(RT, a, argc, 2);
+    RT->setFillBackground(false);
+    int x = (RT->m_canvas->getWidth() - RT->m_canvas->textExtent(RT->m_textFont, s)) / 2;
+    RT->m_canvas->drawText(RT->m_textFont, x, I(a[0]), s);
+    return true;
+  }
+
   NATIVE(TEXTWIDTH)
   {
     NEED_CANVAS();
@@ -3096,7 +3116,7 @@ void BasicRuntime::registerNatives()
     { "ROWS",          N::ROWS,          0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     { "COLUMNS",       N::COLUMNS,       0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     { "INKEY",         N::INKEY_,        0, 0, BasicFunction | BasicUsesScreen },
-    { "GETKEY",        N::GETKEY_,       0, 0, BasicFunction | BasicUsesScreen },
+    { "GETKEY",        N::GETKEY_,       0, 0, BasicBoth | BasicUsesScreen },
     { "KEYDOWN",       N::KEYDOWN,       1, 1, BasicFunction | BasicUsesScreen },
     // colors
     { "BLACK",         N::BLACK,         0, 0, BasicFunction },
@@ -3138,6 +3158,7 @@ void BasicRuntime::registerNatives()
     { "FILLPOLYGON",   N::FILLPOLYGON,   2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "FONT",          N::FONT,          1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "TEXT",          N::TEXT,          3, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "CTEXT",         N::CTEXT,         2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "TEXTWIDTH",     N::TEXTWIDTH,     1, 1, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     { "TEXTHEIGHT",    N::TEXTHEIGHT,    0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     { "SCROLL",        N::SCROLL,        2, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },

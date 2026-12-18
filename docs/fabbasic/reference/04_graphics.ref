@@ -335,13 +335,28 @@ example:
   score = 1250
   TEXT 10, 80, "Score: {score}", BRIGHTWHITE
   TEXT 10, 100, score * 2, BRIGHTGREEN
-see: FONT, TEXTWIDTH, PRINT
+see: CTEXT, FONT, TEXTWIDTH, PRINT
+
+### CTEXT
+syntax: CTEXT y, text [, color]
+
+Like `TEXT`, but the text is centered horizontally on the screen: only the row y (the top of the characters) is given. The width is measured with the font chosen by `FONT`, so the text stays centered with any font and on any screen size. Numbers are written like `TEXT` does.
+
+It is the easy way to write titles and messages in the middle of the screen, without computing the x with `TEXTWIDTH`.
+
+example:
+  FONT 7
+  CTEXT 40, "Game Over", BRIGHTRED
+  FONT 4
+  CTEXT 90, "Score: {1250}"
+  CTEXT HEIGHT \ 2, "Press a key", BRIGHTYELLOW
+see: TEXT, TEXTWIDTH, FONT
 
 ### TEXTWIDTH, TEXTHEIGHT
 syntax: TEXTWIDTH(text) -> pixels
 syntax: TEXTHEIGHT -> pixels
 
-`TEXTWIDTH` returns the width in pixels of a text written with the current font; `TEXTHEIGHT` returns the height of the font. They center texts (`x = (WIDTH - TEXTWIDTH(s)) \ 2`), align them to the right, and draw boxes around them.
+`TEXTWIDTH` returns the width in pixels of a text written with the current font; `TEXTHEIGHT` returns the height of the font. They center texts (`x = (WIDTH - TEXTWIDTH(s)) \ 2`; `CTEXT` does it for the whole screen width), align them to the right, and draw boxes around them.
 
 example:
   FONT 6

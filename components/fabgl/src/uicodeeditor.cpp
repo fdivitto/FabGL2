@@ -1425,16 +1425,14 @@ void uiCodeEditor::handleKeyDown(uiKeyEventInfo const & key)
     return;
   }
 
-  // ALT combinations are ignored (left ALT + letter opens the menus of a uiMenuBar), except printable characters
-  // made with AltGr (right ALT, or CTRL + left ALT): "[", "]", "{", "}", "@", "#"... on many layouts (e.g. Italian,
-  // German, Spanish)
+  // ALT shortcuts are ignored (left ALT + key, AltGr + letter or digit: they open the menus of a uiMenuBar), printable
+  // symbols made with AltGr (right ALT, or CTRL + left ALT) are typed: "[", "]", "{", "}", "@", "#"... on many layouts
+  // (e.g. Italian, German, Spanish). See uiIsAltShortcut()
   if (ro || key.GUI)
-    return;
-  if (key.LALT && !key.RALT && !key.CTRL)
     return;
   if (key.LALT || key.RALT) {
     int ASCII = keyToASCII(key);
-    if (ASCII < 0x20 || ASCII == 0x7F)
+    if (ASCII < 0x20 || ASCII == 0x7F || uiIsAltShortcut(key, ASCII))
       return;
   }
 

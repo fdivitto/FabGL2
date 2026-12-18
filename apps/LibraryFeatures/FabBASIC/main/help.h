@@ -28,6 +28,7 @@ static const char HelpText[] = R"FABBASIC(' FabBASIC reference
 ' ---- IDE keys ------------------------------------------------------------
 ' Menus: ALT + the underlined letter (ALT+F File...) or F10, then the
 ' arrows and Enter, or the underlined letter of an item. ESC closes.
+' Keyboards without a left ALT: AltGr + the letter.
 ' F5 or CTRL+R: run the program (CTRL+C stops it)
 ' CTRL+N: new program, CTRL+O: open (.bas files only)
 ' CTRL+S: save, F2: save as (adds .bas)
@@ -199,6 +200,7 @@ COLUMNS                      ' -> number of text columns
 ' ---- Keyboard ------------------------------------------------------------
 INKEY                        ' -> pressed key or "" (no wait)
 GETKEY                       ' -> key, waits for it
+GETKEY                       ' as a statement: waits for a key
 KEYDOWN(name)                ' -> TRUE while the key is held
 ' INKEY and GETKEY return the character ("a", "A", "?") or a name:
 ' UP DOWN LEFT RIGHT ENTER ESC SPACE TAB BACKSPACE DEL INS HOME END
@@ -245,6 +247,7 @@ FONT n                       ' font of TEXT (not of the console)
 ' 0 = 4x6, 1 = 6x8, 2 = 8x8, 3 = 8x14, 4 = 8x16, 5 = 10x20,
 ' 6 = proportional 16, 7 = proportional 24
 TEXT x, y, s [, c]           ' draws s (or a number) at x, y
+CTEXT y, s [, c]             ' draws s centered on the screen width
 TEXTWIDTH(s)                 ' -> width of s in pixels
 TEXTHEIGHT                   ' -> height of the font in pixels
 

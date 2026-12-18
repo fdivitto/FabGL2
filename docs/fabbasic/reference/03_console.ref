@@ -205,8 +205,11 @@ see: GETKEY, KEYDOWN
 
 ### GETKEY
 syntax: GETKEY -> string
+syntax: GETKEY
 
 Waits until a key is pressed and returns it, with the same names as `INKEY`. It is used for "Press a key to continue" and for menus where the program has nothing else to do. CTRL+C still stops the program while it waits.
+
+Written alone, as a statement, it only waits for a key (the key is discarded): `PRINT "Press a key" : GETKEY`.
 
 example:
   PRINT "1) New game   2) Scores   3) Quit"

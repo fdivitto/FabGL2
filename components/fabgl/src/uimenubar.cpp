@@ -254,7 +254,7 @@ bool uiMenuPopup::isChooseKey(uiKeyEventInfo const & key, int * item)
     *item = m_highlight;
     return selectable(m_highlight);
   }
-  if (!key.LALT && !key.CTRL && isalnum(key.ASCII)) {
+  if (!key.LALT && !key.RALT && !key.CTRL && isalnum(key.ASCII)) {
     for (int i = 0; i < (int) items().size(); ++i)
       if (selectable(i) && uiMenuBar::mnemonicOf(items()[i].text) == tolower(key.ASCII)) {
         *item = i;
@@ -329,8 +329,8 @@ void uiMenuPopup::processEvent(uiEvent * event)
           m_bar->closeMenu();
           break;
         default:
-          if (key.LALT)
-            m_bar->openMenuByKey(key);   // ALT + letter of another title
+          if (key.LALT || key.RALT)
+            m_bar->openMenuByKey(key);   // ALT (or AltGr) + letter of another title
           break;
       }
       break;
@@ -617,7 +617,7 @@ bool uiMenuBar::processKey(uiKeyEventInfo const & key)
 // ALT + mnemonic letter of a title
 bool uiMenuBar::openMenuByKey(uiKeyEventInfo const & key)
 {
-  if (key.LALT && !key.RALT && !key.CTRL) {
+  if (uiIsAltShortcut(key, key.ASCII)) {
     int letter = 0;
     if (key.VK >= VK_a && key.VK <= VK_z)
       letter = 'a' + (key.VK - VK_a);

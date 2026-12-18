@@ -31,7 +31,8 @@ The screen is the editor, with the menu bar at the top (File, Edit, View, Run, T
 it and a status line at the bottom (cursor position, messages and errors). At the first start it shows the short Hello World
 example; then it reopens the last file saved or opened (Hello World again if that file is gone).
 
-The menus open with the mouse, with `ALT` + the underlined letter of the title (`ALT+F` File...) or with `F10`; arrows,
+The menus open with the mouse, with `ALT` (or `AltGr`, on keyboards without a left ALT) + the underlined letter of the title (`ALT+F`
+File...) or with `F10`; arrows,
 `Enter` or the underlined letter of an item choose, `ESC` closes. Every command is also a key:
 
 | Key | Action |

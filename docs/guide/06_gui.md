@@ -473,7 +473,8 @@ The @ref app_FabBASIC IDE uses one to resize its Immediate pane.
 fabgl::uiMenuBar (`uimenubar.h`, included by fabgl.h) is a classic menu bar: titles at the top of a frame, each with a
 drop-down menu of items, separators, check marks and shortcut texts shown on the right. A "&" in a title or item text
 marks the mnemonic letter (shown underlined). A menu opens clicking its title (moving the mouse over the other titles
-switches menu), with ALT + the letter of the title or with F10; in an open menu Up/Down move, Left/Right switch menu,
+switches menu), with ALT + the letter of the title (also AltGr + the letter: see fabgl::uiIsAltShortcut(), for keyboards without a
+left ALT) or with F10; in an open menu Up/Down move, Left/Right switch menu,
 Enter or the letter of an item chooses it, ESC or a click elsewhere closes it and gives the focus back.
 
 The keys reach the bar through uiMenuBar::processKey(), called from the onKeyDown of the frame (it gets the keys typed
