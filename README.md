@@ -306,7 +306,7 @@ Small programs focused on one part of the library (display controllers, graphics
 | [DirectVGA](apps/LibraryFeatures/DirectVGA) | Minimal direct scanline rendering with `VGADirectController` |
 | [DoubleBuffer](apps/LibraryFeatures/DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) |
 | [FabBASIC](apps/LibraryFeatures/FabBASIC) | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network |
-| [GraphicalUserInterface](apps/LibraryFeatures/GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, switches, graph, piano...), dialogs, timers |
+| [GraphicalUserInterface](apps/LibraryFeatures/GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, faders, pads, step grid, code editor, menu bar...), dialogs, timers |
 | [HardwareTest](apps/LibraryFeatures/HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi |
 | [InputBox](apps/LibraryFeatures/InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard |
 | [KeyboardScanCodes](apps/LibraryFeatures/KeyboardScanCodes) | Shows the raw PS/2 keyboard scancodes |

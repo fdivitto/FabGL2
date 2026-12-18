@@ -247,3 +247,5 @@ private:
 } // end of namespace
 
 
+using fabgl::uiMenuBar;
+using fabgl::uiMenuBarStyle;

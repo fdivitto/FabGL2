@@ -10,6 +10,8 @@
 #include "TestTimerFrame.h"
 #include "TestControlsFrame.h"
 #include "TestNewControlsFrame.h"
+#include "TestEditorFrame.h"
+#include "TestStudioFrame.h"
 
 
 class MyApp : public uiApp {
@@ -25,6 +27,8 @@ class MyApp : public uiApp {
   TestTimerFrame * testTimerFrame;
   TestControlsFrame * testControlsFrame;
   TestNewControlsFrame * testNewControlsFrame;
+  TestEditorFrame * testEditorFrame;
+  TestStudioFrame * testStudioFrame;
 
   fabgl::Stack<uiFrame*> dynamicFrames;
 
@@ -39,6 +43,10 @@ class MyApp : public uiApp {
     // application windows (hidden)
     testControlsFrame    = new TestControlsFrame(rootWindow());
     testNewControlsFrame = new TestNewControlsFrame(rootWindow());
+    // Editor and Studio are created when opened the first time: creating many windows inside init() fills the
+    // event queue (the events are processed after init()), and the windows created later would lose theirs
+    testEditorFrame      = nullptr;
+    testStudioFrame      = nullptr;
     paintBoxFrame        = new TestPaintBoxFrame(rootWindow());
     testTimerFrame       = new TestTimerFrame(rootWindow());
 
@@ -88,18 +96,19 @@ class MyApp : public uiApp {
     };
 
     // pinned windows
-    auto pin = [&](char const * text, int x, int width, uiFrame * frame) {
+    auto pin = [&](char const * text, int x, int width, void (MyApp::*action)()) {
       auto button = new uiButton(taskbar, text, Point(x, 7), Size(width, 26), uiButtonKind::Button, true, uiThemeStyle::ButtonFlat);
-      button->onClick = [this, frame]() { openFrame(frame); };
+      button->onClick = [this, action]() { (this->*action)(); };
     };
-    pin("Controls",     96,  78, testControlsFrame);
-    pin("New Controls", 178, 98, testNewControlsFrame);
-    pin("Paint Box",    280, 78, paintBoxFrame);
-    pin("Clock",        362, 56, testTimerFrame);
+    pin("Controls",     88,  72, &MyApp::onTestControls);
+    pin("New Controls", 164, 96, &MyApp::onTestNewControls);
+    pin("Editor",       264, 58, &MyApp::onTestEditor);
+    pin("Studio",       326, 58, &MyApp::onTestStudio);
+    pin("Paint Box",    388, 72, &MyApp::onTestPaintBox);
 
     // free memory (right side)
     int w = 150;
-    int x = taskbar->size().width - w - 10;
+    int x = taskbar->size().width - w - 6;
     freeMemLabel1 = new uiLabel(taskbar, "", Point(x, 5),  Size(w, 15), true, uiThemeStyle::LabelDim);
     freeMemLabel2 = new uiLabel(taskbar, "", Point(x, 20), Size(w, 15), true, uiThemeStyle::LabelDim);
     freeMemLabel1->labelStyle().textAlign = uiHAlign::Right;
@@ -107,14 +116,15 @@ class MyApp : public uiApp {
   }
 
   void createStartMenu() {
-    constexpr int Cols    = 3;
+    constexpr int Cols    = 4;
     constexpr int Rows    = 3;
-    constexpr int TileW   = 126;
     constexpr int TileH   = 40;
     constexpr int Gap     = 6;
     constexpr int Margin  = 14;
     constexpr int TilesY  = 80;
-    constexpr int W       = Margin * 2 + Cols * TileW + (Cols - 1) * Gap;
+    // tiles of 116 pixels, narrower on a 480 pixels wide display
+    const int     TileW   = fabgl::imin(116, (rootWindow()->clientSize().width - 16 - Margin * 2 - (Cols - 1) * Gap) / Cols);
+    const int     W       = Margin * 2 + Cols * TileW + (Cols - 1) * Gap;
     constexpr int H       = TilesY + Rows * TileH + (Rows - 1) * Gap + Margin + 26;
 
     int y = rootWindow()->clientSize().height - TaskbarHeight - H - 8;
@@ -130,11 +140,14 @@ class MyApp : public uiApp {
     static const Tile Tiles[Rows * Cols] = {
       { "Controls",      &MyApp::onTestControls },
       { "New Controls",  &MyApp::onTestNewControls },
+      { "Editor",        &MyApp::onTestEditor },
+      { "Studio",        &MyApp::onTestStudio },
       { "Paint Box",     &MyApp::onTestPaintBox },
+      { "Clock",         &MyApp::onTestTimer },
       { "Modal Dialog",  &MyApp::onTestModalDialog },
       { "Message Boxes", &MyApp::onTestMessageBoxes },
       { "Input Box",     &MyApp::onTestInputBox },
-      { "Clock",         &MyApp::onTestTimer },
+      { "Text Input",    &MyApp::onTestTextInput },
       { "Create Frame",  &MyApp::onCreateFrame },
       { "Destroy Frame", &MyApp::onDestroyFrame },
     };
@@ -176,6 +189,24 @@ class MyApp : public uiApp {
   void onTestNewControls() { openFrame(testNewControlsFrame); }
   void onTestPaintBox()    { openFrame(paintBoxFrame); }
   void onTestTimer()       { openFrame(testTimerFrame); }
+  void onTestEditor() {
+    if (!testEditorFrame)
+      testEditorFrame = new TestEditorFrame(rootWindow());
+    openFrame(testEditorFrame);
+  }
+
+  void onTestStudio() {
+    if (!testStudioFrame)
+      testStudioFrame = new TestStudioFrame(rootWindow());
+    openFrame(testStudioFrame);
+  }
+
+  // uiApp::inputBox(): a text typed in a dialog
+  void onTestTextInput() {
+    char name[32] = "FabGL";
+    if (inputBox("Text Input", "Your name", name, sizeof(name), "OK", "Cancel") == uiMessageBoxResult::ButtonOK)
+      messageBox("Text Input", name[0] ? name : "(empty)", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
+  }
 
   void onTestMessageBoxes() {
     messageBox("This is the title", "This is the main text", "Button1", "Button2", "Button3", uiMessageBoxIcon::Info);

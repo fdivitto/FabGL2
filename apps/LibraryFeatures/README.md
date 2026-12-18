@@ -14,7 +14,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [DirectVGA](DirectVGA) | Minimal direct scanline rendering with `VGADirectController` | - |
 | [DoubleBuffer](DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) | - |
 | [FabBASIC](FabBASIC) | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network | SD card, WiFi (optional) |
-| [GraphicalUserInterface](GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, switches, graph, piano...), dialogs, timers | WiFi |
+| [GraphicalUserInterface](GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, faders, pads, step grid, code editor, menu bar...), dialogs, timers | SD card (optional), Bluetooth (optional) |
 | [HardwareTest](HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi | SD card (optional), WiFi |
 | [InputBox](InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard | SD card (optional), WiFi |
 | [KeyboardScanCodes](KeyboardScanCodes) | Shows the raw PS/2 keyboard scancodes | - |

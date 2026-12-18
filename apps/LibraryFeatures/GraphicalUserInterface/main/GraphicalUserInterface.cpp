@@ -54,12 +54,17 @@ void setup()
   PS2Controller.setBluetoothFallback(true);
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
+  // SD card for the file browser and the file dialogs (optional). Mounted before the video: with the frame buffer
+  // in PSRAM long flash/SD accesses at boot make the picture flicker
+  bool sd = fabgl::FileBrowser::mountSDCard(false, "/SD");
+
   #if !FABGL_DISPLAY16_IS_TFT
   // VGA: frame buffer in PSRAM when the board has it, so the internal RAM is left to Bluetooth
   DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   #endif
   // ESP32: 640x480. ESP32-S3: the whole panel (FNK0104 480x320, FNK0115 800x480)
   fabgl::beginDisplay16(&DisplayController, FABGL_DISPLAY16_IS_TFT ? nullptr : VGA_640x480_60Hz);
+  printf("SD card: %s\n", sd ? "mounted on /SD" : "not found");
   printf("Input: %s, frame buffer %dx%d in %s, internal RAM free %u (largest %u)\n",
          PS2Controller.bluetoothInput() ? "Bluetooth" : "PS/2",
          DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(),

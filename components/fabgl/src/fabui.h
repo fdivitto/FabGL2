@@ -2499,7 +2499,7 @@ public:
    *
    * @return Currently selected color.
    */
-  Color color();
+  Color color() { return m_selectedColor; }
 
 
 protected:
@@ -6205,6 +6205,9 @@ using fabgl::uiStepGrid;
 using fabgl::uiStepGridStyle;
 using fabgl::uiStepGridProps;
 using fabgl::uiPageSet;
+using fabgl::uiSplitter;
+using fabgl::uiSplitterStyle;
+using fabgl::uiCaretShape;
 
 
 
