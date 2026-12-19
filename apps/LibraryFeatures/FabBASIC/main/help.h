@@ -59,7 +59,8 @@ CIRCLE 100, 100, 50, RED
 ' Tools, Options (F9): color theme (light, dark, blue) and accent,
 ' editor font and size, line numbers, indentation, cursor shape,
 ' Immediate pane, keyboard layout and WiFi network. They are saved
-' for the next start. Defaults puts back the default values.
+' for the next start. Defaults + OK puts back the default values,
+' the height of the Immediate pane and the Hello World program.
 
 ' ---- Program structure ---------------------------------------------------
 ' No line numbers. Names are case insensitive, any length, letters,

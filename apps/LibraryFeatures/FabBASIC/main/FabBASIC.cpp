@@ -248,11 +248,8 @@ class IDEApp : public uiApp {
     // last saved or opened file, otherwise the first example (Hello World)
     char last[160] = "";
     preferences.getString("file", last, sizeof(last));
-    if (!last[0] || !loadFile(last)) {
-      strcpy(m_fileName, DEFAULT_FILE);
-      m_editor->setText(Examples[0].source);
-    }
-    updateTitle();
+    if (!last[0] || !loadFile(last))
+      loadDefaultProgram();
     setMessage("F5 run, F1 help, F4 examples, F9 options", false);
 
     // the frame gets a copy of the keys typed in the editor (shortcuts) only when it is the active window
@@ -534,6 +531,13 @@ class IDEApp : public uiApp {
     preferences.putString("file", m_fileName);
     updateTitle();
     return true;
+  }
+
+  // the first example (Hello World)
+  void loadDefaultProgram() {
+    strcpy(m_fileName, DEFAULT_FILE);
+    m_editor->setText(Examples[0].source);
+    updateTitle();
   }
 
   bool writeFile(char const * path) {
@@ -893,8 +897,9 @@ class IDEApp : public uiApp {
     okButton->onClick = [&]() { frame->exitModal(1); };
     auto cancelButton = new uiButton(panel, "Cancel", Point(cs.width - BW - 8, 6), Size(BW, BH));
     cancelButton->onClick = [&]() { frame->exitModal(0); };
-    // Defaults: puts the default values in the controls (applied with OK, like any change; WiFi credentials are kept)
-    bool resetPaneHeight = false;
+    // Defaults: puts the default values in the controls (applied with OK, like any change; WiFi credentials are kept).
+    // OK then also resets the height of the Immediate pane and the program (Hello World, now and at the next start)
+    bool resetAll = false;
     auto defaultsButton = new uiButton(panel, "Defaults", Point(8, 6), Size(BW, BH));
     defaultsButton->onClick = [&]() {
       Settings d;
@@ -912,7 +917,7 @@ class IDEApp : public uiApp {
                             (uiWindow *) lineNumbers, (uiWindow *) autoIndent, (uiWindow *) indentCombo, (uiWindow *) immediate,
                             (uiWindow *) caretCombo, (uiWindow *) layoutCombo })
         c->repaint();
-      resetPaneHeight = true;
+      resetAll = true;
     };
     frame->onKeyUp = [&](uiKeyEventInfo const & key) {
       if (key.VK == fabgl::VK_ESCAPE)
@@ -932,7 +937,7 @@ class IDEApp : public uiApp {
       settings.immediate   = immediate->checked();
       settings.layout      = imax(0, layoutCombo->selectedItem());
       settings.caret       = imax(0, caretCombo->selectedItem());
-      if (resetPaneHeight) {
+      if (resetAll) {
         m_immOutH = 0;   // default height of the Immediate pane
         preferences.putInt("immh", 0);
       }
@@ -944,6 +949,11 @@ class IDEApp : public uiApp {
       settings.applyTheme();
       theme.setupPalette(&DisplayController);
       applySettings();
+      // Cancel in the "Save it?" question keeps the current program
+      if (resetAll && confirmDiscard()) {
+        preferences.remove("file");
+        loadDefaultProgram();
+      }
       setMessage("Options saved", false);
     }
     restoreFocus(prevFocus);

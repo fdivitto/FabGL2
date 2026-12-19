@@ -80,8 +80,9 @@ example uses it.
 - Keyboard layout (US, UK, German, Italian, Spanish, French, Belgian, Norwegian, Japanese)
 - WiFi: scan the networks and enter the password (used by the `WIFI` command)
 
-The Defaults button puts the default values back in the dialog (applied with OK; the height of the Immediate pane is
-reset too, the WiFi credentials are kept).
+The Defaults button puts the default values back in the dialog. OK applies them, and also resets the height of the
+Immediate pane and loads the Hello World program, now and at the next start (a changed program can be saved first). The
+WiFi credentials and the files on the SD card are kept.
 
 When the program ends, "Press a key" returns to the editor. A compile or runtime error is shown in the status line
 and the line is highlighted in the editor.
