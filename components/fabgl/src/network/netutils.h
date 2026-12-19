@@ -331,7 +331,67 @@ public:
   int open(char const * URL, int64_t rangeStart = 0);
 
   /**
-   * @brief Reads content after a successful open()
+   * @brief Starts a POST request: connects and sends the headers
+   *
+   * After this call send the body with write(), wait for the status with response(), get the content with read() and
+   * release the connection with close(). Redirects are not followed.
+   *
+   * Example:
+   *
+   *     fabgl::HTTPRequest http;
+   *     char const * body = "{\"value\":12}";
+   *     if (http.beginPOST("http://192.168.1.10/api", "application/json", strlen(body))) {
+   *       http.write(body, strlen(body));
+   *       if (http.response() == 200) {
+   *         // ...http.read()
+   *       }
+   *     }
+   *     http.close();
+   *
+   * @param URL Address of the request
+   * @param contentType Type of the body (Content-Type header)
+   * @param contentLength Length of the body in bytes
+   *
+   * @return False when the connection fails
+   */
+  bool beginPOST(char const * URL, char const * contentType, int contentLength);
+
+  /**
+   * @brief Sends a part of the body after beginPOST()
+   *
+   * @return True on success
+   */
+  bool write(void const * buffer, int length);
+
+  /**
+   * @brief Waits for the response after the body has been sent with write()
+   *
+   * @param timeoutMS Maximum wait in milliseconds (-1 = the value of setTimeout()). Can be called again after Pending
+   *
+   * @return The HTTP status code, 0 when the connection fails, Pending when the server has not answered yet
+   */
+  int response(int timeoutMS = -1);
+
+  /** @brief Returned by response() when the time elapses, and by read() when no data arrives within the timeout */
+  static constexpr int Pending = -ESP_ERR_HTTP_EAGAIN;
+
+  /**
+   * @brief Changes the maximum time read() waits for data on the open connection
+   *
+   * @param timeoutMS Time in milliseconds: when it elapses read() returns the data received so far, or Pending
+   */
+  void setReadTimeout(int timeoutMS);
+
+  /**
+   * @brief Adds a header to the next requests (all of them until it is removed)
+   *
+   * @param name Name of the header (for example "Authorization")
+   * @param value Value, nullptr removes the header
+   */
+  void setHeader(char const * name, char const * value);
+
+  /**
+   * @brief Reads content after a successful open() or response()
    *
    * A connection closed by the server before the end of the content also returns 0: compare the received
    * bytes with contentLength() to know whether the content is complete.
@@ -340,7 +400,7 @@ public:
    * @param length Buffer size
    *
    * @return Number of bytes read, 0 when no more data is available, negative on error or when no data arrives
-   *         within the timeout (see setTimeout())
+   *         within the timeout (Pending, see setTimeout() and setReadTimeout())
    */
   int read(void * buffer, int length);
 
@@ -373,8 +433,20 @@ private:
 
   static esp_err_t httpEventHandler(esp_http_client_event_t * evt);
 
+  struct Header {
+    Header * next;
+    char *   name;
+    char *   value;
+  };
+
+  HTTPRequest(HTTPRequest const &) = delete;
+  HTTPRequest & operator=(HTTPRequest const &) = delete;
+
+  void applyHeaders();
+
   esp_http_client_handle_t m_client;
   int                      m_timeoutMS;
+  Header *                 m_headers;
 
 };
 

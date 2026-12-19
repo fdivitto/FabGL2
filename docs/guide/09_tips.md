@@ -106,6 +106,28 @@ if (mqtt.connect("test.mosquitto.org")) {
 }
 ```
 
+fabgl::LLMClient (`network/llmclient.h`) talks to a large language model on a server with the OpenAI API (Ollama,
+llama.cpp, LM Studio, OpenAI...), HTTP or HTTPS: setServer(), setModel(), setKey(), setSystemPrompt(), setOption() for the
+parameters of the API. ask() sends a question, receive() waits for the next piece of the answer (streaming), also polled;
+with setShowThinking() it gives the reasoning too (thinking() tells which one text() is).
+The conversation is kept and sent again at every question, up to setHistorySize() bytes. The texts are UTF-8:
+fabgl::utf8ToCodePage() and fabgl::codePageToUTF8() convert them for the FabGL fonts. FabBASIC uses it for its `LLM...`
+commands. Other web services can be reached with fabgl::HTTPRequest::beginPOST().
+
+```cpp
+#include "network/llmclient.h"
+
+fabgl::LLMClient llm;
+llm.setServer("192.168.1.10");                // Ollama: http://192.168.1.10:11434/v1
+llm.setModel("llama3.2");
+llm.setOption("temperature", "0.5");          // JSON value
+if (llm.ask("Why is the sky blue?"))
+  while (llm.receive())
+    printf("%s", llm.text());                 // a piece of the answer
+if (llm.lastError()[0])
+  printf("Error: %s\n", llm.lastError());
+```
+
 ```cpp
 #include "network/webserver.h"
 

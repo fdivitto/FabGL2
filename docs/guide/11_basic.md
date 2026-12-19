@@ -130,6 +130,7 @@ fabgl::BasicRuntime adds to the language the commands of the library (colors are
 | Network | `wifi [ssid, password]`, `netconnected`, `ipaddress`, `httpget(url [, maxSize])`, `httpstatus`, `download(url, path)` |
 | Web server | `webstart [port]`, `webrequest([ms])` (`true` when a request arrived), `webmethod`, `webpath`, `webquery`, `webparam(name)` (query or POST form), `webparams`, `webheader(name)`, `webbody`, `webclient`, `webrespond text [, status [, type]]`, `webrespondfile path [, type]`, `webredirect url`, `webstop`; an unanswered request gets 404 (fabgl::WebServer) |
 | MQTT | `mqttconnect host [, port [, id [, user, password]]]`, `mqttdisconnect`, `mqttconnected`, `mqttwill topic, msg [, qos [, retain]]`, `mqttpublish topic, msg [, qos [, retain]]` (QoS 0 or 1), `mqttsubscribe topic [, qos]` (wildcards `+` and `#`), `mqttunsubscribe topic`, `mqttreceive([ms])` (`true` when a message arrived), `mqtttopic`, `mqttmessage`, `mqttretained` (fabgl::MQTTClient) |
+| Language models | `llmserver address [, model [, key]]` (Ollama, or any server with the OpenAI API), `llmmodels`, `llmsystem text`, `llmset name, value` (`"temperature"`, `"max_tokens"`, `"model"`, `"history"`, `"show_thinking"`...), `llmask(question)` (the whole answer), `llmsend question`, `llmreceive([ms])` (`true` when a new piece has arrived), `llmtext`, `llmanswer`, `llmbusy`, `llmthinking`, `llmstop`, `llmerror`, `llmclear`, `llmadd role, text` (fabgl::LLMClient) |
 
 CTRL+C stops a running program.
 

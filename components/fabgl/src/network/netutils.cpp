@@ -424,7 +424,8 @@ static void tlsRecordPoolRelease() { }
 
 HTTPRequest::HTTPRequest()
   : m_client(nullptr),
-    m_timeoutMS(10000)
+    m_timeoutMS(10000),
+    m_headers(nullptr)
 {
 }
 
@@ -432,6 +433,34 @@ HTTPRequest::HTTPRequest()
 HTTPRequest::~HTTPRequest()
 {
   close();
+  while (m_headers)
+    setHeader(m_headers->name, nullptr);
+}
+
+
+void HTTPRequest::setHeader(char const * name, char const * value)
+{
+  for (auto p = &m_headers; *p; p = &(*p)->next)
+    if (strcasecmp((*p)->name, name) == 0) {
+      auto header = *p;
+      *p = header->next;
+      if (m_client)
+        esp_http_client_delete_header(m_client, header->name);
+      free(header->name);
+      free(header->value);
+      delete header;
+      break;
+    }
+  if (value)
+    m_headers = new Header { m_headers, strdup(name), strdup(value) };
+}
+
+
+void HTTPRequest::applyHeaders()
+{
+  for (auto h = m_headers; h; h = h->next)
+    if (h->name && h->value)
+      esp_http_client_set_header(m_client, h->name, h->value);
 }
 
 
@@ -484,6 +513,7 @@ int HTTPRequest::GET(char const * URL)
       return 0;
     }
   }
+  applyHeaders();
   return esp_http_client_perform(m_client) == ESP_OK ? esp_http_client_get_status_code(m_client) : 0;
 }
 
@@ -506,6 +536,7 @@ int HTTPRequest::open(char const * URL, int64_t rangeStart)
     return 0;
   }
 
+  applyHeaders();
   if (rangeStart > 0) {
     // the header is kept across redirections
     char range[32];
@@ -527,6 +558,62 @@ int HTTPRequest::open(char const * URL, int64_t rangeStart)
     return status;
   }
   return 0;
+}
+
+
+bool HTTPRequest::beginPOST(char const * URL, char const * contentType, int contentLength)
+{
+  close();
+
+  esp_http_client_config_t config = { };
+  config.url                   = URL;
+  config.method                = HTTP_METHOD_POST;
+  config.crt_bundle_attach     = esp_crt_bundle_attach;
+  config.disable_auto_redirect = true;
+  config.buffer_size           = 2048;
+  config.buffer_size_tx        = 1024;
+  config.timeout_ms            = m_timeoutMS;
+  tlsRecordPoolAcquire();
+  m_client = esp_http_client_init(&config);
+  if (!m_client) {
+    tlsRecordPoolRelease();
+    return false;
+  }
+  esp_http_client_set_header(m_client, "Content-Type", contentType);
+  applyHeaders();
+  return esp_http_client_open(m_client, contentLength) == ESP_OK;
+}
+
+
+bool HTTPRequest::write(void const * buffer, int length)
+{
+  return m_client && (length <= 0 || esp_http_client_write(m_client, (char const *) buffer, length) == length);
+}
+
+
+int HTTPRequest::response(int timeoutMS)
+{
+  if (!m_client)
+    return 0;
+  esp_http_client_set_timeout_ms(m_client, timeoutMS < 0 ? m_timeoutMS : timeoutMS);
+  // esp_http_client warns at every timeout: here it is just "not yet"
+  static char const * TAG = "HTTP_CLIENT";
+  auto level = esp_log_level_get(TAG);
+  if (level > ESP_LOG_ERROR)
+    esp_log_level_set(TAG, ESP_LOG_ERROR);
+  int64_t r = esp_http_client_fetch_headers(m_client);
+  esp_log_level_set(TAG, level);
+  esp_http_client_set_timeout_ms(m_client, m_timeoutMS);
+  if (r == Pending)
+    return Pending;
+  return r < 0 ? 0 : esp_http_client_get_status_code(m_client);
+}
+
+
+void HTTPRequest::setReadTimeout(int timeoutMS)
+{
+  if (m_client)
+    esp_http_client_set_timeout_ms(m_client, timeoutMS);
 }
 
 

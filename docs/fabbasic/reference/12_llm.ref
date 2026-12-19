@@ -1,0 +1,237 @@
+= Language models (LLM)
+
+A program can talk to a large language model (LLM), the technology of the AI assistants: it sends a text and receives an answer written by the model. The model runs on a server: a PC at home with Ollama, llama.cpp, LM Studio or vLLM, or a service on the Internet (OpenAI, OpenRouter...). FabBASIC uses the OpenAI "chat completions" API, which all of them offer.
+
+**Ollama** must accept connections from the other devices of the network, not only from its own PC: turn on "Expose Ollama to the network" in its settings, or start it with the variable `OLLAMA_HOST` set to `0.0.0.0`.
+
+There are two ways to get an answer: `llmask` waits for all of it and returns it, `llmsend` with `llmreceive` gives it a piece at a time while the model writes it (streaming). In both cases the questions and the answers form a conversation: the model remembers what was said before, until `llmclear` or the end of the program.
+
+The commands connect to the WiFi network by themselves. Errors of the server or of the connection don't stop the program: `llmerror` tells what happened. The accented letters are converted between the server and the screen; the characters that the screen doesn't have become similar ones, and the emoji are removed.
+
+== Server and settings
+
+### LLMSERVER
+syntax: LLMSERVER address [, model [, key]]
+
+Sets the server to use. It doesn't connect: the connection is made by the first question. The address of an OpenAI compatible server usually ends with "/v1", and the missing parts are added: for Ollama the IP address of the PC is enough.
+
+| Server | Address |
+| Ollama | "192.168.1.10", the same as "http://192.168.1.10:11434/v1" |
+| llama.cpp | "http://192.168.1.10:8080/v1" |
+| LM Studio | "http://192.168.1.10:1234/v1" |
+| OpenAI | "https://api.openai.com/v1" |
+
+`model` is the name of the model, as the server knows it ("llama3.2", "gemma3:12b"). When it is missing or "", the first model of the list of the server is used. `key` is the API key, needed by the services on the Internet and by some local servers; a program that contains a key should not be given to others.
+
+example:
+  llmserver "192.168.1.10", "llama3.2"
+  print llmask("Say hello in three languages")
+  if llmerror <> "" then print "Error: "; llmerror
+see: LLMASK, LLMMODELS, LLMSET
+
+### LLMMODELS
+syntax: LLMMODELS -> array of strings
+
+Asks the server for the list of its models and returns their names. On errors the array has only one empty string, and `llmerror` tells the reason.
+
+example:
+  llmserver "192.168.1.10"
+  foreach name in llmmodels
+    print name
+  next
+see: LLMSERVER
+
+### LLMSYSTEM
+syntax: LLMSYSTEM text
+
+Gives the model its instructions (the "system prompt"): who it is, how to answer, in which language, what it knows about the program. They are sent before the conversation at every question, and stay after `llmclear`. "" removes them.
+
+example:
+  llmserver "192.168.1.10"
+  llmsystem "You are a pirate. Answer in one short sentence, without Markdown."
+  print llmask("What is the weather like today?")
+see: LLMADD, LLMSET
+
+### LLMSET
+syntax: LLMSET name, value
+
+Changes a setting of the next questions. Five names belong to FabBASIC:
+
+| Name | Value |
+| "model" | name of the model to use from now on: the conversation goes on |
+| "stream" | `false` asks the server for the answer all together, for servers without streaming (`true` at the start) |
+| "show_thinking" | `true` gives the program also the reasoning of the model (`false` at the start): see `llmthinking` |
+| "history" | size of the conversation sent with every question, in bytes (16384 at the start): when it is longer the oldest messages are forgotten. 0 = every question is independent |
+| "timeout" | longest silence of the server in milliseconds (180000 at the start: loading a big model takes time) |
+
+Any other name is a parameter of the API, sent to the server as it is. Only the parameters set by the program are sent, for the others the server uses its own values; `llmset name, ""` removes one. The most useful:
+
+| Name | Value |
+| "temperature" | 0 = always the most likely answer, 1 or more = more variety |
+| "max_tokens" | longest answer, in tokens (about 4 letters each). It counts also the reasoning |
+| "top_p", "seed" | other controls of the random choices; with the same seed the answers repeat |
+| "reasoning_effort" | "none", "low", "medium", "high": how long the models that can reason do it before the answer |
+
+Numbers are sent as numbers and strings as strings, but "true", "false", "null" and the texts that start with `{` or `[` are sent as JSON values. A server may refuse the parameters it doesn't know: `llmerror` reports it.
+
+example:
+  llmserver "192.168.1.10"
+  llmset "temperature", 0.2
+  llmset "max_tokens", 200
+  llmset "reasoning_effort", "none"
+  llmset "history", 0
+  for i = 1 to 3
+    print llmask("Invent the name of a spaceship. Only the name.")
+  next
+see: LLMSERVER
+
+== Questions and answers
+
+### LLMASK
+syntax: LLMASK(question) -> string
+
+Sends a question and waits for the whole answer, which is returned as a string. It returns "" when something goes wrong: see `llmerror`. The answer can take from one second to some minutes, depending on the model and on the PC; CTRL+C stops the program while it waits.
+
+example:
+  llmserver "192.168.1.10"
+  a = llmask("What is the capital of Australia? Only the name.")
+  if llmerror = "" then
+    print "The model says: "; a
+    print llmask("How many people live there?")
+  else
+    print "Error: "; llmerror
+  end if
+see: LLMSEND, LLMERROR
+
+### LLMSEND
+syntax: LLMSEND question
+
+Sends a question and goes on at once: the answer is then received with `llmreceive`, a piece at a time while the model writes it. If the previous answer is still arriving, it is stopped. The program can do something else in the meantime, for example move a sprite or read the keyboard.
+
+example:
+  llmserver "192.168.1.10"
+  llmsend "Tell me a short story about a robot"
+  while llmreceive
+    print llmtext;
+  wend
+  print
+  if llmerror <> "" then print "Error: "; llmerror
+see: LLMRECEIVE, LLMTEXT, LLMASK
+
+### LLMRECEIVE
+syntax: LLMRECEIVE([timeout]) -> TRUE or FALSE
+
+Returns `true` when a new piece of the answer has arrived: `llmtext` contains it. Without `timeout` it waits for the next piece and returns `false` only when the answer is finished (or failed): this is the simplest loop, `while llmreceive`.
+
+With `timeout` it waits at most that number of milliseconds (0 = only look): `false` may then mean that nothing new has arrived yet, and `llmbusy` tells if the answer is still in progress.
+
+example:
+  llmserver "192.168.1.10"
+  llmsend "Explain how a rainbow is made"
+  do
+    if llmreceive(50) then print llmtext;
+    if inkey = "ESC" then llmstop
+  loop while llmbusy
+see: LLMBUSY, LLMTEXT, LLMSTOP
+
+### LLMTEXT, LLMANSWER
+syntax: LLMTEXT -> string
+syntax: LLMANSWER -> string
+
+`llmtext` is the last piece of the answer received with `llmreceive`: usually a word or a part of it, with its spaces and line ends. `llmanswer` is the whole answer received so far, and after the end the complete one.
+
+example:
+  llmserver "192.168.1.10"
+  llmsend "Write a haiku about the sea"
+  while llmreceive
+    print llmtext;
+  wend
+  open "haiku.txt" for output as #1
+  print #1, llmanswer
+  close #1
+see: LLMRECEIVE
+
+### LLMBUSY, LLMTHINKING
+syntax: LLMBUSY -> TRUE or FALSE
+syntax: LLMTHINKING -> TRUE or FALSE
+
+`llmbusy` is `true` from `llmsend` to the end of the answer. `llmthinking` is `true` while a model that can reason does it, before writing the answer: the wait can be long and the program can tell the user. Both change only when the program calls `llmreceive`.
+
+The text of the reasoning is normally discarded. After `llmset "show_thinking", true` the program receives it like the answer: `llmreceive` returns `true` also for its pieces, and `llmthinking` tells if `llmtext` is reasoning (`true`) or answer (`false`). The reasoning is never part of `llmanswer`, of the result of `llmask` and of the conversation. Not all the models reason, and some services on the Internet don't show the reasoning; how long it is depends on the parameter "reasoning_effort" of `llmset`.
+
+example:
+  llmserver "192.168.1.10"
+  llmsend "A bat and a ball cost 1.10 together. The bat costs 1 more than the ball. How much is the ball?"
+  do
+    if llmreceive(200) then print llmtext;
+    if llmthinking then print ".";
+  loop while llmbusy
+example:
+  ' the reasoning in cyan, then the answer in white
+  llmserver "192.168.1.10"
+  llmset "show_thinking", true
+  llmsend "Which is larger, 9.9 or 9.11?"
+  while llmreceive
+    if llmthinking then color cyan else color brightwhite
+    print llmtext;
+  wend
+see: LLMRECEIVE, LLMSET
+
+### LLMSTOP
+syntax: LLMSTOP
+
+Stops the answer that is arriving and closes the connection: the server stops writing. What has been received remains in `llmanswer` and in the conversation. Without an answer in progress it does nothing.
+
+example:
+  llmserver "192.168.1.10"
+  llmsend "Count from 1 to 1000"
+  while llmreceive
+    print llmtext;
+    if len(llmanswer) > 200 then llmstop
+  wend
+see: LLMSEND
+
+### LLMERROR
+syntax: LLMERROR -> string
+
+The reason of the last failure, or "" when the last question (or `llmmodels`) had no errors: server not reachable, connection lost, or the message of the server itself (model not found, wrong API key...). After an error the question is not kept in the conversation if there was no answer, so it can be sent again.
+
+example:
+  llmserver "192.168.1.10", "a-model-that-does-not-exist"
+  answer = llmask("Hello")
+  if llmerror <> "" then
+    print "Error: "; llmerror
+    print "Available models: "; join(llmmodels, ", ")
+  end if
+see: LLMASK, LLMSEND
+
+== The conversation
+
+### LLMCLEAR
+syntax: LLMCLEAR
+
+Forgets the conversation: the next question starts a new one. The server, the instructions of `llmsystem` and the settings remain. Short conversations are also faster, because the server reads all of it at every question.
+
+example:
+  llmserver "192.168.1.10"
+  print llmask("My name is Ada. Remember it.")
+  print llmask("What is my name?")
+  llmclear
+  print llmask("What is my name?")
+see: LLMADD, LLMSET
+
+### LLMADD
+syntax: LLMADD role, text
+
+Adds a message to the conversation without asking for an answer. `role` is "user" (a question), "assistant" (an answer of the model) or "system" (instructions). It is used to continue a conversation saved in a file, or to show the model, with some examples, the answers the program wants.
+
+example:
+  llmserver "192.168.1.10"
+  llmsystem "Translate from English to Italian"
+  llmadd "user", "good morning"
+  llmadd "assistant", "buongiorno"
+  llmadd "user", "thank you"
+  llmadd "assistant", "grazie"
+  input "English: ", text1
+  print llmask(text1)
+see: LLMCLEAR, LLMSYSTEM

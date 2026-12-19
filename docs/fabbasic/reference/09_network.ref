@@ -1,6 +1,6 @@
 = Network
 
-The ESP32 connects to a WiFi network: programs can then read web pages and web services (weather, time, data), download files, offer their own web pages to the browsers of the network and exchange messages with MQTT.
+The ESP32 connects to a WiFi network: programs can then read web pages and web services (weather, time, data), download files, offer their own web pages to the browsers of the network and exchange messages with MQTT, talk to a language model (LLM).
 
 The network commands connect by themselves to the network saved in the IDE (Tools, Options, WiFi Setup) or by the last `wifi` command; without a saved network they stop the program with "Network not connected (use WIFI)". Secure connections (https) are supported, with the certificates of the main authorities.
 

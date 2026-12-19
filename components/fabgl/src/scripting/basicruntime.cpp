@@ -51,6 +51,7 @@
 
 #include "basicruntime.h"
 #include "fabfonts.h"
+#include "codepages.h"
 #include "devdrivers/keyboard.h"
 #include "devdrivers/mouse.h"
 #include "devdrivers/soundgen.h"
@@ -58,6 +59,7 @@
 #include "network/downloader.h"
 #include "network/webserver.h"
 #include "network/mqttclient.h"
+#include "network/llmclient.h"
 #include "comdrivers/tsi2c.h"
 
 
@@ -284,8 +286,11 @@ BasicRuntime::BasicRuntime()
     m_wifi(nullptr),
     m_web(nullptr),
     m_mqtt(nullptr),
+    m_llm(nullptr),
     m_hw(nullptr),
     m_paletteSize(0),
+    m_outputCodePage(1252),
+    m_codePage(1252),
     m_userConsoleFont(nullptr),
     m_consoleFont(&FONT_9x15),
     m_cols(80),
@@ -364,15 +369,19 @@ void BasicRuntime::begin(bool screen, bool keepFolder)
     snprintf(m_curDir, sizeof(m_curDir), "%s", m_basePath);
   m_httpStatus = 0;
   m_screenOn = screen && m_canvas;
-  if (m_keyboard)
+  if (m_screenOn)
+    m_consoleFont = m_userConsoleFont ? m_userConsoleFont : (m_canvas->getHeight() >= 400 ? &FONT_9x15 : &FONT_8x13);
+  m_codePage = m_screenOn ? m_consoleFont->codepage : m_outputCodePage;
+  if (m_keyboard) {
+    m_keyboard->setCodePage(CodePages::get(m_codePage));    // accented letters of input, inkey, getkey
     m_keyboard->emptyVirtualKeyQueue();
+  }
   if (!m_screenOn)
     return;
   resetDefaultPalette();
   m_canvas->reset();
   invalidateCanvasState();
   int h = m_canvas->getHeight();
-  m_consoleFont = m_userConsoleFont ? m_userConsoleFont : (h >= 400 ? &FONT_9x15 : &FONT_8x13);
   m_cols = imax(1, m_canvas->getWidth() / m_consoleFont->width);
   m_rows = imax(1, h / m_consoleFont->height);
   m_fg = RGB888(Color::BrightWhite);
@@ -394,6 +403,8 @@ void BasicRuntime::end()
   m_web = nullptr;
   delete m_mqtt;
   m_mqtt = nullptr;
+  delete m_llm;
+  m_llm = nullptr;
   delete m_hw;       // stops PWM, closes I2C/SPI, resets the pins used by the program
   m_hw = nullptr;
   if (m_sound)
@@ -3071,6 +3082,277 @@ struct BasicRuntimeNatives {
     return true;
   }
 
+  // LLM client (OpenAI compatible servers: Ollama, llama.cpp, OpenAI...). Errors of the server and of the connection
+  // don't stop the program: see LLMERROR
+
+  static LLMClient * llm(BasicRuntime * rt)
+  {
+    if (!rt->m_llm)
+      rt->m_llm = new LLMClient;
+    return rt->m_llm;
+  }
+
+  // text of the program (code page of the console font) as UTF-8, to be released with free()
+  static char * toUTF8(FabBasic * basic, BasicRuntime * rt, BasicValue const & v)
+  {
+    char buf[24];
+    int length;
+    char const * text = messageText(v, buf, sizeof(buf), &length);
+    auto r = (char *) malloc(length * 3 + 1);
+    if (r)
+      r[codePageToUTF8(text, length, r, rt->m_codePage)] = 0;
+    else
+      basic->setError("Out of memory");
+    return r;
+  }
+
+  // text of the LLM (UTF-8) as a string of the program
+  static bool fromUTF8(FabBasic * basic, BasicRuntime * rt, char const * text, BasicValue & r)
+  {
+    int length = (int) strlen(text);
+    auto buf = (char *) malloc(length + 1);
+    if (!buf) {
+      basic->setError("Out of memory");
+      return false;
+    }
+    length = utf8ToCodePage(text, length, buf, rt->m_codePage);
+    int n = 0;
+    for (int i = 0; i < length; ++i)
+      if (buf[i] != '\r')
+        buf[n++] = buf[i] == '\t' ? ' ' : buf[i];
+    r = BasicValue(buf, n);
+    free(buf);
+    return true;
+  }
+
+  // sends the question; false = stop the program
+  static bool llmSend(FabBasic * basic, BasicRuntime * rt, BasicValue const & question)
+  {
+    if (!rt->m_llm || !rt->m_llm->server()[0]) {
+      basic->setError("LLM server not set (use LLMSERVER)");
+      return false;
+    }
+    if (!needNetwork(basic, rt))
+      return false;
+    char * text = toUTF8(basic, rt, question);
+    if (!text)
+      return false;
+    rt->m_llm->ask(text);     // on error LLMERROR tells the reason
+    free(text);
+    return true;
+  }
+
+  // waits up to timeOut ms (-1 = no limit) for a piece of the answer, in slices: CTRL+C stops the program
+  static bool llmWait(FabBasic * basic, BasicRuntime * rt, int timeOut, bool * received)
+  {
+    int64_t end = esp_timer_get_time() + (int64_t) timeOut * 1000;
+    while (true) {
+      int left = timeOut < 0 ? 50 : imax(0, (int) ((end - esp_timer_get_time()) / 1000));
+      *received = rt->m_llm->receive(imin(left, 50));
+      if (!rt->poll()) {
+        basic->stop();
+        return false;
+      }
+      if (*received || !rt->m_llm->busy() || (timeOut >= 0 && left <= 50))
+        return true;
+    }
+  }
+
+  // LLMSERVER address [, model [, key]]
+  NATIVE(LLMSERVER)
+  {
+    for (int i = 0; i < argc; ++i)
+      NEED_STRING(i);
+    auto client = llm(RT);
+    client->setServer(a[0].str());
+    client->setModel(argc > 1 ? a[1].str() : nullptr);
+    client->setKey(argc > 2 ? a[2].str() : nullptr);
+    return true;
+  }
+
+  // LLMSYSTEM text: instructions for the model ("" = none)
+  NATIVE(LLMSYSTEM)
+  {
+    char * text = toUTF8(basic, RT, a[0]);
+    if (!text)
+      return false;
+    llm(RT)->setSystemPrompt(text);
+    free(text);
+    return true;
+  }
+
+  // LLMSET name, value: "model", "stream", "show_thinking", "history", "timeout", or a parameter of the API ("temperature"...)
+  NATIVE(LLMSET)
+  {
+    NEED_STRING(0);
+    auto client = llm(RT);
+    char const * name = a[0].str();
+    if (strcasecmp(name, "model") == 0) {
+      NEED_STRING(1);
+      client->setModel(a[1].str());
+      return true;
+    }
+    bool stream   = strcasecmp(name, "stream") == 0;
+    bool thinking = strcasecmp(name, "show_thinking") == 0;
+    bool history  = strcasecmp(name, "history") == 0;
+    bool timeOut  = strcasecmp(name, "timeout") == 0;
+    if (stream || thinking || history || timeOut) {
+      NEED_NUMBER(1);
+      int value = I(a[1]);
+      if (stream)
+        client->setStreaming(value != 0);
+      else if (thinking)
+        client->setShowThinking(value != 0);
+      else if (history)
+        client->setHistorySize(imax(0, value));
+      else
+        client->setTimeout(imax(1000, value));
+      return true;
+    }
+    if (a[1].isNumber()) {
+      char buf[32];
+      a[1].format(buf, sizeof(buf));
+      client->setOption(name, buf);
+      return true;
+    }
+    NEED_STRING(1);
+    char const * value = a[1].str();
+    if (!value[0])
+      client->setOption(name, nullptr);
+    else if (strcmp(value, "true") == 0 || strcmp(value, "false") == 0 || strcmp(value, "null") == 0 || value[0] == '{' || value[0] == '[') {
+      client->setOption(name, value);     // JSON
+    } else {
+      // JSON string
+      auto json = (char *) malloc(a[1].strLength() * 2 + 3);
+      if (!json) {
+        basic->setError("Out of memory");
+        return false;
+      }
+      char * p = json;
+      *p++ = '"';
+      for (; *value; ++value) {
+        if (*value == '"' || *value == '\\')
+          *p++ = '\\';
+        if (*value == '\n') {
+          *p++ = '\\';
+          *p++ = 'n';
+        } else if ((uint8_t) *value >= 0x20)
+          *p++ = *value;
+      }
+      *p++ = '"';
+      *p = 0;
+      client->setOption(name, json);
+      free(json);
+    }
+    return true;
+  }
+
+  // LLMADD role, text: adds a message to the conversation without asking
+  NATIVE(LLMADD)
+  {
+    NEED_STRING(0);
+    char const * role = nullptr;
+    for (auto r : { "user", "assistant", "system" })
+      if (strcasecmp(a[0].str(), r) == 0)
+        role = r;
+    if (!role) {
+      basic->setError("Invalid role \"%s\" (user, assistant, system)", a[0].str());
+      return false;
+    }
+    char * text = toUTF8(basic, RT, a[1]);
+    if (!text)
+      return false;
+    bool ok = llm(RT)->addMessage(role, text);
+    free(text);
+    if (!ok)
+      basic->setError("Out of memory");
+    return ok;
+  }
+
+  // LLMASK(question): sends the question, waits for the whole answer and returns it ("" on errors)
+  NATIVE(LLMASK)
+  {
+    if (!llmSend(basic, RT, a[0]))
+      return false;
+    bool received;
+    while (RT->m_llm->busy())
+      if (!llmWait(basic, RT, -1, &received))
+        return false;
+    return fromUTF8(basic, RT, RT->m_llm->lastError()[0] ? "" : RT->m_llm->answer(), r);
+  }
+
+  // LLMSEND question: sends the question, then LLMRECEIVE gives the answer a piece at a time
+  NATIVE(LLMSEND)
+  {
+    return llmSend(basic, RT, a[0]);
+  }
+
+  // LLMRECEIVE([timeout ms]): TRUE when a new piece of the answer (or of the reasoning) has arrived (LLMTEXT). Without timeout waits until
+  // there is one or the answer ends
+  NATIVE(LLMRECEIVE)
+  {
+    int timeOut = -1;
+    if (argc > 0) {
+      NEED_NUMBER(0);
+      timeOut = imax(0, I(a[0]));
+    }
+    bool received = false;
+    if (RT->m_llm && !llmWait(basic, RT, timeOut, &received))
+      return false;
+    r = received ? -1 : 0;
+    return true;
+  }
+
+  NATIVE(LLMTEXT)      { return fromUTF8(basic, RT, RT->m_llm ? RT->m_llm->text() : "", r); }
+  NATIVE(LLMANSWER)    { return fromUTF8(basic, RT, RT->m_llm ? RT->m_llm->answer() : "", r); }
+  NATIVE(LLMERROR)     { return fromUTF8(basic, RT, RT->m_llm ? RT->m_llm->lastError() : "", r); }
+  NATIVE(LLMBUSY)      { r = RT->m_llm && RT->m_llm->busy() ? -1 : 0; return true; }
+  NATIVE(LLMTHINKING)  { r = RT->m_llm && RT->m_llm->thinking() ? -1 : 0; return true; }
+
+  NATIVE(LLMSTOP)
+  {
+    if (RT->m_llm)
+      RT->m_llm->stop();
+    return true;
+  }
+
+  NATIVE(LLMCLEAR)
+  {
+    if (RT->m_llm)
+      RT->m_llm->clearConversation();
+    return true;
+  }
+
+  // LLMMODELS: array with the names of the models of the server (one empty string on errors)
+  NATIVE(LLMMODELS)
+  {
+    if (!RT->m_llm || !RT->m_llm->server()[0]) {
+      basic->setError("LLM server not set (use LLMSERVER)");
+      return false;
+    }
+    if (!needNetwork(basic, RT))
+      return false;
+    char * list = RT->m_llm->models();
+    int count = 1;
+    for (char const * p = list; p && *p; ++p)
+      if (*p == '\n')
+        ++count;
+    r = BasicValue::newArray(1, &count, true);
+    if (!r.isArray()) {
+      free(list);
+      basic->setError("Out of memory");
+      return false;
+    }
+    char const * p = list;
+    for (int i = 0; i < count && p; ++i) {
+      char const * end = strchr(p, '\n');
+      r.setItem(i, BasicValue(p, end ? (int) (end - p) : (int) strlen(p)));
+      p = end ? end + 1 : nullptr;
+    }
+    free(list);
+    return true;
+  }
+
   NATIVE(HTTPSTATUS)
   {
     r = RT->m_httpStatus;
@@ -3225,6 +3507,21 @@ void BasicRuntime::registerNatives()
     { "MQTTTOPIC",     N::MQTTTOPIC,     0, 0, BasicFunction },
     { "MQTTMESSAGE",   N::MQTTMESSAGE,   0, 0, BasicFunction },
     { "MQTTRETAINED",  N::MQTTRETAINED,  0, 0, BasicFunction },
+    { "LLMSERVER",     N::LLMSERVER,     1, 3, BasicStatement },
+    { "LLMSYSTEM",     N::LLMSYSTEM,     1, 1, BasicStatement },
+    { "LLMSET",        N::LLMSET,        2, 2, BasicStatement },
+    { "LLMADD",        N::LLMADD,        2, 2, BasicStatement },
+    { "LLMASK",        N::LLMASK,        1, 1, BasicFunction },
+    { "LLMSEND",       N::LLMSEND,       1, 1, BasicStatement },
+    { "LLMRECEIVE",    N::LLMRECEIVE,    0, 1, BasicFunction },
+    { "LLMTEXT",       N::LLMTEXT,       0, 0, BasicFunction },
+    { "LLMANSWER",     N::LLMANSWER,     0, 0, BasicFunction },
+    { "LLMBUSY",       N::LLMBUSY,       0, 0, BasicFunction },
+    { "LLMTHINKING",   N::LLMTHINKING,   0, 0, BasicFunction },
+    { "LLMERROR",      N::LLMERROR,      0, 0, BasicFunction },
+    { "LLMSTOP",       N::LLMSTOP,       0, 0, BasicStatement },
+    { "LLMCLEAR",      N::LLMCLEAR,      0, 0, BasicStatement },
+    { "LLMMODELS",     N::LLMMODELS,     0, 0, BasicFunction },
     { "FREEMEM",       N::FREEMEM,       0, 1, BasicFunction },
     { "MAXALLOC",      N::MAXALLOC,      0, 1, BasicFunction },
     { "MINFREEMEM",    N::MINFREEMEM,    0, 1, BasicFunction },

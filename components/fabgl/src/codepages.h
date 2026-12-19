@@ -90,6 +90,35 @@ struct CodePages {
 int virtualKeyToASCII(VirtualKeyItem const & item, CodePage const * codepage);
 
 
+/**
+ * @brief Converts a UTF-8 text (web pages, network services) to the character set of a font
+ *
+ * The characters missing in the code page become similar ones (typographic quotes, dashes, accented letters...),
+ * the emoji are removed, the others become "?".
+ *
+ * @param text UTF-8 text
+ * @param length Length of the text in bytes
+ * @param dest Where to put the result (no ending zero): at most length bytes. Can be the same buffer of text
+ * @param codepage 437 or 1252, see FontInfo::codepage
+ *
+ * @return Length of the result
+ */
+int utf8ToCodePage(char const * text, int length, char * dest, int codepage);
+
+
+/**
+ * @brief Converts a text in the character set of a font (typed with the keyboard, or shown on the screen) to UTF-8
+ *
+ * @param text The text
+ * @param length Length of the text in bytes
+ * @param dest Where to put the result (no ending zero): at most length * 3 bytes
+ * @param codepage 437 or 1252, see FontInfo::codepage
+ *
+ * @return Length of the result
+ */
+int codePageToUTF8(char const * text, int length, char * dest, int codepage);
+
+
 
 } // fabgl namespace
 

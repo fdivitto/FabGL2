@@ -13,7 +13,7 @@ and the editor (`fabgl::uiCodeEditor`) are part of the library: your application
 language (see the User Guide, "Scripting with FabBASIC").
 
 **Manual (PDF):** the [FabBASIC Manual](../../../docs/fabbasic/FabBASIC_Manual.pdf) teaches programming in
-FabBASIC step by step, from the first `print` to games, files, web servers, MQTT and sensors, and ends with the
+FabBASIC step by step, from the first `print` to games, files, web servers, MQTT, language models (LLM) and sensors, and ends with the
 complete reference: every statement, command and function explained in detail with an example, and an index. The
 help of the IDE (`F1`) is a quick reference.
 
@@ -24,7 +24,7 @@ help of the IDE (`F1`) is a quick reference.
 | ![The IDE: menus, code editor and Immediate pane](screenshots/fabbasic_1.webp)<br>The IDE: menus, code editor and Immediate pane | ![The included examples](screenshots/fabbasic_2.webp)<br>The included examples |
 | ![Options](screenshots/fabbasic_6.webp)<br>Options | ![Help](screenshots/fabbasic_7.webp)<br>Help |
 | ![Mandelbrot set (floating point math)](screenshots/fabbasic_3.webp)<br>Mandelbrot set (floating point math) | ![Analog clock](screenshots/fabbasic_4.webp)<br>Analog clock |
-| ![Sprites](screenshots/fabbasic_5.webp)<br>Sprites | |
+| ![Sprites](screenshots/fabbasic_5.webp)<br>Sprites | ![LLM Chat: a language model on Ollama](screenshots/fabbasic_8.webp)<br>LLM Chat: a language model on Ollama |
 
 ## Usage
 
@@ -43,7 +43,7 @@ File...) or with `F10`; arrows,
 | `F2` | Save as (file dialog on the SD card, `.bas` added when the name has no extension) |
 | `CTRL+O` | Open a program from the SD card (only `.bas` files are listed and opened) |
 | `CTRL+N` | New program |
-| `F4` | Examples: open one of the 17 included programs |
+| `F4` | Examples: open one of the 18 included programs |
 | `CTRL+F`, `F3` | Find, find next |
 | `CTRL+G` | Go to line |
 | `F6` | Switch between the editor and the Immediate pane |
@@ -103,6 +103,16 @@ do
 loop until inkey = "ESC"
 ```
 
+### Chat with a language model (LLM)
+
+The LLM Chat example talks to a model on a server with the OpenAI API: set the WiFi network in the Options and the
+address of the server in the constants at the top of the program. For [Ollama](https://ollama.com) the IP address of the
+PC is enough, but Ollama must accept connections from the network: turn on "Expose Ollama to the network" in its
+settings, or start it with `OLLAMA_HOST=0.0.0.0`. `MODEL` can be empty (the first model of the server), `API_KEY` is
+needed only by the services on the Internet. The answer appears while the model writes it, `ESC` stops it; `/new` starts
+a new conversation, `/models` lists the models, `/model name` changes it, `/think` shows or hides the
+reasoning of the models that think before answering, `/quit` ends.
+
 ### The included examples
 
 | Example | Shows |
@@ -124,6 +134,7 @@ loop until inkey = "ESC"
 | MQTT Chat | `mqttconnect`, `mqttsubscribe`, `mqttpublish`, `mqttreceive`, `mqttwill`: a chat between boards through a public broker |
 | Hardware I/O | `adcvoltage`, `pwm`, `pinmode`, `pinread`, `i2cscan`: voltage graph, LED fading, button, I2C devices (set the pins at the top) |
 | Serial Terminal | `uartbegin`, `uartread`, `uartprint`: a small terminal on a UART (set the pins at the top; TX wired to RX echoes the lines) |
+| LLM Chat | `llmserver`, `llmsystem`, `llmset`, `llmsend`, `llmreceive`, `llmthinking`, `llmerror`: a chat with a language model on Ollama or any server with the OpenAI API (set the address at the top) |
 
 They live in `examples/*.bas`: `tools/make_examples.py` writes them into `main/examples.h` (run it after changing
 them). Opening an example and saving it writes it to the SD card.
@@ -150,6 +161,8 @@ Besides the language (see the User Guide or the `F1` reference):
 - Serial port: `uartbegin`, `uartwrite`, `uartprint`, `uartread()`, `uartreadline()`, `uartreadbytes()`, `uartavailable()`, `uartend`
 - MQTT client: `mqttconnect`, `mqttpublish`, `mqttsubscribe`, `mqttreceive()`, `mqtttopic`, `mqttmessage`, `mqttwill`,
   `mqttdisconnect` (`fabgl::MQTTClient`)
+- Language models (Ollama, llama.cpp, OpenAI...): `llmserver`, `llmask()`, or `llmsend` + `llmreceive()` + `llmtext` to
+  show the answer while it arrives; `llmsystem`, `llmset`, `llmmodels`, `llmclear`... (`fabgl::LLMClient`)
 
 ## What it demonstrates
 

@@ -45,6 +45,12 @@ extern "C" void esp_log_write(esp_log_level_t level, const char * tag, const cha
 }
 
 
+extern "C" esp_log_level_t esp_log_level_get(const char * tag)
+{
+  return (esp_log_level_t) s_logLevel;
+}
+
+
 extern "C" void esp_log_level_set(const char * tag, esp_log_level_t level)
 {
   if (tag && strcmp(tag, "*") == 0)

@@ -584,4 +584,45 @@ mqttpublish "fabbasic/demo/temp", 21.5
 do
   if mqttreceive(100) then print mqtttopic; " = "; mqttmessage
 loop until inkey = "ESC"
+
+' ---- Language models (LLM) -----------------------------------------------
+' Questions to an AI model on a server with the OpenAI API: Ollama,
+' llama.cpp, LM Studio... on your network, or on the Internet.
+' Ollama must be exposed to the network (see its settings).
+llmserver address [, model [, key]]
+                             ' "192.168.1.10" = Ollama, or the URL
+                             '    "https://api.openai.com/v1"
+                             '    model "" = the first of the server
+llmmodels                    ' -> array: models of the server
+llmsystem text               ' instructions for the model
+llmset name, value           ' "model", "stream" (true, false),
+                             '    "show_thinking" (true, false),
+                             '    "history" (bytes), "timeout" (ms)
+                             '    or a parameter of the API:
+                             '    "temperature", "max_tokens",
+                             '    "reasoning_effort"... ("" = none)
+llmask(question)             ' -> the whole answer ("" on errors)
+llmsend question             ' starts an answer (streaming)
+llmreceive([ms])             ' -> true: new piece in llmtext
+' waits up to ms milliseconds; without ms waits for the next piece,
+' false = end of the answer
+llmtext                      ' -> last piece received
+llmanswer                    ' -> answer received so far
+llmbusy                      ' -> true until the answer ends
+llmthinking                  ' -> true while the model reasons. After
+                             '    llmset "show_thinking", true the
+                             '    reasoning comes in llmtext too
+llmstop                      ' stops the answer
+llmerror                     ' -> last error ("" = none)
+llmclear                     ' starts a new conversation
+llmadd role, text            ' adds a message: "user", "assistant"
+                             '    or "system"
+' The model remembers the conversation until llmclear or the end of
+' the program. Errors don't stop the program: test llmerror.
+llmserver "192.168.1.10"
+llmsend "Why is the sky blue?"
+while llmreceive
+  print llmtext;
+wend
+print llmerror
 )FABBASIC";

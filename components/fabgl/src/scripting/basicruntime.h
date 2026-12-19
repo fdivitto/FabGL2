@@ -52,6 +52,7 @@ class SoundGenerator;
 class WiFiManager;
 class WebServer;
 class MQTTClient;
+class LLMClient;
 struct BasicHardware;
 struct BasicRuntimeNatives;
 
@@ -115,7 +116,7 @@ public:
   /** @brief Sets the sound generator (sound, play, beep) */
   void setSoundGenerator(SoundGenerator * sound) { m_sound = sound; }
 
-  /** @brief Sets the network manager (wifi, httpget, download, webstart, mqttconnect). Without it the network commands fail */
+  /** @brief Sets the network manager (wifi, httpget, download, webstart, mqttconnect, llmask). Without it the network commands fail */
   void setWiFiManager(WiFiManager * wifi)      { m_wifi = wifi; }
 
   /**
@@ -145,6 +146,16 @@ public:
    * @param font A fixed width font, nullptr = default
    */
   void setConsoleFont(FontInfo const * font)   { m_userConsoleFont = font; }
+
+  /**
+   * @brief Sets the character set of the text sent to onOutput when the screen is not used (default 1252)
+   *
+   * Used to convert the texts received from the network (llmask...) and typed with the keyboard. On the screen it is
+   * the one of the console font.
+   *
+   * @param codepage 437 or 1252, see FontInfo::codepage of the font that shows the text
+   */
+  void setOutputCodePage(int codepage)         { m_outputCodePage = codepage; }
 
   /**
    * @brief Compiles a program
@@ -289,8 +300,11 @@ private:
   WiFiManager *                m_wifi;
   WebServer *                  m_web;           // created by webstart, deleted by end()
   MQTTClient *                 m_mqtt;          // created by mqttconnect, deleted by end()
+  LLMClient *                  m_llm;           // created by the llm commands, deleted by end()
   BasicHardware *              m_hw;            // GPIO/PWM/I2C/SPI state, released by end()
   int                          m_paletteSize;
+  int                          m_outputCodePage;
+  int                          m_codePage;      // of the strings of the program: the one of the font that shows them
 
   // console
   FontInfo const *             m_userConsoleFont;

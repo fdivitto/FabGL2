@@ -1159,6 +1159,7 @@ class IDEApp : public uiApp {
     };
     showCaret(nullptr);
     enableKeyboardAndMouseEvents(false);
+    runtime.setOutputCodePage(settings.editorFont()->codepage);
     runtime.begin(false, !restart);
     if (restart)
       basic.restart();

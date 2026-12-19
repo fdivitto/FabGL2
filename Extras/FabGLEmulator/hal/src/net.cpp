@@ -398,6 +398,7 @@ struct esp_http_client {
   std::deque<char>          body;
   bool                      streaming = false;
   std::string               postData;
+  int                       writeLen = 0;     // length of the body given to open()
 };
 
 
@@ -593,7 +594,7 @@ esp_err_t esp_http_client_set_url(esp_http_client_handle_t client, const char * 
 }
 
 
-esp_err_t esp_http_client_set_header(esp_http_client_handle_t client, const char * key, const char * value)
+esp_err_t esp_http_client_delete_header(esp_http_client_handle_t client, const char * key)
 {
   std::string prefix = std::string(key) + ":";
   for (auto it = client->headers.begin(); it != client->headers.end(); ++it)
@@ -601,7 +602,21 @@ esp_err_t esp_http_client_set_header(esp_http_client_handle_t client, const char
       client->headers.erase(it);
       break;
     }
-  client->headers.push_back(prefix + " " + value);
+  return ESP_OK;
+}
+
+
+esp_err_t esp_http_client_set_header(esp_http_client_handle_t client, const char * key, const char * value)
+{
+  esp_http_client_delete_header(client, key);
+  client->headers.push_back(std::string(key) + ": " + value);
+  return ESP_OK;
+}
+
+
+esp_err_t esp_http_client_set_timeout_ms(esp_http_client_handle_t client, int timeout_ms)
+{
+  client->config.timeout_ms = timeout_ms;
   return ESP_OK;
 }
 
@@ -634,13 +649,29 @@ esp_err_t esp_http_client_perform(esp_http_client_handle_t client)
 }
 
 
-esp_err_t esp_http_client_open(esp_http_client_handle_t client, int write_len)
+// starts the streaming transfer of open() (with a body: called when esp_http_client_write() has given all of it)
+static void startMulti(esp_http_client * client)
 {
-  stopMulti(client);
   setupEasy(client);
+  if (client->method == HTTP_METHOD_POST) {
+    // the caller decides how long to wait for the answer (esp_http_client_set_timeout_ms())
+    curl_easy_setopt(client->curl, CURLOPT_LOW_SPEED_LIMIT, 0L);
+    curl_easy_setopt(client->curl, CURLOPT_LOW_SPEED_TIME, 0L);
+  }
   client->streaming = true;
   client->multi = curl_multi_init();
   curl_multi_add_handle(client->multi, client->curl);
+}
+
+
+esp_err_t esp_http_client_open(esp_http_client_handle_t client, int write_len)
+{
+  stopMulti(client);
+  client->postData.clear();
+  client->writeLen = write_len;
+  if (write_len > 0)
+    return ESP_OK;
+  startMulti(client);
   // wait for the connection (or a failure)
   int timeoutMS = client->config.timeout_ms > 0 ? client->config.timeout_ms : 5000;
   pump(client, [&] { return client->headersDone || client->status != 0; }, timeoutMS);
@@ -659,7 +690,7 @@ int64_t esp_http_client_fetch_headers(esp_http_client_handle_t client)
     return ESP_FAIL;
   int timeoutMS = client->config.timeout_ms > 0 ? client->config.timeout_ms : 5000;
   if (!pump(client, [&] { return client->headersDone; }, timeoutMS))
-    return ESP_FAIL;
+    return -ESP_ERR_HTTP_EAGAIN;
   if (!client->headersDone) {
     if (client->result != CURLE_OK)
       return ESP_FAIL;
@@ -681,7 +712,7 @@ int esp_http_client_read(esp_http_client_handle_t client, char * buffer, int len
   if (client->body.empty()) {
     if (client->finished)
       return client->result == CURLE_OK ? 0 : -1;
-    return -1;  // stall
+    return -ESP_ERR_HTTP_EAGAIN;  // stall
   }
   int n = std::min<int>(len, client->body.size());
   std::copy(client->body.begin(), client->body.begin() + n, buffer);
@@ -694,6 +725,8 @@ int esp_http_client_read(esp_http_client_handle_t client, char * buffer, int len
 int esp_http_client_write(esp_http_client_handle_t client, const char * buffer, int len)
 {
   client->postData.append(buffer, len);
+  if (!client->multi && client->writeLen > 0 && (int) client->postData.size() >= client->writeLen)
+    startMulti(client);
   return len;
 }
 

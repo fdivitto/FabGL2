@@ -18,7 +18,7 @@ In such a program:
 - `print` writes in the pane; `cls` clears the pane.
 - `input` and `line input` show the prompt in the pane and read the line typed in the input line of the pane (Backspace deletes, ESC clears, Enter confirms).
 - `inkey`, `getkey` and `keydown` read the keyboard as usual.
-- Files, sound, network, web server, MQTT and hardware commands work as usual.
+- Files, sound, network, web server, MQTT, LLM and hardware commands work as usual.
 - The commands that need the screen (drawing, `color`, `locate`, `csrlin`, `pos`, `rows`, `columns`, `font`, `text`, bitmaps, sprites, the mouse...) are compile errors, reported at the line that uses them.
 
 CTRL+C stops the program, as on the screen. `graphics` and `off` are still usable as variable names.

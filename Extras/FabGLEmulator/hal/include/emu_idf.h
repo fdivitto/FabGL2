@@ -33,6 +33,7 @@ typedef enum {
 } esp_log_level_t;
 
 void     esp_log_write(esp_log_level_t level, const char * tag, const char * format, ...) __attribute__((format(printf, 3, 4)));
+esp_log_level_t esp_log_level_get(const char * tag);
 void     esp_log_level_set(const char * tag, esp_log_level_t level);
 uint32_t esp_log_timestamp(void);
 

@@ -2,7 +2,7 @@
 <h1>Network</h1>
 
 <p class="lead">With WiFi the board reads web pages and APIs, downloads files, serves pages to the browsers of your
-phone and PC, and exchanges messages with other boards through MQTT. Each of these takes a few lines of
+phone and PC, exchanges messages with other boards through MQTT and talks to an AI language model. Each of these takes a few lines of
 FabBASIC.</p>
 
 <h2>Connecting</h2>
@@ -169,5 +169,56 @@ mqttdisconnect
 <code>fabbasic/demo/#</code>) and they see each other's messages. <code>mqttwill</code> sets a message the broker
 publishes when the board disconnects unexpectedly, and a <i>retained</i> message is kept by the broker for the
 next subscribers. The included example "MQTT Chat" (F4) is a chat between boards.</p>
+
+<h2>Asking an AI model</h2>
+
+<p>A language model (LLM) answers questions written in plain words. It needs a powerful computer, but the board can
+ask one on the network: a PC with <b>Ollama</b> (free, from ollama.com), another server with the same kind of
+interface (the OpenAI API), or a service on the Internet. In the settings of Ollama turn on "Expose Ollama to the
+network", and write the IP address of the PC in the program:</p>
+
+<pre class="bas prog">
+' ask a question
+cls
+llmserver "192.168.1.10"            ' the PC with Ollama
+print llmask("Why is the sky blue? Answer in two sentences.")
+if llmerror <> "" then print "Error: "; llmerror
+</pre>
+
+<p>The second argument of <code>llmserver</code> chooses the model (<code>"llama3.2"</code>), the third one is the key
+asked by the services on the Internet: <code>llmserver "https://api.openai.com/v1", model, key</code>.</p>
+
+<p><code>llmask</code> waits for the complete answer. With <code>llmsend</code> and <code>llmreceive</code> the
+program shows it while the model writes it, and the questions form a conversation: the model remembers the previous
+ones.</p>
+
+<pre class="bas prog">
+' a small chat
+cls
+llmserver "192.168.1.10"
+llmsystem "You are the guide of a space museum. Answer briefly, without Markdown."
+llmset "temperature", 0.5
+do
+  color brightgreen
+  input "> ", question
+  if question = "" then exit do
+  color brightwhite
+  llmsend question
+  while llmreceive                  ' true for every new piece, false at the end
+    print llmtext;
+  wend
+  print
+  if llmerror <> "" then print "Error: "; llmerror
+loop
+</pre>
+
+<p><code>llmsystem</code> tells the model how to behave; <code>llmset</code> changes the parameters, here the
+temperature: low values give precise answers, high values more fantasy. <code>llmclear</code> starts a new
+conversation. The included example "LLM Chat" (F4) adds the rest: words not broken at the end of the rows, the time
+spent waiting, ESC to stop an answer, commands to change the model and to show its reasoning
+(<code>llmset "show_thinking", true</code>).</p>
+
+<figure class="shot w60"><img src="apps/LibraryFeatures/FabBASIC/screenshots/fabbasic_8.webp">
+<figcaption>The LLM Chat example</figcaption></figure>
 
 </section>

@@ -56,7 +56,7 @@ Stops the program at once. Without `end` the program stops after its last statem
 
 `end` is also the first word of the statements that close a block: `end if`, `end select`, `end sub`, `end function`, `end type`, described with their blocks.
 
-When the program stops, the IDE comes back; the variables can still be printed in the Immediate pane. Open files are closed, sounds stop, the pins used by the program are reset and the network services (web server, MQTT) are closed.
+When the program stops, the IDE comes back; the variables can still be printed in the Immediate pane. Open files are closed, sounds stop, the pins used by the program are reset and the network services (web server, MQTT, LLM) are closed.
 
 example:
   for i = 1 to 10
