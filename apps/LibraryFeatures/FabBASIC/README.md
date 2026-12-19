@@ -4,15 +4,16 @@ A complete **BASIC programming environment** on the board: an IDE with a code ed
 Immediate pane for direct commands and the FabBASIC interpreter, with commands for graphics, sprites, sound, mouse, files on the SD card and network. No PC is
 needed: write a program, press F5 and it runs on the VGA monitor (or the TFT display).
 
-FabBASIC is a modern, structured BASIC: no line numbers, `SUB` and `FUNCTION` with parameters and local variables,
-`IF/ELSEIF/ELSE`, `FOR`, `FOREACH`, `WHILE`, `DO/LOOP`, `REPEAT/UNTIL`, `SELECT CASE`, variable names of any length,
-integers, floats, strings (with `{expression}` interpolation: `"Hello {name}, {age} years"`) and arrays. Names carry no type sign: a variable takes the type of its value, or the one
-declared with `DIM name AS INTEGER|FLOAT|STRING` (parameters and function results too). The language (`fabgl::FabBasic`), its library commands (`fabgl::BasicRuntime`)
+FabBASIC is a modern, structured BASIC: no line numbers, `sub` and `function` with parameters and local variables,
+`if/elseif/else`, `for`, `foreach`, `while`, `do/loop`, `repeat/until`, `select case`, variable names of any length,
+integers, floats, strings (with `{expression}` interpolation: `"Hello {name}, {age} years"`), arrays and structures
+(`type ... end type`). Names carry no type sign: a variable takes the type of its value, or the one
+declared with `dim name as integer|float|string|uint8|char...` (parameters and function results too). The language (`fabgl::FabBasic`), its library commands (`fabgl::BasicRuntime`)
 and the editor (`fabgl::uiCodeEditor`) are part of the library: your applications can use FabBASIC as their scripting
 language (see the User Guide, "Scripting with FabBASIC").
 
 **Manual (PDF):** the [FabBASIC Manual](../../../docs/fabbasic/FabBASIC_Manual.pdf) teaches programming in
-FabBASIC step by step, from the first `PRINT` to games, files, web servers, MQTT and sensors, and ends with the
+FabBASIC step by step, from the first `print` to games, files, web servers, MQTT and sensors, and ends with the
 complete reference: every statement, command and function explained in detail with an example, and an index. The
 help of the IDE (`F1`) is a quick reference.
 
@@ -58,16 +59,16 @@ numbers.
 ### Immediate pane
 
 Drag the bar above the "Immediate" title with the mouse to make the pane taller or shorter (the editor gets the rest;
-the height is saved). The line at the bottom runs BASIC statements at once: type `PRINT 2 ^ 10` or `FILES` and press `Enter`; `Up`/`Down`
-recall the previous lines. The statements see the SUBs, FUNCTIONs and CONSTs of the program in the editor (it is
+the height is saved). The line at the bottom runs BASIC statements at once: type `print 2 ^ 10` or `files` and press `Enter`; `Up`/`Down`
+recall the previous lines. The statements see the `sub`s, `function`s and `const`s of the program in the editor (it is
 compiled, not run) and, after a run, its variables. Statements that print (math, strings, files, network, sound)
-write in the pane, `INPUT` reads the line typed at the bottom and `CLS` clears the pane; those that draw or use the
-mouse (`CIRCLE`, `COLOR`, `LOCATE`, `MOUSE`...) run on the whole screen like a program. SUB and FUNCTION can't be
+write in the pane, `input` reads the line typed at the bottom and `cls` clears the pane; those that draw or use the
+mouse (`circle`, `color`, `locate`, `mouse`...) run on the whole screen like a program. `sub` and `function` can't be
 defined there.
 
-A program with `GRAPHICS OFF` (usually its first line) runs in the pane too: `F5` keeps the code in view, the text
-appears while the program runs and `INPUT` is typed at the bottom of the pane; when it ends the editor is back at once.
-Drawing commands, `COLOR`, `LOCATE`, sprites and the mouse are compile errors in such a program. The Algorithms
+A program with `graphics off` (usually its first line) runs in the pane too: `F5` keeps the code in view, the text
+appears while the program runs and `input` is typed at the bottom of the pane; when it ends the editor is back at once.
+Drawing commands, `color`, `locate`, sprites and the mouse are compile errors in such a program. The Algorithms
 example uses it.
 
 ### Options
@@ -78,7 +79,7 @@ example uses it.
 - Editor font: Sans (proportional), Mono or Classic (VGA, default), in three sizes; line numbers on/off (off by default), automatic
   indentation, indent size (2 or 4 spaces), cursor shape (vertical line, underscore or block), Immediate pane on/off
 - Keyboard layout (US, UK, German, Italian, Spanish, French, Belgian, Norwegian, Japanese)
-- WiFi: scan the networks and enter the password (used by the `WIFI` command)
+- WiFi: scan the networks and enter the password (used by the `wifi` command)
 
 The Defaults button puts the default values back in the dialog. OK applies them, and also resets the height of the
 Immediate pane and loads the Hello World program, now and at the next start (a changed program can be saved first). The
@@ -92,37 +93,37 @@ A small program:
 ```vb
 ' bouncing ball
 x = 100 : y = 100 : dx = 3 : dy = 2
-DO
-  FILLCIRCLE x, y, 10, BLACK
+do
+  fillcircle x, y, 10, black
   x += dx : y += dy
-  IF x < 10 OR x > WIDTH - 10 THEN dx = -dx : SOUND 440, 30
-  IF y < 10 OR y > HEIGHT - 10 THEN dy = -dy : SOUND 660, 30
-  FILLCIRCLE x, y, 10, BRIGHTYELLOW
-  WAITVSYNC
-LOOP UNTIL INKEY = "ESC"
+  if x < 10 or x > width - 10 then dx = -dx : sound 440, 30
+  if y < 10 or y > height - 10 then dy = -dy : sound 660, 30
+  fillcircle x, y, 10, brightyellow
+  waitvsync
+loop until inkey = "ESC"
 ```
 
 ### The included examples
 
 | Example | Shows |
 |---|---|
-| Hello World | `RECT`, `FONT`, `TEXT`, `TEXTWIDTH`: a colored greeting inside a frame (opened at the first start) |
-| Hello FabBASIC | variables, loops, `FUNCTION`, `SUB`, `INPUT`, `FOREACH` |
-| Graphics | lines, rectangles, circles, ellipses, polygons, text, `RGB()` colors |
+| Hello World | `rect`, `font`, `text`, `textwidth`: a colored greeting inside a frame (opened at the first start) |
+| Hello FabBASIC | variables, loops, `function`, `sub`, `input`, `foreach` |
+| Graphics | lines, rectangles, circles, ellipses, polygons, text, `rgb()` colors |
 | Mandelbrot set | floating point math |
-| Sprites | `BITMAP`, `SPRITE`, `SPRITEHIT` |
-| Music | `PLAY` (music macro language), `SOUND`, a keyboard piano |
+| Sprites | `bitmap`, `sprite`, `spritehit` |
+| Music | `play` (music macro language), `sound`, a keyboard piano |
 | Snake | a complete game |
-| Analog clock | trigonometry, `TIME`, thick lines |
+| Analog clock | trigonometry, `time`, thick lines |
 | Paint | drawing with the mouse |
-| Files | `OPEN`, `PRINT #`, `LINE INPUT #`, `FILES`, `DIRLIST` |
-| Network | `WIFI`, `HTTPGET`, `DOWNLOAD` |
-| Algorithms | recursion, quicksort, towers of Hanoi, typed functions, `SELECT CASE` |
+| Files | `open`, `print #`, `line input #`, `files`, `dirlist` |
+| Network | `wifi`, `httpget`, `download` |
+| Algorithms | recursion, quicksort, towers of Hanoi, typed functions, `select case` |
 | Starfield | a fast animation |
-| Web Server | `WEBSTART`, `WEBREQUEST`, `WEBPARAM`, `WEBRESPOND`, `WEBREDIRECT`: a page with a form that writes on the screen |
-| MQTT Chat | `MQTTCONNECT`, `MQTTSUBSCRIBE`, `MQTTPUBLISH`, `MQTTRECEIVE`, `MQTTWILL`: a chat between boards through a public broker |
-| Hardware I/O | `ADCVOLTAGE`, `PWM`, `PINMODE`, `PINREAD`, `I2CSCAN`: voltage graph, LED fading, button, I2C devices (set the pins at the top) |
-| Serial Terminal | `UARTBEGIN`, `UARTREAD`, `UARTPRINT`: a small terminal on a UART (set the pins at the top; TX wired to RX echoes the lines) |
+| Web Server | `webstart`, `webrequest`, `webparam`, `webrespond`, `webredirect`: a page with a form that writes on the screen |
+| MQTT Chat | `mqttconnect`, `mqttsubscribe`, `mqttpublish`, `mqttreceive`, `mqttwill`: a chat between boards through a public broker |
+| Hardware I/O | `adcvoltage`, `pwm`, `pinmode`, `pinread`, `i2cscan`: voltage graph, LED fading, button, I2C devices (set the pins at the top) |
+| Serial Terminal | `uartbegin`, `uartread`, `uartprint`: a small terminal on a UART (set the pins at the top; TX wired to RX echoes the lines) |
 
 They live in `examples/*.bas`: `tools/make_examples.py` writes them into `main/examples.h` (run it after changing
 them). Opening an example and saving it writes it to the SD card.
@@ -131,24 +132,24 @@ them). Opening an example and saving it writes it to the SD card.
 
 Besides the language (see the User Guide or the `F1` reference):
 
-- Console: `PRINT`, `INPUT`, `CLS`, `LOCATE`, `COLOR`, `INKEY`, `GETKEY`, `KEYDOWN(name)`
-- Graphics: `PSET`, `LINE`, `RECT`, `FILLRECT`, `CIRCLE`, `FILLCIRCLE`, `ELLIPSE`, `FILLELLIPSE`, `POLYGON`,
-  `FILLPOLYGON`, `TEXT`, `FONT`, `PEN`, `BRUSH`, `PENWIDTH`, `SCROLL`, `PALETTE`, `POINT()`, `WIDTH`, `HEIGHT`,
-  `WAITVSYNC`; 16 colors (`BLACK`... `BRIGHTWHITE`, or 0..15) and `RGB(r, g, b)`
-- Sprites: `BITMAP`, `DRAWBITMAP`, `SPRITE`, `SPRITEPOS`, `SPRITESHOW`, `SPRITEFRAME`, `SPRITEHIT()`
-- Sound: `SOUND`, `PLAY`, `BEEP`, `SILENCE`
-- Mouse: `MOUSE`, `MOUSEX`, `MOUSEY`, `MOUSEB`
-- Files (relative paths start from `/SD`): `OPEN`, `CLOSE`, `EOF()`, `FILES`, `DIRLIST()`, `MKDIR`, `CHDIR`, `KILL`...
-- Network: `WIFI`, `IPADDRESS`, `HTTPGET()`, `HTTPSTATUS`, `DOWNLOAD()`
-- Web server: `WEBSTART`, `WEBREQUEST()`, `WEBMETHOD`, `WEBPATH`, `WEBPARAM()`, `WEBBODY`, `WEBRESPOND`,
-  `WEBRESPONDFILE`, `WEBREDIRECT`, `WEBSTOP` (`fabgl::WebServer`)
-- System: `FREEMEM()`, `MAXALLOC()`, `MINFREEMEM()`, `TOTALMEM()` (all, internal or PSRAM), `CHIPMODEL`, `CPUFREQ`,
-  `UPTIME`, `RESETREASON`, `MACADDRESS`, `DISKFREE()`, `DISKSIZE()`, `RESTART`...
-- Hardware: `PINMODE`, `PINWRITE`, `PINREAD()`, `ADCREAD()`, `ADCVOLTAGE()`, `PWM`, `PWMSTOP`, `I2CBEGIN`, `I2CWRITE`,
-  `I2CREAD()`, `I2CWRITEREAD()`, `I2CSCAN`, `SPIBEGIN`, `SPITRANSFER()`...
-- Serial port: `UARTBEGIN`, `UARTWRITE`, `UARTPRINT`, `UARTREAD()`, `UARTREADLINE()`, `UARTREADBYTES()`, `UARTAVAILABLE()`, `UARTEND`
-- MQTT client: `MQTTCONNECT`, `MQTTPUBLISH`, `MQTTSUBSCRIBE`, `MQTTRECEIVE()`, `MQTTTOPIC`, `MQTTMESSAGE`, `MQTTWILL`,
-  `MQTTDISCONNECT` (`fabgl::MQTTClient`)
+- Console: `print`, `input`, `cls`, `locate`, `color`, `inkey`, `getkey`, `keydown(name)`
+- Graphics: `pset`, `line`, `rect`, `fillrect`, `circle`, `fillcircle`, `ellipse`, `fillellipse`, `polygon`,
+  `fillpolygon`, `text`, `font`, `pen`, `brush`, `penwidth`, `scroll`, `palette`, `point()`, `width`, `height`,
+  `waitvsync`; 16 colors (`black`... `brightwhite`, or 0..15) and `rgb(r, g, b)`
+- Sprites: `bitmap`, `drawbitmap`, `sprite`, `spritepos`, `spriteshow`, `spriteframe`, `spritehit()`
+- Sound: `sound`, `play`, `beep`, `silence`
+- Mouse: `mouse`, `mousex`, `mousey`, `mouseb`
+- Files (relative paths start from `/SD`): `open`, `close`, `eof()`, `files`, `dirlist()`, `mkdir`, `chdir`, `kill`...
+- Network: `wifi`, `ipaddress`, `httpget()`, `httpstatus`, `download()`
+- Web server: `webstart`, `webrequest()`, `webmethod`, `webpath`, `webparam()`, `webbody`, `webrespond`,
+  `webrespondfile`, `webredirect`, `webstop` (`fabgl::WebServer`)
+- System: `freemem()`, `maxalloc()`, `minfreemem()`, `totalmem()` (all, internal or PSRAM), `chipmodel`, `cpufreq`,
+  `uptime`, `resetreason`, `macaddress`, `diskfree()`, `disksize()`, `restart`...
+- Hardware: `pinmode`, `pinwrite`, `pinread()`, `adcread()`, `adcvoltage()`, `pwm`, `pwmstop`, `i2cbegin`, `i2cwrite`,
+  `i2cread()`, `i2cwriteread()`, `i2cscan`, `spibegin`, `spitransfer()`...
+- Serial port: `uartbegin`, `uartwrite`, `uartprint`, `uartread()`, `uartreadline()`, `uartreadbytes()`, `uartavailable()`, `uartend`
+- MQTT client: `mqttconnect`, `mqttpublish`, `mqttsubscribe`, `mqttreceive()`, `mqtttopic`, `mqttmessage`, `mqttwill`,
+  `mqttdisconnect` (`fabgl::MQTTClient`)
 
 ## What it demonstrates
 

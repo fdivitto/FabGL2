@@ -7,152 +7,152 @@ display on the ESP32-S3 boards. FabBASIC draws pixels, lines, rectangles, circle
 
 <h2>Coordinates and colors</h2>
 
-<p>The point (0, 0) is the top left corner; x grows to the right, y grows down. <code>WIDTH</code> and
-<code>HEIGHT</code> give the size of the screen, so the bottom right pixel is (<code>WIDTH - 1</code>,
-<code>HEIGHT - 1</code>). Write your programs with them and they work on every screen.</p>
+<p>The point (0, 0) is the top left corner; x grows to the right, y grows down. <code>width</code> and
+<code>height</code> give the size of the screen, so the bottom right pixel is (<code>width - 1</code>,
+<code>height - 1</code>). Write your programs with them and they work on every screen.</p>
 
 <p>The colors are the numbers 0 to 15, or their names:</p>
 
 <table class="compact">
 <tbody>
-<tr><td>0 <code>BLACK</code></td><td>4 <code>BLUE</code></td><td>8 <code>GRAY</code></td><td>12 <code>BRIGHTBLUE</code></td></tr>
-<tr><td>1 <code>RED</code></td><td>5 <code>MAGENTA</code></td><td>9 <code>BRIGHTRED</code></td><td>13 <code>BRIGHTMAGENTA</code></td></tr>
-<tr><td>2 <code>GREEN</code></td><td>6 <code>CYAN</code></td><td>10 <code>BRIGHTGREEN</code></td><td>14 <code>BRIGHTCYAN</code></td></tr>
-<tr><td>3 <code>YELLOW</code></td><td>7 <code>WHITE</code></td><td>11 <code>BRIGHTYELLOW</code></td><td>15 <code>BRIGHTWHITE</code></td></tr>
+<tr><td>0 <code>black</code></td><td>4 <code>blue</code></td><td>8 <code>gray</code></td><td>12 <code>brightblue</code></td></tr>
+<tr><td>1 <code>red</code></td><td>5 <code>magenta</code></td><td>9 <code>brightred</code></td><td>13 <code>brightmagenta</code></td></tr>
+<tr><td>2 <code>green</code></td><td>6 <code>cyan</code></td><td>10 <code>brightgreen</code></td><td>14 <code>brightcyan</code></td></tr>
+<tr><td>3 <code>yellow</code></td><td>7 <code>white</code></td><td>11 <code>brightyellow</code></td><td>15 <code>brightwhite</code></td></tr>
 </tbody>
 </table>
 
-<p><code>RGB(r, g, b)</code> describes a color by its red, green and blue components (0..255): the screen shows the
-nearest of its 16 colors. <code>PALETTE i, r, g, b</code> changes the color number i itself, for example to have
+<p><code>rgb(r, g, b)</code> describes a color by its red, green and blue components (0..255): the screen shows the
+nearest of its 16 colors. <code>palette i, r, g, b</code> changes the color number i itself, for example to have
 16 shades of blue.</p>
 
 <h2>Shapes</h2>
 
 <p>Every drawing command takes an optional color as last argument. Without it, lines and outlines use the pen color
-(<code>PEN</code>) and filled shapes the brush color (<code>BRUSH</code>). <code>PENWIDTH</code> sets the thickness
+(<code>pen</code>) and filled shapes the brush color (<code>brush</code>). <code>penwidth</code> sets the thickness
 of the lines.</p>
 
 <pre class="bas prog">
 ' shapes
-CLS
-w = WIDTH : h = HEIGHT
-PSET 10, 10, BRIGHTWHITE                       ' a pixel
-LINE 0, h - 1, w - 1, 0, GRAY                  ' a line
-RECT 20, 20, 120, 80, BRIGHTRED                ' rectangle outline
-FILLRECT 140, 20, 240, 80, RED                 ' filled rectangle
-CIRCLE 60, 140, 40, BRIGHTGREEN                ' circle: center and radius
-FILLCIRCLE 180, 140, 40, GREEN
-ELLIPSE 60, 230, 100, 50, BRIGHTCYAN           ' ellipse: center, width, height
-FILLELLIPSE 180, 230, 100, 50, CYAN
+cls
+w = width : h = height
+pset 10, 10, brightwhite                       ' a pixel
+line 0, h - 1, w - 1, 0, gray                  ' a line
+rect 20, 20, 120, 80, brightred                ' rectangle outline
+fillrect 140, 20, 240, 80, red                 ' filled rectangle
+circle 60, 140, 40, brightgreen                ' circle: center and radius
+fillcircle 180, 140, 40, green
+ellipse 60, 230, 100, 50, brightcyan           ' ellipse: center, width, height
+fillellipse 180, 230, 100, 50, cyan
 xs = [300, 360, 340, 260, 240]                 ' polygon: arrays of x and y
 ys = [ 20,  60, 130, 130,  60]
-FILLPOLYGON xs, ys, BLUE
-POLYGON xs, ys, BRIGHTYELLOW
-PENWIDTH 5
-LINE 260, 180, 360, 260, BRIGHTMAGENTA
-PENWIDTH 1
-k = GETKEY
+fillpolygon xs, ys, blue
+polygon xs, ys, brightyellow
+penwidth 5
+line 260, 180, 360, 260, brightmagenta
+penwidth 1
+k = getkey
 </pre>
 <figure class="shot w60"><img src="docs/fabbasic/images/shapes.png"><figcaption>The shapes program</figcaption></figure>
 
 
-<p><code>GETKEY</code> at the end waits for a key, so the drawing stays on the screen. <code>POINT(x, y)</code> reads
-the color of a pixel, <code>MOVETO</code> and <code>LINETO</code> draw a line from point to point.</p>
+<p><code>getkey</code> at the end waits for a key, so the drawing stays on the screen. <code>point(x, y)</code> reads
+the color of a pixel, <code>moveto</code> and <code>lineto</code> draw a line from point to point.</p>
 
 <h2>Text and fonts</h2>
 
-<p><code>TEXT x, y, s, color</code> draws a string (or a number) anywhere, with the font chosen by
-<code>FONT</code>: 0 is a tiny 4x6, 1 to 5 are fixed fonts from 6x8 to 10x20, 6 and 7 are proportional fonts of
-16 and 24 pixels. <code>TEXTWIDTH(s)</code> and <code>TEXTHEIGHT</code> measure the text, for example to center
+<p><code>text x, y, s, color</code> draws a string (or a number) anywhere, with the font chosen by
+<code>font</code>: 0 is a tiny 4x6, 1 to 5 are fixed fonts from 6x8 to 10x20, 6 and 7 are proportional fonts of
+16 and 24 pixels. <code>textwidth(s)</code> and <code>textheight</code> measure the text, for example to center
 it.</p>
 
 <pre class="bas prog">
 ' fonts
-CLS
+cls
 y = 10
-FOR f = 0 TO 7
-  FONT f
-  TEXT 10, y, "Font {f}: FabBASIC 123", 9 + f MOD 7
-  y += TEXTHEIGHT + 6
-NEXT
-FONT 7
+for f = 0 to 7
+  font f
+  text 10, y, "Font {f}: FabBASIC 123", 9 + f mod 7
+  y += textheight + 6
+next
+font 7
 s = "Centered"
-TEXT (WIDTH - TEXTWIDTH(s)) \ 2, HEIGHT - 40, s, BRIGHTWHITE
-k = GETKEY
+text (width - textwidth(s)) \ 2, height - 40, s, brightwhite
+k = getkey
 </pre>
 <figure class="shot w60"><img src="docs/fabbasic/images/fonts.png"><figcaption>The eight fonts</figcaption></figure>
 
 
-<p><code>FONT</code> changes only the font of <code>TEXT</code>: the console (<code>PRINT</code>) keeps its own
+<p><code>font</code> changes only the font of <code>text</code>: the console (<code>print</code>) keeps its own
 font, so that rows and columns stay the same.</p>
 
 <h2>A bar chart</h2>
 
 <p>Graphics are a good way to show numbers. This program draws the monthly rainfall of a city, read from
-<code>DATA</code>:</p>
+<code>data</code>:</p>
 
 <pre class="bas prog">
 ' bar chart
-DATA "Jan", 58, "Feb", 52, "Mar", 68, "Apr", 82, "May", 95, "Jun", 67
-DATA "Jul", 48, "Aug", 72, "Sep", 89, "Oct", 102, "Nov", 98, "Dec", 66
-CONST MONTHS = 12, TOP = 110
-CLS
-w = WIDTH : h = HEIGHT
+data "Jan", 58, "Feb", 52, "Mar", 68, "Apr", 82, "May", 95, "Jun", 67
+data "Jul", 48, "Aug", 72, "Sep", 89, "Oct", 102, "Nov", 98, "Dec", 66
+const MONTHS = 12, TOP = 110
+cls
+w = width : h = height
 x0 = 40 : y0 = h - 30
 barW = (w - x0 - 20) \ MONTHS
-FONT 6
-TEXT x0, 8, "Rainfall (mm)", BRIGHTWHITE
-FONT 1
-LINE x0, y0, w - 10, y0, GRAY
-FOR v = 0 TO TOP STEP 20
+font 6
+text x0, 8, "Rainfall (mm)", brightwhite
+font 1
+line x0, y0, w - 10, y0, gray
+for v = 0 to TOP step 20
   y = y0 - v * (y0 - 40) / TOP
-  LINE x0 - 4, y, x0, y, GRAY
-  TEXT 4, y - 4, v, GRAY
-NEXT
-FOR m = 0 TO MONTHS - 1
-  READ name, mm
+  line x0 - 4, y, x0, y, gray
+  text 4, y - 4, v, gray
+next
+for m = 0 to MONTHS - 1
+  read name, mm
   x = x0 + m * barW + 4
   y = y0 - mm * (y0 - 40) / TOP
-  FILLRECT x, y, x + barW - 8, y0 - 1, IIF(mm >= 90, BRIGHTCYAN, BLUE)
-  TEXT x, y0 + 6, name, WHITE
-NEXT
-k = GETKEY
+  fillrect x, y, x + barW - 8, y0 - 1, IIF(mm >= 90, brightcyan, blue)
+  text x, y0 + 6, name, white
+next
+k = getkey
 
-FUNCTION IIF(cond, a, b)
-  IF cond THEN RETURN a ELSE RETURN b
-END FUNCTION
+function IIF(cond, a, b)
+  if cond then return a else return b
+end function
 </pre>
 <figure class="shot w60"><img src="docs/fabbasic/images/barchart.png"><figcaption>The bar chart</figcaption></figure>
 
 
-<p><code>IIF</code> is a small FUNCTION of our own: it returns its second or third argument depending on the
+<p><code>IIF</code> is a small <code>function</code> of our own: it returns its second or third argument depending on the
 first. Functions like this make drawing code short.</p>
 
 <h2>Animation</h2>
 
-<p>Animation is drawing, waiting a moment, erasing and drawing again in a new position. <code>WAITVSYNC</code>
+<p>Animation is drawing, waiting a moment, erasing and drawing again in a new position. <code>waitvsync</code>
 waits for the end of the current frame of the monitor (60 per second): drawing right after it avoids flicker and
 gives the animation a steady speed.</p>
 
 <pre class="bas prog">
 ' bouncing ball
-CLS
+cls
 x = 100 : y = 80
 dx = 3 : dy = 2
 r = 12
-DO
-  FILLCIRCLE x, y, r, BLACK              ' erase
+do
+  fillcircle x, y, r, black              ' erase
   x += dx
   y += dy
-  IF x < r OR x > WIDTH - r THEN dx = -dx
-  IF y < r OR y > HEIGHT - r THEN dy = -dy
-  FILLCIRCLE x, y, r, BRIGHTYELLOW       ' draw
-  WAITVSYNC
-LOOP UNTIL INKEY = "ESC"
+  if x < r or x > width - r then dx = -dx
+  if y < r or y > height - r then dy = -dy
+  fillcircle x, y, r, brightyellow       ' draw
+  waitvsync
+loop until inkey = "ESC"
 </pre>
 
 <p>Erasing works well on a plain background. To move pictures over a drawn background, use sprites (chapter
-"Sprites and a complete game"): they restore what is under them by themselves. <code>SCROLL dx, dy</code> moves the
+"Sprites and a complete game"): they restore what is under them by themselves. <code>scroll dx, dy</code> moves the
 whole screen content, for scrolling backgrounds.</p>
 
 <h2>Generative art</h2>
@@ -162,22 +162,22 @@ r = cos(k * angle), with lines of changing color:</p>
 
 <pre class="bas prog">
 ' rose
-CLS
-cx = WIDTH / 2 : cy = HEIGHT / 2
-size = MIN(cx, cy) - 10
+cls
+cx = width / 2 : cy = height / 2
+size = min(cx, cy) - 10
 k = 5 / 3
-MOVETO cx + size, cy
-FOR i = 1 TO 1080
-  a = i * PI / 180
-  r = size * COS(k * a)
-  LINETO cx + r * COS(a), cy + r * SIN(a), 9 + (i \ 60) MOD 7
-NEXT
-k = GETKEY
+moveto cx + size, cy
+for i = 1 to 1080
+  a = i * pi / 180
+  r = size * cos(k * a)
+  lineto cx + r * cos(a), cy + r * sin(a), 9 + (i \ 60) mod 7
+next
+k = getkey
 </pre>
 <figure class="shot w60"><img src="docs/fabbasic/images/rose.png"><figcaption>A rose with k = 5/3</figcaption></figure>
 
 
 <div class="tip"><p>Change <code>k</code>: 4 gives eight petals, 2/7 a dense flower. Try also
-<code>PALETTE</code> to make your own 16 colors.</p></div>
+<code>palette</code> to make your own 16 colors.</p></div>
 
 </section>

@@ -8,30 +8,30 @@ These are the differences that matter.</p>
 <thead><tr><th>Classic BASIC</th><th>FabBASIC</th></tr></thead>
 <tbody>
 <tr><td><code>10 PRINT "HI"</code>, <code>GOTO 10</code></td><td>No line numbers and no <code>GOTO</code>: use loops
-(<code>DO ... LOOP</code>), <code>EXIT</code> and <code>CONTINUE</code></td></tr>
-<tr><td><code>GOSUB 1000</code> ... <code>RETURN</code></td><td><code>SUB Name(params) ... END SUB</code>, called by
+(<code>do ... loop</code>), <code>exit</code> and <code>continue</code></td></tr>
+<tr><td><code>GOSUB 1000</code> ... <code>RETURN</code></td><td><code>sub Name(params) ... end sub</code>, called by
 name, with local variables</td></tr>
-<tr><td><code>DEF FN F(X) = X * X</code></td><td><code>FUNCTION F(x) ... RETURN x * x ... END FUNCTION</code>, with
+<tr><td><code>DEF FN F(X) = X * X</code></td><td><code>function F(x) ... return x * x ... end function</code>, with
 any number of statements</td></tr>
 <tr><td><code>A$</code>, <code>N%</code>, <code>X!</code></td><td>Names carry no type sign: the type comes from the
-value, or from <code>DIM name AS STRING|INTEGER|FLOAT</code></td></tr>
-<tr><td><code>LEFT$(S$, 3)</code>, <code>CHR$(65)</code>, <code>STR$(N)</code></td><td><code>LEFT(s, 3)</code>,
-<code>CHR(65)</code>, <code>STR(n)</code>: the same functions without <code>$</code></td></tr>
+value, or from <code>dim name as string|integer|float</code> (and more types)</td></tr>
+<tr><td><code>LEFT$(S$, 3)</code>, <code>CHR$(65)</code>, <code>STR$(N)</code></td><td><code>left(s, 3)</code>,
+<code>chr(65)</code>, <code>str(n)</code>: the same functions without <code>$</code></td></tr>
 <tr><td>Two-letter variable names</td><td>Names of any length, case insensitive</td></tr>
-<tr><td><code>DIM A(10)</code>: 0..10 or 1..10</td><td>Always from 0: <code>DIM a(10)</code> is a(0)..a(10)</td></tr>
+<tr><td><code>DIM A(10)</code>: 0..10 or 1..10</td><td>Always from 0: <code>dim a[10]</code> is a[0]..a[10] (or <code>a(0)</code>, as you like)</td></tr>
 <tr><td><code>A$ + STR$(N)</code></td><td><code>s &amp; n</code>, or <code>"{s}{n}"</code> inside a string</td></tr>
-<tr><td><code>IF X THEN 100</code></td><td><code>IF ... THEN ... ELSEIF ... ELSE ... END IF</code> blocks</td></tr>
-<tr><td><code>ON X GOTO</code></td><td><code>SELECT CASE</code></td></tr>
+<tr><td><code>IF X THEN 100</code></td><td><code>if ... then ... elseif ... else ... end if</code> blocks</td></tr>
+<tr><td><code>ON X GOTO</code></td><td><code>select case</code></td></tr>
 <tr><td><code>PEEK</code>, <code>POKE</code></td><td>Not available: use the commands for the screen, the pins and the
 devices</td></tr>
 <tr><td><code>RUN</code>, <code>LIST</code>, <code>SAVE</code></td><td>The IDE: F5, the editor, CTRL+S</td></tr>
 </tbody>
 </table>
 
-<p>What stays the same: <code>PRINT</code> with <code>;</code> and <code>,</code>, <code>INPUT</code>,
-<code>FOR ... NEXT</code> with <code>STEP</code>, <code>WHILE ... WEND</code>, <code>DATA</code> /
-<code>READ</code> / <code>RESTORE</code>, <code>OPEN ... AS #n</code>, <code>MOD</code> and <code>\</code>,
-<code>AND</code> / <code>OR</code> / <code>NOT</code> with TRUE = -1, the string and math functions.</p>
+<p>What stays the same: <code>print</code> with <code>;</code> and <code>,</code>, <code>input</code>,
+<code>for ... next</code> with <code>step</code>, <code>while ... wend</code>, <code>data</code> /
+<code>read</code> / <code>restore</code>, <code>open ... as #n</code>, <code>mod</code> and <code>\</code>,
+<code>and</code> / <code>or</code> / <code>not</code> with <code>true</code> = -1, the string and math functions.</p>
 </section>
 
 <section class="appendix">
@@ -47,21 +47,21 @@ quote, a statement in the wrong place</td></tr>
 <tr><td>"FOR without NEXT", "IF without END IF", "DO without LOOP"...</td><td>A block not closed: the indentation
 shows where each block ends</td></tr>
 <tr><td>"... is a constant", "... is a function: use it in an expression"</td><td>Names are case insensitive:
-<code>basket</code> is the same name as <code>CONST BASKET</code>. Reserved words (<code>LINE</code>,
-<code>TEXT</code>, <code>PRINT</code>...) can't be variable names</td></tr>
+<code>basket</code> is the same name as <code>const BASKET</code>. Reserved words (<code>line</code>,
+<code>text</code>, <code>print</code>...) can't be variable names</td></tr>
 <tr><td>"Type mismatch"</td><td>A string where a number is needed (or the opposite), for example a string assigned to
-a variable declared <code>AS INTEGER</code></td></tr>
+a variable declared <code>as integer</code></td></tr>
 <tr><td>"Index 11 out of range (0 to 10)"</td><td>An array index below 0 or above the last element:
-<code>DIM a(10)</code> has indexes 0..10</td></tr>
-<tr><td>"Array ... not declared (use DIM)"</td><td>An array used before its <code>DIM</code></td></tr>
-<tr><td>"Division by zero"</td><td>Check the divisor before dividing, or use <code>ANDALSO</code></td></tr>
+<code>dim a[10]</code> has indexes 0..10</td></tr>
+<tr><td>"Array ... not declared (use DIM)"</td><td>An array used before its <code>dim</code></td></tr>
+<tr><td>"Division by zero"</td><td>Check the divisor before dividing, or use <code>andalso</code></td></tr>
 <tr><td>"... needs 2 arguments"</td><td>A command or function called with too many or too few arguments: see its entry in
 Part V (or press F1)</td></tr>
-<tr><td>"Unknown SUB or FUNCTION ..."</td><td>A misspelled name, or a SUB that doesn't exist</td></tr>
-<tr><td>"Out of DATA"</td><td>More <code>READ</code> than values in the <code>DATA</code> lines (use
-<code>RESTORE</code> to read them again)</td></tr>
-<tr><td>"Can't open ...", "File #1 is not open"</td><td>No SD card, a wrong path, <code>PRINT #</code> before
-<code>OPEN</code>, more than 8 files open</td></tr>
+<tr><td>"Unknown SUB or FUNCTION ..."</td><td>A misspelled name, or a <code>sub</code> that doesn't exist</td></tr>
+<tr><td>"Out of DATA"</td><td>More <code>read</code> than values in the <code>data</code> lines (use
+<code>restore</code> to read them again)</td></tr>
+<tr><td>"Can't open ...", "File #1 is not open"</td><td>No SD card, a wrong path, <code>print #</code> before
+<code>open</code>, more than 8 files open</td></tr>
 <tr><td>"Too many nested calls (stack overflow)"</td><td>A recursion that never ends</td></tr>
 <tr><td>"Network connection failed"</td><td>No WiFi network set in the Options (F9), wrong password, network out of
 reach</td></tr>

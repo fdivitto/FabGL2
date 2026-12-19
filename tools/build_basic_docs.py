@@ -48,8 +48,6 @@ CHECKER   = os.path.join(ROOT, "tools", "fabbasic_check.cpp")
 REFSRC    = os.path.join(DOCDIR, "reference")
 MANUAL_PDF = os.path.join(DOCDIR, "FabBASIC_Manual.pdf")
 
-TYPE_WORDS = ["INTEGER", "FLOAT", "STRING", "ANY"]
-
 
 def fail(msg):
   sys.stderr.write("ERROR: %s\n" % msg)
@@ -70,17 +68,24 @@ def readNames():
   rtNatives   = []                        # (name, min, max, flags text)
   for m in re.finditer(r'\{\s*"(\w+)",\s*N::\w+,\s*(-?\d+),\s*(-?\d+),\s*([\w |]+)\}', rt):
     rtNatives.append((m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)))
-  if not keywords or not coreNatives or not rtNatives:
+  m = re.search(r"VarTypeNames\[\]\s*=\s*\{(.*?)\};", core, re.S)
+  types    = re.findall(r'"(\w+)"', m.group(1))
+  if not keywords or not types or not coreNatives or not rtNatives:
     fail("cannot read the keywords / natives from the sources")
-  return keywords, context, coreNatives, rtNatives
+  return keywords, context, types, coreNatives, rtNatives
 
 
 # ------------------------------------------------------------------------------------------------------------
 # help of the IDE: every name of the interpreter must be in it (it is the quick reference inside the app)
 
-def checkHelp(names):
-  text = open(HELP, encoding="utf-8").read()
-  words = set(re.findall(r"[A-Z][A-Z0-9_]*", text))
+def checkHelp(names, natives):
+  # commands and functions must be in the code lines (their syntax) or, like the colors, in a list "name (number)";
+  # the other words may be in the text
+  text = open(HELP, encoding="utf-8").read().split('R"FABBASIC(', 1)[1]
+  upper = lambda s: set(w.upper() for w in re.findall(r"[A-Za-z]\w*", s))
+  code  = re.sub(r"'.*", "", re.sub(r'"[^"\n]*"', '""', text))
+  words = upper(code) | set(w.upper() for w in re.findall(r"(\w+) \(\d+\)", text))
+  words |= upper(text) - set(n.upper() for n in natives)
   missing = sorted(n for n in names if n not in words)
   if missing:
     fail("names not described in the help of the IDE (apps/LibraryFeatures/FabBASIC/main/help.h): %s" %
@@ -94,12 +99,16 @@ def checkHelp(names):
 #   = Chapter title                     chapter (h1)
 #   == Section title                    section (h2, in the table of contents)
 #   ### NAME, NAME2 ...                 entry: the names (keywords, commands, functions) it describes, indexed
-#   syntax: ABS(number) -> number       syntax lines of the entry
+#   syntax: ABS(number) -> number       syntax lines of the entry: the words of the language are written in capitals
+#                                       here and printed in lower case, bold; the other words are printed in italic
+#                                       (values to replace)
 #   example:                            a program, the following lines indented by 2 spaces; it is compiled when
 #                                       the manual is built
 #   output:                             the output of the example above (indented by 2 spaces): the example is
 #                                       run and its output must be the same
 #   see: NAME, NAME                     cross references (with page numbers)
+# In the text and in the programs the words of the language are always in lower case, `if`; only the titles use
+# capitals.
 #   other lines                         text: paragraphs separated by blank lines, "- " list items, "| a | b |"
 #                                       table rows (the first is the header), "> " a tip box; inline `code`,
 #                                       **bold**, -> arrow
@@ -116,9 +125,39 @@ def inline(text):
   return t.replace("-&gt;", "&rarr;")
 
 
+TOKEN_SYN = re.compile(r'"[^"\n]*"|(?<![\w"])\'[^\n]*|[A-Za-z_]\w*|&[hb]\w+|\d+(?:\.\d+)?(?:[eE][-+]?\d+)?')
+
+
+def syntaxHTML(line, names):
+  out, pos = [], 0
+  esc = lambda s: html.escape(s, quote=False)
+  for m in TOKEN_SYN.finditer(line):
+    out.append(esc(line[pos:m.start()]))
+    t = m.group(0)
+    if t[0] in "\"'":
+      out.append(bt.span("st" if t[0] == '"' else "cm", t))
+    elif t.isupper() and t in names:
+      out.append(bt.span("kw", t.lower()))
+    elif t[0].isalpha() or t[0] == "_":
+      out.append("<i>%s</i>" % t)
+    else:
+      out.append(esc(t))
+    pos = m.end()
+  out.append(esc(line[pos:]))
+  return "".join(out).replace("-&gt;", "&rarr;")
+
+
+def lowerName(item, names):
+  """name of an entry as it is written in a program: END IF -> end if"""
+  if item in ("&H", "&B"):
+    return item.lower()
+  return re.sub(r"[A-Z]\w*", lambda m: m.group(0).lower() if m.group(0) in names else m.group(0), item)
+
+
 class RefChapter:
-  def __init__(self, path):
+  def __init__(self, path, names):
     self.path  = path
+    self.names = names
     self.lines = open(path, encoding="utf-8").read().split("\n")
 
   def block(self, i):
@@ -221,7 +260,7 @@ class RefChapter:
         flush()
         syn = []
         while i < len(self.lines) and self.lines[i].startswith("syntax:"):
-          syn.append(bt.highlightBasic(self.lines[i][7:].strip()).replace("-&gt;", "&rarr;"))
+          syn.append(syntaxHTML(self.lines[i][7:].removeprefix(" ").rstrip(), self.names))
           i += 1
         out.append('<div class="syntax">%s</div>' % "<br>".join(syn))
       elif line.rstrip() == "example:":
@@ -240,7 +279,7 @@ class RefChapter:
         flush()
         refs = [x.strip() for x in line[4:].split(",") if x.strip()]
         out.append('<p class="see">See also: %s</p>' % ", ".join(
-          '<b>%s</b> <span class="sp">p.&nbsp;{{PAGE:ix-%s}}</span>' % (html.escape(r), slug(r)) for r in refs))
+          '<b>%s</b> <span class="sp">p.&nbsp;{{PAGE:ix-%s}}</span>' % (html.escape(lowerName(r, self.names)), slug(r)) for r in refs))
         self.seeRefs = getattr(self, "seeRefs", []) + [(lineno, r) for r in refs]
         i += 1
       else:
@@ -261,7 +300,7 @@ def writeReference(names, srcdir):
     fail("no reference chapters in %s" % REFSRC)
   entries, examples, chapters, seeRefs = {}, [], [], []
   for f in files:
-    ch = RefChapter(os.path.join(REFSRC, f))
+    ch = RefChapter(os.path.join(REFSRC, f), names)
     text, e, ex = ch.parse()
     for k in e:
       if k in entries:
@@ -291,7 +330,7 @@ def writeReference(names, srcdir):
       letter = group(name)
       rows.append('<div class="ix-letter">%s</div>' % letter)
     rows.append('<div class="ix"><span>%s</span><span class="tp">{{PAGE:%s}}</span></div>' %
-                (html.escape(name), entries[name]))
+                (html.escape(lowerName(name, names)), entries[name]))
   index = ('<section class="appendix"><h1>Index</h1>'
            '<p>Keywords, statements, commands and functions, with the page of their entry in the reference.</p>'
            '<div class="index">%s</div></section>' % "\n".join(rows))
@@ -335,11 +374,20 @@ def buildChecker():
 
 
 def shadowedNames(source, names):
-  """variables written in lower case with the name of a keyword or native (allowed, but confusing in a manual)"""
+  """variables with the name of a keyword or native (allowed for the natives, but confusing in a manual)"""
   code = re.sub(r'"[^"\n]*"', '""', source)
   code = re.sub(r"'.*", "", code)
   code = re.sub(r"(?im)(^|:)\s*REM\b.*", "", code)
-  return sorted(set(w for w in re.findall(r"\b[a-z][A-Za-z0-9_]*\b", code) if w.upper() in names))
+  code = re.sub(r"(?ims)^\s*type\s+\w+\s*$.*?^\s*end\s+type\b", "", code)          # fields can have any name
+  code = re.sub(r"(?i)\bref\s+(?=\w)(?!in\b)", "", code)                             # foreach ref v, sub Name(ref x)
+  found = re.findall(r"(?im)(?:^|:|\bthen\b|\belse\b|\blet\b)\s*(\w+)\s*(?:[-+*/&]?=)", code)
+  found += re.findall(r"(?i)\bfor\s+(\w+)\s*=", code)
+  for a, b in re.findall(r"(?i)\bforeach\s+(\w+)\s*(?:,\s*(\w+)\s*)?in\b", code):
+    found += [a, b]
+  for lst in re.findall(r"(?im)\b(?:dim|redim|local|const|read|(?:sub|function)\s+\w+\s*\()([^:\n]*)", code):
+    lst = re.sub(r"[(\[][^()\[\]]*[)\]]", "", lst)
+    found += re.findall(r"(?:^|,)\s*(\w+)", lst)
+  return sorted(set(w for w in found if w.upper() in names))
 
 
 def checkPrograms(rtNatives, names, refExamples):
@@ -425,13 +473,13 @@ def main():
     print(sourcesHash())
     return
   keepHTML = "--html" in sys.argv
-  keywords, context, coreNatives, rtNatives = readNames()
-  bt.BASIC_KEYWORDS.update(k.upper() for k in keywords + context + TYPE_WORDS)
+  keywords, context, types, coreNatives, rtNatives = readNames()
+  bt.BASIC_KEYWORDS.update(k.upper() for k in keywords + context + types)
   bt.BASIC_NATIVES.update(n.upper() for n in coreNatives + [r[0] for r in rtNatives])
   names = set(bt.BASIC_KEYWORDS) | set(bt.BASIC_NATIVES)
 
   os.makedirs(WORKDIR, exist_ok=True)
-  checkHelp(names)
+  checkHelp(names, coreNatives + [r[0] for r in rtNatives])
   srcdir, count, examples = assembleManual(names)
   print("Reference: %d entries, %d examples" % (count, len(examples)))
   checkPrograms(rtNatives, names, examples)

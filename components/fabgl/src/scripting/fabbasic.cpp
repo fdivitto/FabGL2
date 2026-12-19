@@ -70,14 +70,106 @@ struct BasicString {
 };
 
 
+// declared types of variables, parameters, function results, fields and array elements
+enum VarType : uint8_t {
+  VT_ANY,       // takes the type of the assigned value
+  VT_INT,       // also INT32
+  VT_FLOAT,
+  VT_STRING,
+  VT_INT8,
+  VT_UINT8,
+  VT_INT16,
+  VT_UINT16,
+  VT_UINT32,
+  VT_CHAR,      // string of at most one character
+  VT_STRUCT = 32,   // VT_STRUCT + index in m_types
+};
+
+
+static const struct {
+  char const * name;
+  uint8_t      type;
+} VarTypeNames[] = {
+  { "ANY",    VT_ANY },    { "INTEGER", VT_INT },   { "FLOAT",  VT_FLOAT },  { "STRING", VT_STRING },
+  { "INT8",   VT_INT8 },   { "UINT8",   VT_UINT8 }, { "INT16",  VT_INT16 },  { "UINT16", VT_UINT16 },
+  { "INT32",  VT_INT },    { "UINT32",  VT_UINT32 }, { "CHAR",  VT_CHAR },
+};
+
+
+static const int MaxStructTypes = 255 - VT_STRUCT;
+
+
 struct BasicArray {
   int32_t    refs;
   int32_t    count;
   int32_t    dims;
   int32_t    sizes[4];
   int32_t    elemType;    // declared type of the elements (VarType), VT_ANY = any value
-  BasicValue items[1];
+  BasicValue items[1];    // numbers and characters with a declared type are packed here instead (see packedSize())
+
+  template <typename T> T * packed() { return (T *) (void *) items; }
 };
+
+
+struct BasicStruct {
+  int32_t    refs;
+  int32_t    count;       // fields
+  int32_t    type;        // index in FabBasic::m_types
+  BasicValue fields[1];
+};
+
+
+// bytes of an array element of a declared type, 0 = the elements are BasicValue
+static int packedSize(int type)
+{
+  switch (type) {
+    case VT_INT8:
+    case VT_UINT8:
+    case VT_CHAR:
+      return 1;
+    case VT_INT16:
+    case VT_UINT16:
+      return 2;
+    case VT_INT:
+    case VT_UINT32:
+    case VT_FLOAT:
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+
+static BasicArray * newBasicArray(int dimensions, int const * sizes, int type)
+{
+  if (dimensions < 1 || dimensions > 4)
+    return nullptr;
+  int64_t count = 1;
+  for (int i = 0; i < dimensions; ++i) {
+    if (sizes[i] < 0)
+      return nullptr;
+    count *= sizes[i];
+    if (count > 0x1000000)
+      return nullptr;
+  }
+  int psize = packedSize(type);
+  size_t itemSize = psize ? psize : sizeof(BasicValue);
+  auto a = (BasicArray *) basicAlloc(sizeof(BasicArray) + (size_t) count * itemSize);
+  if (!a)
+    return nullptr;
+  a->refs     = 1;
+  a->count    = (int) count;
+  a->dims     = dimensions;
+  a->elemType = type;
+  for (int i = 0; i < 4; ++i)
+    a->sizes[i] = i < dimensions ? sizes[i] : 1;
+  if (psize)
+    memset((void *) a->items, 0, (size_t) count * psize);
+  else
+    for (int i = 0; i < count; ++i)
+      new (&a->items[i]) BasicValue();
+  return a;
+}
 
 
 static BasicString * newBasicString(int length)
@@ -120,6 +212,18 @@ BasicValue::BasicValue(BasicValue const & value)
     ++m_string->refs;
   else if (m_type == BasicType::Array)
     ++m_array->refs;
+  else if (m_type == BasicType::Struct)
+    ++m_struct->refs;
+}
+
+
+BasicValue BasicValue::fromUnsigned(uint32_t value)
+{
+  BasicValue r;
+  r.m_uint = value;
+  if (value > 0x7fffffff)
+    r.m_type = BasicType::UInt;
+  return r;
 }
 
 
@@ -130,6 +234,8 @@ BasicValue & BasicValue::operator=(BasicValue const & value)
       ++value.m_string->refs;
     else if (value.m_type == BasicType::Array)
       ++value.m_array->refs;
+    else if (value.m_type == BasicType::Struct)
+      ++value.m_struct->refs;
     if (m_type >= BasicType::String)
       release();
     m_type = value.m_type;
@@ -159,9 +265,16 @@ void BasicValue::release()
       free(m_string);
   } else if (m_type == BasicType::Array) {
     if (--m_array->refs == 0) {
-      for (int i = 0; i < m_array->count; ++i)
-        m_array->items[i].~BasicValue();
+      if (!packedSize(m_array->elemType))
+        for (int i = 0; i < m_array->count; ++i)
+          m_array->items[i].~BasicValue();
       free(m_array);
+    }
+  } else if (m_type == BasicType::Struct) {
+    if (--m_struct->refs == 0) {
+      for (int i = 0; i < m_struct->count; ++i)
+        m_struct->fields[i].~BasicValue();
+      free(m_struct);
     }
   }
   m_type = BasicType::Int;
@@ -172,6 +285,7 @@ int BasicValue::toInt() const
 {
   switch (m_type) {
     case BasicType::Int:
+    case BasicType::UInt:
       return m_int;
     case BasicType::Float:
       if (m_float >= 2147483647.0f)
@@ -185,10 +299,33 @@ int BasicValue::toInt() const
 }
 
 
+int64_t BasicValue::toInt64() const
+{
+  switch (m_type) {
+    case BasicType::Int:   return m_int;
+    case BasicType::UInt:  return m_uint;
+    case BasicType::Float: return toInt();
+    default:               return 0;
+  }
+}
+
+
+// Int, UInt or (when it doesn't fit in 32 bits) Float
+static BasicValue fromInt64(int64_t value)
+{
+  if (value >= INT32_MIN && value <= INT32_MAX)
+    return BasicValue((int) value);
+  if (value > 0 && value <= UINT32_MAX)
+    return BasicValue::fromUnsigned((uint32_t) value);
+  return BasicValue((float) value);
+}
+
+
 float BasicValue::toFloat() const
 {
   switch (m_type) {
     case BasicType::Int:   return (float) m_int;
+    case BasicType::UInt:  return (float) m_uint;
     case BasicType::Float: return m_float;
     default:               return 0.0f;
   }
@@ -220,6 +357,9 @@ int BasicValue::format(char * buffer, int size) const
     case BasicType::Int:
       len = snprintf(buffer, size, "%d", (int) m_int);
       break;
+    case BasicType::UInt:
+      len = snprintf(buffer, size, "%u", (unsigned) m_uint);
+      break;
     case BasicType::Float:
     {
       float f = m_float;
@@ -239,6 +379,9 @@ int BasicValue::format(char * buffer, int size) const
     case BasicType::Array:
       len = snprintf(buffer, size, "[array of %d]", (int) m_array->count);
       break;
+    case BasicType::Struct:
+      len = snprintf(buffer, size, "{structure}");
+      break;
   }
   return len < size ? len : size - 1;
 }
@@ -250,9 +393,52 @@ int BasicValue::count() const
 }
 
 
-BasicValue & BasicValue::item(int index) const
+BasicValue BasicValue::item(int index) const
 {
-  return m_array->items[index];
+  switch (m_array->elemType) {
+    case VT_INT:    return BasicValue((int) m_array->packed<int32_t>()[index]);
+    case VT_FLOAT:  return BasicValue(m_array->packed<float>()[index]);
+    case VT_INT8:   return BasicValue((int) m_array->packed<int8_t>()[index]);
+    case VT_UINT8:  return BasicValue((int) m_array->packed<uint8_t>()[index]);
+    case VT_INT16:  return BasicValue((int) m_array->packed<int16_t>()[index]);
+    case VT_UINT16: return BasicValue((int) m_array->packed<uint16_t>()[index]);
+    case VT_UINT32: return fromUnsigned(m_array->packed<uint32_t>()[index]);
+    case VT_CHAR:
+    {
+      char c = m_array->packed<char>()[index];
+      return BasicValue(&c, c ? 1 : 0);
+    }
+    default:
+      return m_array->items[index];
+  }
+}
+
+
+void BasicValue::setItem(int index, BasicValue const & value)
+{
+  switch (m_array->elemType) {
+    case VT_INT:
+    case VT_UINT32:
+      m_array->packed<int32_t>()[index] = value.toInt();
+      break;
+    case VT_FLOAT:
+      m_array->packed<float>()[index] = value.toFloat();
+      break;
+    case VT_INT8:
+    case VT_UINT8:
+      m_array->packed<uint8_t>()[index] = (uint8_t) value.toInt();
+      break;
+    case VT_INT16:
+    case VT_UINT16:
+      m_array->packed<uint16_t>()[index] = (uint16_t) value.toInt();
+      break;
+    case VT_CHAR:
+      m_array->packed<char>()[index] = value.isString() ? value.str()[0] : (char) value.toInt();
+      break;
+    default:
+      m_array->items[index] = value;
+      break;
+  }
 }
 
 
@@ -271,31 +457,13 @@ int BasicValue::dimensionSize(int dim) const
 BasicValue BasicValue::newArray(int dimensions, int const * sizes, bool emptyStrings)
 {
   BasicValue r;
-  if (dimensions < 1 || dimensions > 4)
-    return r;
-  int64_t count = 1;
-  for (int i = 0; i < dimensions; ++i) {
-    if (sizes[i] < 0)
-      return r;
-    count *= sizes[i];
-    if (count > 0x1000000)
-      return r;
-  }
-  auto a = (BasicArray *) basicAlloc(sizeof(BasicArray) + (count > 0 ? count - 1 : 0) * sizeof(BasicValue));
+  auto a = newBasicArray(dimensions, sizes, VT_ANY);
   if (!a)
     return r;
-  a->refs     = 1;
-  a->count    = (int) count;
-  a->dims     = dimensions;
-  a->elemType = 0;
-  for (int i = 0; i < 4; ++i)
-    a->sizes[i] = i < dimensions ? sizes[i] : 1;
-  for (int i = 0; i < count; ++i)
-    new (&a->items[i]) BasicValue();
-  if (emptyStrings && count > 0) {
+  if (emptyStrings && a->count > 0) {
     // all elements share one empty string
     BasicValue empty("");
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < a->count; ++i)
       a->items[i] = empty;
   }
   r.m_type  = BasicType::Array;
@@ -365,13 +533,13 @@ static BasicHost s_defaultHost;
 
 
 enum : uint8_t {
-  T_EOF, T_NL, T_COLON, T_INT, T_FLOAT, T_STR, T_IDENT, T_KW, T_OP,
+  T_EOF, T_NL, T_COLON, T_INT, T_UINT, T_FLOAT, T_STR, T_IDENT, T_KW, T_OP,
 };
 
 
 enum : uint8_t {
   O_PLUS, O_MINUS, O_MUL, O_DIV, O_IDIV, O_POW, O_EQ, O_NE, O_LT, O_GT, O_LE, O_GE, O_LPAR, O_RPAR, O_COMMA, O_SEMI,
-  O_HASH, O_AMP, O_LBRK, O_RBRK, O_PLUSEQ, O_MINUSEQ, O_MULEQ, O_DIVEQ, O_AMPEQ,
+  O_HASH, O_AMP, O_LBRK, O_RBRK, O_PLUSEQ, O_MINUSEQ, O_MULEQ, O_DIVEQ, O_AMPEQ, O_DOT,
 };
 
 
@@ -393,7 +561,7 @@ static char const * const Keywords[K_COUNT] = {
 
 
 // words with a meaning only in some statements (highlighted as keywords, usable as names)
-static char const * const ContextWords[] = { "REM", "EACH", "IN", "OUTPUT", "APPEND", "GRAPHICS", "OFF" };
+static char const * const ContextWords[] = { "REM", "EACH", "IN", "OUTPUT", "APPEND", "GRAPHICS", "OFF", "TYPE", "REF" };
 
 
 struct FabBasic::Token {
@@ -424,10 +592,30 @@ struct FabBasic::Fixup {
 };
 
 
+// assignable path: variable followed by indexes and fields, name(1).field[2]
 struct FabBasic::LValue {
-  int  ref;         // variable reference
-  int  idxTok;      // first token of the indexes (arrays)
-  bool isArray;
+  static const int MaxSteps = 6;
+  struct Step {
+    int tok;          // position of the bracket (indexes)
+    int16_t field;    // field name id, -1 = indexes
+    int16_t count;    // freezeLValue(): number of indexes
+    int temp;         // freezeLValue(): first hidden variable with the indexes (they are consecutive), -1 = not frozen
+  };
+  int      ref;       // variable reference
+  int      steps;
+  int      indexes;   // number of indexes of the last step, set by emitLValuePrefix()
+  PathType path;      // type of the whole path, when known
+  Step     step[MaxSteps];
+};
+
+
+// variable of "foreach ref v in a" inside the loop: another name of the current element
+struct FabBasic::Alias {
+  char   name[32];
+  int    ref;         // hidden variable: identifies the alias, used as temporary value by the stores
+  int    array;       // hidden variable: array, or copy of the string
+  int    index;       // hidden variable: position of the element + 1
+  LValue source;      // array or string after IN (indexes frozen)
 };
 
 
@@ -462,11 +650,21 @@ static bool isIdentStart(char c) { return isalpha((unsigned char) c) || c == '_'
 static bool isIdentChar(char c)  { return isalnum((unsigned char) c) || c == '_'; }
 
 
+// "#" starts a comment, except where a file number is expected (after PRINT, INPUT, CLOSE, AS, "(" and ",") when a
+// digit, a name or "(" follows at once
+static bool isFileNumber(char next)
+{
+  return isIdentChar(next) || next == '(';
+}
+
+
 // parses a number at p: returns the characters taken (0 = not a number)
-static int parseNumber(char const * p, bool * isFloat, int32_t * ivalue, float * fvalue)
+// isUInt: the value is > 2147483647, ivalue has its 32 bits
+static int parseNumber(char const * p, bool * isFloat, bool * isUInt, int32_t * ivalue, float * fvalue)
 {
   char const * s = p;
   *isFloat = false;
+  *isUInt  = false;
   if (s[0] == '&' && (s[1] == 'H' || s[1] == 'h' || s[1] == 'B' || s[1] == 'b')) {
     int base = (s[1] == 'H' || s[1] == 'h') ? 16 : 2;
     s += 2;
@@ -479,6 +677,7 @@ static int parseNumber(char const * p, bool * isFloat, int32_t * ivalue, float *
     if (s == d)
       return 0;
     *ivalue = (int32_t) v;
+    *isUInt = v > 0x7fffffff;
     return (int) (s - p);
   }
   if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X') && isxdigit((unsigned char) s[2])) {
@@ -489,6 +688,7 @@ static int parseNumber(char const * p, bool * isFloat, int32_t * ivalue, float *
       ++s;
     }
     *ivalue = (int32_t) v;
+    *isUInt = v > 0x7fffffff;
     return (int) (s - p);
   }
   if (!isdigit((unsigned char) *s) && !(*s == '.' && isdigit((unsigned char) s[1])))
@@ -497,8 +697,10 @@ static int parseNumber(char const * p, bool * isFloat, int32_t * ivalue, float *
   bool big = false;
   while (isdigit((unsigned char) *s)) {
     v = v * 10 + (*s - '0');
-    if (v > 2147483647)
+    if (v > 4294967295LL) {
       big = true;
+      v = 0;
+    }
     ++s;
   }
   if (*s == '.' && isdigit((unsigned char) s[1]))
@@ -513,7 +715,8 @@ static int parseNumber(char const * p, bool * isFloat, int32_t * ivalue, float *
     *isFloat = true;
     return (int) (end - p);
   }
-  *ivalue = (int32_t) v;
+  *ivalue = (int32_t) (uint32_t) v;
+  *isUInt = v > 2147483647;
   return (int) (s - p);
 }
 
@@ -531,6 +734,7 @@ enum : uint8_t {
   OP_HALT,
   OP_PUSHI,     // i32
   OP_PUSHI8,    // i8
+  OP_PUSHU,     // u32
   OP_PUSHF,     // f32
   OP_PUSHS,     // u16 string
   OP_LOADG,     // u16
@@ -550,13 +754,19 @@ enum : uint8_t {
   OP_CALL,      // u16 function, u8 argc
   OP_NATIVE,    // u16 native, u8 argc
   OP_RET,
-  OP_INDEX,     // u8 n    array, i1..in -> value
-  OP_STIDX,     // u8 n    array, i1..in, value ->
+  OP_INDEX,     // u8 n    array or string, i1..in -> value
+  OP_STIDX,     // u16 var, u8 n     i1..in, value ->            var(i1..in) = value
+  OP_STFIDX,    // u16 field, u8 n   struct, i1..in, value ->    struct.field(i1..in) = value
+  OP_FIELD,     // u16 field         struct -> value
+  OP_STFIELD,   // u16 field         struct, value ->
+  OP_MKSTRUCT,  // u8 type           -> struct
   OP_MKDIM,     // u8 n, u8 type   ub1..ubn -> array (elements of declared type)
   OP_MKARR,     // u16 n   e1..en -> array
   OP_FORTEST,   // u16 var, u16 limit, u16 step, u32 end
   OP_FORNEXT,   // u16 var, u16 limit, u16 step, u32 body
-  OP_EACH,      // u16 array, u16 index, u16 var, u32 end
+  OP_EACH,      // u16 array, u16 index, u16 var (NO_VAR = none), u32 end
+  OP_LDELEM,    // u16 array, u16 index            -> element index - 1 of the array or string
+  OP_STELEM,    // u16 array, u16 index, u32 end   array: value ->, jump to end. String: nothing
   OP_PRINT,
   OP_PRINTTAB,
   OP_PRINTNL,
@@ -571,19 +781,8 @@ enum : uint8_t {
 };
 
 
-// declared types of variables, parameters, function results and array elements
-enum VarType : uint8_t {
-  VT_ANY,       // takes the type of the assigned value
-  VT_INT,
-  VT_FLOAT,
-  VT_STRING,
-};
-
-
-static char const * const VarTypeNames[] = { "ANY", "INTEGER", "FLOAT", "STRING" };
-
-
 static const uint16_t REF_LOCAL = 0x8000;
+static const uint16_t NO_VAR    = 0xffff;
 
 static const int PRINT_ZONE = 14;
 
@@ -690,6 +889,8 @@ void FabBasic::clearProgram()
   m_strings.clear();
   m_data.clear();
   m_globalNames.clear();
+  m_types.clear();
+  m_fieldNames.clear();
   m_funcs.clear();
   m_tokens.clear();
   m_tokens.shrink_to_fit();
@@ -774,6 +975,14 @@ static char const * scanBraces(char const * p, char const * limit)
     }
   }
   return nullptr;
+}
+
+
+static bool allowsFileNumber(int type, int id)
+{
+  if (type == T_KW)
+    return id == K_PRINT || id == K_INPUT || id == K_CLOSE || id == K_AS;
+  return type == T_OP && (id == O_LPAR || id == O_COMMA);
 }
 
 
@@ -872,6 +1081,8 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
       }
       break;
     }
+    if (c == '#' && !(isFileNumber(p[1]) && !m_tokens.empty() && allowsFileNumber(m_tokens.back().type, m_tokens.back().id)))
+      c = '\'';    // comment
     if (end && c == '\'')
       return lexError("Comments are not allowed inside {} of a string", line, t.col);
     if (c == '\n') {
@@ -892,7 +1103,7 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
       char const * q = p + 1;
       while (*q == ' ' || *q == '\t' || *q == '\r')
         ++q;
-      if (*q == '\'')
+      if (*q == '\'' || *q == '#')
         while (*q && *q != '\n')
           ++q;
       if (*q == '\n' || *q == 0) {
@@ -941,12 +1152,12 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
         m_tokens.push_back(t);
       continue;
     }
-    bool isFloat;
+    bool isFloat, isUInt;
     int32_t iv = 0;
     float fv = 0;
-    int nlen = parseNumber(p, &isFloat, &iv, &fv);
+    int nlen = parseNumber(p, &isFloat, &isUInt, &iv, &fv);
     if (nlen > 0) {
-      t.type = isFloat ? T_FLOAT : T_INT;
+      t.type = isFloat ? T_FLOAT : isUInt ? T_UINT : T_INT;
       if (isFloat)
         t.fvalue = fv;
       else
@@ -967,7 +1178,9 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
         m_errorCol  = t.col + t.len;
         return false;
       }
-      if (t.len == 3 && strncasecmp(s, "REM", 3) == 0 && !end) {
+      // after a "." every word is the name of a field
+      bool isField = p - t.len > source && !m_tokens.empty() && m_tokens.back().type == T_OP && m_tokens.back().id == O_DOT;
+      if (t.len == 3 && strncasecmp(s, "REM", 3) == 0 && !end && !isField) {
         while (*p && *p != '\n')
           ++p;
         continue;
@@ -978,7 +1191,7 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
         m_errorCol  = t.col;
         return false;
       }
-      int kw = findKeyword(s, t.len);
+      int kw = isField ? -1 : findKeyword(s, t.len);
       if (kw >= 0) {
         t.type = T_KW;
         t.id   = kw;
@@ -1016,6 +1229,7 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
       case '#': t.id = O_HASH;  break;
       case '[': t.id = O_LBRK;  break;
       case ']': t.id = O_RBRK;  break;
+      case '.': t.id = O_DOT;   break;
       case '?':
         t.type = T_KW;
         t.id   = K_PRINT;
@@ -1045,13 +1259,17 @@ bool FabBasic::lexRange(char const * source, char const * p, char const * end, i
 void FabBasic::highlight(char const * line, int length, uint8_t * classes)
 {
   int i = 0;
-  bool afterAs = false;   // INTEGER, FLOAT, STRING and ANY are types only after AS (STRING is also a function)
+  bool afterAs  = false;  // INTEGER, STRING... are types only after AS (STRING is also a function)
+  bool afterDot = false;  // the names of the fields may be keywords
+  bool fileNum  = false;  // "#" is a file number, not a comment
   while (i < length) {
     char c = line[i];
-    if (c == '\'') {
+    if (c == '\'' || (c == '#' && !(fileNum && i + 1 < length && isFileNumber(line[i + 1])))) {
       memset(classes + i, BasicHL_Comment, length - i);
       return;
     }
+    if (c != ' ' && c != '\t')
+      fileNum = (c == '(' || c == ',' || c == '?');
     if (c == '"') {
       char const * close = scanString(line + i, line + length);
       int j = close ? (int) (close - line) + 1 : length;
@@ -1095,17 +1313,25 @@ void FabBasic::highlight(char const * line, int length, uint8_t * classes)
         ++j;
       int len = j - i;
       uint8_t cls = BasicHL_Text;
+      if (afterDot) {
+        memset(classes + i, cls, len);
+        afterDot = false;
+        i = j;
+        continue;
+      }
       if (len == 3 && strncasecmp(line + i, "REM", 3) == 0 && (j == length || !isIdentChar(line[j]))) {
         memset(classes + i, BasicHL_Comment, length - i);
         return;
       }
       bool isType = false;
       if (afterAs)
-        for (auto t : VarTypeNames)
-          if ((int) strlen(t) == len && strncasecmp(line + i, t, len) == 0)
+        for (auto & t : VarTypeNames)
+          if ((int) strlen(t.name) == len && strncasecmp(line + i, t.name, len) == 0)
             isType = true;
       afterAs = (len == 2 && strncasecmp(line + i, "AS", 2) == 0);
-      if (isType || findKeyword(line + i, len) >= 0 || isContextWord(line + i, len))
+      int kw = findKeyword(line + i, len);
+      fileNum = kw >= 0 && allowsFileNumber(T_KW, kw);
+      if (isType || kw >= 0 || isContextWord(line + i, len))
         cls = BasicHL_Keyword;
       else if (len < 16) {
         char name[16];
@@ -1120,6 +1346,7 @@ void FabBasic::highlight(char const * line, int length, uint8_t * classes)
       continue;
     }
     classes[i] = (c == ' ' || c == '\t') ? BasicHL_Text : BasicHL_Operator;
+    afterDot = (c == '.');
     ++i;
   }
 }
@@ -1204,7 +1431,7 @@ bool FabBasic::acceptKw(int kw)
 
 static char const * opText(int op)
 {
-  static char const * const T[] = { "+", "-", "*", "/", "\\", "^", "=", "<>", "<", ">", "<=", ">=", "(", ")", ",", ";", "#", "&", "[", "]", "+=", "-=", "*=", "/=", "&=" };
+  static char const * const T[] = { "+", "-", "*", "/", "\\", "^", "=", "<>", "<", ">", "<=", ">=", "(", ")", ",", ";", "#", "&", "[", "]", "+=", "-=", "*=", "/=", "&=", "." };
   return T[op];
 }
 
@@ -1267,7 +1494,8 @@ bool FabBasic::isBlockEnd()
     case K_CASE:
       return true;
     case K_END:
-      return isKw(K_IF, 1) || isKw(K_SELECT, 1) || isKw(K_SUB, 1) || isKw(K_FUNCTION, 1) || isKw(K_WHILE, 1);
+      return isKw(K_IF, 1) || isKw(K_SELECT, 1) || isKw(K_SUB, 1) || isKw(K_FUNCTION, 1) || isKw(K_WHILE, 1) ||
+             isTypeWord(1);
     default:
       return false;
   }
@@ -1292,6 +1520,40 @@ int FabBasic::matchingParen(int pos)
     }
   }
   return (int) m_tokens.size() - 1;
+}
+
+
+// pos is the position of a name: returns the position after its indexes and fields, name(1).field[2]
+int FabBasic::pathEnd(int pos)
+{
+  int last = (int) m_tokens.size() - 1;
+  bool paren = true;
+  ++pos;
+  while (pos < last) {
+    auto & t = m_tokens[pos];
+    if (t.type != T_OP)
+      break;
+    if (t.id == O_LBRK || (t.id == O_LPAR && paren)) {
+      pos = matchingParen(pos);
+      if (m_tokens[pos].type != T_OP)
+        break;      // not closed
+      ++pos;
+      paren = false;
+    } else if (t.id == O_DOT && m_tokens[pos + 1].type == T_IDENT) {
+      pos += 2;
+      paren = true;
+    } else
+      break;
+  }
+  return pos < last ? pos : last;
+}
+
+
+// the word TYPE (not reserved: it can also be a name)
+bool FabBasic::isTypeWord(int offset)
+{
+  auto & t = peekTok(offset);
+  return t.type == T_IDENT && t.len == 4 && strncasecmp(m_source + t.start, "TYPE", 4) == 0;
 }
 
 
@@ -1445,10 +1707,52 @@ static void upperName(char * dst, char const * src, int len)
 }
 
 
+// variable of an open "foreach ref" loop, nullptr = not found
+FabBasic::Alias * FabBasic::findAlias(char const * name)
+{
+  for (auto & a : m_aliases)
+    if (strcmp(a.name, name) == 0)
+      return &a;
+  return nullptr;
+}
+
+
+FabBasic::Alias * FabBasic::findAlias(int ref)
+{
+  for (auto & a : m_aliases)
+    if (a.ref == ref)
+      return &a;
+  return nullptr;
+}
+
+
+// the variable of "foreach ref" can't be declared or used by another loop
+void FabBasic::checkNotAlias(char const * name)
+{
+  if (findAlias(name))
+    compileError("%s is the variable of FOREACH REF", name);
+}
+
+
+// "ref" before a name (it is also a valid name for a variable)
+bool FabBasic::acceptRef()
+{
+  if (tok().type != T_IDENT || tok().len != 3 || strncasecmp(m_source + tok().start, "REF", 3) != 0)
+    return false;
+  auto & t = peekTok(1);
+  if (t.type != T_IDENT || (t.len == 2 && strncasecmp(m_source + t.start, "IN", 2) == 0))
+    return false;
+  next();
+  return true;
+}
+
+
 int FabBasic::findLocal(char const * name)
 {
   if (m_curFunc < 0 || !name[0])
     return -1;
+  if (auto a = findAlias(name))
+    return a->ref & 0x7fff;
   for (int i = 0; i < (int) m_locals.size(); ++i)
     if (strcmp(m_locals[i].name, name) == 0)
       return i;
@@ -1460,6 +1764,9 @@ int FabBasic::findGlobal(char const * name)
 {
   if (!name[0])
     return -1;
+  if (m_curFunc < 0)
+    if (auto a = findAlias(name))
+      return a->ref;
   for (int i = 0; i < (int) m_globalNames.size(); ++i)
     if (strcmp(m_globalNames[i].name, name) == 0)
       return i;
@@ -1554,6 +1861,18 @@ int FabBasic::resolveVar(char const * name, bool create, bool * isConst)
 
 void FabBasic::emitLoadVar(int ref)
 {
+  if (auto a = findAlias(ref)) {
+    emit8(OP_LDELEM);
+    emit16(a->array);
+    emit16(a->index);
+    return;
+  }
+  emitLoadRaw(ref);
+}
+
+
+void FabBasic::emitLoadRaw(int ref)
+{
   emit8(ref & REF_LOCAL ? OP_LOADL : OP_LOADG);
   emit16(ref & 0x7fff);
 }
@@ -1565,20 +1884,57 @@ FabBasic::Symbol & FabBasic::symbol(int ref)
 }
 
 
-// after AS: INTEGER, FLOAT, STRING or ANY
+int FabBasic::findType(char const * name)
+{
+  for (int i = 0; i < (int) m_types.size(); ++i)
+    if (strcasecmp(m_types[i].name, name) == 0)
+      return i;
+  return -1;
+}
+
+
+int FabBasic::findFieldName(char const * name)
+{
+  for (int i = 0; i < (int) m_fieldNames.size(); ++i)
+    if (strcasecmp(m_fieldNames[i].text, name) == 0)
+      return i;
+  return -1;
+}
+
+
+// name of a declared type for the error messages (32 characters)
+void FabBasic::typeName(int type, char * name)
+{
+  strcpy(name, "ANY");
+  if (type >= VT_STRUCT) {
+    if (type - VT_STRUCT < (int) m_types.size())
+      strcpy(name, m_types[type - VT_STRUCT].name);
+  } else
+    for (auto & t : VarTypeNames)
+      if (t.type == type) {
+        strcpy(name, t.name);
+        break;
+      }
+}
+
+
+// after AS: INTEGER, FLOAT, STRING, ANY... or the name of a structure
 int FabBasic::parseTypeName()
 {
   if (tok().type != T_IDENT)
-    compileError("Expected a type (INTEGER, FLOAT, STRING or ANY)");
+    compileError("Expected a type (INTEGER, FLOAT, STRING...)");
   char name[32];
   upperName(name, m_source + tok().start, tok().len);
-  for (int i = 0; i < 4; ++i)
-    if (strcmp(name, VarTypeNames[i]) == 0) {
+  for (auto & t : VarTypeNames)
+    if (strcmp(name, t.name) == 0) {
       next();
-      return i;
+      return t.type;
     }
-  compileError("Unknown type %s (INTEGER, FLOAT, STRING or ANY)", name);
-  return VT_ANY;
+  int s = findType(name);
+  if (s < 0)
+    compileError("Unknown type %s", name);
+  next();
+  return VT_STRUCT + s;
 }
 
 
@@ -1586,8 +1942,11 @@ int FabBasic::parseTypeName()
 void FabBasic::declareType(int ref, int type, char const * name)
 {
   auto & sym = symbol(ref);
-  if (sym.type != VT_ANY && sym.type != type)
-    compileError("%s is already declared as %s", name, VarTypeNames[sym.type]);
+  if (sym.type != VT_ANY && sym.type != type) {
+    char tn[32];
+    typeName(sym.type, tn);
+    compileError("%s is already declared as %s", name, tn);
+  }
   sym.type = type;
 }
 
@@ -1595,7 +1954,10 @@ void FabBasic::declareType(int ref, int type, char const * name)
 // pushes the initial value of a type
 void FabBasic::emitDefault(int type)
 {
-  if (type == VT_STRING)
+  if (type >= VT_STRUCT) {
+    emit8(OP_MKSTRUCT);
+    emit8(type - VT_STRUCT);
+  } else if (type == VT_STRING || type == VT_CHAR)
     emitString("", 0);
   else if (type == VT_FLOAT) {
     float z = 0;
@@ -1610,14 +1972,87 @@ void FabBasic::emitDefault(int type)
 
 void FabBasic::emitStoreVar(int ref)
 {
+  if (auto a = findAlias(ref)) {
+    emitStoreAlias(*a);
+    return;
+  }
   // variables with a declared type convert the value
   int type = symbol(ref).type;
   if (type != VT_ANY) {
     emit8(OP_CONV);
     emit8(type);
   }
+  emitStoreRaw(ref);
+}
+
+
+void FabBasic::emitStoreRaw(int ref)
+{
   emit8(ref & REF_LOCAL ? OP_STOREL : OP_STOREG);
   emit16(ref & 0x7fff);
+}
+
+
+// variable of "foreach ref" = value on the stack
+void FabBasic::emitStoreAlias(Alias const & alias)
+{
+  Alias a = alias;
+  emit8(OP_STELEM);
+  emit16(a.array);
+  emit16(a.index);
+  int end = pc();
+  emit32(0);
+  // string: changes the character of the variable after IN, then the one of the copy used by the loop
+  LValue & lv = a.source;
+  emitStoreRaw(a.ref);
+  int last = lv.steps - 1;
+  bool field = last >= 0 && lv.step[last].field >= 0;
+  if (field)
+    emitLValueSteps(lv, lv.steps - 1);
+  else
+    emitLValuePrefix(lv);
+  emitAliasIndex(a);
+  emitLoadRaw(a.ref);
+  if (field || last > 0) {
+    emit8(OP_STFIDX);
+    emit16(lv.step[field ? last : last - 1].field);
+    emit8(field ? 1 : lv.step[last].count + 1);
+  } else
+    emitStoreIndexed(lv.ref, last < 0 ? 1 : lv.step[last].count + 1);
+  emitAliasIndex(a);
+  emitLoadRaw(a.ref);
+  emit8(OP_STIDX);
+  emit16(a.array);
+  emit8(1);
+  patchJump(end, pc());
+}
+
+
+// position of the current element
+void FabBasic::emitAliasIndex(Alias const & alias)
+{
+  emitLoadVar(alias.index);
+  emitInt(1);
+  emit8(OP_SUB);
+}
+
+
+// variable(i1..in) = value, with indexes and value on the stack
+void FabBasic::emitStoreIndexed(int ref, int n)
+{
+  bool alias = findAlias(ref) != nullptr;
+  if (alias) {
+    // the element (an array or a string) goes through the hidden variable
+    emitLoadVar(ref);
+    emitStoreRaw(ref);
+  }
+  emit8(OP_STIDX);
+  emit16(ref);
+  emit8(n);
+  if (alias) {
+    emitLoadRaw(ref);
+    emitStoreVar(ref);
+  }
 }
 
 
@@ -1647,6 +2082,17 @@ bool FabBasic::compile(char const * source)
         if (findFunction(fn.name) < 0)
           m_funcs.push_back(fn);
       }
+      // names of the structures (they can be used before TYPE)
+      if (t.type == T_IDENT && t.len == 4 && strncasecmp(source + t.start, "TYPE", 4) == 0 &&
+          (i == 0 || m_tokens[i - 1].type == T_NL || m_tokens[i - 1].type == T_COLON) &&
+          m_tokens[i + 1].type == T_IDENT && i + 2 < (int) m_tokens.size() &&
+          (m_tokens[i + 2].type == T_NL || m_tokens[i + 2].type == T_COLON)) {
+        StructType st = { };
+        auto & n = m_tokens[i + 1];
+        memcpy(st.name, source + n.start, n.len);
+        if (findType(st.name) < 0 && (int) m_types.size() < MaxStructTypes)
+          m_types.push_back(st);
+      }
     }
     ok = compilePass(1);
   }
@@ -1662,6 +2108,8 @@ bool FabBasic::compile(char const * source)
   m_tokens.clear();
   m_tokens.shrink_to_fit();
   m_locals.clear();
+  m_aliases.clear();
+  m_refArgs.clear();
   m_source = nullptr;
   if (!ok) {
     clearProgram();
@@ -1723,6 +2171,8 @@ bool FabBasic::execute(char const * statements)
   m_tokens.clear();
   m_tokens.shrink_to_fit();
   m_locals.clear();
+  m_aliases.clear();
+  m_refArgs.clear();
   m_source = nullptr;
   if (ok && (int) m_globalNames.size() > m_globalsCount) {
     // new variables: larger globals array, the existing values are kept
@@ -1735,11 +2185,7 @@ bool FabBasic::execute(char const * statements)
       for (int i = 0; i < m_globalsCount; ++i)
         g[i] = std::move(m_globals[i]);
       for (int i = m_globalsCount; i < count; ++i)
-        switch (m_globalNames[i].type) {
-          case VT_STRING: g[i] = m_empty; break;
-          case VT_FLOAT:  g[i] = BasicValue(0.0f); break;
-          default:        break;
-        }
+        g[i] = defaultValue(m_globalNames[i].type);
       delete [] m_globals;
       m_globals      = g;
       m_globalsCount = count;
@@ -1793,6 +2239,10 @@ bool FabBasic::compilePass(int pass)
         case K_LOOP:   compileError("LOOP without DO");
         case K_UNTIL:  compileError("UNTIL without REPEAT");
         case K_CASE:   compileError("CASE without SELECT");
+        case K_END:
+          if (isTypeWord(1))
+            compileError("END TYPE without TYPE");
+          [[fallthrough]];
         default:       compileError("END %s without %s", Keywords[peekTok().id], Keywords[peekTok().id]);
       }
     }
@@ -1835,6 +2285,137 @@ bool FabBasic::stGraphics()
 }
 
 
+// TYPE name ... END TYPE: defines a structure
+bool FabBasic::stType()
+{
+  if (!isTypeWord())
+    return false;
+  auto & n = peekTok(1);
+  auto & e = peekTok(2);
+  bool word = n.type == T_IDENT || (n.type == T_KW && isIdentStart(m_source[n.start]));
+  if (!word || !(e.type == T_NL || e.type == T_COLON || e.type == T_EOF))
+    return false;
+  int startTok = m_tokPos;
+  if (m_immediate)
+    compileError("TYPE can be defined only in a program");
+  if (m_curFunc >= 0)
+    compileError("TYPE can't be inside a SUB or FUNCTION");
+  next();
+  char name[32];
+  upperName(name, m_source + tok().start, tok().len);
+  if (tok().type != T_IDENT)
+    compileError("%s is a keyword", name);
+  for (auto & t : VarTypeNames)
+    if (strcmp(t.name, name) == 0)
+      compileError("%s is a type of the language", name);
+  int type = findType(name);
+  if (type < 0)
+    compileError("Too many structures");
+  if (m_pass == 1) {
+    if (m_types[type].defined)
+      compileError("%s is already defined", name);
+    m_types[type].defined = true;
+  } else if (typeContains(type, type, 0))
+    compileError("%s contains itself", name);
+  next();
+  while (true) {
+    skipNewLines();
+    if (isKw(K_END) && isTypeWord(1)) {
+      next();
+      next();
+      break;
+    }
+    if (!isKw(K_DIM)) {
+      if (tok().type == T_EOF) {
+        m_tokPos = startTok;
+        compileError("TYPE without END TYPE");
+      }
+      compileError("Expected DIM or END TYPE");
+    }
+    next();
+    do {
+      // name[sizes] AS type
+      StructField f = { };
+      if (!(tok().type == T_IDENT || (tok().type == T_KW && isIdentStart(m_source[tok().start]))))
+        compileError("Expected the name of a field");
+      memcpy(f.name, m_source + tok().start, tok().len);
+      if (m_pass == 1)
+        for (auto & o : m_types[type].fields)
+          if (strcasecmp(o.name, f.name) == 0)
+            compileError("Field %s repeated", f.name);
+      next();
+      if (isOp(O_LPAR) || isOp(O_LBRK)) {
+        do {
+          int close = isOp(O_LPAR) ? O_RPAR : O_RBRK;
+          next();
+          do {
+            if (f.dims == 4)
+              compileError("Too many dimensions (max 4)");
+            f.sizes[f.dims++] = parseSize() + 1;
+          } while (acceptOp(O_COMMA));
+          expectOp(close, nullptr);
+        } while (isOp(O_LBRK));
+      }
+      if (acceptKw(K_AS))
+        f.type = parseTypeName();
+      if (isOp(O_EQ))
+        compileError("A field can't have an initial value");
+      if (m_pass == 1) {
+        int id = findFieldName(f.name);
+        if (id < 0) {
+          Name fn;
+          strcpy(fn.text, f.name);
+          m_fieldNames.push_back(fn);
+          id = (int) m_fieldNames.size() - 1;
+        }
+        f.nameId = id;
+        m_types[type].fields.push_back(f);
+      }
+    } while (acceptOp(O_COMMA));
+    if (tok().type != T_NL && tok().type != T_COLON && tok().type != T_EOF)
+      endOfStatement();     // error
+  }
+  if (m_types[type].fields.empty()) {
+    m_tokPos = startTok;
+    compileError("%s has no fields", name);
+  }
+  return true;
+}
+
+
+// size of an array field: a number or a constant
+int FabBasic::parseSize()
+{
+  int32_t v = -1;
+  if (tok().type == T_INT)
+    v = tok().ivalue;
+  else if (tok().type == T_IDENT) {
+    char name[32];
+    upperName(name, m_source + tok().start, tok().len);
+    int g = findGlobal(name);
+    if (g >= 0 && m_globalNames[g].hasValue)
+      v = m_globalNames[g].value;
+  }
+  auto & after = peekTok(1);
+  if (v < 0 || v > 0xffffff || after.type != T_OP || (after.id != O_RPAR && after.id != O_RBRK && after.id != O_COMMA))
+    compileError("The size must be a number or a CONST defined as a number");
+  next();
+  return v;
+}
+
+
+// true when a structure of a type contains (at any level) one of the other type
+bool FabBasic::typeContains(int type, int other, int depth)
+{
+  if (depth > (int) m_types.size())
+    return false;
+  for (auto & f : m_types[type].fields)
+    if (f.type >= VT_STRUCT && (f.type - VT_STRUCT == other || typeContains(f.type - VT_STRUCT, other, depth + 1)))
+      return true;
+  return false;
+}
+
+
 // records the flags of a used native; with GRAPHICS OFF the natives that need the screen are errors
 void FabBasic::useNative(char const * name, uint8_t flags)
 {
@@ -1850,7 +2431,7 @@ void FabBasic::statement()
 {
   auto & t = tok();
   if (t.type == T_IDENT) {
-    if (!stGraphics())
+    if (!stGraphics() && !stType())
       stIdentifier();
     return;
   }
@@ -1961,12 +2542,11 @@ void FabBasic::stIdentifier()
     return;
   }
   bool callable = findLocal(name) < 0 && findGlobal(name) < 0 && (findFunction(name) >= 0 || findNative(name) >= 0);
-  if (after.type == T_OP && after.id == O_LPAR && !callable) {
-    int close = matchingParen(m_tokPos + 1);
-    auto & t = m_tokens[close + 1 < (int) m_tokens.size() ? close + 1 : close];
-    if (m_tokens[close].type == T_OP && t.type == T_OP &&
+  if (after.type == T_OP && (after.id == O_LPAR || after.id == O_LBRK || after.id == O_DOT) && !callable) {
+    auto & t = m_tokens[pathEnd(m_tokPos)];
+    if (t.type == T_OP &&
         (t.id == O_EQ || t.id == O_PLUSEQ || t.id == O_MINUSEQ || t.id == O_MULEQ || t.id == O_DIVEQ || t.id == O_AMPEQ)) {
-      // array element
+      // array element, character or field
       LValue lv;
       parseLValue(lv);
       int op = tok().id;
@@ -1996,12 +2576,11 @@ void FabBasic::callStatement(char const * name)
 {
   int f = findFunction(name);
   if (f >= 0) {
-    int argc = parseArgs(true);
+    int firstRef = (int) m_refArgs.size();
+    int argc = parseArgs(true, f);
     if (m_pass == 2 && argc != m_funcs[f].params)
       compileError("%s needs %d argument%s", name, m_funcs[f].params, m_funcs[f].params == 1 ? "" : "s");
-    emit8(OP_CALL);
-    emit16(f);
-    emit8(argc);
+    emitCall(f, argc, firstRef);
     emit8(OP_POP);
     return;
   }
@@ -2034,8 +2613,103 @@ void FabBasic::callStatement(char const * name)
 }
 
 
+// argument of a call: the ones of the ref parameters must be variables, remembered in m_refArgs
+void FabBasic::argument(int func, int index)
+{
+  if (func < 0 || index >= 32 || !(m_funcs[func].refParams >> index & 1)) {
+    expr();
+    return;
+  }
+  LValue lv;
+  parseRefSource(lv, "The argument of a REF parameter");
+  if (!isOp(O_COMMA) && !isOp(O_RPAR) && !isStatementEnd())
+    compileError("The argument of a REF parameter must be a variable");
+  freezeLValue(lv);
+  emitLValueLoad(lv);
+  m_refArgs.push_back(lv);
+}
+
+
+// call of a SUB or FUNCTION, then the new values of the ref parameters go back to the variables
+void FabBasic::emitCall(int func, int argc, int firstRef)
+{
+  emit8(OP_CALL);
+  emit16(func);
+  emit8(argc);
+  // the values are on the stack, over the result
+  while ((int) m_refArgs.size() > firstRef) {
+    LValue lv = m_refArgs.back();
+    m_refArgs.pop_back();
+    if (lv.steps == 0)
+      emitStoreVar(lv.ref);
+    else {
+      int value = newTemp();
+      emitStoreVar(value);
+      emitLValuePrefix(lv);
+      emitLoadVar(value);
+      emitLValueStore(lv);
+      // the hidden variable must not keep the value: a structure in use is copied by the assignments
+      emitInt(0);
+      emitStoreVar(value);
+    }
+  }
+}
+
+
+// variable after "foreach ref ... in" or argument of a ref parameter
+void FabBasic::parseRefSource(LValue & lv, char const * what)
+{
+  if (tok().type != T_IDENT)
+    compileError("%s must be a variable", what);
+  char name[32];
+  upperName(name, m_source + tok().start, tok().len);
+  if (findLocal(name) < 0 && findGlobal(name) < 0 && (findFunction(name) >= 0 || findNative(name) >= 0))
+    compileError("%s must be a variable", what);
+  parseLValue(lv);
+}
+
+
+// evaluates the indexes once, into hidden variables: the path always means the same element
+void FabBasic::freezeLValue(LValue & lv)
+{
+  int save = m_tokPos;
+  for (int i = 0; i < lv.steps; ++i) {
+    auto & step = lv.step[i];
+    if (step.field >= 0)
+      continue;
+    m_tokPos = step.tok;
+    step.count = parseIndexes();
+    for (int k = 0; k < step.count; ++k) {
+      int temp = newTemp();
+      if (k == 0)
+        step.temp = temp;
+    }
+    for (int k = step.count - 1; k >= 0; --k)
+      emitStoreVar(step.temp + k);
+  }
+  m_tokPos = save;
+}
+
+
+// pushes the indexes of a step
+int FabBasic::emitIndexes(LValue & lv, int index)
+{
+  auto & step = lv.step[index];
+  if (step.temp >= 0) {
+    for (int k = 0; k < step.count; ++k)
+      emitLoadVar(step.temp + k);
+    return step.count;
+  }
+  int save = m_tokPos;
+  m_tokPos = step.tok;
+  int n = parseIndexes();
+  m_tokPos = save;
+  return n;
+}
+
+
 // arguments of a statement call: "a, b" or "(a, b)"
-int FabBasic::parseArgs(bool statement)
+int FabBasic::parseArgs(bool statement, int func)
 {
   if (isStatementEnd())
     return 0;
@@ -2048,7 +2722,7 @@ int FabBasic::parseArgs(bool statement)
       int n = 0;
       if (!isOp(O_RPAR)) {
         do {
-          expr();
+          argument(func, n);
           ++n;
         } while (acceptOp(O_COMMA));
       }
@@ -2058,7 +2732,7 @@ int FabBasic::parseArgs(bool statement)
   }
   int n = 0;
   do {
-    expr();
+    argument(func, n);
     ++n;
   } while (acceptOp(O_COMMA));
   (void) statement;
@@ -2066,7 +2740,7 @@ int FabBasic::parseArgs(bool statement)
 }
 
 
-// variable or array element: takes the tokens, generates no code
+// variable, array element, character of a string or field: takes the tokens, generates no code
 void FabBasic::parseLValue(LValue & lv)
 {
   if (tok().type != T_IDENT)
@@ -2075,100 +2749,208 @@ void FabBasic::parseLValue(LValue & lv)
   upperName(name, m_source + tok().start, tok().len);
   next();
   bool isConst = false;
-  if (isOp(O_LPAR)) {
-    lv.isArray = true;
+  lv.steps   = 0;
+  lv.indexes = 0;
+  if (isOp(O_LPAR) || isOp(O_LBRK) || isOp(O_DOT)) {
     lv.ref = resolveVar(name, m_pass == 1, &isConst);
     if (lv.ref < 0) {
       m_tokPos -= 1;
-      compileError("Array %s not declared (use DIM)", name);
+      compileError("%s not declared (use DIM)", name);
     }
-    lv.idxTok = m_tokPos + 1;
-    int close = matchingParen(m_tokPos);
-    if (m_tokens[close].type != T_OP)
-      compileError("Expected ')'");
-    m_tokPos = close + 1;
   } else {
     if (findLocal(name) < 0 && findGlobal(name) < 0 && findFunction(name) >= 0) {
       m_tokPos -= 1;
       compileError("%s is a SUB or FUNCTION", name);
     }
-    lv.isArray = false;
     lv.ref = resolveVar(name, true, &isConst);
   }
   if (isConst) {
     m_tokPos -= 1;
     compileError("%s is a constant", name);
   }
+  lv.path = { symbol(lv.ref).type, 0 };
+  bool paren = true;
+  while (isOp(O_LBRK) || isOp(O_DOT) || (paren && isOp(O_LPAR))) {
+    if (lv.steps == LValue::MaxSteps)
+      compileError("Expression too complex");
+    auto & step = lv.step[lv.steps++];
+    step.temp  = -1;
+    step.count = 0;
+    if (acceptOp(O_DOT)) {
+      step.tok   = -1;
+      step.field = parseFieldName(lv.path);
+      paren = true;
+    } else {
+      step.tok   = m_tokPos;
+      step.field = -1;
+      int n = 0;
+      do {
+        int close = matchingParen(m_tokPos);
+        if (m_tokens[close].type != T_OP)
+          compileError("Expected '%s'", isOp(O_LPAR) ? ")" : "]");
+        // only the dimensions are needed here: count the commas at this level
+        int depth = 0;
+        ++n;
+        for (int i = m_tokPos; i < close; ++i) {
+          auto & t = m_tokens[i];
+          if (t.type == T_OP) {
+            if (t.id == O_LPAR || t.id == O_LBRK)
+              ++depth;
+            else if (t.id == O_RPAR || t.id == O_RBRK)
+              --depth;
+            else if (t.id == O_COMMA && depth == 1)
+              ++n;
+          }
+        }
+        m_tokPos = close + 1;
+      } while (isOp(O_LBRK));
+      indexedPath(lv.path, n);
+      paren = false;
+    }
+  }
 }
 
 
+// pushes the value of the variable followed by the first count steps
+void FabBasic::emitLValueSteps(LValue & lv, int count)
+{
+  emitLoadVar(lv.ref);
+  for (int i = 0; i < count; ++i) {
+    if (lv.step[i].field >= 0) {
+      emit8(OP_FIELD);
+      emit16(lv.step[i].field);
+    } else {
+      int n = emitIndexes(lv, i);
+      emit8(OP_INDEX);
+      emit8(n);
+    }
+  }
+}
+
+
+// pushes what emitLValueStore() needs under the value: the structure that contains the field and the indexes
 void FabBasic::emitLValuePrefix(LValue & lv)
 {
-  if (lv.isArray) {
-    emitLoadVar(lv.ref);
-    int save = m_tokPos;
-    m_tokPos = lv.idxTok;
-    int n = parseIndexList();
-    m_tokPos = save;
-    (void) n;
+  if (lv.steps == 0)
+    return;
+  int last = lv.steps - 1;
+  if (lv.step[last].field >= 0) {
+    emitLValueSteps(lv, last);
+    return;
   }
+  if (last > 0)
+    emitLValueSteps(lv, last - 1);
+  lv.indexes = emitIndexes(lv, last);
 }
 
 
 void FabBasic::emitLValueLoad(LValue & lv)
 {
-  if (lv.isArray) {
-    emitLoadVar(lv.ref);
-    int save = m_tokPos;
-    m_tokPos = lv.idxTok;
-    int n = parseIndexList();
-    m_tokPos = save;
-    emit8(OP_INDEX);
-    emit8(n);
-  } else
-    emitLoadVar(lv.ref);
+  emitLValueSteps(lv, lv.steps);
 }
 
 
 void FabBasic::emitLValueStore(LValue & lv)
 {
-  if (lv.isArray) {
-    int save = m_tokPos;
-    m_tokPos = lv.idxTok;
-    // count the indexes again (no code generated: parse into a scratch position)
-    int depth = 0, n = 1;
-    for (int i = lv.idxTok; i < (int) m_tokens.size(); ++i) {
-      auto & t = m_tokens[i];
-      if (t.type != T_OP)
-        continue;
-      if (t.id == O_LPAR || t.id == O_LBRK)
-        ++depth;
-      else if (t.id == O_RPAR || t.id == O_RBRK) {
-        if (depth-- == 0)
-          break;
-      } else if (t.id == O_COMMA && depth == 0)
-        ++n;
-    }
-    m_tokPos = save;
-    emit8(OP_STIDX);
-    emit8(n);
-  } else
+  if (lv.steps == 0) {
     emitStoreVar(lv.ref);
+    return;
+  }
+  int last = lv.steps - 1;
+  if (lv.step[last].field >= 0) {
+    emit8(OP_STFIELD);
+    emit16(lv.step[last].field);
+  } else if (last > 0) {
+    emit8(OP_STFIDX);
+    emit16(lv.step[last - 1].field);
+    emit8(lv.indexes);
+  } else
+    emitStoreIndexed(lv.ref, lv.indexes);
 }
 
 
-// index expressions up to ')' (included)
-int FabBasic::parseIndexList()
+// index expressions from '(' or '[' up to the closing bracket (included): (1, 2)  [1, 2]  [1][2]
+int FabBasic::parseIndexes()
 {
   int n = 0;
   do {
-    expr();
-    ++n;
-  } while (acceptOp(O_COMMA));
-  expectOp(O_RPAR, nullptr);
-  if (n > 4)
+    int close = isOp(O_LPAR) ? O_RPAR : O_RBRK;
+    next();
+    do {
+      expr();
+      ++n;
+    } while (acceptOp(O_COMMA));
+    expectOp(close, nullptr);
+  } while (isOp(O_LBRK));
+  if (n > 8)
     compileError("Too many indexes");
   return n;
+}
+
+
+// path: type of what precedes the '.', then of the field. Returns the id of the name
+int FabBasic::parseFieldName(PathType & path)
+{
+  if (tok().type != T_IDENT)
+    compileError("Expected the name of a field after '.'");
+  char name[32];
+  int len = tok().len;
+  memcpy(name, m_source + tok().start, len);
+  name[len] = 0;
+  int id = findFieldName(name);
+  if (m_pass == 2) {
+    if (id < 0)
+      compileError("No structure has a field %s", name);
+    if (path.dims > 0)
+      compileError("An array has no fields: the index is missing");
+    if (path.type != VT_ANY && path.type < VT_STRUCT)
+      compileError("Not a structure: it has no field %s", name);
+  }
+  PathType result = { VT_ANY, 0 };
+  if (path.type >= VT_STRUCT && path.dims == 0 && m_types[path.type - VT_STRUCT].defined) {
+    bool found = false;
+    for (auto & f : m_types[path.type - VT_STRUCT].fields)
+      if (f.nameId == id) {
+        result = { f.type, f.dims };
+        found = true;
+      }
+    if (!found && m_pass == 2)
+      compileError("%s has no field %s", m_types[path.type - VT_STRUCT].name, name);
+  }
+  path = result;
+  next();
+  return id < 0 ? 0 : id;
+}
+
+
+// type of a path after n indexes
+void FabBasic::indexedPath(PathType & path, int n)
+{
+  if (path.dims > 0 && n == path.dims)
+    path.dims = 0;                // element of an array field
+  else
+    path = { VT_ANY, 0 };         // array variable or character: not known here
+}
+
+
+// [indexes] and .field after a value (paren: also (indexes), after a variable)
+void FabBasic::postfix(PathType path, bool paren)
+{
+  while (true) {
+    if (isOp(O_LBRK) || (paren && isOp(O_LPAR))) {
+      int n = parseIndexes();
+      emit8(OP_INDEX);
+      emit8(n);
+      indexedPath(path, n);
+      paren = false;
+    } else if (acceptOp(O_DOT)) {
+      int id = parseFieldName(path);
+      emit8(OP_FIELD);
+      emit16(id);
+      paren = true;
+    } else
+      break;
+  }
 }
 
 
@@ -2264,6 +3046,7 @@ int FabBasic::forVariable(char const * name)
 {
   bool isConst = false;
   int var;
+  checkNotAlias(name);
   if (m_curFunc >= 0) {
     int l = findLocal(name);
     if (l >= 0)
@@ -2287,18 +3070,27 @@ void FabBasic::stFor()
     next();
   }
   if (forEach) {
-    // FOREACH var [, index] IN expr   (or FOR EACH)
+    // FOREACH [REF] var [, index] IN expr   (or FOR EACH)
+    bool isRef = acceptRef();
     if (tok().type != T_IDENT)
       compileError("Expected a variable");
     char name[32];
     upperName(name, m_source + tok().start, tok().len);
-    int var = forVariable(name);
+    Alias alias = { };
+    strcpy(alias.name, name);
+    if (isRef && findFunction(name) >= 0)
+      compileError("%s is a SUB or FUNCTION", name);
+    if (isRef)
+      checkNotAlias(name);
+    int var = isRef ? (int) NO_VAR : forVariable(name);
     next();
     int indexVar = -1;
     if (acceptOp(O_COMMA)) {
       if (tok().type != T_IDENT)
         compileError("Expected the index variable");
       upperName(name, m_source + tok().start, tok().len);
+      if (isRef && strcmp(name, alias.name) == 0)
+        compileError("The index needs another name");
       indexVar = forVariable(name);
       next();
     }
@@ -2306,7 +3098,17 @@ void FabBasic::stFor()
       compileError("Expected IN");
     next();
     int arr = newTemp(), idx = newTemp();
-    expr();
+    if (isRef) {
+      parseRefSource(alias.source, "What follows IN in FOREACH REF");
+      if (!isStatementEnd())
+        compileError("What follows IN in FOREACH REF must be a variable");
+      freezeLValue(alias.source);
+      emitLValueLoad(alias.source);
+      alias.ref   = newTemp();
+      alias.array = arr;
+      alias.index = idx;
+    } else
+      expr();
     emitStoreVar(arr);
     emitInt(0);
     emitStoreVar(idx);
@@ -2324,6 +3126,8 @@ void FabBasic::stFor()
       emit8(OP_SUB);
       emitStoreVar(indexVar);
     }
+    if (isRef)
+      m_aliases.push_back(alias);
     pushLoop(LOOP_FOR);
     parseBlock();
     if (!acceptKw(K_NEXT)) {
@@ -2332,6 +3136,8 @@ void FabBasic::stFor()
     }
     if (tok().type == T_IDENT)
       next();
+    if (isRef)
+      m_aliases.pop_back();
     emit8(OP_JMP);
     emit32(top);
     patchJump(endPos, pc());
@@ -2608,9 +3414,16 @@ void FabBasic::stSub(bool isFunction)
   m_curFunc = f;
   m_locals.clear();
   int params = 0;
+  uint32_t refParams = 0;
   if (acceptOp(O_LPAR)) {
     if (!isOp(O_RPAR)) {
       do {
+        // [REF] name [AS type]
+        if (acceptRef()) {
+          if (params >= 32)
+            compileError("REF is allowed only for the first 32 parameters");
+          refParams |= 1u << params;
+        }
         if (tok().type != T_IDENT)
           compileError("Expected a parameter name");
         char pname[32];
@@ -2630,7 +3443,8 @@ void FabBasic::stSub(bool isFunction)
   }
   if (params > 255)
     compileError("Too many parameters");
-  m_funcs[f].params  = params;
+  m_funcs[f].params    = params;
+  m_funcs[f].refParams = refParams;
   m_funcs[f].retType = VT_ANY;
   if (acceptKw(K_AS)) {
     if (!isFunction)
@@ -2691,6 +3505,7 @@ void FabBasic::stDim(bool local)
     upperName(name, m_source + tok().start, tok().len);
     if (findFunction(name) >= 0)
       compileError("%s is a SUB or FUNCTION", name);
+    checkNotAlias(name);
     int ref;
     if (m_curFunc >= 0) {
       int l = findLocal(name);
@@ -2698,21 +3513,19 @@ void FabBasic::stDim(bool local)
     } else
       ref = addGlobal(name);
     next();
-    if (acceptOp(O_LPAR)) {
-      // array: DIM name(sizes) [AS type], the type is the one of the elements
-      int n = 0;
-      do {
-        expr();
-        ++n;
-      } while (acceptOp(O_COMMA));
-      expectOp(O_RPAR, nullptr);
+    if (isOp(O_LPAR) || isOp(O_LBRK)) {
+      // array: DIM name(sizes) [AS type], the type is the one of the elements. Also name[sizes], name[size][size]
+      int n = parseIndexes();
       if (n > 4)
         compileError("Too many dimensions (max 4)");
       int type = VT_ANY;
       if (acceptKw(K_AS))
         type = parseTypeName();
-      if (symbol(ref).type != VT_ANY)
-        compileError("%s is declared as %s, not as an array", name, VarTypeNames[symbol(ref).type]);
+      if (symbol(ref).type != VT_ANY) {
+        char tn[32];
+        typeName(symbol(ref).type, tn);
+        compileError("%s is declared as %s, not as an array", name, tn);
+      }
       emit8(OP_MKDIM);
       emit8(n);
       emit8(type);
@@ -2742,8 +3555,13 @@ void FabBasic::stConst()
       compileError("Expected a constant name");
     char name[32];
     upperName(name, m_source + tok().start, tok().len);
+    checkNotAlias(name);
     next();
     expectOp(O_EQ, nullptr);
+    Token value = tok();
+    auto & after = peekTok(1);
+    bool isNumber = value.type == T_INT && (after.type == T_NL || after.type == T_COLON || after.type == T_EOF ||
+                                            (after.type == T_OP && after.id == O_COMMA));
     expr();
     int ref;
     if (m_curFunc >= 0) {
@@ -2752,6 +3570,8 @@ void FabBasic::stConst()
       ref = addLocal(name, true) | REF_LOCAL;
     } else
       ref = addGlobal(name, true);
+    symbol(ref).hasValue = isNumber;
+    symbol(ref).value    = value.ivalue;
     emitStoreVar(ref);
   } while (acceptOp(O_COMMA));
 }
@@ -2836,8 +3656,8 @@ void FabBasic::stInput(bool lineInput)
     emitLValuePrefix(lvs[i]);
     emitLoadVar(line);
     if (!lineInput) {
-      // field i: string for variables declared AS STRING, otherwise number when it looks like a number
-      bool isStr = !lvs[i].isArray && symbol(lvs[i].ref).type == VT_STRING;
+      // field i: string for variables and fields declared AS STRING or CHAR, otherwise number when it looks like a number
+      bool isStr = lvs[i].path.dims == 0 && (lvs[i].path.type == VT_STRING || lvs[i].path.type == VT_CHAR);
       emit8(OP_INFIELD);
       emit8(count == 1 ? 255 : i);
       emit8(isStr);
@@ -2905,6 +3725,8 @@ void FabBasic::stData()
     auto & t = tok();
     if (t.type == T_INT) {
       m_data.push_back(BasicValue(neg ? -t.ivalue : t.ivalue));
+    } else if (t.type == T_UINT) {
+      m_data.push_back(fromInt64(neg ? -(int64_t) (uint32_t) t.ivalue : (int64_t) (uint32_t) t.ivalue));
     } else if (t.type == T_FLOAT) {
       m_data.push_back(BasicValue(neg ? -t.fvalue : t.fvalue));
     } else if (t.type == T_STR && !neg) {
@@ -3076,11 +3898,13 @@ void FabBasic::exprUnary()
 {
   if (acceptOp(O_MINUS)) {
     // negative literal (not followed by ^)
-    if ((tok().type == T_INT || tok().type == T_FLOAT) && !isOp(O_POW, 1)) {
-      if (tok().type == T_INT && tok().ivalue != (int32_t) 0x80000000)
+    if ((tok().type == T_INT || tok().type == T_UINT || tok().type == T_FLOAT) && !isOp(O_POW, 1)) {
+      if (tok().type == T_INT)
         emitInt(-tok().ivalue);
+      else if (tok().type == T_UINT && (uint32_t) tok().ivalue == 0x80000000)
+        emitInt(INT32_MIN);
       else {
-        float f = tok().type == T_INT ? -(float) tok().ivalue : -tok().fvalue;
+        float f = tok().type == T_UINT ? -(float) (uint32_t) tok().ivalue : -tok().fvalue;
         uint32_t u;
         memcpy(&u, &f, 4);
         emit8(OP_PUSHF);
@@ -3116,6 +3940,11 @@ void FabBasic::exprPrimary()
       emitInt(t.ivalue);
       next();
       return;
+    case T_UINT:
+      emit8(OP_PUSHU);
+      emit32((uint32_t) t.ivalue);
+      next();
+      return;
     case T_FLOAT:
     {
       uint32_t u;
@@ -3131,6 +3960,7 @@ void FabBasic::exprPrimary()
       decodeString(t, buf, sizeof(buf));
       emitString(buf, (int) strlen(buf));
       next();
+      postfix({ VT_ANY, 0 }, false);
       return;
     }
     case T_IDENT:
@@ -3153,6 +3983,7 @@ void FabBasic::exprPrimary()
         next();
         expr();
         expectOp(O_RPAR, nullptr);
+        postfix({ VT_ANY, 0 }, false);
         return;
       }
       if (t.id == O_LBRK) {
@@ -3169,6 +4000,7 @@ void FabBasic::exprPrimary()
           compileError("Too many elements");
         emit8(OP_MKARR);
         emit16(n);
+        postfix({ VT_ANY, 0 }, false);
         return;
       }
       if (t.id == O_HASH) {
@@ -3195,22 +4027,17 @@ void FabBasic::identifierExpr()
   int l = findLocal(name);
   if (l >= 0) {
     emitLoadVar(l | REF_LOCAL);
-    if (paren) {
-      next();
-      int n = parseIndexList();
-      emit8(OP_INDEX);
-      emit8(n);
-    }
+    postfix({ m_locals[l].type, 0 }, true);
     return;
   }
   int f = findFunction(name);
   if (f >= 0) {
-    int argc = 0;
+    int argc = 0, firstRef = (int) m_refArgs.size();
     if (paren) {
       next();
       if (!isOp(O_RPAR)) {
         do {
-          expr();
+          argument(f, argc);
           ++argc;
         } while (acceptOp(O_COMMA));
       }
@@ -3222,20 +4049,14 @@ void FabBasic::identifierExpr()
       if (argc != m_funcs[f].params)
         compileError("%s needs %d argument%s", name, m_funcs[f].params, m_funcs[f].params == 1 ? "" : "s");
     }
-    emit8(OP_CALL);
-    emit16(f);
-    emit8(argc);
+    emitCall(f, argc, firstRef);
+    postfix({ m_funcs[f].isFunction ? (int) m_funcs[f].retType : (int) VT_ANY, 0 }, false);
     return;
   }
   int g = findGlobal(name);
   if (g >= 0) {
     emitLoadVar(g);
-    if (paren) {
-      next();
-      int n = parseIndexList();
-      emit8(OP_INDEX);
-      emit8(n);
-    }
+    postfix({ m_globalNames[g].type, 0 }, true);
     return;
   }
   int nat = findNative(name);
@@ -3264,6 +4085,17 @@ void FabBasic::identifierExpr()
     emit8(OP_NATIVE);
     emit16(nat);
     emit8(argc);
+    postfix({ VT_ANY, 0 }, false);
+    return;
+  }
+  if (isOp(O_LBRK) || isOp(O_DOT)) {
+    if (m_pass == 2) {
+      m_tokPos -= 1;
+      compileError("%s not declared (use DIM)", name);
+    }
+    // pass 1: may be a global variable declared later
+    emitLoadVar(0);
+    postfix({ VT_ANY, 0 }, false);
     return;
   }
   if (paren) {
@@ -3284,6 +4116,7 @@ void FabBasic::identifierExpr()
     emit8(OP_CALL);
     emit16(0);
     emit8(argc);
+    postfix({ VT_ANY, 0 }, false);
     return;
   }
   // new variable
@@ -3302,11 +4135,7 @@ void FabBasic::restart()
   for (int i = 0; m_stack && i < m_sp; ++i)
     m_stack[i].clear();
   for (int i = 0; i < m_globalsCount; ++i) {
-    switch (m_globalNames[i].type) {
-      case VT_STRING: m_globals[i] = m_empty; break;
-      case VT_FLOAT:  m_globals[i] = BasicValue(0.0f); break;
-      default:        m_globals[i].clear(); break;
-    }
+    m_globals[i] = defaultValue(m_globalNames[i].type);
   }
   m_sp          = 0;
   m_fp          = 0;
@@ -3371,20 +4200,38 @@ void FabBasic::output(char const * text, int length)
 
 bool FabBasic::printValue(BasicValue const & value)
 {
+  // elements and fields: strings in quotes
+  auto printItem = [&](BasicValue const & item) {
+    if (item.isString())
+      output("\"", 1);
+    printValue(item);
+    if (item.isString())
+      output("\"", 1);
+  };
   if (value.isArray()) {
     output("[", 1);
     for (int i = 0; i < value.count(); ++i) {
       if (i)
         output(", ", 2);
-      auto & item = value.item(i);
-      if (item.isString()) {
-        output("\"", 1);
-        printValue(item);
-        output("\"", 1);
-      } else
-        printValue(item);
+      BasicValue item = value.item(i);
+      printItem(item);
     }
     output("]", 1);
+  } else if (value.isStruct()) {
+    // {name: "Ann", age: 30}
+    auto s = value.m_struct;
+    output("{", 1);
+    for (int i = 0; i < s->count; ++i) {
+      if (i)
+        output(", ", 2);
+      if (s->type < (int) m_types.size() && i < (int) m_types[s->type].fields.size()) {
+        auto & f = m_types[s->type].fields[i];
+        output(f.name, (int) strlen(f.name));
+        output(": ", 2);
+      }
+      printItem(s->fields[i]);
+    }
+    output("}", 1);
   } else if (value.isString())
     output(value.str(), value.strLength());
   else {
@@ -3448,10 +4295,10 @@ static BasicValue textToNumber(char const * s, bool * isNumber = nullptr)
     neg = *s == '-';
     ++s;
   }
-  bool isFloat;
+  bool isFloat, isUInt;
   int32_t iv = 0;
   float fv = 0;
-  int len = parseNumber(s, &isFloat, &iv, &fv);
+  int len = parseNumber(s, &isFloat, &isUInt, &iv, &fv);
   if (isNumber) {
     char const * e = s + len;
     while (*e == ' ' || *e == '\t')
@@ -3462,6 +4309,8 @@ static BasicValue textToNumber(char const * s, bool * isNumber = nullptr)
     return BasicValue(0);
   if (isFloat)
     return BasicValue(neg ? -fv : fv);
+  if (isUInt)
+    return fromInt64(neg ? -(int64_t) (uint32_t) iv : (int64_t) (uint32_t) iv);
   return BasicValue(neg ? -iv : iv);
 }
 
@@ -3469,7 +4318,8 @@ static BasicValue textToNumber(char const * s, bool * isNumber = nullptr)
 static bool isTrue(BasicValue const & v)
 {
   switch (v.type()) {
-    case BasicType::Int:    return v.toInt() != 0;
+    case BasicType::Int:
+    case BasicType::UInt:   return v.toInt() != 0;
     case BasicType::Float:  return v.toFloat() != 0.0f;
     case BasicType::String: return v.strLength() > 0;
     default:                return true;
@@ -3506,7 +4356,7 @@ bool FabBasic::opArith(int op)
   BasicValue & a = m_stack[m_sp - 2];
   BasicValue & b = m_stack[m_sp - 1];
   if (op == OP_CAT || (op == OP_ADD && (a.isString() || b.isString()))) {
-    if (a.isArray() || b.isArray())
+    if (a.isArray() || b.isArray() || a.isStruct() || b.isStruct())
       return runtimeError("Type mismatch");
     BasicValue r = concat(a, b);
     if (!r.isString())
@@ -3520,7 +4370,9 @@ bool FabBasic::opArith(int op)
     return runtimeError("Type mismatch");
   if (op == OP_AND || op == OP_OR || op == OP_XOR) {
     int x = a.toInt(), y = b.toInt();
-    a = op == OP_AND ? (x & y) : op == OP_OR ? (x | y) : (x ^ y);
+    int v = op == OP_AND ? (x & y) : op == OP_OR ? (x | y) : (x ^ y);
+    // the result is unsigned when an operand is
+    a = a.type() == BasicType::UInt || b.type() == BasicType::UInt ? BasicValue::fromUnsigned((uint32_t) v) : BasicValue(v);
     --m_sp;
     return true;
   }
@@ -3529,19 +4381,19 @@ bool FabBasic::opArith(int op)
     switch (op) {
       case OP_ADD:
         if (__builtin_add_overflow(x, y, &r))
-          a = BasicValue((float) x + (float) y);
+          a = fromInt64((int64_t) x + y);
         else
           a = r;
         break;
       case OP_SUB:
         if (__builtin_sub_overflow(x, y, &r))
-          a = BasicValue((float) x - (float) y);
+          a = fromInt64((int64_t) x - y);
         else
           a = r;
         break;
       case OP_MUL:
         if (__builtin_mul_overflow(x, y, &r))
-          a = BasicValue((float) x * (float) y);
+          a = fromInt64((int64_t) x * y);
         else
           a = r;
         break;
@@ -3570,15 +4422,33 @@ bool FabBasic::opArith(int op)
           bool ok = true;
           for (int i = 0; i < y && ok; ++i) {
             p *= x;
-            if (p > 2147483647LL || p < -2147483648LL)
+            if (p > 4294967295LL || p < -4294967295LL)
               ok = false;
           }
           if (ok) {
-            a = (int32_t) p;
+            a = fromInt64(p);
             break;
           }
         }
         a = BasicValue(powf((float) x, (float) y));
+        break;
+      }
+    }
+  } else if (a.isInteger() && b.isInteger() && op != OP_POW) {
+    // at least one unsigned integer above 2147483647
+    int64_t x = a.toInt64(), y = b.toInt64();
+    if ((op == OP_DIV || op == OP_IDIV || op == OP_MOD) && y == 0)
+      return runtimeError("Division by zero");
+    switch (op) {
+      case OP_ADD:  a = fromInt64(x + y); break;
+      case OP_SUB:  a = fromInt64(x - y); break;
+      case OP_IDIV: a = fromInt64(x / y); break;
+      case OP_MOD:  a = fromInt64(x % y); break;
+      case OP_DIV:  a = x % y == 0 ? fromInt64(x / y) : BasicValue((float) x / (float) y); break;
+      case OP_MUL:
+      {
+        int64_t p;
+        a = __builtin_mul_overflow(x, y, &p) ? BasicValue((float) x * (float) y) : fromInt64(p);
         break;
       }
     }
@@ -3616,6 +4486,46 @@ bool FabBasic::opArith(int op)
 }
 
 
+static char const * kindOf(BasicValue const & v)
+{
+  switch (v.type()) {
+    case BasicType::String: return "a string";
+    case BasicType::Array:  return "an array";
+    case BasicType::Struct: return "a structure";
+    default:                return "a number";
+  }
+}
+
+
+// same type and same value of every field (arrays: element by element)
+bool FabBasic::sameStruct(BasicValue const & a, BasicValue const & b, int depth)
+{
+  if (a.isNumber() && b.isNumber())
+    return a.isInteger() && b.isInteger() ? a.toInt64() == b.toInt64() : a.toFloat() == b.toFloat();
+  if (a.type() != b.type() || depth > 16)
+    return false;
+  if (a.isString())
+    return strcmp(a.str(), b.str()) == 0;
+  if (a.isArray()) {
+    if (a.dimensions() != b.dimensions())
+      return false;
+    for (int i = 0; i < a.dimensions(); ++i)
+      if (a.dimensionSize(i) != b.dimensionSize(i))
+        return false;
+    for (int i = 0; i < a.count(); ++i)
+      if (!sameStruct(a.item(i), b.item(i), depth + 1))
+        return false;
+    return true;
+  }
+  if (a.m_struct->type != b.m_struct->type)
+    return false;
+  for (int i = 0; i < a.m_struct->count; ++i)
+    if (!sameStruct(a.m_struct->fields[i], b.m_struct->fields[i], depth + 1))
+      return false;
+  return true;
+}
+
+
 bool FabBasic::opCompare(int op)
 {
   BasicValue & a = m_stack[m_sp - 2];
@@ -3624,17 +4534,18 @@ bool FabBasic::opCompare(int op)
   if (a.isNumber() && b.isNumber()) {
     if (a.isInt() && b.isInt())
       c = a.toInt() < b.toInt() ? -1 : (a.toInt() > b.toInt() ? 1 : 0);
+    else if (a.isInteger() && b.isInteger())
+      c = a.toInt64() < b.toInt64() ? -1 : (a.toInt64() > b.toInt64() ? 1 : 0);
     else {
       float x = a.toFloat(), y = b.toFloat();
       c = x < y ? -1 : (x > y ? 1 : 0);
     }
   } else if (a.isString() && b.isString())
     c = strcmp(a.str(), b.str());
-  else if (a.isArray() && b.isArray() && (op == OP_EQ || op == OP_NE))
-    c = (&a.item(0) == &b.item(0)) ? 0 : 1;
+  else if (a.type() == b.type() && (op == OP_EQ || op == OP_NE))
+    c = a.isArray() ? (a.m_array == b.m_array ? 0 : 1) : (sameStruct(a, b, 0) ? 0 : 1);
   else
-    return runtimeError("Type mismatch: can't compare %s and %s", a.isString() ? "a string" : a.isArray() ? "an array" : "a number",
-                                                                 b.isString() ? "a string" : b.isArray() ? "an array" : "a number");
+    return runtimeError("Type mismatch: can't compare %s and %s", kindOf(a), kindOf(b));
   bool r;
   switch (op) {
     case OP_EQ: r = c == 0; break;
@@ -3651,17 +4562,10 @@ bool FabBasic::opCompare(int op)
 }
 
 
-// array position from the indexes, with bounds check
-bool FabBasic::getIndex(BasicValue & array, BasicValue * idx, int n, int * pos)
+// position of an element from its indexes (as many as the dimensions), with bounds check
+bool FabBasic::arrayPosition(BasicValue const & array, BasicValue * idx, int * pos)
 {
-  if (!array.isArray()) {
-    if (array.isString())
-      return runtimeError("Strings can't be indexed: use MID");
-    return runtimeError("Not an array (use DIM)");
-  }
-  if (n != array.dimensions())
-    return runtimeError("Wrong number of indexes (%d instead of %d)", n, array.dimensions());
-  int p = 0;
+  int n = array.dimensions(), p = 0;
   for (int i = 0; i < n; ++i) {
     if (!idx[i].isNumber())
       return runtimeError("Index must be a number");
@@ -3676,24 +4580,161 @@ bool FabBasic::getIndex(BasicValue & array, BasicValue * idx, int n, int * pos)
 }
 
 
-// converts a value to a declared type: numbers between INTEGER and FLOAT (rounded), numbers to STRING. A string
-// or an array in a numeric variable is an error
+// value = value[idx...]: elements of arrays (also arrays inside arrays) and characters of strings
+bool FabBasic::loadIndexed(BasicValue & value, BasicValue * idx, int n)
+{
+  int done = 0;
+  while (done < n) {
+    BasicValue v;
+    if (value.isArray()) {
+      int dims = value.dimensions(), pos;
+      if (n - done < dims)
+        return runtimeError("Wrong number of indexes (%d instead of %d)", n, done + dims);
+      if (!arrayPosition(value, idx + done, &pos))
+        return false;
+      v = value.item(pos);
+      done += dims;
+    } else if (value.isString()) {
+      if (!idx[done].isNumber())
+        return runtimeError("Index must be a number");
+      int i = idx[done].toInt(), len = value.strLength();
+      if (i < 0 || i >= len)
+        return len ? runtimeError("Index %d out of range (0 to %d)", i, len - 1)
+                   : runtimeError("Index %d out of range (the string is empty)", i);
+      v = BasicValue(value.str() + i, 1);
+      ++done;
+    } else {
+      if (done)
+        return runtimeError("Wrong number of indexes (%d instead of %d)", n, done);
+      return runtimeError("Not an array or a string (use DIM)");
+    }
+    value = std::move(v);
+  }
+  return true;
+}
+
+
+// slot[idx...] = value
+bool FabBasic::storeIndexed(BasicValue & slot, BasicValue * idx, int n, BasicValue & value)
+{
+  if (slot.isArray()) {
+    int dims = slot.dimensions(), pos;
+    if (n < dims)
+      return runtimeError("Wrong number of indexes (%d instead of %d)", n, dims);
+    if (!arrayPosition(slot, idx, &pos))
+      return false;
+    if (n > dims) {
+      // array or string inside the array
+      BasicValue item = slot.item(pos);
+      if (!item.isArray() && !item.isString())
+        return runtimeError("Wrong number of indexes (%d instead of %d)", n, dims);
+      bool isString = item.isString();
+      if (!storeIndexed(item, idx + dims, n - dims, value))
+        return false;
+      if (isString)
+        slot.setItem(pos, item);
+      return true;
+    }
+    return storeItem(slot, pos, value);
+  }
+  if (slot.isString()) {
+    if (n != 1)
+      return runtimeError("Wrong number of indexes (%d instead of 1)", n);
+    return storeChar(slot, idx[0], value);
+  }
+  return runtimeError("Not an array or a string (use DIM)");
+}
+
+
+// element of an array, by position = value
+bool FabBasic::storeItem(BasicValue & array, int pos, BasicValue & value)
+{
+  int type = array.m_array->elemType;
+  if (type != VT_ANY && !convertValue(value, type))
+    return false;
+  if (packedSize(type))
+    array.setItem(pos, value);
+  else if (!sameObject(value, array.m_array->items[pos])) {
+    if (!ownValue(value))
+      return false;
+    array.m_array->items[pos] = std::move(value);
+  }
+  return true;
+}
+
+
+// the same structure or array, not an equal one (it happens when a ref parameter goes back to its variable)
+bool FabBasic::sameObject(BasicValue const & a, BasicValue const & b)
+{
+  return (a.isStruct() && b.isStruct() && a.m_struct == b.m_struct) || (a.isArray() && b.isArray() && a.m_array == b.m_array);
+}
+
+
+// slot[index] = character (a one character string or a code)
+bool FabBasic::storeChar(BasicValue & slot, BasicValue const & index, BasicValue const & value)
+{
+  if (!index.isNumber())
+    return runtimeError("Index must be a number");
+  int i = index.toInt(), len = slot.strLength();
+  if (i < 0 || i >= len)
+    return len ? runtimeError("Index %d out of range (0 to %d)", i, len - 1)
+               : runtimeError("Index %d out of range (the string is empty)", i);
+  int c = value.isString() && value.strLength() == 1 ? (unsigned char) value.str()[0] : value.isNumber() ? value.toInt() : -1;
+  if (c < 1 || c > 255)
+    return runtimeError("A character of a string must be one character or a code (1 to 255)");
+  if (slot.m_string->refs > 1) {
+    // shared with other variables: change a copy
+    BasicValue copy(slot.str(), len);
+    if (!copy.isString())
+      return runtimeError("Out of memory");
+    slot = std::move(copy);
+  }
+  slot.m_string->data[i] = (char) c;
+  return true;
+}
+
+
+// converts a value to a declared type: numbers between integers and FLOAT (rounded, with range check), numbers to
+// STRING and CHAR. A string or an array in a numeric variable is an error
 bool FabBasic::convertValue(BasicValue & value, int type)
 {
+  static const struct { int32_t min; uint32_t max; } Ranges[] = {
+    { INT32_MIN, INT32_MAX }, { 0, 0 }, { 0, 0 }, { -128, 127 }, { 0, 255 }, { -32768, 32767 }, { 0, 65535 }, { 0, UINT32_MAX },
+  };
   switch (type) {
+    case VT_ANY:
+      return true;
     case VT_INT:
-      if (value.isFloat()) {
-        float f = roundf(value.toFloat());
-        if (!(f >= -2147483648.0f && f < 2147483648.0f))
-          return runtimeError("Overflow: %g doesn't fit in an INTEGER", (double) value.toFloat());
-        value = (int) f;
-        return true;
-      }
       if (value.isInt())
         return true;
+      [[fallthrough]];
+    case VT_INT8:
+    case VT_UINT8:
+    case VT_INT16:
+    case VT_UINT16:
+    case VT_UINT32:
+      if (value.isNumber()) {
+        int64_t v;
+        bool ok = true;
+        if (value.isFloat()) {
+          float f = roundf(value.toFloat());
+          ok = f >= -2147483648.0f && f < 4294967296.0f;
+          v  = ok ? (int64_t) f : 0;
+        } else
+          v = value.toInt64();
+        auto & range = Ranges[type - VT_INT];
+        if (!ok || v < range.min || v > (int64_t) range.max) {
+          char buf[24], tn[32];
+          value.format(buf, sizeof(buf));
+          typeName(type, tn);
+          return runtimeError("Overflow: %s doesn't fit in %s %s", buf, tn[0] == 'I' ? "an" : "a", tn);
+        }
+        value = fromInt64(v);
+        return true;
+      }
       break;
     case VT_FLOAT:
-      if (value.isInt()) {
+      if (value.isInteger()) {
         value = BasicValue(value.toFloat());
         return true;
       }
@@ -3710,11 +4751,239 @@ bool FabBasic::convertValue(BasicValue & value, int type)
         return true;
       }
       break;
+    case VT_CHAR:
+      if (value.isString()) {
+        if (value.strLength() <= 1)
+          return true;
+        return runtimeError("A string of %d characters doesn't fit in a CHAR", value.strLength());
+      }
+      if (value.isNumber()) {
+        // code of the character, 0 = no character
+        int c = value.toInt();
+        if (c < 0 || c > 255)
+          return runtimeError("Overflow: %d is not the code of a character (0 to 255)", c);
+        char ch = (char) c;
+        value = BasicValue(&ch, c ? 1 : 0);
+        return true;
+      }
+      break;
     default:
-      return true;
+      if (value.isStruct() && value.m_struct->type == type - VT_STRUCT)
+        return true;
+      break;
   }
-  return runtimeError("Type mismatch: %s can't be stored as %s", value.isString() ? "a string" : value.isArray() ? "an array" : "a number",
-                      VarTypeNames[type]);
+  char tn[32], vn[48];
+  typeName(type, tn);
+  if (value.isStruct() && value.m_struct->type < (int) m_types.size())
+    snprintf(vn, sizeof(vn), "a %s", m_types[value.m_struct->type].name);
+  else
+    strcpy(vn, kindOf(value));
+  return runtimeError("Type mismatch: %s can't be stored as %s", vn, tn);
+}
+
+
+// initial value of a variable (structures are created by DIM)
+BasicValue FabBasic::defaultValue(int type)
+{
+  switch (type) {
+    case VT_STRING:
+    case VT_CHAR:
+      return m_empty;
+    case VT_FLOAT:
+      return BasicValue(0.0f);
+    default:
+      return BasicValue();
+  }
+}
+
+
+// new structure of m_types[type], an integer 0 when there is not enough memory
+BasicValue FabBasic::newInstance(int type)
+{
+  BasicValue r;
+  auto & fields = m_types[type].fields;
+  int count = (int) fields.size();
+  auto s = (BasicStruct *) basicAlloc(sizeof(BasicStruct) + count * sizeof(BasicValue));
+  if (!s)
+    return r;
+  s->refs  = 1;
+  s->count = count;
+  s->type  = type;
+  for (int i = 0; i < count; ++i)
+    new (&s->fields[i]) BasicValue();
+  r.m_type   = BasicType::Struct;
+  r.m_struct = s;
+  for (int i = 0; i < count; ++i) {
+    auto & f = fields[i];
+    if (f.dims) {
+      int sizes[4] = { (int) f.sizes[0], (int) f.sizes[1], (int) f.sizes[2], (int) f.sizes[3] };
+      s->fields[i] = newTypedArray(f.dims, sizes, f.type);
+      if (!s->fields[i].isArray())
+        return BasicValue();
+    } else if (f.type >= VT_STRUCT) {
+      s->fields[i] = newInstance(f.type - VT_STRUCT);
+      if (!s->fields[i].isStruct())
+        return BasicValue();
+    } else
+      s->fields[i] = defaultValue(f.type);
+  }
+  return r;
+}
+
+
+// new array of a declared type, with the initial values; an integer 0 when there is not enough memory
+BasicValue FabBasic::newTypedArray(int dimensions, int const * sizes, int type)
+{
+  BasicValue r;
+  auto a = newBasicArray(dimensions, sizes, type);
+  if (!a)
+    return r;
+  r.m_type  = BasicType::Array;
+  r.m_array = a;
+  if (type == VT_STRING)
+    for (int i = 0; i < a->count; ++i)
+      a->items[i] = m_empty;
+  else if (type >= VT_STRUCT)
+    for (int i = 0; i < a->count; ++i) {
+      a->items[i] = newInstance(type - VT_STRUCT);
+      if (!a->items[i].isStruct())
+        return BasicValue();
+    }
+  return r;
+}
+
+
+// replaces a structure (or an array inside it) with a copy of everything it contains
+bool FabBasic::copyValue(BasicValue & value, int depth)
+{
+  if (!value.isStruct() && !value.isArray())
+    return true;
+  if (depth > 16)
+    return runtimeError("Structure too complex to copy");
+  BasicValue * src, * dst;
+  BasicValue r;
+  int count;
+  if (value.isStruct()) {
+    auto s = value.m_struct;
+    count  = s->count;
+    auto d = (BasicStruct *) basicAlloc(sizeof(BasicStruct) + count * sizeof(BasicValue));
+    if (!d)
+      return runtimeError("Out of memory");
+    d->refs  = 1;
+    d->count = count;
+    d->type  = s->type;
+    for (int i = 0; i < count; ++i)
+      new (&d->fields[i]) BasicValue();
+    r.m_type   = BasicType::Struct;
+    r.m_struct = d;
+    src = s->fields;
+    dst = d->fields;
+  } else {
+    auto s = value.m_array;
+    count  = s->count;
+    int sizes[4] = { (int) s->sizes[0], (int) s->sizes[1], (int) s->sizes[2], (int) s->sizes[3] };
+    auto d = newBasicArray(s->dims, sizes, s->elemType);
+    if (!d)
+      return runtimeError("Out of memory");
+    r.m_type  = BasicType::Array;
+    r.m_array = d;
+    if (int psize = packedSize(s->elemType)) {
+      memcpy((void *) d->items, (void const *) s->items, (size_t) count * psize);
+      count = 0;
+    }
+    src = s->items;
+    dst = d->items;
+  }
+  for (int i = 0; i < count; ++i) {
+    dst[i] = src[i];
+    if (!copyValue(dst[i], depth + 1))
+      return false;
+  }
+  value = std::move(r);
+  return true;
+}
+
+
+// before storing a value: a structure used somewhere else is copied (structures are assigned by value)
+bool FabBasic::ownValue(BasicValue & value)
+{
+  if (value.isStruct() && value.m_struct->refs > 1)
+    return copyValue(value);
+  return true;
+}
+
+
+// prepares a value for a field: declared type, own copy of arrays and structures
+bool FabBasic::convertField(BasicValue & value, StructField const & field)
+{
+  if (!field.dims) {
+    if (field.type != VT_ANY && !convertValue(value, field.type))
+      return false;
+    return ownValue(value);
+  }
+  if (!value.isArray())
+    return runtimeError("Type mismatch: %s can't be stored in the array %s", kindOf(value), field.name);
+  if (value.m_array->elemType == field.type)
+    return copyValue(value);
+  auto s = value.m_array;
+  int sizes[4] = { (int) s->sizes[0], (int) s->sizes[1], (int) s->sizes[2], (int) s->sizes[3] };
+  BasicValue r;
+  auto d = newBasicArray(s->dims, sizes, field.type);
+  if (!d)
+    return runtimeError("Out of memory");
+  r.m_type  = BasicType::Array;
+  r.m_array = d;
+  for (int i = 0; i < s->count; ++i) {
+    BasicValue v = value.item(i);
+    if (!convertValue(v, field.type) || !copyValue(v))
+      return false;
+    r.setItem(i, v);
+  }
+  value = std::move(r);
+  return true;
+}
+
+
+// field of a structure value, nullptr (with a runtime error) when it doesn't exist
+BasicValue * FabBasic::structField(BasicValue const & value, int nameId, StructField const * * field)
+{
+  if (!value.isStruct()) {
+    runtimeError("Not a structure (%s): it has no field %s", kindOf(value), m_fieldNames[nameId].text);
+    return nullptr;
+  }
+  auto s = value.m_struct;
+  if (s->type < (int) m_types.size()) {
+    auto & t = m_types[s->type];
+    for (int i = 0; i < s->count && i < (int) t.fields.size(); ++i)
+      if (t.fields[i].nameId == nameId) {
+        if (field)
+          *field = &t.fields[i];
+        return &s->fields[i];
+      }
+    runtimeError("%s has no field %s", t.name, m_fieldNames[nameId].text);
+  } else
+    runtimeError("Unknown structure");
+  return nullptr;
+}
+
+
+BasicValue * FabBasic::field(BasicValue const & value, char const * name)
+{
+  int id = findFieldName(name);
+  if (id < 0 || !value.isStruct() || value.m_struct->type >= (int) m_types.size())
+    return nullptr;
+  auto & fields = m_types[value.m_struct->type].fields;
+  for (int i = 0; i < (int) fields.size(); ++i)
+    if (fields[i].nameId == id)
+      return &value.m_struct->fields[i];
+  return nullptr;
+}
+
+
+BasicValue FabBasic::newStruct(char const * typeName)
+{
+  int type = findType(typeName);
+  return type >= 0 && m_types[type].defined ? newInstance(type) : BasicValue();
 }
 
 
@@ -3738,13 +5007,8 @@ bool FabBasic::callFunction(int func, int argc)
   fr.retPC = m_pc;
   fr.bp    = m_sp - argc;
   fr.func  = func;
-  for (int i = argc; i < locals; ++i) {
-    switch (f.localTypes[i]) {
-      case VT_STRING: m_stack[m_sp++] = m_empty; break;
-      case VT_FLOAT:  m_stack[m_sp++] = BasicValue(0.0f); break;
-      default:        m_stack[m_sp++] = 0; break;
-    }
-  }
+  for (int i = argc; i < locals; ++i)
+    m_stack[m_sp++] = defaultValue(f.localTypes[i]);
   m_pc = f.entry;
   return true;
 }
@@ -3823,6 +5087,11 @@ BasicResult FabBasic::run(int maxSteps)
         m_stack[m_sp++] = (int) (int8_t) code[m_pc++];
         break;
 
+      case OP_PUSHU:
+        m_stack[m_sp++] = BasicValue::fromUnsigned(RD32(m_pc));
+        m_pc += 4;
+        break;
+
       case OP_PUSHF:
       {
         uint32_t u = RD32(m_pc);
@@ -3844,6 +5113,8 @@ BasicResult FabBasic::run(int maxSteps)
         break;
 
       case OP_STOREG:
+        if (m_stack[m_sp - 1].isStruct() && !sameObject(m_stack[m_sp - 1], m_globals[RD16(m_pc)]) && !ownValue(m_stack[m_sp - 1]))
+          FAIL();
         m_globals[RD16(m_pc)] = std::move(m_stack[--m_sp]);
         m_pc += 2;
         break;
@@ -3855,6 +5126,8 @@ BasicResult FabBasic::run(int maxSteps)
         break;
 
       case OP_STOREL:
+        if (m_stack[m_sp - 1].isStruct() && !sameObject(m_stack[m_sp - 1], m_stack[m_frames[m_fp - 1].bp + RD16(m_pc)]) && !ownValue(m_stack[m_sp - 1]))
+          FAIL();
         m_stack[m_frames[m_fp - 1].bp + RD16(m_pc)] = std::move(m_stack[--m_sp]);
         m_pc += 2;
         break;
@@ -3911,7 +5184,9 @@ BasicResult FabBasic::run(int maxSteps)
       {
         BasicValue & a = m_stack[m_sp - 1];
         if (a.isInt())
-          a = a.toInt() == (int32_t) 0x80000000 ? BasicValue(2147483648.0f) : BasicValue(-a.toInt());
+          a = fromInt64(-(int64_t) a.toInt());
+        else if (a.isInteger())
+          a = fromInt64(-a.toInt64());
         else if (a.isFloat())
           a = BasicValue(-a.toFloat());
         else {
@@ -3928,7 +5203,7 @@ BasicResult FabBasic::run(int maxSteps)
           runtimeError("Type mismatch");
           FAIL();
         }
-        a = ~a.toInt();
+        a = a.isInteger() && !a.isInt() ? BasicValue::fromUnsigned(~(uint32_t) a.toInt()) : BasicValue(~a.toInt());
         break;
       }
 
@@ -3996,9 +5271,24 @@ BasicResult FabBasic::run(int maxSteps)
       {
         BasicValue r = std::move(m_stack[--m_sp]);
         Frame & fr = m_frames[--m_fp];
-        while (m_sp > fr.bp)
+        auto & f = m_funcs[fr.func];
+        int keep = f.refParams && m_fp != m_stopFP ? f.params : 0;
+        while (m_sp > fr.bp + keep)
           m_stack[--m_sp].clear();
-        m_stack[m_sp++] = std::move(r);
+        if (keep) {
+          // result, then the values of the ref parameters: the caller stores them in its variables
+          int sp = fr.bp;
+          for (int i = 0; i < keep; ++i) {
+            BasicValue v = std::move(r);
+            r = std::move(m_stack[fr.bp + i]);
+            if (i == 0 || (f.refParams >> (i - 1) & 1))
+              m_stack[sp++] = std::move(v);
+          }
+          if (f.refParams >> (keep - 1) & 1)
+            m_stack[sp++] = std::move(r);
+          m_sp = sp;
+        } else
+          m_stack[m_sp++] = std::move(r);
         m_pc = fr.retPC;
         if (m_fp == m_stopFP)
           return BasicResult::Finished;   // end of call()
@@ -4008,14 +5298,10 @@ BasicResult FabBasic::run(int maxSteps)
       case OP_INDEX:
       {
         int n = code[m_pc++];
-        BasicValue & arr = m_stack[m_sp - n - 1];
-        int pos;
-        if (!getIndex(arr, &m_stack[m_sp - n], n, &pos))
+        if (!loadIndexed(m_stack[m_sp - n - 1], &m_stack[m_sp - n], n))
           FAIL();
-        BasicValue v = arr.item(pos);
         for (int i = 0; i < n; ++i)
           m_stack[--m_sp].clear();
-        m_stack[m_sp - 1] = std::move(v);
         break;
       }
 
@@ -4026,16 +5312,65 @@ BasicResult FabBasic::run(int maxSteps)
 
       case OP_STIDX:
       {
-        int n = code[m_pc++];
-        BasicValue & arr = m_stack[m_sp - n - 2];
-        int pos;
-        if (!getIndex(arr, &m_stack[m_sp - n - 1], n, &pos))
+        BasicValue & var = VAR(RD16(m_pc));
+        int n = code[m_pc + 2];
+        m_pc += 3;
+        if (!storeIndexed(var, &m_stack[m_sp - n - 1], n, m_stack[m_sp - 1]))
           FAIL();
-        if (arr.m_array->elemType != VT_ANY && !convertValue(m_stack[m_sp - 1], arr.m_array->elemType))
+        for (int i = 0; i < n + 1; ++i)
+          m_stack[--m_sp].clear();
+        break;
+      }
+
+      case OP_STFIDX:
+      {
+        int id = RD16(m_pc), n = code[m_pc + 2];
+        m_pc += 3;
+        StructField const * field;
+        BasicValue * slot = structField(m_stack[m_sp - n - 2], id, &field);
+        if (!slot || !storeIndexed(*slot, &m_stack[m_sp - n - 1], n, m_stack[m_sp - 1]))
           FAIL();
-        arr.item(pos) = std::move(m_stack[m_sp - 1]);
         for (int i = 0; i < n + 2; ++i)
           m_stack[--m_sp].clear();
+        break;
+      }
+
+      case OP_FIELD:
+      {
+        BasicValue * slot = structField(m_stack[m_sp - 1], RD16(m_pc), nullptr);
+        if (!slot)
+          FAIL();
+        BasicValue v = *slot;     // before releasing the structure
+        m_stack[m_sp - 1] = std::move(v);
+        m_pc += 2;
+        break;
+      }
+
+      case OP_STFIELD:
+      {
+        StructField const * field;
+        BasicValue * slot = structField(m_stack[m_sp - 2], RD16(m_pc), &field);
+        if (!slot)
+          FAIL();
+        if (!sameObject(m_stack[m_sp - 1], *slot)) {
+          if (!convertField(m_stack[m_sp - 1], *field))
+            FAIL();
+          *slot = std::move(m_stack[m_sp - 1]);
+        }
+        m_pc += 2;
+        for (int i = 0; i < 2; ++i)
+          m_stack[--m_sp].clear();
+        break;
+      }
+
+      case OP_MKSTRUCT:
+      {
+        BasicValue v = newInstance(code[m_pc++]);
+        if (!v.isStruct()) {
+          runtimeError("Out of memory");
+          FAIL();
+        }
+        m_stack[m_sp++] = std::move(v);
         break;
       }
 
@@ -4056,15 +5391,11 @@ BasicResult FabBasic::run(int maxSteps)
             FAIL();
           }
         }
-        BasicValue a = BasicValue::newArray(n, sizes, type == VT_STRING);
+        BasicValue a = newTypedArray(n, sizes, type);
         if (!a.isArray()) {
           runtimeError("Out of memory (array too big)");
           FAIL();
         }
-        a.m_array->elemType = type;
-        if (type == VT_FLOAT)
-          for (int i = 0; i < a.m_array->count; ++i)
-            a.m_array->items[i] = BasicValue(0.0f);
         for (int i = 0; i < n; ++i)
           m_stack[--m_sp].clear();
         m_stack[m_sp++] = std::move(a);
@@ -4080,8 +5411,12 @@ BasicResult FabBasic::run(int maxSteps)
           runtimeError("Out of memory");
           FAIL();
         }
-        for (int i = 0; i < n; ++i)
-          a.item(i) = std::move(m_stack[m_sp - n + i]);
+        for (int i = 0; i < n; ++i) {
+          BasicValue & v = m_stack[m_sp - n + i];
+          if (!ownValue(v))
+            FAIL();
+          a.m_array->items[i] = std::move(v);
+        }
         m_sp -= n;
         m_stack[m_sp++] = std::move(a);
         break;
@@ -4106,6 +5441,13 @@ BasicResult FabBasic::run(int maxSteps)
             v = x;
           }
           inRange = step.toInt() >= 0 ? x <= lim.toInt() : x >= lim.toInt();
+        } else if (v.isInteger() && lim.isInteger() && step.isInteger()) {
+          int64_t x = v.toInt64();
+          if (op == OP_FORNEXT) {
+            x += step.toInt64();
+            v = fromInt64(x);
+          }
+          inRange = step.toInt64() >= 0 ? x <= lim.toInt64() : x >= lim.toInt64();
         } else {
           if (!v.isNumber() || !lim.isNumber() || !step.isNumber()) {
             runtimeError("FOR needs numbers");
@@ -4130,7 +5472,8 @@ BasicResult FabBasic::run(int maxSteps)
       {
         BasicValue & arr = VAR(RD16(m_pc));
         BasicValue & idx = VAR(RD16(m_pc + 2));
-        BasicValue & var = VAR(RD16(m_pc + 4));
+        uint16_t varRef = RD16(m_pc + 4);
+        bool noVar = varRef == NO_VAR;
         uint32_t end = RD32(m_pc + 6);
         m_pc += 10;
         int i = idx.toInt();
@@ -4139,18 +5482,45 @@ BasicResult FabBasic::run(int maxSteps)
             m_pc = end;
             break;
           }
-          var = arr.item(i);
+          if (!noVar)
+            VAR(varRef) = arr.item(i);
         } else if (arr.isString()) {
           if (i >= arr.strLength()) {
             m_pc = end;
             break;
           }
-          var = BasicValue(arr.str() + i, 1);
+          if (!noVar)
+            VAR(varRef) = BasicValue(arr.str() + i, 1);
         } else {
           runtimeError("FOREACH needs an array or a string");
           FAIL();
         }
         idx = i + 1;
+        break;
+      }
+
+      case OP_LDELEM:
+      {
+        BasicValue & arr = VAR(RD16(m_pc));
+        int i = VAR(RD16(m_pc + 2)).toInt() - 1;
+        m_pc += 4;
+        BasicValue v = arr.isArray() ? arr.item(i) : BasicValue(arr.str() + i, 1);
+        m_stack[m_sp++] = std::move(v);
+        break;
+      }
+
+      case OP_STELEM:
+      {
+        BasicValue & arr = VAR(RD16(m_pc));
+        int idx = VAR(RD16(m_pc + 2)).toInt() - 1;
+        uint32_t end = RD32(m_pc + 4);
+        m_pc += 8;
+        if (arr.isArray()) {
+          if (!storeItem(arr, idx, m_stack[m_sp - 1]))
+            FAIL();
+          m_stack[--m_sp].clear();
+          m_pc = end;
+        }
         break;
       }
 
@@ -4409,21 +5779,21 @@ struct BasicCoreNatives {
 
   static BasicValue intOrFloat(float v)
   {
-    if (v >= -2147483648.0f && v < 2147483648.0f)
-      return BasicValue((int) v);
+    if (v >= -2147483648.0f && v < 4294967296.0f)
+      return fromInt64((int64_t) v);
     return BasicValue(v);
   }
 
-  NATIVE(ABS_)   { NEED_NUMBER(0); r = a[0].isInt() ? (a[0].toInt() < 0 && a[0].toInt() != (int) 0x80000000 ? BasicValue(-a[0].toInt()) : a[0]) : BasicValue(fabsf(f(a[0]))); return true; }
+  NATIVE(ABS_)   { NEED_NUMBER(0); r = a[0].isInteger() ? fromInt64(llabs(a[0].toInt64())) : BasicValue(fabsf(f(a[0]))); return true; }
   NATIVE(SGN_)   { NEED_NUMBER(0); float v = f(a[0]); r = v > 0 ? 1 : (v < 0 ? -1 : 0); return true; }
-  NATIVE(INT_)   { NEED_NUMBER(0); r = a[0].isInt() ? a[0] : intOrFloat(floorf(f(a[0]))); return true; }
-  NATIVE(FIX_)   { NEED_NUMBER(0); r = a[0].isInt() ? a[0] : intOrFloat(truncf(f(a[0]))); return true; }
-  NATIVE(CINT_)  { NEED_NUMBER(0); r = a[0].isInt() ? a[0] : intOrFloat(roundf(f(a[0]))); return true; }
+  NATIVE(INT_)   { NEED_NUMBER(0); r = a[0].isInteger() ? a[0] : intOrFloat(floorf(f(a[0]))); return true; }
+  NATIVE(FIX_)   { NEED_NUMBER(0); r = a[0].isInteger() ? a[0] : intOrFloat(truncf(f(a[0]))); return true; }
+  NATIVE(CINT_)  { NEED_NUMBER(0); r = a[0].isInteger() ? a[0] : intOrFloat(roundf(f(a[0]))); return true; }
   NATIVE(ROUND_)
   {
     NEED_NUMBER(0);
     if (argc == 1) {
-      r = a[0].isInt() ? a[0] : intOrFloat(roundf(f(a[0])));
+      r = a[0].isInteger() ? a[0] : intOrFloat(roundf(f(a[0])));
     } else {
       NEED_NUMBER(1);
       float m = powf(10.0f, (float) a[1].toInt());
@@ -4500,29 +5870,35 @@ struct BasicCoreNatives {
     return true;
   }
 
+  static int compareValues(BasicValue const & x, BasicValue const & y)
+  {
+    if (x.isString() && y.isString())
+      return strcmp(x.str(), y.str());
+    if (x.isInteger() && y.isInteger())
+      return x.toInt64() < y.toInt64() ? -1 : (x.toInt64() > y.toInt64() ? 1 : 0);
+    if (x.isNumber() && y.isNumber())
+      return x.toFloat() < y.toFloat() ? -1 : (x.toFloat() > y.toFloat() ? 1 : 0);
+    return x.isNumber() ? -1 : 1;   // numbers before strings
+  }
+
   static bool minMax(FabBasic * basic, BasicValue * a, int argc, BasicValue & r, bool isMax)
   {
     // arguments or one array
-    BasicValue const * v = a;
-    int n = argc;
-    if (argc == 1 && a[0].isArray()) {
-      v = &a[0].item(0);
-      n = a[0].count();
-      if (n == 0) {
-        basic->setError("Empty array");
-        return false;
-      }
+    bool isArray = argc == 1 && a[0].isArray();
+    int n = isArray ? a[0].count() : argc;
+    if (n == 0) {
+      basic->setError("Empty array");
+      return false;
     }
-    int best = 0;
     for (int i = 0; i < n; ++i) {
-      if (!v[i].isNumber()) {
+      BasicValue v = isArray ? a[0].item(i) : a[i];
+      if (!v.isNumber()) {
         basic->setError("MIN and MAX need numbers");
         return false;
       }
-      if (i && (isMax ? v[i].toFloat() > v[best].toFloat() : v[i].toFloat() < v[best].toFloat()))
-        best = i;
+      if (i == 0 || (isMax ? compareValues(v, r) > 0 : compareValues(v, r) < 0))
+        r = v;
     }
-    r = v[best];
     return true;
   }
 
@@ -4761,7 +6137,7 @@ struct BasicCoreNatives {
     for (int i = 0; i < n; ++i) {
       char const * p = slen ? strstr(s, sep) : nullptr;
       int len = p ? (int) (p - s) : (int) strlen(s);
-      r.item(i) = BasicValue(s, len);
+      r.setItem(i, BasicValue(s, len));
       s = p ? p + slen : s + len;
     }
     return true;
@@ -4811,13 +6187,18 @@ struct BasicCoreNatives {
 
   NATIVE(LBOUND_) { r = 0; return true; }
 
-  static int compareValues(BasicValue const & x, BasicValue const & y)
+  // shell sort
+  template <typename T>
+  static void sortPacked(T * v, int n, bool desc)
   {
-    if (x.isString() && y.isString())
-      return strcmp(x.str(), y.str());
-    if (x.isNumber() && y.isNumber())
-      return x.toFloat() < y.toFloat() ? -1 : (x.toFloat() > y.toFloat() ? 1 : 0);
-    return x.isNumber() ? -1 : 1;   // numbers before strings
+    for (int gap = n / 2; gap > 0; gap = gap == 2 ? 1 : gap * 5 / 11)
+      for (int i = gap; i < n; ++i) {
+        T t = v[i];
+        int j = i;
+        for (; j >= gap && (desc ? v[j - gap] < t : v[j - gap] > t); j -= gap)
+          v[j] = v[j - gap];
+        v[j] = t;
+      }
   }
 
   NATIVE(SORT_)
@@ -4827,9 +6208,25 @@ struct BasicCoreNatives {
       return false;
     }
     bool desc = argc > 1 && a[1].toInt() != 0;
-    // insertion sort (stable, arrays are small)
     int n = a[0].count();
-    BasicValue * v = &a[0].item(0);
+    auto array = a[0].m_array;
+    switch (array->elemType) {
+      case VT_INT:    sortPacked(array->packed<int32_t>(), n, desc);  return true;
+      case VT_UINT32: sortPacked(array->packed<uint32_t>(), n, desc); return true;
+      case VT_FLOAT:  sortPacked(array->packed<float>(), n, desc);    return true;
+      case VT_INT16:  sortPacked(array->packed<int16_t>(), n, desc);  return true;
+      case VT_UINT16: sortPacked(array->packed<uint16_t>(), n, desc); return true;
+      case VT_INT8:   sortPacked(array->packed<int8_t>(), n, desc);   return true;
+      case VT_UINT8:
+      case VT_CHAR:   sortPacked(array->packed<uint8_t>(), n, desc);  return true;
+    }
+    BasicValue * v = array->items;
+    for (int i = 0; i < n; ++i)
+      if (!v[i].isNumber() && !v[i].isString()) {
+        basic->setError("SORT needs numbers or strings");
+        return false;
+      }
+    // insertion sort (stable, arrays are small)
     for (int i = 1; i < n; ++i) {
       if ((i & 255) == 0 && !basic->host()->poll()) {
         basic->stop();
@@ -4848,8 +6245,11 @@ struct BasicCoreNatives {
 
   NATIVE(TYPE_)
   {
-    static char const * const T[] = { "INTEGER", "FLOAT", "STRING", "ARRAY" };
-    r = BasicValue(T[(int) a[0].type()]);
+    static char const * const T[] = { "INTEGER", "UINT32", "FLOAT", "STRING", "ARRAY" };
+    if (a[0].isStruct())
+      r = BasicValue(a[0].m_struct->type < (int) basic->m_types.size() ? basic->m_types[a[0].m_struct->type].name : "");
+    else
+      r = BasicValue(T[(int) a[0].type()]);
     return true;
   }
 

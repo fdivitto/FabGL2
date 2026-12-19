@@ -17,60 +17,60 @@ Configures a pin. The mode is a string:
 | `"INPUT"` | reads a level from outside (a button with its own resistor, a digital sensor) |
 | `"INPUT_PULLUP"` | input with an internal resistor to 3.3 V: a button between the pin and GND reads 1 when released, 0 when pressed |
 | `"INPUT_PULLDOWN"` | input with an internal resistor to GND: a button between the pin and 3.3 V reads 1 when pressed |
-| `"OUTPUT"` | drives the pin high (3.3 V) or low (0 V): LEDs, relays modules, transistors; `PINREAD` reads back the level |
+| `"OUTPUT"` | drives the pin high (3.3 V) or low (0 V): LEDs, relays modules, transistors; `pinread` reads back the level |
 | `"OUTPUT_OPENDRAIN"` | drives low or leaves the pin floating (high with a pull-up resistor): shared lines, 5 V devices with their pull-up |
 
 Some pins can only be inputs (GPIO 34..39 on the ESP32): making them outputs stops the program with "GPIO n can't be an output". An unknown mode stops it with "Unknown pin mode".
 
 example:
-  CONST LED = 2, BUTTON = 0
-  PINMODE LED, "OUTPUT"
-  PINMODE BUTTON, "INPUT_PULLUP"
-  PRINT "The LED follows the button (ESC quits)"
-  DO
-    PINWRITE LED, PINREAD(BUTTON) = 0
-    DELAY 10
-  LOOP UNTIL INKEY = "ESC"
+  const LED = 2, BUTTON = 0
+  pinmode LED, "OUTPUT"
+  pinmode BUTTON, "INPUT_PULLUP"
+  print "The LED follows the button (ESC quits)"
+  do
+    pinwrite LED, pinread(BUTTON) = 0
+    delay 10
+  loop until inkey = "ESC"
 see: PINWRITE, PINREAD
 
 ### PINWRITE
 syntax: PINWRITE pin, level
 
-Sets the level of an output pin: high (3.3 V) when `level` is not 0, low (0 V) when it is 0. A condition can be the level directly: `PINWRITE LED, temperature > 30`. The pin must be configured with `PINMODE` first.
+Sets the level of an output pin: high (3.3 V) when `level` is not 0, low (0 V) when it is 0. A condition can be the level directly: `pinwrite LED, temperature > 30`. The pin must be configured with `pinmode` first.
 
 A pin gives a few milliamperes: enough for a LED with its resistor (220..1000 ohm), not for motors, relays or loudspeakers, which need a transistor or a driver module.
 
 example:
-  CONST LED = 2
-  PINMODE LED, "OUTPUT"
-  FOR i = 1 TO 10
-    PINWRITE LED, 1
-    DELAY 200
-    PINWRITE LED, 0
-    DELAY 200
-  NEXT
+  const LED = 2
+  pinmode LED, "OUTPUT"
+  for i = 1 to 10
+    pinwrite LED, 1
+    delay 200
+    pinwrite LED, 0
+    delay 200
+  next
 see: PINMODE, PWM
 
 ### PINREAD
 syntax: PINREAD(pin) -> 0 or 1
 
-Returns the level of a pin: 1 when it is high, 0 when it is low. It works on inputs and on outputs (it reads back the level set). An input left unconnected reads random values: use a pull-up or pull-down resistor (internal with `PINMODE`, or external).
+Returns the level of a pin: 1 when it is high, 0 when it is low. It works on inputs and on outputs (it reads back the level set). An input left unconnected reads random values: use a pull-up or pull-down resistor (internal with `pinmode`, or external).
 
-Mechanical buttons "bounce": for a few milliseconds after a press they switch on and off many times. Wait a little (`DELAY 20`) after a change before reading again.
+Mechanical buttons "bounce": for a few milliseconds after a press they switch on and off many times. Wait a little (`delay 20`) after a change before reading again.
 
 example:
-  CONST BUTTON = 0                  ' the BOOT button
-  PINMODE BUTTON, "INPUT_PULLUP"
+  const BUTTON = 0                  ' the BOOT button
+  pinmode BUTTON, "INPUT_PULLUP"
   presses = 0 : last = 1
-  DO
-    now = PINREAD(BUTTON)
-    IF now = 0 AND last = 1 THEN
+  do
+    now = pinread(BUTTON)
+    if now = 0 and last = 1 then
       presses += 1
-      PRINT "Pressed "; presses; " times"
-      DELAY 20
-    END IF
+      print "Pressed "; presses; " times"
+      delay 20
+    end if
     last = now
-  LOOP UNTIL INKEY = "ESC"
+  loop until inkey = "ESC"
 see: PINMODE
 
 == Analog input
@@ -78,35 +78,35 @@ see: PINMODE
 ### ADCREAD
 syntax: ADCREAD(pin) -> 0..4095
 
-Reads the voltage of a pin with the analog to digital converter (ADC) and returns a number from 0 (0 V) to 4095 (about 3.1 V). Only the pins of the ADC1 unit can be read (GPIO 32..39 on the ESP32, GPIO 1..10 on the ESP32-S3); other pins stop the program with "GPIO n has no ADC1 channel". No `PINMODE` is needed.
+Reads the voltage of a pin with the analog to digital converter (ADC) and returns a number from 0 (0 V) to 4095 (about 3.1 V). Only the pins of the ADC1 unit can be read (GPIO 32..39 on the ESP32, GPIO 1..10 on the ESP32-S3); other pins stop the program with "GPIO n has no ADC1 channel". No `pinmode` is needed.
 
 Potentiometers (the center pin, with the other two at GND and 3.3 V), light sensors (LDR with a resistor), joysticks give a value that changes with their position. Readings jitter a little: average a few of them for stable values.
 
 example:
-  CONST POT = 36
-  DO
+  const POT = 36
+  do
     total = 0
-    FOR i = 1 TO 8 : total += ADCREAD(POT) : NEXT
+    for i = 1 to 8 : total += adcread(POT) : next
     v = total \ 8
-    LOCATE 1, 1
-    PRINT "Value: "; v; "    "
-    FILLRECT 0, 40, v * (WIDTH - 1) \ 4095, 60, BRIGHTGREEN
-    FILLRECT v * (WIDTH - 1) \ 4095 + 1, 40, WIDTH - 1, 60, BLACK
-    DELAY 50
-  LOOP UNTIL INKEY = "ESC"
+    locate 1, 1
+    print "Value: "; v; "    "
+    fillrect 0, 40, v * (width - 1) \ 4095, 60, brightgreen
+    fillrect v * (width - 1) \ 4095 + 1, 40, width - 1, 60, black
+    delay 50
+  loop until inkey = "ESC"
 see: ADCVOLTAGE
 
 ### ADCVOLTAGE
 syntax: ADCVOLTAGE(pin) -> millivolts
 
-Reads the voltage of an ADC1 pin like `ADCREAD`, but returns it in millivolts, corrected with the calibration written in the chip at the factory (when the chip has it). The range is 0 to about 3100 mV: higher voltages need a divider of two resistors, and must never exceed 3.3 V on the pin.
+Reads the voltage of an ADC1 pin like `adcread`, but returns it in millivolts, corrected with the calibration written in the chip at the factory (when the chip has it). The range is 0 to about 3100 mV: higher voltages need a divider of two resistors, and must never exceed 3.3 V on the pin.
 
 example:
-  CONST BATTERY = 36
+  const BATTERY = 36
   ' the battery is read through a divider that halves its voltage
-  mv = ADCVOLTAGE(BATTERY) * 2
-  PRINT "Battery: "; ROUND(mv / 1000, 2); " V"
-  IF mv < 3400 THEN PRINT "Low battery"
+  mv = adcvoltage(BATTERY) * 2
+  print "Battery: "; round(mv / 1000, 2); " V"
+  if mv < 3400 then print "Low battery"
 see: ADCREAD
 
 == PWM
@@ -114,23 +114,23 @@ see: ADCREAD
 ### PWM
 syntax: PWM pin, frequency [, duty]
 
-Starts a PWM signal on a pin: a square wave of the given frequency (1 Hz to 40 MHz) that stays high for `duty` percent of each period (0 to 100, with decimals; 50 when missing). The signal is produced by the hardware: the program goes on and the signal continues until `PWMSTOP` or the end of the program. Calling `PWM` again on the same pin changes frequency and duty at once.
+Starts a PWM signal on a pin: a square wave of the given frequency (1 Hz to 40 MHz) that stays high for `duty` percent of each period (0 to 100, with decimals; 50 when missing). The signal is produced by the hardware: the program goes on and the signal continues until `pwmstop` or the end of the program. Calling `pwm` again on the same pin changes frequency and duty at once.
 
 PWM dims LEDs (the eye sees the average: 10% duty is a dim LED), controls the speed of motors (through a driver), moves servo motors (50 Hz, pulses of 1..2 ms = duty 5..10%) and plays tones on a buzzer. Up to 7 pins at the same time, with at most 3 different frequencies: more stop the program with "Too many PWM pins" or "Too many PWM frequencies".
 
 example:
-  CONST LED = 2, SERVO = 4
+  const LED = 2, SERVO = 4
   ' a LED that breathes
-  FOR k = 1 TO 3
-    FOR d = 0 TO 100 STEP 2 : PWM LED, 1000, d : DELAY 10 : NEXT
-    FOR d = 100 TO 0 STEP -2 : PWM LED, 1000, d : DELAY 10 : NEXT
-  NEXT
+  for k = 1 to 3
+    for d = 0 to 100 step 2 : pwm LED, 1000, d : delay 10 : next
+    for d = 100 to 0 step -2 : pwm LED, 1000, d : delay 10 : next
+  next
   ' a servo from 0 to 180 degrees
-  FOR angle = 0 TO 180 STEP 10
-    PWM SERVO, 50, 5 + angle / 36
-    DELAY 100
-  NEXT
-  PWMSTOP SERVO
+  for angle = 0 to 180 step 10
+    pwm SERVO, 50, 5 + angle / 36
+    delay 100
+  next
+  pwmstop SERVO
 see: PWMSTOP, PINWRITE
 
 ### PWMSTOP
@@ -139,12 +139,12 @@ syntax: PWMSTOP pin
 Stops the PWM signal of a pin and leaves it low. Its channel becomes free for another pin.
 
 example:
-  CONST BUZZER = 4
-  FOREACH f IN [523, 659, 784, 1047]
-    PWM BUZZER, f
-    DELAY 150
-  NEXT
-  PWMSTOP BUZZER
+  const BUZZER = 4
+  foreach f in [523, 659, 784, 1047]
+    pwm BUZZER, f
+    delay 150
+  next
+  pwmstop BUZZER
 see: PWM
 
 == I2C bus
@@ -161,10 +161,10 @@ Starts the I2C bus on two pins. The frequency goes from 1000 to 1000000 Hz (1000
 The lines need pull-up resistors (usually already on the modules). Starting a bus that is already started restarts it.
 
 example:
-  CONST SDA = 21, SCL = 22
-  I2CBEGIN SDA, SCL, 400000
-  PRINT "Devices: "; JOIN(I2CSCAN, ", ")
-  I2CEND
+  const SDA = 21, SCL = 22
+  i2cbegin SDA, SCL, 400000
+  print "Devices: "; join(i2cscan, ", ")
+  i2cend
 see: I2CSCAN, I2CEND
 
 ### I2CEND
@@ -173,10 +173,10 @@ syntax: I2CEND
 Stops the I2C bus and frees its pins. The end of the program does it anyway.
 
 example:
-  I2CBEGIN 21, 22
-  found = I2CPROBE(&H68)
-  I2CEND
-  PRINT "Clock found: "; found
+  i2cbegin 21, 22
+  found = i2cprobe(&h68)
+  i2cend
+  print "Clock found: "; found
 see: I2CBEGIN
 
 ### I2CSCAN
@@ -185,26 +185,26 @@ syntax: I2CSCAN -> array
 Tries every address from 8 to 119 and returns the array of the addresses of the devices that answer. It is the first test of a new wiring: if a device is missing, check the wires, the power and the pull-up resistors.
 
 example:
-  I2CBEGIN 21, 22
-  devices = I2CSCAN
-  IF LEN(devices) = 0 THEN PRINT "No device found"
-  FOREACH d IN devices
-    PRINT "Device at &H"; HEX(d, 2)
-  NEXT
+  i2cbegin 21, 22
+  devices = i2cscan
+  if len(devices) = 0 then print "No device found"
+  foreach d in devices
+    print "Device at &H"; hex(d, 2)
+  next
 see: I2CPROBE
 
 ### I2CPROBE
 syntax: I2CPROBE(address) -> TRUE or FALSE
 
-Returns TRUE when a device answers at the given address. Programs use it to check that a sensor is connected before using it.
+Returns `true` when a device answers at the given address. Programs use it to check that a sensor is connected before using it.
 
 example:
-  I2CBEGIN 21, 22
-  IF I2CPROBE(&H76) THEN
-    PRINT "Pressure sensor found"
-  ELSE
-    PRINT "Pressure sensor not connected"
-  END IF
+  i2cbegin 21, 22
+  if i2cprobe(&h76) then
+    print "Pressure sensor found"
+  else
+    print "Pressure sensor not connected"
+  end if
 see: I2CSCAN
 
 ### I2CWRITE
@@ -213,39 +213,39 @@ syntax: I2CWRITE address, data
 Sends bytes to a device. Usually the first byte is the number of a register of the device, and the next ones are the values to write into it. A device that doesn't answer stops the program with "I2C device &Hnn doesn't answer".
 
 example:
-  CONST RTC = &H68
-  I2CBEGIN 21, 22
+  const RTC = &h68
+  i2cbegin 21, 22
   ' DS3231 clock: write 12:30:00 into the registers 0 (seconds), 1 (minutes), 2 (hours), in BCD
-  I2CWRITE RTC, [0, &H00, &H30, &H12]
+  i2cwrite RTC, [0, &h00, &h30, &h12]
 see: I2CREAD, I2CWRITEREAD
 
 ### I2CREAD
 syntax: I2CREAD(address, count) -> array
 
-Reads `count` bytes from a device and returns them in an array. It reads from where the device is: most devices need the register number first (written with `I2CWRITE`, or use `I2CWRITEREAD`).
+Reads `count` bytes from a device and returns them in an array. It reads from where the device is: most devices need the register number first (written with `i2cwrite`, or use `i2cwriteread`).
 
 example:
-  CONST SENSOR = &H48
-  I2CBEGIN 21, 22
+  const SENSOR = &h48
+  i2cbegin 21, 22
   ' a TMP102 temperature sensor sends 2 bytes: 12 bits, 1/16 of degree
-  b = I2CREAD(SENSOR, 2)
-  raw = (b(0) * 256 + b(1)) \ 16
-  PRINT "Temperature: "; raw / 16; " C"
+  b = i2cread(SENSOR, 2)
+  raw = (b[0] * 256 + b[1]) \ 16
+  print "Temperature: "; raw / 16; " C"
 see: I2CWRITEREAD
 
 ### I2CWRITEREAD
 syntax: I2CWRITEREAD(address, data, count) -> array
 
-Sends `data` and then reads `count` bytes, in one transaction: the usual way to read registers (send the register number, read its value). It is the same as `I2CWRITE` followed by `I2CREAD`, but without releasing the bus in between, as many devices require.
+Sends `data` and then reads `count` bytes, in one transaction: the usual way to read registers (send the register number, read its value). It is the same as `i2cwrite` followed by `i2cread`, but without releasing the bus in between, as many devices require.
 
 example:
-  CONST RTC = &H68
-  FUNCTION FromBCD(v)
-    RETURN (v \ 16) * 10 + (v AND 15)
-  END FUNCTION
-  I2CBEGIN 21, 22
-  t = I2CWRITEREAD(RTC, 0, 3)
-  PRINT "Clock: "; FromBCD(t(2)); ":"; RIGHT("0" & FromBCD(t(1)), 2); ":"; RIGHT("0" & FromBCD(t(0)), 2)
+  const RTC = &h68
+  function FromBCD(v)
+    return (v \ 16) * 10 + (v and 15)
+  end function
+  i2cbegin 21, 22
+  t = i2cwriteread(RTC, 0, 3)
+  print "Clock: "; FromBCD(t[2]); ":"; right("0" & FromBCD(t[1]), 2); ":"; right("0" & FromBCD(t[0]), 2)
 see: I2CWRITE, I2CREAD
 
 == SPI bus
@@ -258,11 +258,11 @@ syntax: SPIBEGIN clk, mosi, miso, cs [, frequency [, mode]]
 Starts the SPI bus with one device. Pins that the device doesn't use are -1 (for example `miso` for a display that is only written). The frequency goes from 1000 Hz to 80 MHz (1 MHz when missing); `mode` (0..3, 0 when missing) is the clock polarity and phase required by the device, written in its datasheet. The program uses its own SPI bus (SPI3), separate from the one of the SD card; "Can't start the SPI bus (already in use?)" means that another part of the system uses it.
 
 example:
-  SPIBEGIN 18, 23, 19, 5, 1000000, 0
+  spibegin 18, 23, 19, 5, 1000000, 0
   ' read the JEDEC ID of a SPI flash memory: command 9F, then 3 bytes
-  r = SPITRANSFER([&H9F, 0, 0, 0])
-  PRINT "Maker &H"; HEX(r(1), 2); ", type &H"; HEX(r(2), 2); ", size &H"; HEX(r(3), 2)
-  SPIEND
+  r = spitransfer([&h9F, 0, 0, 0])
+  print "Maker &H"; hex(r[1], 2); ", type &H"; hex(r[2], 2); ", size &H"; hex(r[3], 2)
+  spiend
 see: SPITRANSFER, SPIEND
 
 ### SPITRANSFER
@@ -272,13 +272,13 @@ syntax: SPITRANSFER data
 Sends the bytes of `data` (an array, a string or a number) to the device, with its CS line active for the whole transfer, and returns the bytes received at the same time (as many as sent). To read, send bytes of 0 after the command. Used as a statement, the bytes received are ignored. At most 4096 bytes per transfer.
 
 example:
-  SPIBEGIN 18, 23, -1, 5, 10000000
+  spibegin 18, 23, -1, 5, 10000000
   ' a MAX7219 LED matrix: register, value
-  SPITRANSFER [&H0C, 1]       ' normal operation
-  SPITRANSFER [&H0F, 1]       ' all the LEDs on (display test)
-  DELAY 1000
-  SPITRANSFER [&H0F, 0]
-  SPIEND
+  spitransfer [&h0C, 1]       ' normal operation
+  spitransfer [&h0F, 1]       ' all the LEDs on (display test)
+  delay 1000
+  spitransfer [&h0F, 0]
+  spiend
 see: SPIBEGIN
 
 ### SPIEND
@@ -287,10 +287,10 @@ syntax: SPIEND
 Stops the SPI bus and frees its pins. The end of the program does it anyway.
 
 example:
-  SPIBEGIN 18, 23, 19, 5
-  r = SPITRANSFER([&H9F, 0, 0, 0])
-  SPIEND
-  PRINT "Received "; LEN(r); " bytes"
+  spibegin 18, 23, 19, 5
+  r = spitransfer([&h9F, 0, 0, 0])
+  spiend
+  print "Received "; len(r); " bytes"
 see: SPIBEGIN
 
 == Serial ports (UART)
@@ -305,13 +305,13 @@ syntax: UARTBEGIN port, baud, tx, rx [, format]
 Opens a serial port on two pins (-1 for a pin not used, but at least one is needed). `baud` is the speed, 300 to 5000000 bits per second (9600 and 115200 are the most common). `format` is data bits, parity and stop bits, like "8N1" (the default): 5..8 bits, parity N (none), E (even) or O (odd), 1 or 2 stop bits. A port used by the system stops the program with "UART n is used by the system".
 
 example:
-  CONST GPS_RX = 16
-  UARTBEGIN 1, 9600, -1, GPS_RX
-  PRINT "Waiting for the GPS..."
-  FOR i = 1 TO 10
-    PRINT UARTREADLINE(1, 2000)
-  NEXT
-  UARTEND 1
+  const GPS_RX = 16
+  uartbegin 1, 9600, -1, GPS_RX
+  print "Waiting for the GPS..."
+  for i = 1 to 10
+    print uartreadline(1, 2000)
+  next
+  uartend 1
 see: UARTREADLINE, UARTEND
 
 ### UARTEND
@@ -320,9 +320,9 @@ syntax: UARTEND port
 Closes a serial port and frees its pins. The end of the program does it anyway.
 
 example:
-  UARTBEGIN 1, 115200, 17, 16
-  UARTPRINT 1, "bye"
-  UARTEND 1
+  uartbegin 1, 115200, 17, 16
+  uartprint 1, "bye"
+  uartend 1
 see: UARTBEGIN
 
 ### UARTWRITE
@@ -331,10 +331,10 @@ syntax: UARTWRITE port, data
 Sends bytes: the characters of a string, the bytes of an array, or a single byte given as a number. Nothing is added (no line end). Use it for binary protocols and for commands that must not end with a line end.
 
 example:
-  UARTBEGIN 1, 9600, 17, 16
-  UARTWRITE 1, "AT"                    ' text
-  UARTWRITE 1, 13                      ' one byte: CR
-  UARTWRITE 1, [&HAA, &H01, &H55]      ' bytes of a binary command
+  uartbegin 1, 9600, 17, 16
+  uartwrite 1, "AT"                    ' text
+  uartwrite 1, 13                      ' one byte: CR
+  uartwrite 1, [&hAA, &h01, &h55]      ' bytes of a binary command
 see: UARTPRINT
 
 ### UARTPRINT
@@ -343,10 +343,10 @@ syntax: UARTPRINT port [, value]
 Sends a text (or a number written as text) followed by a line end CR LF, as most devices expect for text commands. Without a value it sends only the line end.
 
 example:
-  UARTBEGIN 1, 115200, 17, 16
-  FOR i = 1 TO 3
-    UARTPRINT 1, "Message {i} from FabBASIC"
-  NEXT
+  uartbegin 1, 115200, 17, 16
+  for i = 1 to 3
+    uartprint 1, "Message {i} from FabBASIC"
+  next
 see: UARTWRITE, UARTREADLINE
 
 ### UARTAVAILABLE
@@ -355,13 +355,13 @@ syntax: UARTAVAILABLE(port) -> bytes
 Returns how many bytes have been received and not read yet. Test it in the main loop to read only when something arrived, without waiting.
 
 example:
-  UARTBEGIN 1, 115200, 17, 16
-  DO
-    IF UARTAVAILABLE(1) > 0 THEN PRINT UARTREAD(1);
-    k = INKEY
-    IF LEN(k) = 1 THEN UARTWRITE 1, k
-    IF k = "ENTER" THEN UARTWRITE 1, 13
-  LOOP UNTIL k = "ESC"
+  uartbegin 1, 115200, 17, 16
+  do
+    if uartavailable(1) > 0 then print uartread(1);
+    k = inkey
+    if len(k) = 1 then uartwrite 1, k
+    if k = "ENTER" then uartwrite 1, 13
+  loop until k = "ESC"
 see: UARTREAD
 
 ### UARTREAD
@@ -370,10 +370,10 @@ syntax: UARTREAD(port [, max [, timeout]]) -> string
 Returns the bytes received as a string, at most `max` of them (1..4096, 256 when missing). `timeout` is how many milliseconds to wait for at least one byte: 0 (the default) returns at once, also with an empty string; -1 waits forever (CTRL+C still stops the program).
 
 example:
-  UARTBEGIN 1, 9600, 17, 16
-  UARTPRINT 1, "AT"
-  answer = UARTREAD(1, 100, 1000)
-  IF answer = "" THEN PRINT "No answer" ELSE PRINT "Answer: "; TRIM(answer)
+  uartbegin 1, 9600, 17, 16
+  uartprint 1, "AT"
+  answer = uartread(1, 100, 1000)
+  if answer = "" then print "No answer" else print "Answer: "; trim(answer)
 see: UARTREADLINE, UARTREADBYTES
 
 ### UARTREADBYTES
@@ -382,14 +382,14 @@ syntax: UARTREADBYTES(port, count [, timeout]) -> array
 Waits until `count` bytes are received and returns them as an array of numbers 0..255: the way to read binary packets of fixed size. `timeout` in milliseconds (-1, forever, when missing); when it expires, the array has the bytes received so far (possibly none).
 
 example:
-  UARTBEGIN 1, 9600, 17, 16
+  uartbegin 1, 9600, 17, 16
   ' a PM2.5 dust sensor sends packets of 10 bytes starting with &HAA
-  p = UARTREADBYTES(1, 10, 2000)
-  IF LEN(p) = 10 ANDALSO p(0) = &HAA THEN
-    PRINT "PM2.5: "; (p(3) * 256 + p(2)) / 10
-  ELSE
-    PRINT "No data"
-  END IF
+  p = uartreadbytes(1, 10, 2000)
+  if len(p) = 10 andalso p[0] = &hAA then
+    print "PM2.5: "; (p[3] * 256 + p[2]) / 10
+  else
+    print "No data"
+  end if
 see: UARTREAD
 
 ### UARTREADLINE
@@ -398,12 +398,12 @@ syntax: UARTREADLINE(port [, timeout]) -> string
 Waits for a whole line of text and returns it without its line end (CR, LF or both). `timeout` in milliseconds (-1, forever, when missing): when it expires the result is "", and the part of the line received so far is kept for the next call, so lines are never broken. GPS receivers, modems and many sensors send their data as lines of text.
 
 example:
-  UARTBEGIN 1, 9600, -1, 16
-  DO
-    ln = UARTREADLINE(1, 100)
-    IF LEFT(ln, 6) = "$GPGGA" THEN
-      f = SPLIT(ln)
-      PRINT "Time "; f(1); ", satellites "; VAL(f(7))
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  uartbegin 1, 9600, -1, 16
+  do
+    ln = uartreadline(1, 100)
+    if left(ln, 6) = "$GPGGA" then
+      f = split(ln)
+      print "Time "; f[1]; ", satellites "; val(f[7])
+    end if
+  loop until inkey = "ESC"
 see: UARTREAD, SPLIT

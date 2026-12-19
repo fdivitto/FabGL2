@@ -9,45 +9,45 @@ The ESP32 has about 300 KB of internal RAM, shared by the interpreter, the displ
 ### FREEMEM
 syntax: FREEMEM([type]) -> bytes
 
-Returns the free memory in bytes. Without argument, all the free memory (internal RAM and PSRAM); `FREEMEM("INTERNAL")` only the internal RAM, `FREEMEM("PSRAM")` only the PSRAM (0 when the board has none). Another type stops the program with "Unknown memory type".
+Returns the free memory in bytes. Without argument, all the free memory (internal RAM and PSRAM); `freemem("INTERNAL")` only the internal RAM, `freemem("PSRAM")` only the PSRAM (0 when the board has none). Another type stops the program with "Unknown memory type".
 
 example:
-  PRINT "Free: "; FREEMEM \ 1024; " KB"
-  PRINT "Internal: "; FREEMEM("INTERNAL") \ 1024; " KB"
-  PRINT "PSRAM: "; FREEMEM("PSRAM") \ 1024; " KB"
-  before = FREEMEM
-  DIM big(9999)
-  PRINT "The array takes about "; (before - FREEMEM) \ 1024; " KB"
+  print "Free: "; freemem \ 1024; " KB"
+  print "Internal: "; freemem("INTERNAL") \ 1024; " KB"
+  print "PSRAM: "; freemem("PSRAM") \ 1024; " KB"
+  before = freemem
+  dim big[9999]
+  print "The array takes about "; (before - freemem) \ 1024; " KB"
 see: MAXALLOC, MINFREEMEM, TOTALMEM
 
 ### MAXALLOC
 syntax: MAXALLOC([type]) -> bytes
 
-Returns the size of the largest block of memory that can be allocated, with the same `type` as `FREEMEM`. Memory is split in pieces by the allocations: there can be 100 KB free but no single block of 30 KB, so a big array or string can fail even if `FREEMEM` looks high.
+Returns the size of the largest block of memory that can be allocated, with the same `type` as `freemem`. Memory is split in pieces by the allocations: there can be 100 KB free but no single block of 30 KB, so a big array or string can fail even if `freemem` looks high.
 
 example:
-  PRINT "Free "; FREEMEM("INTERNAL"); ", largest block "; MAXALLOC("INTERNAL")
+  print "Free "; freemem("INTERNAL"); ", largest block "; maxalloc("INTERNAL")
 see: FREEMEM
 
 ### MINFREEMEM
 syntax: MINFREEMEM([type]) -> bytes
 
-Returns the minimum free memory since the board started (with the same `type` as `FREEMEM`): how near the system went to running out of memory. A low value warns that the program (or a network operation) needs more memory than it seems.
+Returns the minimum free memory since the board started (with the same `type` as `freemem`): how near the system went to running out of memory. A low value warns that the program (or a network operation) needs more memory than it seems.
 
 example:
-  s = HTTPGET("https://www.fabglib.org")
-  PRINT "Page: "; LEN(s); " bytes"
-  PRINT "Lowest free internal RAM: "; MINFREEMEM("INTERNAL") \ 1024; " KB"
+  s = httpget("https://www.fabglib.org")
+  print "Page: "; len(s); " bytes"
+  print "Lowest free internal RAM: "; minfreemem("INTERNAL") \ 1024; " KB"
 see: FREEMEM
 
 ### TOTALMEM
 syntax: TOTALMEM([type]) -> bytes
 
-Returns the total size of the memory available to programs (with the same `type` as `FREEMEM`), used and free. `FREEMEM * 100 \ TOTALMEM` is the free percentage.
+Returns the total size of the memory available to programs (with the same `type` as `freemem`), used and free. `freemem * 100 \ totalmem` is the free percentage.
 
 example:
-  PRINT "Memory: "; FREEMEM * 100 \ TOTALMEM; "% free of "; TOTALMEM \ 1024; " KB"
-  IF TOTALMEM("PSRAM") > 0 THEN PRINT "This board has PSRAM"
+  print "Memory: "; freemem * 100 \ totalmem; "% free of "; totalmem \ 1024; " KB"
+  if totalmem("PSRAM") > 0 then print "This board has PSRAM"
 see: FREEMEM
 
 == Board
@@ -56,13 +56,13 @@ see: FREEMEM
 syntax: CHIPMODEL -> string
 syntax: CHIPREVISION -> string
 
-`CHIPMODEL` returns the model of the microcontroller: "ESP32" or "ESP32-S3". `CHIPREVISION` returns its revision as "major.minor" (for example "1.0" or "3.1"): some chip revisions have bugs that software must avoid. Programs can use the model to choose the pins: the free pins differ between the boards.
+`chipmodel` returns the model of the microcontroller: "ESP32" or "ESP32-S3". `chiprevision` returns its revision as "major.minor" (for example "1.0" or "3.1"): some chip revisions have bugs that software must avoid. Programs can use the model to choose the pins: the free pins differ between the boards.
 
 example:
-  PRINT "Chip: "; CHIPMODEL; " revision "; CHIPREVISION
+  print "Chip: "; chipmodel; " revision "; chiprevision
   ' a free ADC pin: GPIO 36 on the TTGO VGA32, GPIO 3 on the header of the Freenove FNK0104
-  IF CHIPMODEL = "ESP32-S3" THEN sensorPin = 3 ELSE sensorPin = 36
-  PRINT "Reading the sensor on GPIO "; sensorPin
+  if chipmodel = "ESP32-S3" then sensorPin = 3 else sensorPin = 36
+  print "Reading the sensor on GPIO "; sensorPin
 see: CPUCORES, IDFVERSION
 
 ### CPUCORES, CPUFREQ
@@ -72,18 +72,18 @@ syntax: CPUFREQ -> MHz
 Return the number of cores of the processor (2 on the ESP32 and ESP32-S3) and its clock frequency in MHz (usually 240).
 
 example:
-  PRINT CPUCORES; " cores at "; CPUFREQ; " MHz"
+  print cpucores; " cores at "; cpufreq; " MHz"
 see: CHIPMODEL
 
 ### UPTIME
 syntax: UPTIME -> seconds
 
-Returns the seconds passed since the board was switched on or restarted, as a float. Unlike `TIMER`, it doesn't start again when a program starts.
+Returns the seconds passed since the board was switched on or restarted, as a float. Unlike `timer`, it doesn't start again when a program starts.
 
 example:
-  t = UPTIME
-  h = INT(t / 3600) : m = INT(t / 60) MOD 60 : s = INT(t) MOD 60
-  PRINT "Running for {h} h {m} min {s} s"
+  t = uptime
+  h = int(t / 3600) : m = int(t / 60) mod 60 : s = int(t) mod 60
+  print "Running for {h} h {m} min {s} s"
 see: TIMER, RESETREASON
 
 ### IDFVERSION
@@ -92,7 +92,7 @@ syntax: IDFVERSION -> string
 Returns the version of ESP-IDF, the Espressif framework the firmware was built with (for example "v6.1.1"). It is useful in reports and when asking for help.
 
 example:
-  PRINT "Built with ESP-IDF "; IDFVERSION
+  print "Built with ESP-IDF "; idfversion
 see: CHIPMODEL
 
 ### MACADDRESS
@@ -101,20 +101,20 @@ syntax: MACADDRESS -> string
 Returns the MAC address of the board, in the form "24:0a:c4:12:34:56". It is different on every board: use it as a unique name of the board (an MQTT client id, a device name in a web page).
 
 example:
-  mac = MACADDRESS
-  id = "board-" & REPLACE(RIGHT(mac, 8), ":", "")
-  PRINT "MAC "; mac; ", name "; id
+  mac = macaddress
+  id = "board-" & replace(right(mac, 8), ":", "")
+  print "MAC "; mac; ", name "; id
 see: MQTTCONNECT
 
 ### RESETREASON
 syntax: RESETREASON -> string
 
-Returns why the board started the last time: "Power on", "External reset" (the reset button), "Software restart" (`RESTART` or a new firmware), "Panic" (a crash), "Watchdog" (something blocked the processor too long), "Deep sleep", "Brownout" (the power supply voltage dropped) or "Unknown". A board that restarts by itself tells here why.
+Returns why the board started the last time: "Power on", "External reset" (the reset button), "Software restart" (`restart` or a new firmware), "Panic" (a crash), "Watchdog" (something blocked the processor too long), "Deep sleep", "Brownout" (the power supply voltage dropped) or "Unknown". A board that restarts by itself tells here why.
 
 example:
-  r = RESETREASON
-  PRINT "Last start: "; r
-  IF r = "Brownout" THEN PRINT "Check the power supply!"
+  r = resetreason
+  print "Last start: "; r
+  if r = "Brownout" then print "Check the power supply!"
 see: UPTIME, RESTART
 
 ### RESTART
@@ -124,13 +124,13 @@ Restarts the board at once, as the reset button would. The program in the editor
 
 example:
   tries = 0
-  DO
+  do
     tries += 1
-    IF tries > 5 THEN
-      PRINT "Network lost: restarting"
-      DELAY 1000
-      RESTART
-    END IF
-    DELAY 2000
-  LOOP UNTIL NETCONNECTED
+    if tries > 5 then
+      print "Network lost: restarting"
+      delay 1000
+      restart
+    end if
+    delay 2000
+  loop until netconnected
 see: RESETREASON

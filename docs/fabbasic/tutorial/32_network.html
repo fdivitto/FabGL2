@@ -8,52 +8,52 @@ FabBASIC.</p>
 <h2>Connecting</h2>
 
 <p>Choose the network once in the Options of the IDE (F9, WiFi): the name and the password are saved. Then a
-program connects with <code>WIFI</code> alone. <code>WIFI name, password</code> connects to another network. If the
+program connects with <code>wifi</code> alone. <code>wifi name, password</code> connects to another network. If the
 connection fails the program stops with an error.</p>
 
 <pre class="bas prog">
 ' connect
-CLS
-PRINT "Connecting..."
-WIFI
-PRINT "Connected, address "; IPADDRESS
-PRINT NETCONNECTED
+cls
+print "Connecting..."
+wifi
+print "Connected, address "; ipaddress
+print netconnected
 </pre>
 
 <h2>Reading web pages and APIs</h2>
 
-<p><code>HTTPGET(url)</code> returns the content of a page (HTTP or HTTPS), or an empty string on errors;
-<code>HTTPSTATUS</code> gives the HTTP status of the last request (200 = OK). Many web services answer with short
+<p><code>httpget(url)</code> returns the content of a page (HTTP or HTTPS), or an empty string on errors;
+<code>httpstatus</code> gives the HTTP status of the last request (200 = OK). Many web services answer with short
 texts in JSON format, easy to read with the string functions.</p>
 
 <p>This program reads the current weather of a city from Open-Meteo, a free service that needs no account:</p>
 
 <pre class="bas prog">
 ' weather
-FUNCTION JsonValue(json, key)
+function JsonValue(json, key)
   ' the text after "key": up to the next comma or brace
-  LOCAL p = INSTR(json, """" & key & """:")
-  IF p = 0 THEN RETURN ""
-  p += LEN(key) + 3
-  LOCAL e = p
-  WHILE e <= LEN(json) ANDALSO INSTR(",}", MID(json, e, 1)) = 0
+  local p = instr(json, """" & key & """:")
+  if p = 0 then return ""
+  p += len(key) + 3
+  local e = p
+  while e <= len(json) andalso instr(",}", mid(json, e, 1)) = 0
     e += 1
-  WEND
-  RETURN MID(json, p, e - p)
-END FUNCTION
+  wend
+  return mid(json, p, e - p)
+end function
 
-CLS
-WIFI
+cls
+wifi
 url = "https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current_weather=true"
-json = HTTPGET(url)
-IF HTTPSTATUS <> 200 THEN ERROR "Request failed: {HTTPSTATUS}"
-weather = MID(json, INSTR(json, """current_weather"":"))
-FONT 7
-TEXT 20, 20, "Milan", BRIGHTWHITE
-FONT 6
-TEXT 20, 70, "Temperature: {JsonValue(weather, "temperature")} C", BRIGHTYELLOW
-TEXT 20, 100, "Wind: {JsonValue(weather, "windspeed")} km/h", BRIGHTCYAN
-k = GETKEY
+json = httpget(url)
+if httpstatus <> 200 then error "Request failed: {httpstatus}"
+weather = mid(json, instr(json, """current_weather"":"))
+font 7
+text 20, 20, "Milan", brightwhite
+font 6
+text 20, 70, "Temperature: {JsonValue(weather, "temperature")} C", brightyellow
+text 20, 100, "Wind: {JsonValue(weather, "windspeed")} km/h", brightcyan
+k = getkey
 </pre>
 <figure class="shot w45"><img src="docs/fabbasic/images/weather.png"><figcaption>The weather in Milan</figcaption></figure>
 
@@ -63,22 +63,22 @@ looks for <code>"temperature":</code> in the answer and takes the number after i
 
 <h2>Downloading files</h2>
 
-<p><code>DOWNLOAD url, path</code> saves a file from the web on the SD card; as a function it returns TRUE when the
-file arrived: <code>IF DOWNLOAD(url, "game.bas") THEN PRINT "OK"</code>. A program can download data, pictures or
+<p><code>download url, path</code> saves a file from the web on the SD card; as a function it returns <code>true</code> when the
+file arrived: <code>if download(url, "game.bas") then print "OK"</code>. A program can download data, pictures or
 other programs.</p>
 
 <h2>A web server</h2>
 
 <p>The board can also be a web server: the browser of any device on the same network opens
-<code>http://address/</code> (the address given by <code>IPADDRESS</code>) and the program answers. The program
+<code>http://address/</code> (the address given by <code>ipaddress</code>) and the program answers. The program
 waits for the requests in a loop:</p>
 
 <ul>
-<li><code>WEBSTART</code> starts the server (port 80);</li>
-<li><code>WEBREQUEST(ms)</code> waits up to ms milliseconds and returns TRUE when a request arrived;</li>
-<li><code>WEBPATH</code> is the requested path (<code>"/"</code>, <code>"/on"</code>...),
-<code>WEBPARAM(name)</code> a parameter of the address or of a form;</li>
-<li><code>WEBRESPOND text</code> sends the answer, usually an HTML page; <code>WEBREDIRECT url</code> sends the
+<li><code>webstart</code> starts the server (port 80);</li>
+<li><code>webrequest(ms)</code> waits up to ms milliseconds and returns <code>true</code> when a request arrived;</li>
+<li><code>webpath</code> is the requested path (<code>"/"</code>, <code>"/on"</code>...),
+<code>webparam(name)</code> a parameter of the address or of a form;</li>
+<li><code>webrespond text</code> sends the answer, usually an HTML page; <code>webredirect url</code> sends the
 browser to another page.</li>
 </ul>
 
@@ -87,50 +87,50 @@ is shown on the screen of the board too.</p>
 
 <pre class="bas prog">
 ' LED web server
-CONST LED = 2                       ' the pin of your LED
-PINMODE LED, "OUTPUT"
-ledOn = FALSE
+const LED = 2                       ' the pin of your LED
+pinmode LED, "OUTPUT"
+ledOn = false
 visits = 0
 
-FUNCTION Page() AS STRING
-  LOCAL state = IIF(ledOn, "ON", "OFF")
-  RETURN "<html><body style=""font-family:sans-serif;text-align:center"">" & _
+function Page() as string
+  local state = IIF(ledOn, "ON", "OFF")
+  return "<html><body style=""font-family:sans-serif;text-align:center"">" & _
          "<h1>FabBASIC LED</h1><p>The LED is <b>{state}</b></p>" & _
          "<p><a href=""/on"">Turn on</a> - <a href=""/off"">Turn off</a></p>" & _
          "<p>Visits: {visits}</p></body></html>"
-END FUNCTION
+end function
 
-FUNCTION IIF(cond, a, b)
-  IF cond THEN RETURN a ELSE RETURN b
-END FUNCTION
+function IIF(cond, a, b)
+  if cond then return a else return b
+end function
 
-SUB ShowState
-  FILLRECT 0, 60, WIDTH - 1, 120, BLACK
-  FONT 7
-  TEXT 20, 70, "LED " & IIF(ledOn, "ON ", "OFF"), IIF(ledOn, BRIGHTGREEN, GRAY)
-END SUB
+sub ShowState
+  fillrect 0, 60, width - 1, 120, black
+  font 7
+  text 20, 70, "LED " & IIF(ledOn, "ON ", "OFF"), IIF(ledOn, brightgreen, gray)
+end sub
 
-CLS
-WIFI
-FONT 6
-TEXT 20, 20, "Open http://{IPADDRESS}/ - ESC exits", BRIGHTWHITE
+cls
+wifi
+font 6
+text 20, 20, "Open http://{ipaddress}/ - ESC exits", brightwhite
 ShowState
-WEBSTART
-DO
-  IF WEBREQUEST(100) THEN
-    SELECT CASE WEBPATH
-      CASE "/"
+webstart
+do
+  if webrequest(100) then
+    select case webpath
+      case "/"
         visits += 1
-        WEBRESPOND Page()
-      CASE "/on", "/off"
-        ledOn = (WEBPATH = "/on")
-        PINWRITE LED, ledOn
+        webrespond Page()
+      case "/on", "/off"
+        ledOn = (webpath = "/on")
+        pinwrite LED, ledOn
         ShowState
-        WEBREDIRECT "/"
-    END SELECT
-  END IF
-LOOP UNTIL INKEY = "ESC"
-WEBSTOP
+        webredirect "/"
+    end select
+  end if
+loop until inkey = "ESC"
+webstop
 </pre>
 
 <p>A request not answered (for example the browser asking for <code>/favicon.ico</code>) gets "404 Not Found"
@@ -146,27 +146,27 @@ data).</p>
 
 <pre class="bas prog">
 ' MQTT: publish a value every 5 seconds and show the messages of the topic
-CONST TOPIC = "fabbasic/demo/random"
-CLS
-WIFI
-MQTTCONNECT "test.mosquitto.org"
-MQTTSUBSCRIBE "fabbasic/demo/#"            ' # = every topic below
-PRINT "Connected. ESC exits."
+const TOPIC = "fabbasic/demo/random"
+cls
+wifi
+mqttconnect "test.mosquitto.org"
+mqttsubscribe "fabbasic/demo/#"            ' # = every topic below
+print "Connected. ESC exits."
 last = 0
-DO
-  IF MILLIS - last > 5000 THEN
-    MQTTPUBLISH TOPIC, RND(100)
-    last = MILLIS
-  END IF
-  IF MQTTRECEIVE(100) THEN
-    PRINT MQTTTOPIC; " = "; MQTTMESSAGE
-  END IF
-LOOP UNTIL INKEY = "ESC"
-MQTTDISCONNECT
+do
+  if millis - last > 5000 then
+    mqttpublish TOPIC, rnd(100)
+    last = millis
+  end if
+  if mqttreceive(100) then
+    print mqtttopic; " = "; mqttmessage
+  end if
+loop until inkey = "ESC"
+mqttdisconnect
 </pre>
 
 <p>Run it on two boards (or on one board and an MQTT app on your phone, subscribed to
-<code>fabbasic/demo/#</code>) and they see each other's messages. <code>MQTTWILL</code> sets a message the broker
+<code>fabbasic/demo/#</code>) and they see each other's messages. <code>mqttwill</code> sets a message the broker
 publishes when the board disconnects unexpectedly, and a <i>retained</i> message is kept by the broker for the
 next subscribers. The included example "MQTT Chat" (F4) is a chat between boards.</p>
 

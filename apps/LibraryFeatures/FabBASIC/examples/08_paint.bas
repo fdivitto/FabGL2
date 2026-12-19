@@ -2,50 +2,50 @@
 ' Draw with the mouse: left button paints, right button changes color.
 ' Click the color bar to choose a color, C clears, ESC exits.
 
-MOUSE 1
-CLS
-FONT 3
-c = BRIGHTYELLOW
+mouse 1
+cls
+font 3
+c = brightyellow
 size = 3
 
-SUB Palette
-  FOR i = 0 TO 15
-    FILLRECT i * 20, 0, i * 20 + 19, 15, i
-  NEXT
-  RECT c * 20, 0, c * 20 + 19, 15, BRIGHTWHITE
-  TEXT 330, 1, "left: paint  right/top bar: color  C: clear  ESC: exit", BRIGHTWHITE
-END SUB
+sub Palette
+  for i = 0 to 15
+    fillrect i * 20, 0, i * 20 + 19, 15, i
+  next
+  rect c * 20, 0, c * 20 + 19, 15, brightwhite
+  text 330, 1, "left: paint  right/top bar: color  C: clear  ESC: exit", brightwhite
+end sub
 
 Palette
 lx = -1
-DO
-  x = MOUSEX
-  y = MOUSEY
-  b = MOUSEB
-  IF b AND 1 THEN
-    IF y < 16 THEN
-      IF x < 320 THEN c = x \ 20 : Palette
+do
+  x = mousex
+  y = mousey
+  b = mouseb
+  if b and 1 then
+    if y < 16 then
+      if x < 320 then c = x \ 20 : Palette
       lx = -1
-    ELSE
-      IF lx >= 0 THEN
-        PENWIDTH size
-        LINE lx, ly, x, y, c
-        PENWIDTH 1
-      ELSE
-        FILLCIRCLE x, y, size \ 2, c
-      END IF
+    else
+      if lx >= 0 then
+        penwidth size
+        line lx, ly, x, y, c
+        penwidth 1
+      else
+        fillcircle x, y, size \ 2, c
+      end if
       lx = x
       ly = y
-    END IF
-  ELSE
+    end if
+  else
     lx = -1
-  END IF
-  IF b AND 2 THEN
-    c = (c + 1) MOD 16
+  end if
+  if b and 2 then
+    c = (c + 1) mod 16
     Palette
-    DO : DELAY 10 : LOOP WHILE MOUSEB AND 2
-  END IF
-  k = UCASE(INKEY)
-  IF k = "C" THEN CLS : Palette
-  DELAY 5
-LOOP UNTIL k = "ESC"
+    do : delay 10 : loop while mouseb and 2
+  end if
+  k = ucase(inkey)
+  if k = "C" then cls : Palette
+  delay 5
+loop until k = "ESC"

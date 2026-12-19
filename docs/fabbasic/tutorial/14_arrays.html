@@ -1,26 +1,27 @@
 <section class="chapter">
-<h1>Arrays and data</h1>
+<h1>Arrays, structures and data</h1>
 
 <p class="lead">An array holds many values under one name, numbered from 0. With arrays a program handles lists of
-scores, the cells of a board, the points of a drawing or the lines of a file.</p>
+scores, the cells of a board, the points of a drawing or the lines of a file. A structure groups values of different kinds, like
+the name and the age of a person.</p>
 
 <h2>Creating arrays</h2>
 
-<p><code>DIM name(n)</code> creates an array of n + 1 elements, from 0 to n, all 0. An array literal lists its
+<p><code>dim name[n]</code> creates an array of n + 1 elements, from 0 to n, all 0. An array literal lists its
 values between square brackets.</p>
 
 <pre class="bas prog run">
-DIM scores(4)                     ' scores(0) .. scores(4)
-scores(0) = 120
-scores(3) = 75
-PRINT scores(0), scores(1), scores(3)
+dim scores[4]                     ' scores[0] .. scores[4]
+scores[0] = 120
+scores[3] = 75
+print scores[0], scores[1], scores[3]
 
 colors = ["red", "green", "blue"]
-PRINT colors(1), LEN(colors), UBOUND(colors)
+print colors[1], len(colors), ubound(colors)
 
-DIM names(2) AS STRING            ' an array of strings
-names(0) = "Ann"
-PRINT "[" & names(0) & "][" & names(1) & "]"
+dim names[2] as string            ' an array of strings
+names[0] = "Ann"
+print "[" & names[0] & "][" & names[1] & "]"
 </pre>
 <pre class="output">
 120           0             75
@@ -28,28 +29,29 @@ green         3             2
 [Ann][]
 </pre>
 
-<p><code>LEN(a)</code> is the number of elements, <code>UBOUND(a)</code> the last index.
-<code>REDIM a(n)</code> gives an array a new size (and clears it). An index outside the array is a runtime
+<p>The index can be written between parentheses too: <code>scores(0)</code> is the same as <code>scores[0]</code>.
+<code>len(a)</code> is the number of elements, <code>ubound(a)</code> the last index.
+<code>redim a[n]</code> gives an array a new size (and clears it). An index outside the array is a runtime
 error.</p>
 
 <h2>FOREACH</h2>
 
-<p><code>FOREACH</code> runs a block for every element of an array, in order. An optional second variable counts
+<p><code>foreach</code> runs a block for every element of an array, in order. An optional second variable counts
 the elements from 0.</p>
 
 <pre class="bas prog run">
 fruits = ["apple", "pear", "plum"]
-FOREACH f IN fruits
-  PRINT f; " ";
-NEXT
-PRINT
-FOREACH f, i IN fruits
-  PRINT i; ": "; UCASE(f)
-NEXT
-FOREACH ch IN "abc"               ' a string: one character at a time
-  PRINT ASC(ch); " ";
-NEXT
-PRINT
+foreach f in fruits
+  print f; " ";
+next
+print
+foreach f, i in fruits
+  print i; ": "; ucase(f)
+next
+foreach ch in "abc"               ' a string: one character at a time
+  print asc(ch); " ";
+next
+print
 </pre>
 <pre class="output">
 apple pear plum
@@ -59,30 +61,50 @@ apple pear plum
 97 98 99
 </pre>
 
-<p>The variable is a copy of the element: to change the array, assign <code>fruits(i)</code>.</p>
+<p>The variable is a copy of the element: changing it doesn't change the array. To change the elements write
+<code>foreach ref</code>: the variable becomes the element itself.</p>
+
+<pre class="bas prog run">
+prices = [10, 25, 40]
+foreach ref p in prices
+  p = p * 2
+next
+print join(prices, ", ")
+
+dim grid[1, 2]
+foreach ref cell, i in grid       ' every cell, row after row
+  cell = i + 1
+next
+print grid[0, 2], grid[1, 0]
+</pre>
+<pre class="output">
+20, 50, 80
+3             4
+</pre>
 
 <h2>Arrays in SUBs and FUNCTIONs</h2>
 
-<p>Arrays are passed by reference: a SUB can fill or change the array of the caller.</p>
+<p>Arrays are passed by reference: a <code>sub</code> can fill or change the array of the caller,
+without <code>ref</code>.</p>
 
 <pre class="bas prog run">
-SUB FillSquares(a)
-  FOR i = 0 TO UBOUND(a)
-    a(i) = i * i
-  NEXT
-END SUB
+sub FillSquares(a)
+  for i = 0 to ubound(a)
+    a[i] = i * i
+  next
+end sub
 
-FUNCTION Sum(a)
+function Sum(a)
   total = 0
-  FOREACH v IN a
+  foreach v in a
     total += v
-  NEXT
-  RETURN total
-END FUNCTION
+  next
+  return total
+end function
 
-DIM sq(5)
+dim sq[5]
 FillSquares sq
-PRINT JOIN(sq, ", "); " -> sum "; Sum(sq)
+print join(sq, ", "); " -> sum "; Sum(sq)
 </pre>
 <pre class="output">
 0, 1, 4, 9, 16, 25 -> sum 55
@@ -92,15 +114,15 @@ PRINT JOIN(sq, ", "); " -> sum "; Sum(sq)
 
 <pre class="bas prog run">
 nums = [42, 7, 19, 3, 25]
-SORT nums
-PRINT JOIN(nums)
-SORT nums, TRUE                   ' descending
-PRINT JOIN(nums, " > ")
-PRINT MIN(nums), MAX(nums)
+sort nums
+print join(nums)
+sort nums, true                   ' descending
+print join(nums, " > ")
+print min(nums), max(nums)
 
-words = SPLIT("the quick brown fox", " ")
-SORT words
-PRINT JOIN(words, "/"), LEN(words)
+words = split("the quick brown fox", " ")
+sort words
+print join(words, "/"), len(words)
 </pre>
 <pre class="output">
 3,7,19,25,42
@@ -109,30 +131,30 @@ PRINT JOIN(words, "/"), LEN(words)
 brown/fox/quick/the         4
 </pre>
 
-<p><code>SPLIT</code> cuts a string into an array (at commas when no separator is given), <code>JOIN</code> makes a
+<p><code>split</code> cuts a string into an array (at commas when no separator is given), <code>join</code> makes a
 string from an array. They are handy to read and write data in text files.</p>
 
 <h2>Tables: arrays with more dimensions</h2>
 
-<p>An array can have up to 4 dimensions: <code>DIM board(7, 7)</code> is a chessboard of 8 x 8 cells.</p>
+<p>An array can have up to 4 dimensions: <code>dim board[7, 7]</code> is a chessboard of 8 x 8 cells.</p>
 
 <pre class="bas prog run">
 ' Pascal's triangle
-CONST N = 6
-DIM p(N, N)
-FOR r = 0 TO N
-  p(r, 0) = 1
-  FOR c = 1 TO r
-    p(r, c) = p(r - 1, c - 1) + p(r - 1, c)
-  NEXT
-NEXT
-FOR r = 0 TO N
-  PRINT SPACE((N - r) * 2);
-  FOR c = 0 TO r
-    PRINT RIGHT("   " & p(r, c), 4);
-  NEXT
-  PRINT
-NEXT
+const N = 6
+dim p[N, N]
+for r = 0 to N
+  p[r, 0] = 1
+  for c = 1 to r
+    p[r, c] = p[r - 1, c - 1] + p[r - 1, c]
+  next
+next
+for r = 0 to N
+  print space((N - r) * 2);
+  for c = 0 to r
+    print right("   " & p[r, c], 4);
+  next
+  print
+next
 </pre>
 <pre class="output">
                1
@@ -144,25 +166,88 @@ NEXT
    1   6  15  20  15   6   1
 </pre>
 
+<h2>Structures</h2>
+
+<p>A structure is a type made by you: it groups more values, the <b>fields</b>, under one name. It is defined between
+<code>type</code> and <code>end type</code>, then used after <code>as</code> like the other types. A dot separates the
+variable from the field.</p>
+
+<pre class="bas prog run">
+type Person
+  dim name as string
+  dim age as integer
+end type
+
+dim p as Person
+p.name = "Ann"
+p.age = 31
+print "{p.name} is {p.age}"
+
+q = p                    # a copy of all the fields
+q.name = "Bob"
+print p.name, q.name
+</pre>
+<pre class="output">
+Ann is 31
+Ann           Bob
+</pre>
+
+<p>The definition can be anywhere in the program, outside <code>sub</code> and <code>function</code>. The fields can be
+arrays or other structures. Assigning a structure copies it; a <code>sub</code> receives it by reference and can
+change its fields.</p>
+
+<p>Arrays of structures are the natural way to handle lists of things: people, enemies, records of a file. Here
+<code>foreach</code> gives the elements themselves, so assigning a field changes the array:</p>
+
+<pre class="bas prog run">
+type Ball
+  dim x as integer, y as integer
+  dim speed as integer
+end type
+
+const COUNT = 3
+dim balls[COUNT - 1] as Ball
+foreach b, i in balls
+  b.x = i * 100
+  b.speed = 5 + i
+next
+
+sub Move(b)
+  b.y += b.speed
+end sub
+
+for t = 1 to 10
+  foreach b in balls : Move b : next
+next
+foreach b, i in balls
+  print "ball {i}: {b.x}, {b.y}"
+next
+</pre>
+<pre class="output">
+ball 0: 0, 50
+ball 1: 100, 60
+ball 2: 200, 70
+</pre>
+
 <h2>DATA and READ</h2>
 
-<p><code>DATA</code> lines hold constant values inside the program; <code>READ</code> takes them one after the
-other, <code>RESTORE</code> starts again from the first. They are good for levels, tables, melodies.</p>
+<p><code>data</code> lines hold constant values inside the program; <code>read</code> takes them one after the
+other, <code>restore</code> starts again from the first. They are good for levels, tables, melodies.</p>
 
 <pre class="bas prog run">
 ' average and best of the grades
-DATA "Ann", 28, "Bob", 24, "Carl", 30, "Dora", 27
-CONST STUDENTS = 4
+data "Ann", 28, "Bob", 24, "Carl", 30, "Dora", 27
+const STUDENTS = 4
 total = 0
 best = ""
 bestGrade = 0
-FOR i = 1 TO STUDENTS
-  READ name, grade
+for i = 1 to STUDENTS
+  read name, grade
   total += grade
-  IF grade > bestGrade THEN bestGrade = grade : best = name
-NEXT
-PRINT "Average: {total / STUDENTS}"
-PRINT "Best: {best} ({bestGrade})"
+  if grade > bestGrade then bestGrade = grade : best = name
+next
+print "Average: {total / STUDENTS}"
+print "Best: {best} ({bestGrade})"
 </pre>
 <pre class="output">
 Average: 27.25
@@ -176,31 +261,31 @@ most frequent.</p>
 
 <pre class="bas prog run">
 sentence = "the cat and the dog and the bird"
-words = SPLIT(sentence, " ")
-DIM seen(UBOUND(words)) AS STRING
-DIM counts(UBOUND(words))
+words = split(sentence, " ")
+dim seen[ubound(words)] as string
+dim counts[ubound(words)]
 found = 0
-FOREACH w IN words
+foreach w in words
   k = -1
-  FOR i = 0 TO found - 1
-    IF seen(i) = w THEN k = i : EXIT FOR
-  NEXT
-  IF k < 0 THEN
-    seen(found) = w
+  for i = 0 to found - 1
+    if seen[i] = w then k = i : exit for
+  next
+  if k < 0 then
+    seen[found] = w
     k = found
     found += 1
-  END IF
-  counts(k) += 1
-NEXT
+  end if
+  counts[k] += 1
+next
 ' print from the most frequent (simple selection)
-FOR n = 1 TO found
+for n = 1 to found
   b = 0
-  FOR i = 1 TO found - 1
-    IF counts(i) > counts(b) THEN b = i
-  NEXT
-  PRINT seen(b); ": "; counts(b)
-  counts(b) = -1
-NEXT
+  for i = 1 to found - 1
+    if counts[i] > counts[b] then b = i
+  next
+  print seen[b]; ": "; counts[b]
+  counts[b] = -1
+next
 </pre>
 <pre class="output">
 the: 3

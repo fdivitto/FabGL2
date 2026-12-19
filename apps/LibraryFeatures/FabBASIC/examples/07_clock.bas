@@ -1,49 +1,49 @@
 ' Analog clock
-' Trigonometry, thick lines and TIME. ESC to exit.
-' TIME is the clock of the ESP32: it starts at power on unless the time has
+' Trigonometry, thick lines and time. ESC to exit.
+' time is the clock of the ESP32: it starts at power on unless the time has
 ' been set (for example from the network).
 
-cx = WIDTH / 2
-cy = HEIGHT / 2
-r = MIN(cx, cy) - 20
+cx = width / 2
+cy = height / 2
+r = min(cx, cy) - 20
 
-SUB Hand(angle, length, c, w)
-  a = (angle - 90) * PI / 180
-  PENWIDTH w
-  LINE cx, cy, cx + COS(a) * length, cy + SIN(a) * length, c
-  PENWIDTH 1
-END SUB
+sub Hand(angle, length, c, w)
+  a = (angle - 90) * pi / 180
+  penwidth w
+  line cx, cy, cx + cos(a) * length, cy + sin(a) * length, c
+  penwidth 1
+end sub
 
-CLS
-FILLCIRCLE cx, cy, r + 8, GRAY
-FILLCIRCLE cx, cy, r, BLUE
-FOR i = 0 TO 59
-  a = i * 6 * PI / 180
-  IF i MOD 5 = 0 THEN d = 14 ELSE d = 5
-  LINE cx + COS(a) * (r - d), cy + SIN(a) * (r - d), cx + COS(a) * (r - 2), cy + SIN(a) * (r - 2), BRIGHTWHITE
-NEXT
+cls
+fillcircle cx, cy, r + 8, gray
+fillcircle cx, cy, r, blue
+for i = 0 to 59
+  a = i * 6 * pi / 180
+  if i mod 5 = 0 then d = 14 else d = 5
+  line cx + cos(a) * (r - d), cy + sin(a) * (r - d), cx + cos(a) * (r - 2), cy + sin(a) * (r - 2), brightwhite
+next
 
 last = ""
-DO
-  t = TIME
-  IF t <> last THEN
+do
+  t = time
+  if t <> last then
     ' erase the previous hands
-    IF last <> "" THEN
-      Hand hh * 30 + mm / 2, r * 0.5, BLUE, 5
-      Hand mm * 6, r * 0.75, BLUE, 3
-      Hand ss * 6, r * 0.85, BLUE, 1
-    END IF
-    hh = VAL(LEFT(t, 2)) MOD 12
-    mm = VAL(MID(t, 4, 2))
-    ss = VAL(RIGHT(t, 2))
-    Hand hh * 30 + mm / 2, r * 0.5, BRIGHTWHITE, 5
-    Hand mm * 6, r * 0.75, BRIGHTCYAN, 3
-    Hand ss * 6, r * 0.85, BRIGHTRED, 1
-    FILLCIRCLE cx, cy, 6, BRIGHTYELLOW
-    FONT 4
-    FILLRECT cx - 40, cy + r / 2, cx + 40, cy + r / 2 + 16, BLUE
-    TEXT cx - 32, cy + r / 2, t, BRIGHTYELLOW
+    if last <> "" then
+      Hand hh * 30 + mm / 2, r * 0.5, blue, 5
+      Hand mm * 6, r * 0.75, blue, 3
+      Hand ss * 6, r * 0.85, blue, 1
+    end if
+    hh = val(left(t, 2)) mod 12
+    mm = val(mid(t, 4, 2))
+    ss = val(right(t, 2))
+    Hand hh * 30 + mm / 2, r * 0.5, brightwhite, 5
+    Hand mm * 6, r * 0.75, brightcyan, 3
+    Hand ss * 6, r * 0.85, brightred, 1
+    fillcircle cx, cy, 6, brightyellow
+    font 4
+    fillrect cx - 40, cy + r / 2, cx + 40, cy + r / 2 + 16, blue
+    text cx - 32, cy + r / 2, t, brightyellow
     last = t
-  END IF
-  DELAY 50
-LOOP UNTIL INKEY = "ESC"
+  end if
+  delay 50
+loop until inkey = "ESC"

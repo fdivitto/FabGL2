@@ -8,52 +8,52 @@ BAUD    = 115200
 TX_PIN  = -1            ' free GPIO numbers of your board
 RX_PIN  = -1
 
-CLS
-COLOR BRIGHTYELLOW
-PRINT "Serial Terminal - UART {PORT}, {BAUD} baud - ESC quits"
-IF TX_PIN < 0 OR RX_PIN < 0 THEN
-  COLOR BRIGHTRED
-  PRINT "Set TX_PIN and RX_PIN at the top of the program."
-  END
-END IF
-UARTBEGIN PORT, BAUD, TX_PIN, RX_PIN, "8N1"
-COLOR BRIGHTWHITE
-PRINT "Type a line and press ENTER."
-PRINT
+cls
+color brightyellow
+print "Serial Terminal - UART {PORT}, {BAUD} baud - ESC quits"
+if TX_PIN < 0 or RX_PIN < 0 then
+  color brightred
+  print "Set TX_PIN and RX_PIN at the top of the program."
+  end
+end if
+uartbegin PORT, BAUD, TX_PIN, RX_PIN, "8N1"
+color brightwhite
+print "Type a line and press ENTER."
+print
 
 msg = ""
-DO
+do
   ' received data, shown in green
-  s = UARTREAD(PORT)
-  IF s <> "" THEN
-    COLOR BRIGHTGREEN
-    PRINT s;
-    COLOR BRIGHTWHITE
-  END IF
+  s = uartread(PORT)
+  if s <> "" then
+    color brightgreen
+    print s;
+    color brightwhite
+  end if
   ' keys: a line is sent with ENTER
-  k = INKEY
-  SELECT CASE k
-    CASE "ESC"
-      EXIT DO
-    CASE "ENTER"
-      PRINT
-      UARTPRINT PORT, msg
+  k = inkey
+  select case k
+    case "ESC"
+      exit do
+    case "ENTER"
+      print
+      uartprint PORT, msg
       msg = ""
-    CASE "BACKSPACE"
-      IF LEN(msg) > 0 THEN
-        msg = LEFT(msg, LEN(msg) - 1)
-        IF POS > 1 THEN             ' erases the last character
-          LOCATE CSRLIN, POS - 1
-          PRINT " ";
-          LOCATE CSRLIN, POS - 1
-        END IF
-      END IF
-    CASE ELSE
-      IF LEN(k) = 1 THEN
+    case "BACKSPACE"
+      if len(msg) > 0 then
+        msg = left(msg, len(msg) - 1)
+        if pos > 1 then             ' erases the last character
+          locate csrlin, pos - 1
+          print " ";
+          locate csrlin, pos - 1
+        end if
+      end if
+    case else
+      if len(k) = 1 then
         msg &= k
-        PRINT k;
-      END IF
-  END SELECT
-  DELAY 10
-LOOP
-UARTEND PORT
+        print k;
+      end if
+  end select
+  delay 10
+loop
+uartend PORT

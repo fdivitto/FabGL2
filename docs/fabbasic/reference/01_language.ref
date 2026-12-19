@@ -1,24 +1,31 @@
 = The language
 
-This chapter describes the statements of FabBASIC: how a program is written, values, variables and constants, operators, decisions and loops, procedures and functions, arrays. The following chapters describe the built-in functions and the commands of the library, grouped by subject.
+This chapter describes the statements of FabBASIC: how a program is written, values, variables and constants, operators, decisions and loops, procedures and functions, arrays, structures. The following chapters describe the built-in functions and the commands of the library, grouped by subject.
 
-Each entry starts with the syntax. Words in capitals are typed as they are (in upper or lower case: FabBASIC ignores the case); words in lower case stand for values you write; parts in square brackets `[ ]` are optional; `->` shows the result of a function.
+Each entry starts with the syntax. The colored words are typed as they are; the words in italic stand for names and values you write; parts in square brackets `[ ]` are optional (except where the text says that the brackets are typed); `->` shows the result of a function.
+
+FabBASIC ignores the case: `print`, `Print` and `PRINT` are the same word. In this manual the words of the language are always written in lower case; only the titles use capitals.
 
 == Program text
 
-### REM, '
-syntax: REM comment
+### REM, ', #
 syntax: ' comment
+syntax: # comment
+syntax: REM comment
 syntax: statement ' comment
+syntax: statement # comment
 
-A comment is ignored by the interpreter: it explains the program to who reads it. `REM` must be the first word of a statement; the apostrophe `'` can also follow a statement on the same line. Everything after it, up to the end of the line, is a comment. An apostrophe inside a string is part of the string.
+A comment is ignored by the interpreter: it explains the program to who reads it. It starts with an apostrophe `'` or with `#`, alone on the line or after a statement, and goes on up to the end of the line. `rem` does the same, but it must be the first word of a statement. Inside a string `'` and `#` are normal characters.
+
+The `#` of a file number (`print #1, name`, `open file for input as #n`) is not a comment: it follows `print`, `input`, `close`, `as`, a comma or a parenthesis and is attached to the number. After those words write a comment with a space after the sign: `print # an empty line`.
 
 The editor shows comments in gray. Comments cost nothing when the program runs: they are removed when the program is compiled.
 
 example:
-  REM Area of a circle
+  rem Area of a circle
   r = 5            ' radius in cm
-  PRINT PI * r ^ 2 ' "PI" is a function
+  print pi * r ^ 2 # pi is a function
+  # this line is a comment too
 output:
   78.53982
 
@@ -31,13 +38,13 @@ Normally every statement is on its own line. A colon `:` separates more statemen
 
 A space followed by an underscore `_` at the end of a line continues the statement on the next line: use it to split long expressions, strings joined with `&`, long lists of arguments. The underscore can't be inside a string.
 
-There are no line numbers: the program runs from the first line to the last (or to `END`), and the loops and procedures replace `GOTO` and `GOSUB`.
+There are no line numbers: the program runs from the first line to the last (or to `end`), and the loops and procedures replace `GOTO` and `GOSUB`.
 
 example:
-  x = 1 : y = 2 : PRINT x + y
+  x = 1 : y = 2 : print x + y
   total = 10 + 20 + _
           30 + 40
-  PRINT total
+  print total
 output:
   3
   100
@@ -45,17 +52,17 @@ output:
 ### END
 syntax: END
 
-Stops the program at once. Without `END` the program stops after its last statement, so `END` is needed only to stop in the middle, for example after an error or when the user chooses "quit".
+Stops the program at once. Without `end` the program stops after its last statement, so `end` is needed only to stop in the middle, for example after an error or when the user chooses "quit".
 
-`END` is also the first word of the statements that close a block: `END IF`, `END SELECT`, `END SUB`, `END FUNCTION`, described with their blocks.
+`end` is also the first word of the statements that close a block: `end if`, `end select`, `end sub`, `end function`, `end type`, described with their blocks.
 
 When the program stops, the IDE comes back; the variables can still be printed in the Immediate pane. Open files are closed, sounds stop, the pins used by the program are reset and the network services (web server, MQTT) are closed.
 
 example:
-  FOR i = 1 TO 10
-    PRINT i
-    IF i = 3 THEN END
-  NEXT
+  for i = 1 to 10
+    print i
+    if i = 3 then end
+  next
 output:
   1
   2
@@ -65,41 +72,41 @@ output:
 
 ### Numbers, strings, &H, &B
 syntax: 123    -45    3.14    2.5E3    1E-6
-syntax: &HFF   &B1010
+syntax: &hFF   &b1010
 syntax: "text"    "say ""hi"""
 
 FabBASIC has three kinds of simple values:
 
-- **integers**: whole numbers of 32 bits, from -2147483648 to 2147483647. Written in decimal, in hexadecimal after `&H` (`&HFF` = 255) or in binary after `&B` (`&B101` = 5).
-- **floating point numbers** (FLOAT): numbers with decimals, written with a point (`3.14`) or with an exponent (`2.5E3` = 2500, `1E-6` = 0.000001). They have about 7 significant digits: `123456789.0` is stored as 123456792.
+- **integers**: whole numbers of 32 bits, from -2147483648 to 2147483647; positive numbers can go up to 4294967295 (the range of `uint32`). Written in decimal, in hexadecimal after `&h` (`&hFF` = 255) or in binary after `&b` (`&b101` = 5).
+- **floating point numbers** (`float`): numbers with decimals, written with a point (`3.14`) or with an exponent (`2.5E3` = 2500, `1E-6` = 0.000001). They have about 7 significant digits: `123456789.0` is stored as 123456792.
 - **strings**: texts between double quotes, of any length (as long as the memory lasts). Two double quotes `""` inside a string stand for one double quote.
 
-Integers and floats mix freely in expressions. An integer operation whose result doesn't fit in 32 bits gives a float instead of a wrong number: `2147483647 + 1` is 2.147484e+09. Floats are printed with up to 7 digits, very big or very small ones with an exponent (`1e+10`).
+Integers and floats mix freely in expressions. An integer operation whose result doesn't fit in 32 bits (it is below -2147483648 or above 4294967295) gives a float instead of a wrong number: `4294967295 + 1` is 4.294967e+09. Floats are printed with up to 7 digits, very big or very small ones with an exponent (`1e+10`).
 
-The fourth kind of value, the array, is described in "Arrays".
+More values are grouped in arrays (see "Arrays") and structures (see "Structures").
 
 example:
-  PRINT 7, 2.5E3, &HFF, &B101
-  PRINT "She said ""hello"""
-  PRINT 2147483647 + 1, 1 / 3
+  print 7, 2.5E3, &hFF, &b101
+  print "She said ""hello"""
+  print 2147483647 + 1, 4294967295 + 1, 1 / 3
 output:
   7             2500          255           5
   She said "hello"
-  2.147484e+09  0.3333333
+  2147483648    4.294967e+09  0.3333333
 
 ### {expression}
 syntax: "text {expression} text"
 syntax: "{{ and }} are { and }"
 
-An expression between braces inside a string is replaced by its value when the string is used. It is the easiest way to build messages: `"You have {lives} lives"` instead of `"You have " & lives & " lives"`. Any expression is allowed, also with function calls and other strings: `"{UCASE(name)}"`, `"{LEFT(s, 2) & "."}"`.
+An expression between braces inside a string is replaced by its value when the string is used. It is the easiest way to build messages: `"You have {lives} lives"` instead of `"You have " & lives & " lives"`. Any expression is allowed, also with function calls and other strings: `"{ucase(name)}"`, `"{left(s, 2) & "."}"`.
 
-To write a brace in such a string, double it: `{{` and `}}`. A string without braces is a normal string. The braces work in every string of the program (PRINT, TEXT, file names, web pages...), not in `DATA` lines.
+To write a brace in such a string, double it: `{{` and `}}`. A string without braces is a normal string. The braces work in every string of the program (`print`, `text`, file names, web pages...), not in `data` lines.
 
 example:
   player = "Ann"
   score = 1250
-  PRINT "{player}: {score} points, level {score \ 500 + 1}"
-  PRINT "{{braces}} are written twice"
+  print "{player}: {score} points, level {score \ 500 + 1}"
+  print "{{braces}} are written twice"
 output:
   Ann: 1250 points, level 3
   {braces} are written twice
@@ -108,50 +115,92 @@ output:
 syntax: [LET] variable = expression
 syntax: variable += expression     ' also -= *= /= &=
 
-Assigns a value to a variable. `LET` is optional and almost never written. A variable is created by its first assignment: there is no need to declare it, and it takes the type of the value assigned (it can later receive values of another type, unless it was declared with `DIM ... AS`).
+Assigns a value to a variable. `let` is optional and almost never written. A variable is created by its first assignment: there is no need to declare it, and it takes the type of the value assigned (it can later receive values of another type, unless it was declared with `dim ... as`).
 
 The compound forms change a variable with an operation: `x += 5` is `x = x + 5`, `x -= 1` is `x = x - 1`, `x *= 2`, `x /= 2`, and `s &= "!"` appends a text to a string.
 
 Names of variables are made of letters, digits and `_`, start with a letter, can be as long as you like and are case insensitive: `Score`, `score` and `SCORE` are the same variable. A name can't be a keyword, and should not be the name of a built-in function (the function would no longer be reachable).
 
 example:
-  LET a = 10
+  let a = 10
   b = a * 2
   b += 1
   name = "Fab"
   name &= "BASIC"
-  PRINT a, b, name
+  print a, b, name
 output:
   10            21            FabBASIC
 
 ### DIM, AS, INTEGER, FLOAT, ANY
 syntax: DIM name AS type [= value] [, name AS type [= value]...]
 syntax: type: INTEGER  FLOAT  STRING  ANY
+syntax:       INT8  UINT8  INT16  UINT16  INT32  UINT32  CHAR
+syntax:       name of a structure
 
-Declares variables with a type. A declared variable always keeps its type: numbers assigned to an `INTEGER` are rounded (2.6 becomes 3), numbers assigned to a `FLOAT` become floats, a `STRING` accepts only strings (assigning a number is an error), and `ANY` accepts every value (like an undeclared variable). Without a value, numbers start at 0 and strings empty.
+Declares variables with a type. A declared variable always keeps its type: numbers assigned to an `integer` are rounded (2.6 becomes 3), numbers assigned to a `float` become floats, numbers assigned to a `string` become their text, and `any` accepts every value (like an undeclared variable). A string assigned to a number is an error ("Type mismatch"): convert it with `val`. Without a value, numbers start at 0 and strings empty.
 
-Declarations are optional: they help to catch mistakes and document the program. `AS type` is also used for parameters, function results and local variables (see "Procedures and functions"), and `DIM` also creates arrays (see "Arrays").
+The numeric types with a size (`int8`, `uint8`...) and `char` have their own entry below; the structures are described in "Structures".
+
+Declarations are optional: they help to catch mistakes and document the program. `as type` is also used for parameters, function results and local variables (see "Procedures and functions"), and `dim` also creates arrays (see "Arrays").
 
 example:
-  DIM count AS INTEGER, ratio AS FLOAT
-  DIM user AS STRING = "guest"
+  dim count as integer, ratio as float
+  dim user as string = "guest"
   count = 2.6
   ratio = 3
-  PRINT count, ratio, TYPENAME(ratio), user
+  print count, ratio, typename(ratio), user
 output:
   3             3             FLOAT         guest
 
+### INT8, UINT8, INT16, UINT16, INT32, UINT32, CHAR
+syntax: DIM name AS INT8 | UINT8 | INT16 | UINT16 | INT32 | UINT32 | CHAR
+syntax: DIM name[last] AS UINT8
+
+Integers of a given size and single characters. A variable with one of these types holds only the values of its range:
+
+| Type | Values | Bytes in an array |
+| `int8` | -128 to 127 | 1 |
+| `uint8` | 0 to 255 | 1 |
+| `int16` | -32768 to 32767 | 2 |
+| `uint16` | 0 to 65535 | 2 |
+| `int32`, `integer` | -2147483648 to 2147483647 | 4 |
+| `uint32` | 0 to 4294967295 | 4 |
+| `char` | one character, or an empty string | 1 |
+
+Floats are rounded to the nearest integer. A value out of the range stops the program with an error ("Overflow: 256 doesn't fit in a UINT8"): it is never cut to a wrong number. When you want only the low bits, ask for them: `b = n and &hFF`.
+
+These types are useful in two cases: large arrays (an array of 10000 `uint8` takes 10000 bytes, one without a type 80000) and data of files, devices and networks, where the size matters. In the other variables `integer` is all you need. They can be used everywhere a type is accepted: `dim`, `local`, parameters, results of functions, fields of structures.
+
+A `char` is a string of one character: compare it with `=`, join it with `&`, get its code with `asc`. A number assigned to it is the code of the character (`c = 65` is `c = "A"`), 0 is the empty string.
+
+example:
+  dim level as uint8 = 250, delta as int16 = -300
+  dim mask as uint32 = &hFFFFFFFF
+  dim key as char = "A"
+  level += 5
+  print level, delta, mask
+  key = asc(key) + 1
+  print key, asc(key)
+  dim samples[999] as int16       # 2000 bytes
+  samples[0] = 12.6
+  print samples[0], len(samples)
+output:
+  255           -300          4294967295
+  B             66
+  13            1000
+see: DIM, TYPENAME, DIM (arrays)
+
 ### CONST
-syntax: CONST NAME = value [, NAME = value...]
+syntax: CONST name = value [, name = value...]
 
 Defines constants: names for values that never change, such as sizes, speeds, colors, file names. The value must be a number or a string known when the program is written (it can be computed from other constants). Assigning a new value to a constant is an error, found before the program runs.
 
 Constants are usually written in capitals, to tell them from variables. Remember that names are case insensitive: a constant `SPEED` and a variable `speed` would be the same name, so the variable is not allowed.
 
 example:
-  CONST WIDTH_CM = 20, HEIGHT_CM = 30
-  CONST AREA = WIDTH_CM * HEIGHT_CM, UNIT = "cm2"
-  PRINT AREA; " "; UNIT
+  const WIDTH_CM = 20, HEIGHT_CM = 30
+  const AREA = WIDTH_CM * HEIGHT_CM, UNIT = "cm2"
+  print AREA; " "; UNIT
 output:
   600 cm2
 
@@ -159,14 +208,14 @@ output:
 syntax: TRUE     ' -1
 syntax: FALSE    ' 0
 
-The results of comparisons. `TRUE` is -1 (all the bits set) and `FALSE` is 0. Conditions (`IF`, `WHILE`, `UNTIL`...) consider any value different from 0 as true, so `IF n THEN` means "if n is not 0".
+The results of comparisons. `true` is -1 (all the bits set) and `false` is 0. Conditions (`if`, `while`, `until`...) consider any value different from 0 as true, so `if n then` means "if n is not 0".
 
-Because TRUE is -1, the bitwise operators `AND`, `OR`, `NOT` work as logical operators on the results of comparisons.
+Because `true` is -1, the bitwise operators `and`, `or`, `not` work as logical operators on the results of comparisons.
 
 example:
-  PRINT TRUE, FALSE, 5 > 3, 5 < 3
+  print true, false, 5 > 3, 5 < 3
   ok = (2 + 2 = 4)
-  IF ok THEN PRINT "right"
+  if ok then print "right"
 output:
   -1            0             -1            0
   right
@@ -178,11 +227,11 @@ Exchanges the values of two variables (or array elements). It replaces the three
 
 example:
   a = 1 : b = "two"
-  SWAP a, b
-  PRINT a, b
+  swap a, b
+  print a, b
   v = [5, 9]
-  SWAP v(0), v(1)
-  PRINT v(0), v(1)
+  swap v[0], v[1]
+  print v[0], v[1]
 output:
   two           1
   9             5
@@ -192,19 +241,19 @@ syntax: DATA value [, value...]
 syntax: READ variable [, variable...]
 syntax: RESTORE
 
-`DATA` lines contain a list of numbers and strings written in the program; they are not executed. `READ` assigns the next values of the list to its variables, from the first `DATA` of the program to the last, in order. `RESTORE` makes the next `READ` start again from the first value.
+`data` lines contain a list of numbers and strings written in the program; they are not executed. `read` assigns the next values of the list to its variables, from the first `data` of the program to the last, in order. `restore` makes the next `read` start again from the first value.
 
-Use `DATA` for tables written in the program: levels of a game, notes of a melody, names, coordinates of a drawing. Reading past the last value stops the program with the error "Out of DATA". DATA strings are written in quotes and are not interpolated.
+Use `data` for tables written in the program: levels of a game, notes of a melody, names, coordinates of a drawing. Reading past the last value stops the program with the error "Out of DATA". `data` strings are written in quotes and are not interpolated.
 
 example:
-  DATA "Mercury", 0.39, "Venus", 0.72, "Earth", 1
-  FOR i = 1 TO 3
-    READ planet, au
-    PRINT planet; " is at "; au; " AU from the Sun"
-  NEXT
-  RESTORE
-  READ first
-  PRINT "First: "; first
+  data "Mercury", 0.39, "Venus", 0.72, "Earth", 1
+  for i = 1 to 3
+    read planet, au
+    print planet; " is at "; au; " AU from the Sun"
+  next
+  restore
+  read first
+  print "First: "; first
 output:
   Mercury is at 0.39 AU from the Sun
   Venus is at 0.72 AU from the Sun
@@ -218,13 +267,13 @@ The operators, from the highest priority to the lowest:
 | Operators | Meaning |
 | `^` | power |
 | `-` `+` (before a value) | sign |
-| `*` `/` `\` `MOD` | multiplication, division, integer division, remainder |
+| `*` `/` `\` `mod` | multiplication, division, integer division, remainder |
 | `+` `-` | addition, subtraction |
 | `&` | joining of strings |
 | `=` `<>` `<` `>` `<=` `>=` | comparison |
-| `NOT` | not |
-| `AND` `ANDALSO` | and |
-| `OR` `XOR` `ORELSE` | or, exclusive or |
+| `not` | not |
+| `and` `andalso` | and |
+| `or` `xor` `orelse` | or, exclusive or |
 
 Operators with the same priority are evaluated from left to right. Parentheses change the order: `(2 + 3) * 4` is 20, `2 + 3 * 4` is 14.
 
@@ -238,8 +287,8 @@ The arithmetic operators. `+` also joins strings (`"a" + "b"` is "ab", and a str
 `^` raises to a power: `2 ^ 10` is 1024, `2 ^ 0.5` is the square root of 2, `2 ^ -1` is 0.5. With integer operands and an integer result it gives an integer.
 
 example:
-  PRINT 7 + 2, 7 - 2, 7 * 2, 7 / 2, 6 / 2
-  PRINT 2 ^ 10, 2 ^ 0.5, 2 ^ -1
+  print 7 + 2, 7 - 2, 7 * 2, 7 / 2, 6 / 2
+  print 2 ^ 10, 2 ^ 0.5, 2 ^ -1
 output:
   9             5             14            3.5           3
   1024          1.414214      0.5
@@ -248,14 +297,14 @@ output:
 syntax: a \ b
 syntax: a MOD b
 
-`\` is the integer division: the quotient without the decimals, rounded toward zero (`7 \ 2` is 3, `-7 \ 2` is -3). `MOD` gives the remainder of the division (`7 MOD 3` is 1); the remainder has the sign of the first number (`-7 MOD 3` is -1) and works with floats too (`7.5 MOD 2` is 1.5).
+`\` is the integer division: the quotient without the decimals, rounded toward zero (`7 \ 2` is 3, `-7 \ 2` is -3). `mod` gives the remainder of the division (`7 mod 3` is 1); the remainder has the sign of the first number (`-7 mod 3` is -1) and works with floats too (`7.5 mod 2` is 1.5).
 
-They are useful to split a number into parts (minutes and seconds, rows and columns), to repeat something every n steps (`IF frame MOD 10 = 0`) and to test if a number is even (`n MOD 2 = 0`).
+They are useful to split a number into parts (minutes and seconds, rows and columns), to repeat something every n steps (`if frame mod 10 = 0`) and to test if a number is even (`n mod 2 = 0`).
 
 example:
   seconds = 200
-  PRINT seconds \ 60; " min "; seconds MOD 60; " s"
-  PRINT -7 \ 2, -7 MOD 3, 7.5 MOD 2
+  print seconds \ 60; " min "; seconds mod 60; " s"
+  print -7 \ 2, -7 mod 3, 7.5 mod 2
 output:
   3 min 20 s
   -3            -1            1.5
@@ -263,13 +312,13 @@ output:
 ### &
 syntax: a & b
 
-Joins two values into a string. Numbers are converted to text as `PRINT` would show them: `"Level " & 3` is "Level 3". Use it to build texts for `TEXT`, files and web pages (or use `{expression}` inside the string).
+Joins two values into a string. Numbers are converted to text as `print` would show them: `"Level " & 3` is "Level 3". Use it to build texts for `text`, files and web pages (or use `{expression}` inside the string).
 
 example:
   n = 3
   msg = "You have " & n & " lives" & "!"
-  PRINT msg
-  PRINT 1 & 2
+  print msg
+  print 1 & 2
 output:
   You have 3 lives!
   12
@@ -277,28 +326,28 @@ output:
 ### =, <>, <, >, <=, >=
 syntax: a = b    a <> b    a < b    a > b    a <= b    a >= b
 
-Compare two numbers or two strings and give `TRUE` (-1) or `FALSE` (0). `<>` means "different". Integers and floats compare by value (`3 = 3.0` is true). Strings compare character by character by their codes: upper case letters come before lower case ones (`"B" < "a"`), and `"abc" < "abd"`. Comparing a number with a string is an error.
+Compare two numbers or two strings and give `true` (-1) or `false` (0). `<>` means "different". Integers and floats compare by value (`3 = 3.0` is true). Strings compare character by character by their codes: upper case letters come before lower case ones (`"B" < "a"`), and `"abc" < "abd"`. Comparing a number with a string is an error.
 
-In a statement `x = 5` is an assignment; inside an expression (`IF x = 5`, `ok = (x = 5)`) it is a comparison.
+In a statement `x = 5` is an assignment; inside an expression (`if x = 5`, `ok = (x = 5)`) it is a comparison.
 
 example:
-  PRINT 3 < 5, 3 = 3.0, "abc" < "abd", "B" < "a", 2 <> 2
+  print 3 < 5, 3 = 3.0, "abc" < "abd", "B" < "a", 2 <> 2
 output:
   -1            -1            -1            -1            0
 
 ### AND, OR, XOR, NOT
 syntax: a AND b    a OR b    a XOR b    NOT a
 
-Logical and bitwise operators. On conditions (TRUE = -1, FALSE = 0) they are the logical operators: `AND` is true when both are true, `OR` when at least one is, `XOR` when exactly one is, `NOT` inverts.
+Logical and bitwise operators. On conditions (`true` = -1, `false` = 0) they are the logical operators: `and` is true when both are true, `or` when at least one is, `xor` when exactly one is, `not` inverts.
 
-On other integers they work on the single bits: `6 AND 3` is 2 (binary 110 and 011 = 010), `6 OR 3` is 7, `6 XOR 3` is 5, `NOT 5` is -6. That is how flags and the buttons of `MOUSEB` are tested: `IF MOUSEB AND 1`.
+On other integers they work on the single bits: `6 and 3` is 2 (binary 110 and 011 = 010), `6 or 3` is 7, `6 xor 3` is 5, `not 5` is -6. To invert the bits of an unsigned number (`uint8`, `uint16`, `uint32`) use `xor` with all the bits set: `b xor &hFF`. That is how flags and the buttons of `mouseb` are tested: `if mouseb and 1`.
 
-Both sides are always evaluated: use `ANDALSO` and `ORELSE` when the right side must be skipped.
+Both sides are always evaluated: use `andalso` and `orelse` when the right side must be skipped.
 
 example:
   age = 25
-  PRINT age >= 18 AND age < 65, NOT (age > 30)
-  PRINT 6 AND 3, 6 OR 3, 6 XOR 3, NOT 0
+  print age >= 18 and age < 65, not (age > 30)
+  print 6 and 3, 6 or 3, 6 xor 3, not 0
 output:
   -1            -1
   2             7             5             -1
@@ -307,17 +356,17 @@ output:
 syntax: a ANDALSO b
 syntax: a ORELSE b
 
-Logical "and" and "or" that evaluate the right side only when needed: `ANDALSO` skips it when the left side is false (the result is false anyway), `ORELSE` skips it when the left side is true. The result is TRUE or FALSE.
+Logical "and" and "or" that evaluate the right side only when needed: `andalso` skips it when the left side is false (the result is false anyway), `orelse` skips it when the left side is true. The result is `true` or `false`.
 
-Use them when the right side can't be evaluated in some cases: `IF n <> 0 ANDALSO total / n > 10` never divides by zero, `IF i > UBOUND(a) ORELSE a(i) = 0` never reads outside the array.
+Use them when the right side can't be evaluated in some cases: `if n <> 0 andalso total / n > 10` never divides by zero, `if i > ubound(a) orelse a[i] = 0` never reads outside the array.
 
 example:
   n = 0
-  IF n <> 0 ANDALSO 100 / n > 5 THEN PRINT "big" ELSE PRINT "no division"
+  if n <> 0 andalso 100 / n > 5 then print "big" else print "no division"
   v = [4, 0]
-  FOR i = 0 TO 2
-    IF i > UBOUND(v) ORELSE v(i) = 0 THEN PRINT i; ": empty" ELSE PRINT i; ": "; v(i)
-  NEXT
+  for i = 0 to 2
+    if i > ubound(v) orelse v[i] = 0 then print i; ": empty" else print i; ": "; v[i]
+  next
 output:
   no division
   0: 4
@@ -336,21 +385,21 @@ syntax: [ELSE
 syntax:   statements]
 syntax: END IF
 
-Runs statements only when a condition is true (not 0). The one-line form has the statements after `THEN` (and optionally after `ELSE`) on the same line. The block form has `THEN` at the end of the line and ends with `END IF` (or `ENDIF`): any number of statements, and any number of `ELSEIF` that test other conditions when the previous ones are false. At most one branch runs: the first whose condition is true, or the `ELSE` branch when none is.
+Runs statements only when a condition is true (not 0). The one-line form has the statements after `then` (and optionally after `else`) on the same line. The block form has `then` at the end of the line and ends with `end if` (or `endif`): any number of statements, and any number of `elseif` that test other conditions when the previous ones are false. At most one branch runs: the first whose condition is true, or the `else` branch when none is.
 
 Indent the statements inside the block (the editor does it): it makes visible which statements belong to which branch.
 
 example:
-  FOR t = 5 TO 35 STEP 15
-    IF t < 10 THEN
-      PRINT t; ": cold"
-    ELSEIF t < 25 THEN
-      PRINT t; ": mild"
-    ELSE
-      PRINT t; ": hot"
-    END IF
-  NEXT
-  IF t > 30 THEN PRINT "summer" ELSE PRINT "not summer"
+  for t = 5 to 35 step 15
+    if t < 10 then
+      print t; ": cold"
+    elseif t < 25 then
+      print t; ": mild"
+    else
+      print t; ": hot"
+    end if
+  next
+  if t > 30 then print "summer" else print "not summer"
 output:
   5: cold
   20: mild
@@ -366,25 +415,25 @@ syntax:   CASE IS operator value
 syntax:   CASE ELSE
 syntax: END SELECT
 
-Chooses among many branches by the value of one expression, computed once. Each `CASE` lists values (numbers or strings), ranges `low TO high`, or comparisons `IS > 10` (with any comparison operator), separated by commas. The first `CASE` that matches runs; `CASE ELSE` runs when no other matches. After the branch, the program continues after `END SELECT`.
+Chooses among many branches by the value of one expression, computed once. Each `case` lists values (numbers or strings), ranges `low to high`, or comparisons `is > 10` (with any comparison operator), separated by commas. The first `case` that matches runs; `case else` runs when no other matches. After the branch, the program continues after `end select`.
 
-A `CASE` and its statements can be on one line, separated by a colon.
+A `case` and its statements can be on one line, separated by a colon.
 
 example:
-  FOREACH k IN ["y", "n", "?"]
-    SELECT CASE k
-      CASE "y", "Y" : PRINT "yes"
-      CASE "n", "N" : PRINT "no"
-      CASE ELSE     : PRINT "what?"
-    END SELECT
-  NEXT
-  FOREACH v IN [-4, 7, 300]
-    SELECT CASE v
-      CASE IS < 0  : PRINT v; " negative"
-      CASE 0 TO 99 : PRINT v; " small"
-      CASE ELSE    : PRINT v; " big"
-    END SELECT
-  NEXT
+  foreach k in ["y", "n", "?"]
+    select case k
+      case "y", "Y" : print "yes"
+      case "n", "N" : print "no"
+      case else     : print "what?"
+    end select
+  next
+  foreach v in [-4, 7, 300]
+    select case v
+      case is < 0  : print v; " negative"
+      case 0 to 99 : print v; " small"
+      case else    : print v; " big"
+    end select
+  next
 output:
   yes
   no
@@ -398,21 +447,21 @@ syntax: FOR variable = start TO end [STEP increment]
 syntax:   statements
 syntax: NEXT [variable]
 
-Repeats the statements counting: the variable starts at `start` and grows by `increment` (1 when `STEP` is missing) after each round; the loop ends when the variable goes past `end`. With a negative `STEP` it counts down and ends when the variable goes below `end`. `start`, `end` and `STEP` are computed once, at the start; they can be floats.
+Repeats the statements counting: the variable starts at `start` and grows by `increment` (1 when `step` is missing) after each round; the loop ends when the variable goes past `end`. With a negative `step` it counts down and ends when the variable goes below `end`. `start`, `end` and `step` are computed once, at the start; they can be floats.
 
-When `start` is already past `end` the statements never run. After the loop the variable keeps the last value it had. `NEXT` may repeat the name of the variable (`NEXT i`): it is checked and makes nested loops easier to read.
+When `start` is already past `end` the statements never run. After the loop the variable keeps the last value it had. `next` may repeat the name of the variable (`next i`): it is checked and makes nested loops easier to read.
 
 example:
-  FOR i = 1 TO 5 : PRINT i; " "; : NEXT
-  PRINT
-  FOR x = 10 TO 0 STEP -2.5 : PRINT x; " "; : NEXT
-  PRINT
-  FOR row = 1 TO 3
-    FOR col = 1 TO 3
-      PRINT row * col; " ";
-    NEXT col
-    PRINT
-  NEXT row
+  for i = 1 to 5 : print i; " "; : next
+  print
+  for x = 10 to 0 step -2.5 : print x; " "; : next
+  print
+  for row = 1 to 3
+    for col = 1 to 3
+      print row * col; " ";
+    next col
+    print
+  next row
 output:
   1 2 3 4 5
   10 7.5 5 2.5 0
@@ -421,31 +470,35 @@ output:
   3 6 9
 
 ### FOREACH, FOR EACH, IN
-syntax: FOREACH element [, index] IN array_or_string
+syntax: FOREACH [REF] element [, index] IN array_or_string
 syntax:   statements
 syntax: NEXT
 
 Repeats the statements once for each element of an array, in order: at each round `element` is a copy of the next element. With a second variable, `index` is the position of the element (0, 1, 2...). With a string, the elements are its characters. Multi-dimensional arrays are walked row after row.
 
-Since `element` is a copy, changing it doesn't change the array: assign `a(index)` for that. `FOR EACH` (two words) is the same as `FOREACH`.
+Since `element` is a copy, changing it doesn't change the array. With `foreach ref`, instead, `element` is another name of the element itself: assigning it changes the array at once, also a typed one or one with more dimensions (with a string, it changes the characters). After `in` there must be a variable, an element or a field, not a value like `split(s)`, and `element` exists only inside the loop.
+
+Structures don't need `ref` to change their fields: `element` is already the structure of the array (see "Structures"). `for each` (two words) is the same as `foreach`.
 
 example:
   fruits = ["apple", "pear", "plum"]
-  FOREACH f IN fruits
-    PRINT UCASE(f)
-  NEXT
-  FOREACH f, i IN fruits
-    fruits(i) = f & "s"
-  NEXT
-  PRINT JOIN(fruits, ", ")
-  FOREACH ch IN "abc" : PRINT ch; "-"; : NEXT
-  PRINT
+  foreach f in fruits
+    print ucase(f)
+  next
+  foreach ref f, i in fruits
+    f = "{i + 1} {f}s"
+  next
+  print join(fruits, ", ")
+  foreach ch in "abc" : print ch; "-"; : next
+  print
 output:
   APPLE
   PEAR
   PLUM
-  apples, pears, plums
+  1 apples, 2 pears, 3 plums
   a-b-c-
+
+see: REF, EXIT, CONTINUE
 
 ### WHILE, WEND
 syntax: WHILE condition
@@ -456,16 +509,16 @@ Repeats the statements as long as the condition is true. The condition is tested
 
 example:
   n = 1
-  WHILE n < 100
+  while n < 100
     n *= 3
-  WEND
-  PRINT n
+  wend
+  print n
   total = 0 : k = 0
-  WHILE total < 20
+  while total < 20
     k += 1
     total += k
-  WEND
-  PRINT "1 + ... + "; k; " = "; total
+  wend
+  print "1 + ... + "; k; " = "; total
 output:
   243
   1 + ... + 6 = 21
@@ -475,25 +528,25 @@ syntax: DO [WHILE condition | UNTIL condition]
 syntax:   statements
 syntax: LOOP [WHILE condition | UNTIL condition]
 
-The most flexible loop. The condition can be tested at the start (after `DO`) or at the end (after `LOOP`); `WHILE` repeats while the condition is true, `UNTIL` repeats until it becomes true. With the condition at the end the statements run at least once. Without any condition the loop repeats forever: it ends with `EXIT DO` (or `END`).
+The most flexible loop. The condition can be tested at the start (after `do`) or at the end (after `loop`); `while` repeats while the condition is true, `until` repeats until it becomes true. With the condition at the end the statements run at least once. Without any condition the loop repeats forever: it ends with `exit do` (or `end`).
 
-`DO ... LOOP UNTIL INKEY = "ESC"` is the main loop of many programs: it repeats until the ESC key is pressed.
+`do ... loop until inkey = "ESC"` is the main loop of many programs: it repeats until the ESC key is pressed.
 
 example:
   n = 0
-  DO WHILE n < 3
+  do while n < 3
     n += 1
-  LOOP
-  PRINT n
-  DO
+  loop
+  print n
+  do
     n -= 1
-  LOOP UNTIL n = 0
-  PRINT n
-  DO
+  loop until n = 0
+  print n
+  do
     n += 7
-    IF n > 30 THEN EXIT DO
-  LOOP
-  PRINT n
+    if n > 30 then exit do
+  loop
+  print n
 output:
   3
   0
@@ -504,77 +557,77 @@ syntax: REPEAT
 syntax:   statements
 syntax: UNTIL condition
 
-Repeats the statements until the condition becomes true. The condition is tested at the end, so the statements run at least once. It is the same as `DO ... LOOP UNTIL condition`.
+Repeats the statements until the condition becomes true. The condition is tested at the end, so the statements run at least once. It is the same as `do ... loop until condition`.
 
 example:
-  RANDOMIZE 7
+  randomize 7
   tries = 0
-  REPEAT
-    dice = RND(6) + 1
+  repeat
+    dice = rnd(6) + 1
     tries += 1
-  UNTIL dice = 6
-  PRINT "A six after "; tries; " throws"
+  until dice = 6
+  print "A six after "; tries; " throws"
 
 ### EXIT
 syntax: EXIT FOR | FOREACH | WHILE | DO | REPEAT
 syntax: EXIT SUB | FUNCTION
 
-`EXIT` followed by the kind of loop leaves the innermost loop of that kind at once: the program continues after its `NEXT`, `WEND`, `LOOP` or `UNTIL`. It is used to stop a search when the item is found, or a loop when something happens.
+`exit` followed by the kind of loop leaves the innermost loop of that kind at once: the program continues after its `next`, `wend`, `loop` or `until`. It is used to stop a search when the item is found, or a loop when something happens.
 
-`EXIT SUB` and `EXIT FUNCTION` leave a procedure at once (a FUNCTION that exits this way returns 0, unless a `RETURN` with a value is used instead).
+`exit sub` and `exit function` leave a procedure at once (a `function` that exits this way returns 0, unless a `return` with a value is used instead).
 
 example:
   primes = [2, 3, 5, 7, 11, 13]
   found = -1
-  FOR i = 0 TO UBOUND(primes)
-    IF primes(i) > 6 THEN
+  for i = 0 to ubound(primes)
+    if primes[i] > 6 then
       found = i
-      EXIT FOR
-    END IF
-  NEXT
-  PRINT "First prime above 6: "; primes(found)
+      exit for
+    end if
+  next
+  print "First prime above 6: "; primes[found]
 output:
   First prime above 6: 7
 
 ### CONTINUE
 syntax: CONTINUE FOR | FOREACH | WHILE | DO | REPEAT
 
-Skips the rest of the statements of the current round and goes on with the next round of the innermost loop of that kind (for a `FOR`, the variable is incremented first). It avoids deep `IF` blocks when some elements must be ignored.
+Skips the rest of the statements of the current round and goes on with the next round of the innermost loop of that kind (for a `for`, the variable is incremented first). It avoids deep `if` blocks when some elements must be ignored.
 
 example:
-  FOR i = 1 TO 10
-    IF i MOD 3 <> 0 THEN CONTINUE FOR
-    PRINT i; " ";
-  NEXT
-  PRINT
+  for i = 1 to 10
+    if i mod 3 <> 0 then continue for
+    print i; " ";
+  next
+  print
 output:
   3 6 9
 
 == Procedures and functions
 
 ### SUB, END SUB
-syntax: SUB Name[(parameter [AS type], ...)]
+syntax: SUB Name[([REF] parameter [AS type], ...)]
 syntax:   statements
 syntax: END SUB
 syntax: Name argument, ...
 
-A SUB (subroutine) is a named group of statements, called like a command by writing its name followed by the arguments. The values of the arguments go into the parameters, which are local variables of the SUB. SUBs make programs shorter (code written once, used many times) and easier to read (a name for each task).
+A `sub` (subroutine) is a named group of statements, called like a command by writing its name followed by the arguments. The values of the arguments go into the parameters, which are local variables of the `sub`. `sub`s make programs shorter (code written once, used many times) and easier to read (a name for each task).
 
-A SUB can be written anywhere in the program, also after the code that calls it: it runs only when called. Parameters can have a type (`AS INTEGER`, `AS STRING`...): the arguments are converted, or refused with an error. Numbers and strings are passed by value (the SUB gets a copy), arrays by reference (the SUB can change the caller's array).
+A `sub` can be written anywhere in the program, also after the code that calls it: it runs only when called. Parameters can have a type (`as integer`, `as string`...): the arguments are converted, or refused with an error. Numbers and strings are passed by value (the `sub` gets a copy), arrays and structures by reference (the `sub` can change those of the caller). With `ref` before a parameter the `sub` can change every kind of variable (see "REF").
 
 The arguments may also be written between parentheses: `Box(3, 4)`.
 
 example:
-  SUB Line2(ch AS STRING, n AS INTEGER)
-    PRINT STRING(n, ch)
-  END SUB
-  SUB Box(w, h)
+  sub Line2(ch as string, n as integer)
+    print string(n, ch)
+  end sub
+  sub Box(w, h)
     Line2 "#", w
-    FOR i = 1 TO h - 2
-      PRINT "#"; SPACE(w - 2); "#"
-    NEXT
+    for i = 1 to h - 2
+      print "#"; space(w - 2); "#"
+    next
     Line2 "#", w
-  END SUB
+  end sub
   Box 6, 4
 output:
   ######
@@ -583,61 +636,96 @@ output:
   ######
 
 ### FUNCTION, END FUNCTION
-syntax: FUNCTION Name[(parameter [AS type], ...)] [AS type]
+syntax: FUNCTION Name[([REF] parameter [AS type], ...)] [AS type]
 syntax:   statements
 syntax:   RETURN value
 syntax: END FUNCTION
 syntax: variable = Name(argument, ...)
 
-A FUNCTION is like a SUB that computes a value: it is used inside expressions, with its arguments in parentheses, and `RETURN value` gives its result. A function without parameters is called by its name alone (or with empty parentheses).
+A `function` is like a `sub` that computes a value: it is used inside expressions, with its arguments in parentheses, and `return value` gives its result. A function without parameters is called by its name alone (or with empty parentheses).
 
-`AS type` after the parameters converts the result to that type. Functions can call other functions and themselves (recursion): each call has its own local variables. If the function ends without `RETURN`, the result is 0.
+`as type` after the parameters converts the result to that type. Functions can call other functions and themselves (recursion): each call has its own local variables. If the function ends without `return`, the result is 0.
 
 example:
-  FUNCTION Factorial(n AS INTEGER)
-    IF n <= 1 THEN RETURN 1
-    RETURN n * Factorial(n - 1)
-  END FUNCTION
-  FUNCTION Greeting() AS STRING
-    RETURN "Hello"
-  END FUNCTION
-  PRINT Factorial(5), Factorial(10)
-  PRINT Greeting; ", "; Greeting()
+  function Factorial(n as integer)
+    if n <= 1 then return 1
+    return n * Factorial(n - 1)
+  end function
+  function Greeting() as string
+    return "Hello"
+  end function
+  print Factorial(5), Factorial(10)
+  print Greeting; ", "; Greeting()
 output:
   120           3628800
   Hello, Hello
 
+### REF
+syntax: SUB Name(REF parameter [AS type], ...)
+syntax: FUNCTION Name(REF parameter [AS type], ...)
+syntax: FOREACH REF element [, index] IN array_or_string
+
+Before a parameter: when the `sub` or `function` ends, the value of the parameter goes back into the variable of the caller. It is the way to change a number or a string of the caller, or to give back more than one result. Every parameter can have its own `ref`; the call is written as usual.
+
+The argument must be something that can be assigned: a variable, an array element (`a[i]`), a character of a string or a field (`p.age`). A constant or an expression like `x + 1` is an error. While the `sub` runs, the variable of the caller still has the old value. The new value is converted to the type of the variable, with an error if it doesn't fit.
+
+Arrays and structures are always passed by reference: their elements and fields can be changed without `ref`. They need it only to be replaced as a whole, with an assignment or `redim`.
+
+After `foreach`, the variable is the element itself and not a copy (see "FOREACH"). `ref` is not reserved: a variable can have this name.
+
+example:
+  sub Limit(ref x, top)
+    if x > top then x = top
+  end sub
+  sub Divide(a, b, ref quotient, ref remainder)
+    quotient = a \ b
+    remainder = a mod b
+  end sub
+  speed = 130
+  Limit speed, 100
+  Divide 17, 5, q, r
+  print speed, q, r
+  marks = [12, 105, 99]
+  Limit marks[1], 100
+  foreach ref m in marks : m -= 10 : next
+  print join(marks, " ")
+output:
+  100           3             2
+  2 90 89
+
+see: SUB, FUNCTION, FOREACH
+
 ### RETURN
 syntax: RETURN [value]
 
-Leaves the current SUB or FUNCTION at once. In a FUNCTION, `RETURN value` gives the result. It can be anywhere in the procedure, also inside loops, and a procedure can have many `RETURN`s.
+Leaves the current `sub` or `function` at once. In a `function`, `return value` gives the result. It can be anywhere in the procedure, also inside loops, and a procedure can have many `return`s.
 
 example:
-  FUNCTION Sign(n) AS STRING
-    IF n > 0 THEN RETURN "positive"
-    IF n < 0 THEN RETURN "negative"
-    RETURN "zero"
-  END FUNCTION
-  PRINT Sign(5); " "; Sign(-2); " "; Sign(0)
+  function Sign(n) as string
+    if n > 0 then return "positive"
+    if n < 0 then return "negative"
+    return "zero"
+  end function
+  print Sign(5); " "; Sign(-2); " "; Sign(0)
 output:
   positive negative zero
 
 ### LOCAL
 syntax: LOCAL name [AS type] [= value] [, name...]
 
-Declares local variables inside a SUB or FUNCTION. Local variables exist only while the procedure runs and are new at every call; they never change a global variable with the same name.
+Declares local variables inside a `sub` or `function`. Local variables exist only while the procedure runs and are new at every call; they never change a global variable with the same name.
 
-Inside a procedure, a variable assigned for the first time is local anyway, unless a global variable with that name already exists: then the assignment changes the global one. `LOCAL` makes the intention clear and protects from that case. Global variables are the ones assigned outside any procedure, and are visible everywhere.
+Inside a procedure, a variable assigned for the first time is local anyway, unless a global variable with that name already exists: then the assignment changes the global one. `local` makes the intention clear and protects from that case. Global variables are the ones assigned outside any procedure, and are visible everywhere.
 
 example:
   counter = 100
-  SUB Count3
-    LOCAL counter
-    FOR counter = 1 TO 3 : PRINT counter; " "; : NEXT
-    PRINT
-  END SUB
+  sub Count3
+    local counter
+    for counter = 1 to 3 : print counter; " "; : next
+    print
+  end sub
   Count3
-  PRINT "Global counter: "; counter
+  print "Global counter: "; counter
 output:
   1 2 3
   Global counter: 100
@@ -645,13 +733,13 @@ output:
 ### CALL
 syntax: CALL Name[(argument, ...)]
 
-Calls a SUB. It is the same as writing the name of the SUB with its arguments; it is accepted for compatibility with other BASICs.
+Calls a `sub`. It is the same as writing the name of the `sub` with its arguments; it is accepted for compatibility with other BASICs.
 
 example:
-  SUB Hello(who)
-    PRINT "Hello, "; who
-  END SUB
-  CALL Hello("world")
+  sub Hello(who)
+    print "Hello, "; who
+  end sub
+  call Hello("world")
   Hello "again"
 output:
   Hello, world
@@ -660,51 +748,131 @@ output:
 == Arrays
 
 ### DIM (arrays)
+syntax: DIM name[last] [AS type]
+syntax: DIM name[last1, last2 [, last3 [, last4]]] [AS type]
 syntax: DIM name(last) [AS type]
-syntax: DIM name(last1, last2 [, last3 [, last4]]) [AS type]
 
-Creates an array: a variable that contains many values, each with its index. Indexes start from 0, and the number in `DIM` is the **last** index: `DIM a(10)` has 11 elements, `a(0)` to `a(10)`. An array can have up to 4 dimensions: `DIM grid(9, 9)` is a table of 10 x 10 elements, `grid(row, col)`.
+Creates an array: a variable that contains many values, each with its index. The index is written between square brackets or between parentheses, as you like: `a[3]` and `a[3]` are the same element, and `dim a[10]` is the same as `dim a(10)`. This manual uses the square brackets, that can't be confused with the call of a function (here they are typed, they don't mean "optional").
 
-The elements start at 0 (or as empty strings with `AS STRING`). Without a type an element can contain any value, also of different types in the same array. Using an index outside the limits stops the program with "Index out of range".
+Indexes start from 0, and the number in `dim` is the **last** index: `dim a[10]` has 11 elements, `a[0]` to `a[10]`. An array can have up to 4 dimensions: `dim grid[9, 9]` is a table of 10 x 10 elements, `grid[row, col]`.
 
-Assigning an array to another variable doesn't copy it: both names refer to the same array. Arrays are passed by reference to SUBs and FUNCTIONs.
+The elements start at 0 (or as empty strings with `as string`). Without a type an element can contain any value, also of different types in the same array. With one of the numeric types the array takes less memory: 1 byte per element with `uint8`, 2 with `int16`, 4 with `integer` and `float`, instead of 8. Using an index outside the limits stops the program with "Index out of range".
+
+Assigning an array to another variable doesn't copy it: both names refer to the same array. Arrays are passed by reference to `sub`s and `function`s.
 
 example:
-  DIM squares(5)
-  FOR i = 0 TO 5 : squares(i) = i * i : NEXT
-  PRINT squares(3), LEN(squares)
-  DIM board(2, 2) AS STRING
-  board(1, 1) = "X"
-  PRINT "[" & board(0, 0) & "] [" & board(1, 1) & "]"
+  dim squares[5]
+  for i = 0 to 5 : squares[i] = i * i : next
+  print squares[3], len(squares)
+  dim board[2, 2] as string
+  board[1, 1] = "X"
+  print "[" & board[0, 0] & "] [" & board(1, 1) & "]"
   copy = squares
-  copy(0) = 99
-  PRINT squares(0)
+  copy[0] = 99
+  print squares[0]
 output:
   9             6
   [] [X]
   99
+see: [index], REDIM, INT8
+
+### [index]
+syntax: array[index]    array[index1, index2]    array(index)
+syntax: string[index]
+syntax: array[index][index2]
+
+An element of an array or a character of a string. Indexes start from 0: the first is `a[0]`, the last `a[len(a) - 1]`. The element can be read in every expression and changed with an assignment, `swap`, `read` and `input`.
+
+With a string, `s[i]` is its character number i, starting from 0 as in the arrays (the functions `mid` and `instr` count from 1 instead). It can be changed too: `s[0] = "J"` replaces the first character; the new value is a string of one character or a code from 1 to 255.
+
+Brackets can follow each other: `names[2][0]` is the first character of the string `names[2]`, `table[1][3]` is the same as `table[1, 3]`, or the element 3 of the array contained in `table[1]`. They can follow any value, also the result of a function: `split(line, ",")[1]`.
+
+example:
+  word = "basic"
+  word[0] = "B"
+  print word, word[4], len(word)
+  names = ["Ann", "Bob"]
+  foreach n in names : print n[0]; "."; : next
+  print
+  print split("10,20,30")[1]
+output:
+  Basic         c             5
+  A.B.
+  20
+see: DIM (arrays), MID, FOREACH
 
 ### [ ]
 syntax: name = [value, value, ...]
 
-An array literal: a list of values between square brackets creates a one-dimension array with those elements. The values can be expressions and of any type. `[]` is an empty array.
+An array literal: a list of values between square brackets creates a one-dimension array with those elements. The values can be expressions and of any type, also other arrays. `[]` is an empty array.
 
 example:
   primes = [2, 3, 5, 7]
   mixed = ["one", 2, 3.5, 2 * 2]
-  PRINT LEN(primes), primes(3), mixed(0), mixed(3)
+  print len(primes), primes[3], mixed[0], mixed[3]
+  shape = [[0, 1, 0], [1, 1, 1]]
+  print shape[1][2], len(shape)
 output:
   4             7             one           4
+  1             2
 
 ### REDIM
-syntax: REDIM name(last [, last...])
+syntax: REDIM name[last [, last...]]
 
-Changes the size of an existing array (also the number of dimensions). The old elements are lost: the new array starts with every element at 0 (or empty, for a string array). Use it when the size is known only while the program runs, for example after counting the lines of a file.
+Changes the size of an existing array (also the number of dimensions). The old elements are lost: the new array starts with every element at 0 (or empty, for a string array); the type stays the same. Use it when the size is known only while the program runs, for example after counting the lines of a file.
 
 example:
-  DIM v(2)
-  v(0) = 5
-  REDIM v(9)
-  PRINT LEN(v), v(0)
+  dim v[2]
+  v[0] = 5
+  redim v[9]
+  print len(v), v[0]
 output:
   10            0
+
+== Structures
+
+### TYPE, END TYPE
+syntax: TYPE Name
+syntax:   DIM field [AS type] [, field [AS type]...]
+syntax:   DIM field[last] [AS type]
+syntax: END TYPE
+syntax: DIM variable AS Name
+syntax: DIM array[last] AS Name
+syntax: variable.field
+
+Defines a structure: a new type that groups more values, the fields, under one name. Every field has its own name and, if you like, its type. A variable declared `as` the name of the structure contains all the fields, read and assigned with a dot: `p.name`, `p.age = 31`. The fields start at 0 or empty.
+
+The definition is written outside `sub` and `function`, anywhere in the program. The name of the structure is used only after `as`, so a variable can have the same name: `dim Person as Person`. A field can be an array (its size is a number or a constant) or another structure, defined before or after: `wall.start.x`, `team.players[2].name`.
+
+Structures behave like one value:
+
+- an assignment copies all the fields: after `b = a`, changing `b` doesn't change `a`;
+- they are passed to `sub` and `function` by reference, so a procedure can change the fields of the caller's variable; a `function` can return one (`function Make() as Person`);
+- `=` and `<>` compare all the fields;
+- `print` shows the names and the values of the fields, `typename` gives the name of the structure.
+
+With an array of structures, `foreach` gives the elements themselves and not a copy: assigning a field changes the array.
+
+example:
+  type Person
+    dim name as string
+    dim age as integer
+  end type
+  dim p as Person
+  p.name = "Ann"
+  p.age = 31
+  print p.name; " is "; p.age
+  print "{p.name} will be {p.age + 1}"
+  dim team[2] as Person
+  team[0] = p                     # a copy of all the fields
+  team[1].name = "Bob"
+  team[1].age = 25
+  foreach m in team : m.age += 1 : next
+  print team[0].age, team[1].age, p.age
+  print team[1]
+output:
+  Ann is 31
+  Ann will be 32
+  32            26            31
+  {name: "Bob", age: 26}
+see: DIM, FOREACH, TYPENAME

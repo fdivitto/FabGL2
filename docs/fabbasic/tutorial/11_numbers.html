@@ -1,22 +1,22 @@
 <section class="chapter">
 <h1>Numbers and strings</h1>
 
-<p class="lead">FabBASIC has four kinds of values: integers, floating point numbers, strings and arrays. This
-chapter covers the first three, with their operators and functions.</p>
+<p class="lead">FabBASIC has three kinds of simple values: integers, floating point numbers and strings. This
+chapter describes them, with their operators and functions. Arrays and structures, that group more values, come later.</p>
 
 <h2>Integers and floating point numbers</h2>
 
-<p>Integers are whole numbers of 32 bits (from about -2 billion to +2 billion). Floating point numbers have a
+<p>Integers are whole numbers of 32 bits (from about -2 billion to +4 billion). Floating point numbers have a
 decimal part. FabBASIC picks the right kind by itself: a division that doesn't give a whole number gives a floating
 point number, and an integer operation that overflows becomes floating point.</p>
 
 <pre class="bas prog run">
-PRINT 7 + 2, 7 - 2, 7 * 2
-PRINT 7 / 2, 6 / 2
-PRINT 7 \ 2, 7 MOD 2      ' integer division and remainder
-PRINT 2 ^ 10, 2 ^ 0.5     ' power
-PRINT 1.5E3, &HFF, &B1010
-PRINT 2000000000 + 2000000000
+print 7 + 2, 7 - 2, 7 * 2
+print 7 / 2, 6 / 2
+print 7 \ 2, 7 mod 2      ' integer division and remainder
+print 2 ^ 10, 2 ^ 0.5     ' power
+print 1.5E3, &hFF, &b1010
+print 3000000000 + 3000000000
 </pre>
 <pre class="output">
 9             5             14
@@ -24,21 +24,21 @@ PRINT 2000000000 + 2000000000
 3             1
 1024          1.414214
 1500          255           10
-4e+09
+6e+09
 </pre>
 
-<p><code>&amp;H</code> starts a hexadecimal number, <code>&amp;B</code> a binary one. The operators have the usual
-priorities: <code>^</code> first, then <code>*</code> <code>/</code> <code>\</code> <code>MOD</code>, then
+<p><code>&amp;h</code> starts a hexadecimal number, <code>&amp;b</code> a binary one. The operators have the usual
+priorities: <code>^</code> first, then <code>*</code> <code>/</code> <code>\</code> <code>mod</code>, then
 <code>+</code> <code>-</code>. Use parentheses when in doubt: <code>(2 + 3) * 4</code>.</p>
 
 <h2>Math functions</h2>
 
 <pre class="bas prog run">
-PRINT ABS(-5), SGN(-5), SQR(16)
-PRINT INT(2.7), INT(-2.7), FIX(-2.7)
-PRINT CINT(2.5), ROUND(3.14159, 2)
-PRINT MIN(4, 9, 2), MAX(4, 9, 2), CLAMP(15, 0, 10)
-PRINT ROUND(SIN(PI / 6), 3), ROUND(COS(0), 3)
+print abs(-5), sgn(-5), sqr(16)
+print int(2.7), int(-2.7), fix(-2.7)
+print cint(2.5), round(3.14159, 2)
+print min(4, 9, 2), max(4, 9, 2), clamp(15, 0, 10)
+print round(sin(pi / 6), 3), round(cos(0), 3)
 </pre>
 <pre class="output">
 5             -1            4
@@ -48,9 +48,9 @@ PRINT ROUND(SIN(PI / 6), 3), ROUND(COS(0), 3)
 0.5           1
 </pre>
 
-<p>The trigonometric functions use radians: degrees * <code>PI</code> / 180. <code>RND</code> gives a random number
-between 0 and 1, <code>RND(n)</code> a random integer from 0 to n - 1: <code>RND(6) + 1</code> throws a die.
-<code>RANDOMIZE TIMER</code> at the start of a program makes the random sequence different at every run.</p>
+<p>The trigonometric functions use radians: degrees * <code>pi</code> / 180. <code>rnd</code> gives a random number
+between 0 and 1, <code>rnd(n)</code> a random integer from 0 to n - 1: <code>rnd(6) + 1</code> throws a die.
+<code>randomize timer</code> at the start of a program makes the random sequence different at every run.</p>
 
 <h2>Strings</h2>
 
@@ -60,15 +60,15 @@ between 0 and 1, <code>RND(n)</code> a random integer from 0 to n - 1: <code>RND
 
 <pre class="bas prog run">
 s = "FabBASIC on ESP32"
-PRINT LEN(s)
-PRINT LEFT(s, 8); "|"; RIGHT(s, 5); "|"; MID(s, 10, 2)
-PRINT INSTR(s, "ESP"), INSTR(s, "Z80")
-PRINT UCASE(s); " "; LCASE("ABC")
-PRINT REPLACE(s, "ESP32", "the board")
-PRINT "[" & TRIM("   spaces   ") & "]"
-PRINT ASC("A"), CHR(66), STRING(5, "*")
-PRINT STR(3.5) & "!", VAL("42") + 1
-PRINT HEX(255), BIN(5, 8)
+print len(s)
+print left(s, 8); "|"; right(s, 5); "|"; mid(s, 10, 2)
+print instr(s, "ESP"), instr(s, "Z80")
+print ucase(s); " "; lcase("ABC")
+print replace(s, "ESP32", "the board")
+print "[" & trim("   spaces   ") & "]"
+print asc("A"), chr(66), string(5, "*")
+print str(3.5) & "!", val("42") + 1
+print hex(255), bin(5, 8)
 </pre>
 <pre class="output">
 17
@@ -82,39 +82,73 @@ FabBASIC on the board
 FF            00000101
 </pre>
 
-<p>Positions in a string start from 1. <code>INSTR</code> returns 0 when the text is not found.
-<code>STR</code> turns a number into text and <code>VAL</code> does the opposite.</p>
+<p>A single character can be read and changed with its index between square brackets, counting from 0:</p>
+
+<pre class="bas prog run">
+word = "basic"
+print word[0], word[4]
+word[0] = "B"
+print word
+</pre>
+<pre class="output">
+b             c
+Basic
+</pre>
+
+<p>The positions used by the functions start from 1 instead. <code>instr</code> returns 0 when the text is not found.
+<code>str</code> turns a number into text and <code>val</code> does the opposite.</p>
 
 <h2>Types</h2>
 
 <p>A variable takes the type of the value assigned to it, and can change type later. When you want a variable to
-always have the same type, declare it with <code>DIM ... AS</code>: it starts as 0, 0.0 or an empty string, and
+always have the same type, declare it with <code>dim ... as</code>: it starts as 0, 0.0 or an empty string, and
 converts what you assign to it.</p>
 
 <pre class="bas prog run">
-DIM count AS INTEGER
-DIM title AS STRING = "Total"
-DIM average AS FLOAT
+dim count as integer
+dim title as string = "Total"
+dim average as float
 count = 7.6              ' rounded: 8
 average = 10             ' 10.0
 title &= ": " & count
-PRINT title, average, TYPENAME(count), TYPENAME(average)
+print title, average, typename(count), typename(average)
 </pre>
 <pre class="output">
 Total: 8      10            INTEGER       FLOAT
 </pre>
 
-<p>The types are <code>INTEGER</code>, <code>FLOAT</code>, <code>STRING</code> and <code>ANY</code> (any value, the
-default). <code>TYPENAME</code> tells the type of a value.</p>
+<p>The types are <code>integer</code>, <code>float</code>, <code>string</code> and <code>any</code> (any value, the
+default). <code>typename</code> tells the type of a value.</p>
+
+<h2>Small integers and characters</h2>
+
+<p>More types hold integers of a given size: <code>int8</code> (-128 to 127), <code>uint8</code> (0 to 255),
+<code>int16</code> (-32768 to 32767), <code>uint16</code> (0 to 65535), <code>int32</code> (the same as
+<code>integer</code>) and <code>uint32</code> (0 to 4294967295). <code>char</code> holds one character.</p>
+
+<pre class="bas prog run">
+dim red8 as uint8 = 200, offset as int16 = -1000
+dim letter as char = "A"
+red8 += 55
+letter = asc(letter) + 1       # a number is the code of a character
+print red8, offset, letter
+</pre>
+<pre class="output">
+255           -1000         B
+</pre>
+
+<p>A value that doesn't fit stops the program with an error: <code>red8 += 1</code> would give "Overflow: 256 doesn't
+fit in a UINT8". Normal variables don't need these types; they are handy for large arrays, where they save memory, and
+for the bytes exchanged with files and devices.</p>
 
 <h2>Constants</h2>
 
-<p><code>CONST</code> gives a name to a value that never changes: the program is easier to read and to modify.</p>
+<p><code>const</code> gives a name to a value that never changes: the program is easier to read and to modify.</p>
 
 <pre class="bas prog run">
-CONST TAX = 0.22, CURRENCY = "EUR"
+const TAX = 0.22, CURRENCY = "EUR"
 price = 50
-PRINT "Price with tax: {price * (1 + TAX)} {CURRENCY}"
+print "Price with tax: {price * (1 + TAX)} {CURRENCY}"
 </pre>
 <pre class="output">
 Price with tax: 61 EUR
@@ -126,15 +160,15 @@ Price with tax: 61 EUR
 
 <pre class="bas prog">
 ' temperature converter
-CLS
-COLOR BRIGHTCYAN
-PRINT "Temperature converter"
-COLOR WHITE
-PRINT
-INPUT "Degrees Celsius"; c
+cls
+color brightcyan
+print "Temperature converter"
+color white
+print
+input "Degrees Celsius"; c
 f = c * 9 / 5 + 32
 k = c + 273.15
-PRINT "{c} C = {ROUND(f, 1)} F = {ROUND(k, 2)} K"
+print "{c} C = {round(f, 1)} F = {round(k, 2)} K"
 </pre>
 
 </section>

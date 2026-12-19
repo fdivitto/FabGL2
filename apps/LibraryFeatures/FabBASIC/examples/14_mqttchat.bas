@@ -3,86 +3,86 @@
 ' example gets the messages of the others. Set the WiFi network in Tools,
 ' Options, run the program, choose a name, write and press ENTER. ESC quits.
 
-CONST BROKER = "test.mosquitto.org"
-CONST CHAT   = "fabbasic/chat"      ' topic of the messages
+const BROKER = "test.mosquitto.org"
+const CHAT   = "fabbasic/chat"      ' topic of the messages
 
-INPUT "Your name: ", nick
-IF nick = "" THEN nick = "guest"
-PRINT "Connecting to {BROKER}..."
-WIFI
-MQTTWILL CHAT, "* {nick} left"      ' the broker sends it if we disappear
-MQTTCONNECT BROKER
-MQTTSUBSCRIBE CHAT
+input "Your name: ", nick
+if nick = "" then nick = "guest"
+print "Connecting to {BROKER}..."
+wifi
+mqttwill CHAT, "* {nick} left"      ' the broker sends it if we disappear
+mqttconnect BROKER
+mqttsubscribe CHAT
 
-msgRows = ROWS - 2                  ' rows for the messages
-width   = COLUMNS - 1
-DIM history(msgRows - 1) AS STRING
-DIM colors(msgRows - 1)
+msgRows = rows - 2                  ' rows for the messages
+width   = columns - 1
+dim history[msgRows - 1] as string
+dim colors[msgRows - 1]
 typed = ""
 
-CLS
-LOCATE ROWS - 1, 1
-COLOR GRAY
-PRINT LEFT("{CHAT} on {BROKER} - ESC quits" & STRING(width, "-"), width);
-MQTTPUBLISH CHAT, "* {nick} joined"
+cls
+locate rows - 1, 1
+color gray
+print left("{CHAT} on {BROKER} - ESC quits" & string(width, "-"), width);
+mqttpublish CHAT, "* {nick} joined"
 DrawInput
 
-DO
-  IF MQTTRECEIVE(20) THEN AddMessage MQTTMESSAGE
-  k = INKEY
-  SELECT CASE k
-    CASE "ESC"
-      EXIT DO
-    CASE "ENTER"
-      IF typed <> "" THEN
-        MQTTPUBLISH CHAT, "{nick}: {typed}"
+do
+  if mqttreceive(20) then AddMessage mqttmessage
+  k = inkey
+  select case k
+    case "ESC"
+      exit do
+    case "ENTER"
+      if typed <> "" then
+        mqttpublish CHAT, "{nick}: {typed}"
         typed = ""
         DrawInput
-      END IF
-    CASE "BACKSPACE"
-      IF LEN(typed) > 0 THEN
-        typed = LEFT(typed, LEN(typed) - 1)
+      end if
+    case "BACKSPACE"
+      if len(typed) > 0 then
+        typed = left(typed, len(typed) - 1)
         DrawInput
-      END IF
-    CASE ELSE
-      IF k = "SPACE" THEN k = " "
-      IF LEN(k) = 1 AND LEN(typed) < width - 2 THEN
+      end if
+    case else
+      if k = "SPACE" then k = " "
+      if len(k) = 1 and len(typed) < width - 2 then
         typed = typed & k
         DrawInput
-      END IF
-  END SELECT
-LOOP
+      end if
+  end select
+loop
 
-MQTTPUBLISH CHAT, "* {nick} left"
-MQTTDISCONNECT
-CLS
+mqttpublish CHAT, "* {nick} left"
+mqttdisconnect
+cls
 
 
 ' scrolls the messages up and shows the new one at the bottom
-SUB AddMessage(text AS STRING)
-  FOR i = 0 TO msgRows - 2
-    history(i) = history(i + 1)
-    colors(i)  = colors(i + 1)
-  NEXT
-  history(msgRows - 1) = LEFT(text, width)
-  IF LEFT(text, 1) = "*" THEN
-    colors(msgRows - 1) = BRIGHTCYAN
-  ELSEIF LEFT(text, LEN(nick) + 1) = nick & ":" THEN
-    colors(msgRows - 1) = BRIGHTYELLOW
-  ELSE
-    colors(msgRows - 1) = BRIGHTWHITE
-  END IF
-  FOR i = 0 TO msgRows - 1
-    LOCATE i + 1, 1
-    COLOR colors(i)
-    PRINT history(i); SPACE(width - LEN(history(i)));
-  NEXT
+sub AddMessage(text as string)
+  for i = 0 to msgRows - 2
+    history[i] = history[i + 1]
+    colors[i]  = colors[i + 1]
+  next
+  history[msgRows - 1] = left(text, width)
+  if left(text, 1) = "*" then
+    colors[msgRows - 1] = brightcyan
+  elseif left(text, len(nick) + 1) = nick & ":" then
+    colors[msgRows - 1] = brightyellow
+  else
+    colors[msgRows - 1] = brightwhite
+  end if
+  for i = 0 to msgRows - 1
+    locate i + 1, 1
+    color colors[i]
+    print history[i]; space(width - len(history[i]));
+  next
   DrawInput
-END SUB
+end sub
 
 ' the line being written, on the last row
-SUB DrawInput
-  LOCATE ROWS, 1
-  COLOR BRIGHTGREEN
-  PRINT "> "; typed; "_"; SPACE(width - LEN(typed) - 3);
-END SUB
+sub DrawInput
+  locate rows, 1
+  color brightgreen
+  print "> "; typed; "_"; space(width - len(typed) - 3);
+end sub

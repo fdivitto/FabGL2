@@ -18,21 +18,21 @@ static const BasicExample Examples[] = {
     "",
     R"FABBASIC(' Hello World
 
-CLS
-w = WIDTH : h = HEIGHT
+cls
+w = width : h = height
 
 ' colored rectangles
-colors = [RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA]
-FOR i = 0 TO 5
+colors = [red, yellow, green, cyan, blue, magenta]
+for i = 0 to 5
   m = i * 4
-  RECT m, m, w - 1 - m, h - 1 - m, colors(i)
-NEXT
+  rect m, m, w - 1 - m, h - 1 - m, colors[i]
+next
 
 ' text centered
-FONT 7
-CTEXT h / 2 - 30, "Hello World FabGL2!", BRIGHTYELLOW
+font 7
+ctext h / 2 - 30, "Hello World FabGL2!", brightyellow
 
-GETKEY
+getkey
 )FABBASIC"
   },
   {
@@ -41,64 +41,64 @@ GETKEY
     "Variables, loops, functions and keyboard input.",
     R"FABBASIC(' Hello FabBASIC
 ' Variables, loops, functions and keyboard input.
-' No line numbers: SUBs and FUNCTIONs can be placed anywhere in the program.
+' No line numbers: subs and functions can be placed anywhere in the program.
 ' Variables take the type of the value assigned to them, or the type declared
-' with DIM name AS INTEGER, FLOAT or STRING.
+' with dim name as integer, float or string.
 
-COLOR BRIGHTYELLOW
-PRINT "Hello from FabBASIC!"
-COLOR BRIGHTWHITE
-PRINT
+color brightyellow
+print "Hello from FabBASIC!"
+color brightwhite
+print
 
-DIM name AS STRING
-INPUT "What is your name"; name
-IF name = "" THEN name = "stranger"
+dim name as string
+input "What is your name"; name
+if name = "" then name = "stranger"
 ' {expression} inside a string is replaced by its value
-PRINT "Nice to meet you, {name}! Your name has {LEN(name)} letters."
-PRINT
+print "Nice to meet you, {name}! Your name has {len(name)} letters."
+print
 
-' a FUNCTION returns a value with RETURN
-FUNCTION Factorial(n)
-  IF n <= 1 THEN RETURN 1
-  RETURN n * Factorial(n - 1)
-END FUNCTION
+' a function returns a value with return
+function Factorial(n)
+  if n <= 1 then return 1
+  return n * Factorial(n - 1)
+end function
 
-' a SUB is a procedure: its variables are local
-SUB Banner(text AS STRING, c AS INTEGER)
-  LOCAL bar AS STRING = STRING(LEN(text) + 4, "*")
-  COLOR c
-  PRINT bar
-  PRINT "* {text} *"
-  PRINT bar
-  COLOR BRIGHTWHITE
-END SUB
+' a sub is a procedure: its variables are local
+sub Banner(text as string, c as integer)
+  local bar as string = string(len(text) + 4, "*")
+  color c
+  print bar
+  print "* {text} *"
+  print bar
+  color brightwhite
+end sub
 
-Banner "Factorials", BRIGHTCYAN
-FOR i = 1 TO 12
-  PRINT "{i}! = {Factorial(i)}"
-NEXT
-PRINT
+Banner "Factorials", brightcyan
+for i = 1 to 12
+  print "{i}! = {Factorial(i)}"
+next
+print
 
-Banner "Loops", BRIGHTGREEN
+Banner "Loops", brightgreen
 n = 1
-WHILE n < 1000
-  PRINT n; " ";
+while n < 1000
+  print n; " ";
   n *= 3
-WEND
-PRINT
+wend
+print
 
 count = 0
-DO
+do
   count += 1
-LOOP UNTIL count * count > 50
-PRINT "First number with a square over 50: "; count
+loop until count * count > 50
+print "First number with a square over 50: "; count
 
-FOREACH word, i IN SPLIT("FabBASIC runs on FabGL", " ")
-  PRINT "{i}:{word} ";
-NEXT
-PRINT
-PRINT
-PRINT "Today is {DATE}, it is {TIME}"
+foreach word, i in split("FabBASIC runs on FabGL", " ")
+  print "{i}:{word} ";
+next
+print
+print
+print "Today is {date}, it is {time}"
 )FABBASIC"
   },
   {
@@ -107,70 +107,70 @@ PRINT "Today is {DATE}, it is {TIME}"
     "Lines, rectangles, circles, ellipses, polygons and text.",
     R"FABBASIC(' Graphics
 ' Lines, rectangles, circles, ellipses, polygons and text.
-' Colors: 0..15 (or BLACK, RED, BRIGHTBLUE...) and RGB(r, g, b).
+' Colors: 0..15 (or black, red, brightblue...) and RGB(r, g, b).
 
-w = WIDTH
-h = HEIGHT
-RANDOMIZE TIMER
+w = width
+h = height
+randomize timer
 
 ' a star made of lines
-CLS
-FOR a = 0 TO 359 STEP 6
-  r = a * PI / 180
-  LINE w / 2, h / 2, w / 2 + COS(r) * h * 0.45, h / 2 + SIN(r) * h * 0.45, 9 + (a \ 6) MOD 7
-NEXT
-FONT 5
-TEXT 10, 10, "Lines", BRIGHTWHITE
-DELAY 1500
+cls
+for a = 0 to 359 step 6
+  r = a * pi / 180
+  line w / 2, h / 2, w / 2 + cos(r) * h * 0.45, h / 2 + sin(r) * h * 0.45, 9 + (a \ 6) mod 7
+next
+font 5
+text 10, 10, "Lines", brightwhite
+delay 1500
 
 ' random filled shapes
-CLS
-FOR i = 1 TO 300
-  x = RND(w)
-  y = RND(h)
-  SELECT CASE RND(4)
-    CASE 0
-      FILLRECT x, y, x + RND(80), y + RND(60), RND(16)
-    CASE 1
-      FILLCIRCLE x, y, 5 + RND(40), RND(16)
-    CASE 2
-      FILLELLIPSE x, y, 10 + RND(100), 10 + RND(50), RND(16)
-    CASE ELSE
-      CIRCLE x, y, 5 + RND(60), RND(16)
-  END SELECT
-NEXT
-TEXT 10, 10, "Shapes", BRIGHTWHITE
-DELAY 1500
+cls
+for i = 1 to 300
+  x = rnd(w)
+  y = rnd(h)
+  select case rnd(4)
+    case 0
+      fillrect x, y, x + rnd(80), y + rnd(60), rnd(16)
+    case 1
+      fillcircle x, y, 5 + rnd(40), rnd(16)
+    case 2
+      fillellipse x, y, 10 + rnd(100), 10 + rnd(50), rnd(16)
+    case else
+      circle x, y, 5 + rnd(60), rnd(16)
+  end select
+next
+text 10, 10, "Shapes", brightwhite
+delay 1500
 
 ' polygons from arrays of coordinates
-CLS
-DIM px(4), py(4)
-FOR n = 1 TO 30
-  cx = RND(w)
-  cy = RND(h)
-  size = 20 + RND(50)
-  FOR k = 0 TO 4
-    ang = k * 2 * PI / 5 - PI / 2
-    px(k) = cx + COS(ang) * size
-    py(k) = cy + SIN(ang) * size
-  NEXT
-  FILLPOLYGON px, py, RND(16)
-  POLYGON px, py, BRIGHTWHITE
-NEXT
-TEXT 10, 10, "Polygons", BRIGHTWHITE
-DELAY 1500
+cls
+dim px[4], py[4]
+for n = 1 to 30
+  cx = rnd(w)
+  cy = rnd(h)
+  size = 20 + rnd(50)
+  for k = 0 to 4
+    ang = k * 2 * pi / 5 - pi / 2
+    px[k] = cx + cos(ang) * size
+    py[k] = cy + sin(ang) * size
+  next
+  fillpolygon px, py, rnd(16)
+  polygon px, py, brightwhite
+next
+text 10, 10, "Polygons", brightwhite
+delay 1500
 
 ' gradients with RGB colors
-CLS
-FOR y = 0 TO h - 1 STEP 4
-  FILLRECT 0, y, w - 1, y + 3, RGB(0, y * 255 / h, 255 - y * 255 / h)
-NEXT
-FONT 7
-TEXT w / 2 - TEXTWIDTH("FabBASIC") / 2, h / 2 - 12, "FabBASIC", BRIGHTWHITE
-FONT 4
-LOCATE ROWS, 1
-PRINT "Press a key";
-k = GETKEY
+cls
+for y = 0 to h - 1 step 4
+  fillrect 0, y, w - 1, y + 3, rgb(0, y * 255 / h, 255 - y * 255 / h)
+next
+font 7
+text w / 2 - textwidth("FabBASIC") / 2, h / 2 - 12, "FabBASIC", brightwhite
+font 4
+locate rows, 1
+print "Press a key";
+k = getkey
 )FABBASIC"
   },
   {
@@ -181,283 +181,289 @@ k = GETKEY
 ' Floating point math: every pixel is computed by the interpreter.
 ' Press CTRL+C to stop.
 
-w = WIDTH
-h = HEIGHT
+w = width
+h = height
 maxIter = 32
-CLS
-FOR py = 0 TO h - 1
+cls
+for py = 0 to h - 1
   y0 = (py - h / 2) * 2.4 / h
-  FOR px = 0 TO w - 1
+  for px = 0 to w - 1
     x0 = (px - w * 0.62) * 2.4 / h
     x = 0
     y = 0
     i = 0
-    WHILE x * x + y * y < 4 ANDALSO i < maxIter
+    while x * x + y * y < 4 andalso i < maxIter
       t = x * x - y * y + x0
       y = 2 * x * y + y0
       x = t
       i += 1
-    WEND
-    IF i < maxIter THEN PSET px, py, 1 + i MOD 15 ELSE PSET px, py, BLACK
-  NEXT
-NEXT
-LOCATE 1, 1
-PRINT "Mandelbrot - press a key";
-k = GETKEY
+    wend
+    if i < maxIter then pset px, py, 1 + i mod 15 else pset px, py, black
+  next
+next
+locate 1, 1
+print "Mandelbrot - press a key";
+k = getkey
 )FABBASIC"
   },
   {
     "04_sprites.bas",
     "Sprites",
-    "Bouncing balls made with BITMAP and SPRITE, collision sound.",
+    "Bouncing balls made with bitmap and sprite, collision sound.",
     R"FABBASIC(' Sprites
-' Bouncing balls made with BITMAP and SPRITE, collision sound.
-' BITMAP defines a picture: one character per pixel ("." = transparent,
-' 0..9 and A..F = colors 0..15). SPRITE moves pictures over the screen
+' Bouncing balls made with bitmap and sprite, collision sound.
+' bitmap defines a picture: one character per pixel ("." = transparent,
+' 0..9 and A..F = colors 0..15). sprite moves pictures over the screen
 ' without erasing what is under them.
 
-ball = "....FFFF...." + _
-        "..FFBBBBFF.." + _
-        ".FBBBBBBBBF." + _
-        ".FBBFFBBBBF." + _
-        "FBBBFFBBBBBF" + _
-        "FBBBBBBBBBBF" + _
-        "FBBBBBBBBBBF" + _
-        "FBBBBBBBBBBF" + _
-        ".FBBBBBBBBF." + _
-        ".FBBBBBBBBF." + _
-        "..FFBBBBFF.." + _
-        "....FFFF...."
-BITMAP 0, 12, 12, ball
-BITMAP 1, 12, 12, REPLACE(ball, "B", "9")
-BITMAP 2, 12, 12, REPLACE(ball, "B", "A")
+picture = "....FFFF...." + _
+          "..FFBBBBFF.." + _
+          ".FBBBBBBBBF." + _
+          ".FBBFFBBBBF." + _
+          "FBBBFFBBBBBF" + _
+          "FBBBBBBBBBBF" + _
+          "FBBBBBBBBBBF" + _
+          "FBBBBBBBBBBF" + _
+          ".FBBBBBBBBF." + _
+          ".FBBBBBBBBF." + _
+          "..FFBBBBFF.." + _
+          "....FFFF...."
+bitmap 0, 12, 12, picture
+bitmap 1, 12, 12, replace(picture, "B", "9")
+bitmap 2, 12, 12, replace(picture, "B", "A")
 
-w = WIDTH
-h = HEIGHT
+w = width
+h = height
 ' background
-CLS
-FOR i = 0 TO 40
-  FILLRECT RND(w), RND(h), RND(w), RND(h), RND(8)
-NEXT
-FONT 5
-TEXT 10, 10, "Sprites - press ESC to exit", BRIGHTWHITE
+cls
+for i = 0 to 40
+  fillrect rnd(w), rnd(h), rnd(w), rnd(h), rnd(8)
+next
+font 5
+text 10, 10, "Sprites - press ESC to exit", brightwhite
 
-n = 12
-DIM x(n), y(n), dx(n), dy(n)
-FOR i = 0 TO n - 1
-  SPRITE i, i MOD 3
-  x(i) = RND(w - 12)
-  y(i) = RND(h - 12)
-  dx(i) = 1 + RND(4)
-  dy(i) = 1 + RND(4)
-NEXT
+# position and speed of a ball
+type Ball
+  dim x as integer, y as integer
+  dim dx as integer, dy as integer
+end type
 
-DO
-  FOR i = 0 TO n - 1
-    x(i) += dx(i)
-    y(i) += dy(i)
-    IF x(i) < 0 OR x(i) > w - 12 THEN dx(i) = -dx(i)
-    IF y(i) < 0 OR y(i) > h - 12 THEN dy(i) = -dy(i)
-    SPRITEPOS i, x(i), y(i)
-  NEXT
-  IF SPRITEHIT(0, 1) THEN SOUND 880, 20, 40
-  WAITVSYNC
-LOOP UNTIL INKEY = "ESC"
+const BALLS = 12
+dim b[BALLS - 1] as Ball
+for i = 0 to BALLS - 1
+  sprite i, i mod 3
+  b[i].x = rnd(w - 12)
+  b[i].y = rnd(h - 12)
+  b[i].dx = 1 + rnd(4)
+  b[i].dy = 1 + rnd(4)
+next
+
+do
+  foreach p, i in b          # p is the ball number i
+    p.x += p.dx
+    p.y += p.dy
+    if p.x < 0 or p.x > w - 12 then p.dx = -p.dx
+    if p.y < 0 or p.y > h - 12 then p.dy = -p.dy
+    spritepos i, p.x, p.y
+  next
+  if spritehit(0, 1) then sound 880, 20, 40
+  waitvsync
+loop until inkey = "ESC"
 )FABBASIC"
   },
   {
     "05_music.bas",
     "Music",
-    "A melody with PLAY, a scale with SOUND and a small keyboard piano.",
+    "A melody with play, a scale with sound and a small keyboard piano.",
     R"FABBASIC(' Music
-' A melody with PLAY, a scale with SOUND and a small keyboard piano.
-' PLAY uses the music macro language: notes A..G (# or + sharp, - flat),
+' A melody with play, a scale with sound and a small keyboard piano.
+' play uses the music macro language: notes A..G (# or + sharp, - flat),
 ' O octave, L length, T tempo, R rest, V volume, W wave (0 sine, 1 square,
-' 2 triangle, 3 sawtooth, 4 noise). SOUND plays a frequency without waiting.
+' 2 triangle, 3 sawtooth, 4 noise). sound plays a frequency without waiting.
 
-PRINT "Ode to Joy"
-PLAY "T140 W2 O4 L4 E E F G G F E D C C D E E. L8 D L2 D"
-PLAY "L4 E E F G G F E D C C D E D. L8 C L2 C"
-PRINT
+print "Ode to Joy"
+play "T140 W2 O4 L4 E E F G G F E D C C D E E. L8 D L2 D"
+play "L4 E E F G G F E D C C D E D. L8 C L2 C"
+print
 
-PRINT "A scale with SOUND"
+print "A scale with SOUND"
 f = 261.63
-FOR i = 0 TO 12
-  SOUND f * 2 ^ (i / 12), 150, 80, 1
-  DELAY 160
-NEXT
-PRINT
+for i = 0 to 12
+  sound f * 2 ^ (i / 12), 150, 80, 1
+  delay 160
+next
+print
 
-PRINT "Piano: keys A S D F G H J K play notes, ESC exits"
+print "Piano: keys A S D F G H J K play notes, ESC exits"
 notes = "ASDFGHJK"
-DIM freq(7)
+dim freq[7]
 freq = [262, 294, 330, 349, 392, 440, 494, 523]
-DO
-  k = UCASE(GETKEY)
-  IF k = "ESC" THEN EXIT DO
-  p = INSTR(notes, k)
-  IF LEN(k) = 1 AND p > 0 THEN
-    SOUND freq(p - 1), 300, 100, 2
-    PRINT k; " ";
-  END IF
-LOOP
+do
+  k = ucase(getkey)
+  if k = "ESC" then exit do
+  p = instr(notes, k)
+  if len(k) = 1 and p > 0 then
+    sound freq[p - 1], 300, 100, 2
+    print k; " ";
+  end if
+loop
 )FABBASIC"
   },
   {
     "06_snake.bas",
     "Snake",
-    "A complete game: arrays, keyboard (INKEY), graphics and sound.",
+    "A complete game: arrays, keyboard (inkey), graphics and sound.",
     R"FABBASIC(' Snake
-' A complete game: arrays, keyboard (INKEY), graphics and sound.
+' A complete game: arrays, keyboard (inkey), graphics and sound.
 ' Arrow keys to move, ESC to exit.
 
-CONST CELL = 16
-cols = WIDTH \ CELL
-rows = HEIGHT \ CELL - 1
-DIM sx(cols * rows), sy(cols * rows)
+const CELL = 16
+cols = width \ CELL
+rows = height \ CELL - 1
+dim sx[cols * rows], sy[cols * rows]
 
-SUB DrawCell(x, y, c)
-  FILLRECT x * CELL + 1, (y + 1) * CELL + 1, x * CELL + CELL - 2, (y + 1) * CELL + CELL - 2, c
-END SUB
+sub DrawCell(x, y, c)
+  fillrect x * CELL + 1, (y + 1) * CELL + 1, x * CELL + CELL - 2, (y + 1) * CELL + CELL - 2, c
+end sub
 
-SUB PlaceFood
-  DO
-    fx = RND(cols)
-    fy = RND(rows)
-    free = TRUE
-    FOR i = 0 TO length - 1
-      IF sx(i) = fx AND sy(i) = fy THEN free = FALSE
-    NEXT
-  LOOP UNTIL free
-  DrawCell fx, fy, BRIGHTRED
-END SUB
+sub PlaceFood
+  do
+    fx = rnd(cols)
+    fy = rnd(rows)
+    free = true
+    for i = 0 to length - 1
+      if sx[i] = fx and sy[i] = fy then free = false
+    next
+  loop until free
+  DrawCell fx, fy, brightred
+end sub
 
-SUB ShowScore
-  FILLRECT 0, 0, WIDTH - 1, CELL - 1, BLUE
-  FONT 3
-  TEXT 4, 1, "SNAKE   Score: " + STR(score) + "   Best: " + STR(best), BRIGHTWHITE
-END SUB
+sub ShowScore
+  fillrect 0, 0, width - 1, CELL - 1, blue
+  font 3
+  text 4, 1, "SNAKE   Score: " + str(score) + "   Best: " + str(best), brightwhite
+end sub
 
 best = 0
-RANDOMIZE TIMER
-DO
-  CLS
+randomize timer
+do
+  cls
   length = 4
-  FOR i = 0 TO length - 1
-    sx(i) = cols \ 2 - i
-    sy(i) = rows \ 2
-    DrawCell sx(i), sy(i), BRIGHTGREEN
-  NEXT
+  for i = 0 to length - 1
+    sx[i] = cols \ 2 - i
+    sy[i] = rows \ 2
+    DrawCell sx[i], sy[i], brightgreen
+  next
   dx = 1
   dy = 0
   score = 0
   ShowScore
   PlaceFood
-  alive = TRUE
-  WHILE alive
-    k = INKEY
-    SELECT CASE k
-      CASE "UP"
-        IF dy = 0 THEN dx = 0 : dy = -1
-      CASE "DOWN"
-        IF dy = 0 THEN dx = 0 : dy = 1
-      CASE "LEFT"
-        IF dx = 0 THEN dx = -1 : dy = 0
-      CASE "RIGHT"
-        IF dx = 0 THEN dx = 1 : dy = 0
-      CASE "ESC"
-        END
-    END SELECT
-    nx = sx(0) + dx
-    ny = sy(0) + dy
-    IF nx < 0 OR ny < 0 OR nx >= cols OR ny >= rows THEN alive = FALSE
-    FOR i = 0 TO length - 2
-      IF sx(i) = nx AND sy(i) = ny THEN alive = FALSE
-    NEXT
-    IF alive THEN
-      eat = (nx = fx AND ny = fy)
-      IF NOT eat THEN
-        DrawCell sx(length - 1), sy(length - 1), BLACK
-      ELSE
+  alive = true
+  while alive
+    k = inkey
+    select case k
+      case "UP"
+        if dy = 0 then dx = 0 : dy = -1
+      case "DOWN"
+        if dy = 0 then dx = 0 : dy = 1
+      case "LEFT"
+        if dx = 0 then dx = -1 : dy = 0
+      case "RIGHT"
+        if dx = 0 then dx = 1 : dy = 0
+      case "ESC"
+        end
+    end select
+    nx = sx[0] + dx
+    ny = sy[0] + dy
+    if nx < 0 or ny < 0 or nx >= cols or ny >= rows then alive = false
+    for i = 0 to length - 2
+      if sx[i] = nx and sy[i] = ny then alive = false
+    next
+    if alive then
+      eat = (nx = fx and ny = fy)
+      if not eat then
+        DrawCell sx[length - 1], sy[length - 1], black
+      else
         length += 1
         score += 10
-        IF score > best THEN best = score
-        SOUND 1200, 40, 80, 1
+        if score > best then best = score
+        sound 1200, 40, 80, 1
         ShowScore
-      END IF
-      FOR i = length - 1 TO 1 STEP -1
-        sx(i) = sx(i - 1)
-        sy(i) = sy(i - 1)
-      NEXT
-      sx(0) = nx
-      sy(0) = ny
-      DrawCell nx, ny, BRIGHTGREEN
-      IF eat THEN PlaceFood
-      DELAY MAX(40, 120 - score / 5)
-    END IF
-  WEND
-  PLAY "T200 W1 O3 L8 C < G E C"
-  FONT 5
-  TEXT WIDTH / 2 - 110, HEIGHT / 2 - 10, "GAME OVER - ENTER", BRIGHTYELLOW
-  DO
-    k = GETKEY
-  LOOP UNTIL k = "ENTER" OR k = "ESC"
-LOOP UNTIL k = "ESC"
+      end if
+      for i = length - 1 to 1 step -1
+        sx[i] = sx[i - 1]
+        sy[i] = sy[i - 1]
+      next
+      sx[0] = nx
+      sy[0] = ny
+      DrawCell nx, ny, brightgreen
+      if eat then PlaceFood
+      delay max(40, 120 - score / 5)
+    end if
+  wend
+  play "T200 W1 O3 L8 C < G E C"
+  font 5
+  text width / 2 - 110, height / 2 - 10, "GAME OVER - ENTER", brightyellow
+  do
+    k = getkey
+  loop until k = "ENTER" or k = "ESC"
+loop until k = "ESC"
 )FABBASIC"
   },
   {
     "07_clock.bas",
     "Analog clock",
-    "Trigonometry, thick lines and TIME. ESC to exit.",
+    "Trigonometry, thick lines and time. ESC to exit.",
     R"FABBASIC(' Analog clock
-' Trigonometry, thick lines and TIME. ESC to exit.
-' TIME is the clock of the ESP32: it starts at power on unless the time has
+' Trigonometry, thick lines and time. ESC to exit.
+' time is the clock of the ESP32: it starts at power on unless the time has
 ' been set (for example from the network).
 
-cx = WIDTH / 2
-cy = HEIGHT / 2
-r = MIN(cx, cy) - 20
+cx = width / 2
+cy = height / 2
+r = min(cx, cy) - 20
 
-SUB Hand(angle, length, c, w)
-  a = (angle - 90) * PI / 180
-  PENWIDTH w
-  LINE cx, cy, cx + COS(a) * length, cy + SIN(a) * length, c
-  PENWIDTH 1
-END SUB
+sub Hand(angle, length, c, w)
+  a = (angle - 90) * pi / 180
+  penwidth w
+  line cx, cy, cx + cos(a) * length, cy + sin(a) * length, c
+  penwidth 1
+end sub
 
-CLS
-FILLCIRCLE cx, cy, r + 8, GRAY
-FILLCIRCLE cx, cy, r, BLUE
-FOR i = 0 TO 59
-  a = i * 6 * PI / 180
-  IF i MOD 5 = 0 THEN d = 14 ELSE d = 5
-  LINE cx + COS(a) * (r - d), cy + SIN(a) * (r - d), cx + COS(a) * (r - 2), cy + SIN(a) * (r - 2), BRIGHTWHITE
-NEXT
+cls
+fillcircle cx, cy, r + 8, gray
+fillcircle cx, cy, r, blue
+for i = 0 to 59
+  a = i * 6 * pi / 180
+  if i mod 5 = 0 then d = 14 else d = 5
+  line cx + cos(a) * (r - d), cy + sin(a) * (r - d), cx + cos(a) * (r - 2), cy + sin(a) * (r - 2), brightwhite
+next
 
 last = ""
-DO
-  t = TIME
-  IF t <> last THEN
+do
+  t = time
+  if t <> last then
     ' erase the previous hands
-    IF last <> "" THEN
-      Hand hh * 30 + mm / 2, r * 0.5, BLUE, 5
-      Hand mm * 6, r * 0.75, BLUE, 3
-      Hand ss * 6, r * 0.85, BLUE, 1
-    END IF
-    hh = VAL(LEFT(t, 2)) MOD 12
-    mm = VAL(MID(t, 4, 2))
-    ss = VAL(RIGHT(t, 2))
-    Hand hh * 30 + mm / 2, r * 0.5, BRIGHTWHITE, 5
-    Hand mm * 6, r * 0.75, BRIGHTCYAN, 3
-    Hand ss * 6, r * 0.85, BRIGHTRED, 1
-    FILLCIRCLE cx, cy, 6, BRIGHTYELLOW
-    FONT 4
-    FILLRECT cx - 40, cy + r / 2, cx + 40, cy + r / 2 + 16, BLUE
-    TEXT cx - 32, cy + r / 2, t, BRIGHTYELLOW
+    if last <> "" then
+      Hand hh * 30 + mm / 2, r * 0.5, blue, 5
+      Hand mm * 6, r * 0.75, blue, 3
+      Hand ss * 6, r * 0.85, blue, 1
+    end if
+    hh = val(left(t, 2)) mod 12
+    mm = val(mid(t, 4, 2))
+    ss = val(right(t, 2))
+    Hand hh * 30 + mm / 2, r * 0.5, brightwhite, 5
+    Hand mm * 6, r * 0.75, brightcyan, 3
+    Hand ss * 6, r * 0.85, brightred, 1
+    fillcircle cx, cy, 6, brightyellow
+    font 4
+    fillrect cx - 40, cy + r / 2, cx + 40, cy + r / 2 + 16, blue
+    text cx - 32, cy + r / 2, t, brightyellow
     last = t
-  END IF
-  DELAY 50
-LOOP UNTIL INKEY = "ESC"
+  end if
+  delay 50
+loop until inkey = "ESC"
 )FABBASIC"
   },
   {
@@ -468,53 +474,53 @@ LOOP UNTIL INKEY = "ESC"
 ' Draw with the mouse: left button paints, right button changes color.
 ' Click the color bar to choose a color, C clears, ESC exits.
 
-MOUSE 1
-CLS
-FONT 3
-c = BRIGHTYELLOW
+mouse 1
+cls
+font 3
+c = brightyellow
 size = 3
 
-SUB Palette
-  FOR i = 0 TO 15
-    FILLRECT i * 20, 0, i * 20 + 19, 15, i
-  NEXT
-  RECT c * 20, 0, c * 20 + 19, 15, BRIGHTWHITE
-  TEXT 330, 1, "left: paint  right/top bar: color  C: clear  ESC: exit", BRIGHTWHITE
-END SUB
+sub Palette
+  for i = 0 to 15
+    fillrect i * 20, 0, i * 20 + 19, 15, i
+  next
+  rect c * 20, 0, c * 20 + 19, 15, brightwhite
+  text 330, 1, "left: paint  right/top bar: color  C: clear  ESC: exit", brightwhite
+end sub
 
 Palette
 lx = -1
-DO
-  x = MOUSEX
-  y = MOUSEY
-  b = MOUSEB
-  IF b AND 1 THEN
-    IF y < 16 THEN
-      IF x < 320 THEN c = x \ 20 : Palette
+do
+  x = mousex
+  y = mousey
+  b = mouseb
+  if b and 1 then
+    if y < 16 then
+      if x < 320 then c = x \ 20 : Palette
       lx = -1
-    ELSE
-      IF lx >= 0 THEN
-        PENWIDTH size
-        LINE lx, ly, x, y, c
-        PENWIDTH 1
-      ELSE
-        FILLCIRCLE x, y, size \ 2, c
-      END IF
+    else
+      if lx >= 0 then
+        penwidth size
+        line lx, ly, x, y, c
+        penwidth 1
+      else
+        fillcircle x, y, size \ 2, c
+      end if
       lx = x
       ly = y
-    END IF
-  ELSE
+    end if
+  else
     lx = -1
-  END IF
-  IF b AND 2 THEN
-    c = (c + 1) MOD 16
+  end if
+  if b and 2 then
+    c = (c + 1) mod 16
     Palette
-    DO : DELAY 10 : LOOP WHILE MOUSEB AND 2
-  END IF
-  k = UCASE(INKEY)
-  IF k = "C" THEN CLS : Palette
-  DELAY 5
-LOOP UNTIL k = "ESC"
+    do : delay 10 : loop while mouseb and 2
+  end if
+  k = ucase(inkey)
+  if k = "C" then cls : Palette
+  delay 5
+loop until k = "ESC"
 )FABBASIC"
   },
   {
@@ -527,47 +533,47 @@ LOOP UNTIL k = "ESC"
 
 file = "fabbasic_test.txt"
 
-OPEN file FOR OUTPUT AS #1
-FOR i = 1 TO 10
-  PRINT #1, "Line {i}: {i * i}"
-NEXT
-CLOSE #1
-PRINT "Written "; file
+open file for output as #1
+for i = 1 to 10
+  print #1, "Line {i}: {i * i}"
+next
+close #1
+print "Written "; file
 
-OPEN file FOR APPEND AS #1
-PRINT #1, "Appended at "; TIME
-CLOSE #1
+open file for append as #1
+print #1, "Appended at "; time
+close #1
 
-PRINT "Reading it back:"
-OPEN file FOR INPUT AS #1
+print "Reading it back:"
+open file for input as #1
 n = 0
-WHILE NOT EOF(1)
-  LINE INPUT #1, l
+while not eof(1)
+  line input #1, l
   n += 1
-  COLOR BRIGHTCYAN
-  PRINT "  "; l
-WEND
-CLOSE #1
-COLOR BRIGHTWHITE
-PRINT n; " lines"
-PRINT
+  color brightcyan
+  print "  "; l
+wend
+close #1
+color brightwhite
+print n; " lines"
+print
 
-PRINT "Files in "; CURDIR; ":"
-COLOR BRIGHTGREEN
-FILES
-COLOR BRIGHTWHITE
-PRINT
+print "Files in "; curdir; ":"
+color brightgreen
+files
+color brightwhite
+print
 
-names = DIRLIST()
-PRINT "DIRLIST returned "; LEN(names); " names, sorted:"
-SORT names
-FOREACH entry IN names
-  PRINT entry; "  ";
-NEXT
-PRINT
+names = dirlist()
+print "DIRLIST returned "; len(names); " names, sorted:"
+sort names
+foreach entry in names
+  print entry; "  ";
+next
+print
 
-KILL file
-PRINT "Deleted {file}: exists = {EXISTS(file)}"
+kill file
+print "Deleted {file}: exists = {exists(file)}"
 )FABBASIC"
   },
   {
@@ -576,127 +582,127 @@ PRINT "Deleted {file}: exists = {EXISTS(file)}"
     "Connects to WiFi, reads a web page and downloads a file to the SD card.",
     R"FABBASIC(' Network
 ' Connects to WiFi, reads a web page and downloads a file to the SD card.
-' WIFI uses the network configured in the IDE (F7), or WIFI "name", "password".
+' wifi uses the network configured in the IDE (F7), or wifi "name", "password".
 
-PRINT "Connecting..."
-WIFI
-PRINT "Connected, IP address "; IPADDRESS
-PRINT
+print "Connecting..."
+wifi
+print "Connected, IP address "; ipaddress
+print
 
 url = "https://www.fabglib.org/"
-PRINT "GET "; url
-page = HTTPGET(url, 8192)
-PRINT "HTTP status "; HTTPSTATUS; ", "; LEN(page); " bytes"
+print "GET "; url
+page = httpget(url, 8192)
+print "HTTP status "; httpstatus; ", "; len(page); " bytes"
 
 ' the title of the page
-a = INSTR(page, "<title>")
-b = INSTR(page, "</title>")
-IF a > 0 AND b > a THEN
-  COLOR BRIGHTYELLOW
-  PRINT "Title: "; MID(page, a + 7, b - a - 7)
-  COLOR BRIGHTWHITE
-END IF
-PRINT
+a = instr(page, "<title>")
+b = instr(page, "</title>")
+if a > 0 and b > a then
+  color brightyellow
+  print "Title: "; mid(page, a + 7, b - a - 7)
+  color brightwhite
+end if
+print
 
-PRINT "Downloading a file..."
-IF DOWNLOAD("https://www.fabglib.org/downloads/fabgl_logo.png", "fabgl_logo.png") THEN
-  OPEN "fabgl_logo.png" FOR INPUT AS #1
-  PRINT "Saved fabgl_logo.png, "; LOF(1); " bytes"
-  CLOSE #1
-ELSE
-  PRINT "Download failed"
-END IF
+print "Downloading a file..."
+if download("https://www.fabglib.org/downloads/fabgl_logo.png", "fabgl_logo.png") then
+  open "fabgl_logo.png" for input as #1
+  print "Saved fabgl_logo.png, "; lof(1); " bytes"
+  close #1
+else
+  print "Download failed"
+end if
 )FABBASIC"
   },
   {
     "11_algorithms.bas",
     "Algorithms",
-    "Recursion, arrays passed by reference, local variables, typed functions, SELECT CASE.",
+    "Recursion, arrays passed by reference, local variables, typed functions, select case.",
     R"FABBASIC(' Algorithms
-' Recursion, arrays passed by reference, local variables, typed functions, SELECT CASE.
+' Recursion, arrays passed by reference, local variables, typed functions, select case.
 
-GRAPHICS OFF    ' text only: runs in the Immediate pane, next to the code
+graphics off    ' text only: runs in the Immediate pane, next to the code
 
 ' quicksort: arrays are passed by reference
-SUB QuickSort(a, lo, hi)
-  IF lo >= hi THEN EXIT SUB
-  LOCAL p = a((lo + hi) \ 2)
-  LOCAL i = lo
-  LOCAL j = hi
-  WHILE i <= j
-    WHILE a(i) < p : i += 1 : WEND
-    WHILE a(j) > p : j -= 1 : WEND
-    IF i <= j THEN
-      SWAP a(i), a(j)
+sub QuickSort(a, lo, hi)
+  if lo >= hi then exit sub
+  local p = a[(lo + hi) \ 2]
+  local i = lo
+  local j = hi
+  while i <= j
+    while a[i] < p : i += 1 : wend
+    while a[j] > p : j -= 1 : wend
+    if i <= j then
+      swap a[i], a[j]
       i += 1
       j -= 1
-    END IF
-  WEND
+    end if
+  wend
   QuickSort a, lo, j
   QuickSort a, i, hi
-END SUB
+end sub
 
-SUB Hanoi(n, source, target, via)
-  IF n = 0 THEN EXIT SUB
+sub Hanoi(n, source, target, via)
+  if n = 0 then exit sub
   Hanoi n - 1, source, via, target
   moves += 1
-  IF n = 3 THEN PRINT "  move disk 3 from {source} to {target}"
+  if n = 3 then print "  move disk 3 from {source} to {target}"
   Hanoi n - 1, via, target, source
-END SUB
+end sub
 
-FUNCTION IsPrime(n)
-  IF n < 2 THEN RETURN FALSE
-  FOR d = 2 TO SQR(n)
-    IF n MOD d = 0 THEN RETURN FALSE
-  NEXT
-  RETURN TRUE
-END FUNCTION
+function IsPrime(n)
+  if n < 2 then return false
+  for d = 2 to sqr(n)
+    if n mod d = 0 then return false
+  next
+  return true
+end function
 
-FUNCTION Describe(n) AS STRING
-  SELECT CASE n
-    CASE 0
-      RETURN "zero"
-    CASE 1 TO 9
-      RETURN "small"
-    CASE IS >= 1000
-      RETURN "big"
-    CASE ELSE
-      RETURN "medium"
-  END SELECT
-END FUNCTION
+function Describe(n) as string
+  select case n
+    case 0
+      return "zero"
+    case 1 to 9
+      return "small"
+    case is >= 1000
+      return "big"
+    case else
+      return "medium"
+  end select
+end function
 
-RANDOMIZE TIMER
-DIM v(19)
-FOR i = 0 TO 19 : v(i) = RND(100) : NEXT
-PRINT "Random: "; v
+randomize timer
+dim v[19]
+for i = 0 to 19 : v[i] = rnd(100) : next
+print "Random: "; v
 QuickSort v, 0, 19
-PRINT "Sorted: "; v
-PRINT
+print "Sorted: "; v
+print
 
 moves = 0
-PRINT "Towers of Hanoi, 6 disks"
+print "Towers of Hanoi, 6 disks"
 Hanoi 6, "A", "C", "B"
-PRINT moves; " moves"
-PRINT
+print moves; " moves"
+print
 
-PRINT "Primes under 100:"
-FOR n = 1 TO 100
-  IF IsPrime(n) THEN PRINT n; " ";
-NEXT
-PRINT
-PRINT
+print "Primes under 100:"
+for n = 1 to 100
+  if IsPrime(n) then print n; " ";
+next
+print
+print
 
-FOREACH n IN [0, 7, 42, 2026]
-  PRINT n; " is "; Describe(n)
-NEXT
+foreach n in [0, 7, 42, 2026]
+  print n; " is "; Describe(n)
+next
 
-t = MILLIS
+t = millis
 s = 0
-FOR i = 1 TO 100000
+for i = 1 to 100000
   s += i
-NEXT
-PRINT
-PRINT "100000 loop iterations in "; MILLIS - t; " ms"
+next
+print
+print "100000 loop iterations in "; millis - t; " ms"
 )FABBASIC"
   },
   {
@@ -706,38 +712,38 @@ PRINT "100000 loop iterations in "; MILLIS - t; " ms"
     R"FABBASIC(' Starfield
 ' A fast animation: a few hundred stars flying toward you. ESC to exit.
 
-w = WIDTH
-h = HEIGHT
+w = width
+h = height
 cx = w / 2
 cy = h / 2
 n = 150
-DIM x(n), y(n), z(n), ox(n), oy(n)
-RANDOMIZE TIMER
-FOR i = 0 TO n - 1
-  x(i) = RND(2000) - 1000
-  y(i) = RND(2000) - 1000
-  z(i) = 1 + RND(1000)
-NEXT
-CLS
-FONT 3
-TEXT 4, 4, "Starfield - ESC to exit", GRAY
-DO
-  FOR i = 0 TO n - 1
-    PSET ox(i), oy(i), BLACK
-    z(i) -= 12
-    IF z(i) < 1 THEN
-      x(i) = RND(2000) - 1000
-      y(i) = RND(2000) - 1000
-      z(i) = 1000
-    END IF
-    sx = cx + x(i) * 200 \ z(i)
-    sy = cy + y(i) * 200 \ z(i)
-    IF z(i) < 300 THEN c = BRIGHTWHITE ELSE IF z(i) < 600 THEN c = WHITE ELSE c = GRAY
-    PSET sx, sy, c
-    ox(i) = sx
-    oy(i) = sy
-  NEXT
-LOOP UNTIL INKEY = "ESC"
+dim x[n], y[n], z[n], ox[n], oy[n]
+randomize timer
+for i = 0 to n - 1
+  x[i] = rnd(2000) - 1000
+  y[i] = rnd(2000) - 1000
+  z[i] = 1 + rnd(1000)
+next
+cls
+font 3
+text 4, 4, "Starfield - ESC to exit", gray
+do
+  for i = 0 to n - 1
+    pset ox[i], oy[i], black
+    z[i] -= 12
+    if z[i] < 1 then
+      x[i] = rnd(2000) - 1000
+      y[i] = rnd(2000) - 1000
+      z[i] = 1000
+    end if
+    sx = cx + x[i] * 200 \ z[i]
+    sy = cy + y[i] * 200 \ z[i]
+    if z[i] < 300 then c = brightwhite else if z[i] < 600 then c = white else c = gray
+    pset sx, sy, c
+    ox[i] = sx
+    oy[i] = sy
+  next
+loop until inkey = "ESC"
 )FABBASIC"
   },
   {
@@ -750,66 +756,66 @@ LOOP UNTIL INKEY = "ESC"
 ' shown on the screen with a browser on the same network. ESC stops it.
 
 colorNames  = ["White", "Red", "Green", "Yellow", "Cyan"]
-colorValues = [BRIGHTWHITE, BRIGHTRED, BRIGHTGREEN, BRIGHTYELLOW, BRIGHTCYAN]
+colorValues = [brightwhite, brightred, brightgreen, brightyellow, brightcyan]
 visits   = 0
 messages = 0
 
-PRINT "Connecting..."
-WIFI
-WEBSTART 80
-CLS
-COLOR BRIGHTYELLOW
-PRINT "FabBASIC web server"
-COLOR BRIGHTWHITE
-PRINT "Open http://{IPADDRESS}/ with a browser, ESC stops the server"
-PRINT
+print "Connecting..."
+wifi
+webstart 80
+cls
+color brightyellow
+print "FabBASIC web server"
+color brightwhite
+print "Open http://{ipaddress}/ with a browser, ESC stops the server"
+print
 
-DO
-  IF WEBREQUEST(100) THEN
+do
+  if webrequest(100) then
     visits += 1
-    SELECT CASE WEBPATH
-      CASE "/"
-        IF WEBPARAM("sent") = "1" THEN
-          WEBRESPOND Page("Message sent to the screen.")
-        ELSE
-          WEBRESPOND Page("Write a message and choose its color.")
-        END IF
-      CASE "/send"
-        ' the form uses POST: WEBPARAM reads the fields of the form too
-        msg = TRIM(WEBPARAM("msg"))
-        IF msg <> "" THEN
-          COLOR colorValues(CLAMP(VAL(WEBPARAM("color")), 0, 4))
-          PRINT "{TIME} {WEBCLIENT}: {msg}"
-          COLOR BRIGHTWHITE
+    select case webpath
+      case "/"
+        if webparam("sent") = "1" then
+          webrespond Page("Message sent to the screen.")
+        else
+          webrespond Page("Write a message and choose its color.")
+        end if
+      case "/send"
+        ' the form uses POST: webparam reads the fields of the form too
+        msg = trim(webparam("msg"))
+        if msg <> "" then
+          color colorValues[clamp(val(webparam("color")), 0, 4)]
+          print "{time} {webclient}: {msg}"
+          color brightwhite
           messages += 1
-        END IF
+        end if
         ' back to the page (reloading it doesn't send the form again)
-        WEBREDIRECT "/?sent=1"
-      CASE "/status"
-        WEBRESPOND "{{""visits"": {visits}, ""messages"": {messages}, ""time"": ""{TIME}""}}", 200, "application/json"
+        webredirect "/?sent=1"
+      case "/status"
+        webrespond "{{""visits"": {visits}, ""messages"": {messages}, ""time"": ""{time}""}}", 200, "application/json"
       ' other paths (e.g. /favicon.ico) are not answered: the server sends "404 Not Found"
-    END SELECT
-  END IF
-LOOP UNTIL INKEY = "ESC"
+    end select
+  end if
+loop until inkey = "ESC"
 
-WEBSTOP
-PRINT "Server stopped"
+webstop
+print "Server stopped"
 
 
 ' the HTML page: {{ and }} are the braces of the CSS
-FUNCTION Page(note AS STRING) AS STRING
-  LOCAL options AS STRING = ""
-  FOR i = 0 TO UBOUND(colorNames)
-    options &= "<option value='{i}'>{colorNames(i)}</option>"
-  NEXT
-  RETURN "<!DOCTYPE html><html><head><meta charset='utf-8'>" & _
+function Page(note as string) as string
+  local options as string = ""
+  for i = 0 to ubound(colorNames)
+    options &= "<option value='{i}'>{colorNames[i]}</option>"
+  next
+  return "<!DOCTYPE html><html><head><meta charset='utf-8'>" & _
          "<meta name='viewport' content='width=device-width, initial-scale=1'><title>FabBASIC</title>" & _
          "<style>body {{ font-family: sans-serif; margin: 2em }} input, select, button {{ font-size: 1em }}</style>" & _
          "</head><body><h1>FabBASIC web server</h1><p>{note}</p>" & _
          "<form method='post' action='/send'><input name='msg' placeholder='Message' autofocus> " & _
          "<select name='color'>{options}</select> <button>Send</button></form>" & _
          "<p>Visits: {visits}, messages: {messages}. <a href='/status'>Status (JSON)</a></p></body></html>"
-END FUNCTION
+end function
 )FABBASIC"
   },
   {
@@ -821,89 +827,89 @@ END FUNCTION
 ' example gets the messages of the others. Set the WiFi network in Tools,
 ' Options, run the program, choose a name, write and press ENTER. ESC quits.
 
-CONST BROKER = "test.mosquitto.org"
-CONST CHAT   = "fabbasic/chat"      ' topic of the messages
+const BROKER = "test.mosquitto.org"
+const CHAT   = "fabbasic/chat"      ' topic of the messages
 
-INPUT "Your name: ", nick
-IF nick = "" THEN nick = "guest"
-PRINT "Connecting to {BROKER}..."
-WIFI
-MQTTWILL CHAT, "* {nick} left"      ' the broker sends it if we disappear
-MQTTCONNECT BROKER
-MQTTSUBSCRIBE CHAT
+input "Your name: ", nick
+if nick = "" then nick = "guest"
+print "Connecting to {BROKER}..."
+wifi
+mqttwill CHAT, "* {nick} left"      ' the broker sends it if we disappear
+mqttconnect BROKER
+mqttsubscribe CHAT
 
-msgRows = ROWS - 2                  ' rows for the messages
-width   = COLUMNS - 1
-DIM history(msgRows - 1) AS STRING
-DIM colors(msgRows - 1)
+msgRows = rows - 2                  ' rows for the messages
+width   = columns - 1
+dim history[msgRows - 1] as string
+dim colors[msgRows - 1]
 typed = ""
 
-CLS
-LOCATE ROWS - 1, 1
-COLOR GRAY
-PRINT LEFT("{CHAT} on {BROKER} - ESC quits" & STRING(width, "-"), width);
-MQTTPUBLISH CHAT, "* {nick} joined"
+cls
+locate rows - 1, 1
+color gray
+print left("{CHAT} on {BROKER} - ESC quits" & string(width, "-"), width);
+mqttpublish CHAT, "* {nick} joined"
 DrawInput
 
-DO
-  IF MQTTRECEIVE(20) THEN AddMessage MQTTMESSAGE
-  k = INKEY
-  SELECT CASE k
-    CASE "ESC"
-      EXIT DO
-    CASE "ENTER"
-      IF typed <> "" THEN
-        MQTTPUBLISH CHAT, "{nick}: {typed}"
+do
+  if mqttreceive(20) then AddMessage mqttmessage
+  k = inkey
+  select case k
+    case "ESC"
+      exit do
+    case "ENTER"
+      if typed <> "" then
+        mqttpublish CHAT, "{nick}: {typed}"
         typed = ""
         DrawInput
-      END IF
-    CASE "BACKSPACE"
-      IF LEN(typed) > 0 THEN
-        typed = LEFT(typed, LEN(typed) - 1)
+      end if
+    case "BACKSPACE"
+      if len(typed) > 0 then
+        typed = left(typed, len(typed) - 1)
         DrawInput
-      END IF
-    CASE ELSE
-      IF k = "SPACE" THEN k = " "
-      IF LEN(k) = 1 AND LEN(typed) < width - 2 THEN
+      end if
+    case else
+      if k = "SPACE" then k = " "
+      if len(k) = 1 and len(typed) < width - 2 then
         typed = typed & k
         DrawInput
-      END IF
-  END SELECT
-LOOP
+      end if
+  end select
+loop
 
-MQTTPUBLISH CHAT, "* {nick} left"
-MQTTDISCONNECT
-CLS
+mqttpublish CHAT, "* {nick} left"
+mqttdisconnect
+cls
 
 
 ' scrolls the messages up and shows the new one at the bottom
-SUB AddMessage(text AS STRING)
-  FOR i = 0 TO msgRows - 2
-    history(i) = history(i + 1)
-    colors(i)  = colors(i + 1)
-  NEXT
-  history(msgRows - 1) = LEFT(text, width)
-  IF LEFT(text, 1) = "*" THEN
-    colors(msgRows - 1) = BRIGHTCYAN
-  ELSEIF LEFT(text, LEN(nick) + 1) = nick & ":" THEN
-    colors(msgRows - 1) = BRIGHTYELLOW
-  ELSE
-    colors(msgRows - 1) = BRIGHTWHITE
-  END IF
-  FOR i = 0 TO msgRows - 1
-    LOCATE i + 1, 1
-    COLOR colors(i)
-    PRINT history(i); SPACE(width - LEN(history(i)));
-  NEXT
+sub AddMessage(text as string)
+  for i = 0 to msgRows - 2
+    history[i] = history[i + 1]
+    colors[i]  = colors[i + 1]
+  next
+  history[msgRows - 1] = left(text, width)
+  if left(text, 1) = "*" then
+    colors[msgRows - 1] = brightcyan
+  elseif left(text, len(nick) + 1) = nick & ":" then
+    colors[msgRows - 1] = brightyellow
+  else
+    colors[msgRows - 1] = brightwhite
+  end if
+  for i = 0 to msgRows - 1
+    locate i + 1, 1
+    color colors[i]
+    print history[i]; space(width - len(history[i]));
+  next
   DrawInput
-END SUB
+end sub
 
 ' the line being written, on the last row
-SUB DrawInput
-  LOCATE ROWS, 1
-  COLOR BRIGHTGREEN
-  PRINT "> "; typed; "_"; SPACE(width - LEN(typed) - 3);
-END SUB
+sub DrawInput
+  locate rows, 1
+  color brightgreen
+  print "> "; typed; "_"; space(width - len(typed) - 3);
+end sub
 )FABBASIC"
   },
   {
@@ -915,81 +921,81 @@ END SUB
 ' and lists the I2C devices. Set the pins of YOUR board below (-1 = not used):
 ' never use pins taken by the video, the keyboard, the SD card or the audio.
 
-IF CHIPMODEL = "ESP32" THEN
+if chipmodel = "ESP32" then
   ADC_PIN = 36          ' analog input (ADC1, free on the TTGO VGA32)
-ELSE
+else
   ADC_PIN = -1          ' ESP32-S3: ADC1 is on GPIO 1..10
-END IF
+end if
 LED_PIN    = -1         ' a LED with a resistor to GND
 BUTTON_PIN = -1         ' a button to GND (internal pull-up)
 I2C_SDA    = -1         ' I2C bus: both pins needed
 I2C_SCL    = -1
 
-CLS
-COLOR BRIGHTYELLOW
-PRINT "Hardware I/O - {CHIPMODEL} {CPUFREQ} MHz - ESC quits"
-COLOR BRIGHTWHITE
+cls
+color brightyellow
+print "Hardware I/O - {chipmodel} {cpufreq} MHz - ESC quits"
+color brightwhite
 
-IF I2C_SDA >= 0 AND I2C_SCL >= 0 THEN
-  I2CBEGIN I2C_SDA, I2C_SCL
-  devices = I2CSCAN
-  IF LEN(devices) = 0 THEN
-    PRINT "I2C: no device found"
-  ELSE
-    PRINT "I2C devices:";
-    FOREACH d IN devices
-      PRINT " &H"; HEX(d, 2);
-    NEXT
-    PRINT
-  END IF
-ELSE
-  PRINT "I2C: set I2C_SDA and I2C_SCL to scan the bus"
-END IF
-IF BUTTON_PIN >= 0 THEN PINMODE BUTTON_PIN, "INPUT_PULLUP"
+if I2C_SDA >= 0 and I2C_SCL >= 0 then
+  i2cbegin I2C_SDA, I2C_SCL
+  devices = i2cscan
+  if len(devices) = 0 then
+    print "I2C: no device found"
+  else
+    print "I2C devices:";
+    foreach d in devices
+      print " &H"; hex(d, 2);
+    next
+    print
+  end if
+else
+  print "I2C: set I2C_SDA and I2C_SCL to scan the bus"
+end if
+if BUTTON_PIN >= 0 then pinmode BUTTON_PIN, "INPUT_PULLUP"
 
 ' voltage graph: 0..3300 mV
 top    = 60
-bottom = HEIGHT - 24
-RECT 0, top - 1, WIDTH - 1, bottom + 1, GRAY
+bottom = height - 24
+rect 0, top - 1, width - 1, bottom + 1, gray
 x     = 1
 lastY = bottom
 duty  = 0
 delta = 5
 mv    = 0
 
-DO
-  IF ADC_PIN >= 0 THEN
-    mv = ADCVOLTAGE(ADC_PIN)
-    y = bottom - CLAMP(mv, 0, 3300) * (bottom - top) \ 3300
-    LINE x, top, x, bottom, BLACK
-    LINE x + 1, top, x + 1, bottom, BRIGHTRED    ' cursor
-    LINE x - 1, lastY, x, y, BRIGHTGREEN
+do
+  if ADC_PIN >= 0 then
+    mv = adcvoltage(ADC_PIN)
+    y = bottom - clamp(mv, 0, 3300) * (bottom - top) \ 3300
+    line x, top, x, bottom, black
+    line x + 1, top, x + 1, bottom, brightred    ' cursor
+    line x - 1, lastY, x, y, brightgreen
     lastY = y
     x += 1
-    IF x >= WIDTH - 2 THEN
-      LINE x, top, x, bottom, BLACK
+    if x >= width - 2 then
+      line x, top, x, bottom, black
       x = 1
-    END IF
-  END IF
+    end if
+  end if
 
-  IF LED_PIN >= 0 THEN
+  if LED_PIN >= 0 then
     duty += delta
-    IF duty >= 100 OR duty <= 0 THEN delta = -delta
-    PWM LED_PIN, 1000, duty
-  END IF
+    if duty >= 100 or duty <= 0 then delta = -delta
+    pwm LED_PIN, 1000, duty
+  end if
 
-  LOCATE ROWS, 1
-  COLOR BRIGHTCYAN
+  locate rows, 1
+  color brightcyan
   status = ""
-  IF ADC_PIN >= 0 THEN status &= "GPIO {ADC_PIN}: {mv} mV   "
-  IF LED_PIN >= 0 THEN status &= "LED: {duty}%   "
-  IF BUTTON_PIN >= 0 THEN
-    IF PINREAD(BUTTON_PIN) = 0 THEN status &= "Button: pressed" ELSE status &= "Button: released"
-  END IF
-  IF status = "" THEN status = "Set the pins at the top of the program"
-  PRINT LEFT(status & SPACE(COLUMNS), COLUMNS - 1);
-  DELAY 20
-LOOP UNTIL INKEY = "ESC"
+  if ADC_PIN >= 0 then status &= "GPIO {ADC_PIN}: {mv} mV   "
+  if LED_PIN >= 0 then status &= "LED: {duty}%   "
+  if BUTTON_PIN >= 0 then
+    if pinread(BUTTON_PIN) = 0 then status &= "Button: pressed" else status &= "Button: released"
+  end if
+  if status = "" then status = "Set the pins at the top of the program"
+  print left(status & space(columns), columns - 1);
+  delay 20
+loop until inkey = "ESC"
 )FABBASIC"
   },
   {
@@ -1006,55 +1012,55 @@ BAUD    = 115200
 TX_PIN  = -1            ' free GPIO numbers of your board
 RX_PIN  = -1
 
-CLS
-COLOR BRIGHTYELLOW
-PRINT "Serial Terminal - UART {PORT}, {BAUD} baud - ESC quits"
-IF TX_PIN < 0 OR RX_PIN < 0 THEN
-  COLOR BRIGHTRED
-  PRINT "Set TX_PIN and RX_PIN at the top of the program."
-  END
-END IF
-UARTBEGIN PORT, BAUD, TX_PIN, RX_PIN, "8N1"
-COLOR BRIGHTWHITE
-PRINT "Type a line and press ENTER."
-PRINT
+cls
+color brightyellow
+print "Serial Terminal - UART {PORT}, {BAUD} baud - ESC quits"
+if TX_PIN < 0 or RX_PIN < 0 then
+  color brightred
+  print "Set TX_PIN and RX_PIN at the top of the program."
+  end
+end if
+uartbegin PORT, BAUD, TX_PIN, RX_PIN, "8N1"
+color brightwhite
+print "Type a line and press ENTER."
+print
 
 msg = ""
-DO
+do
   ' received data, shown in green
-  s = UARTREAD(PORT)
-  IF s <> "" THEN
-    COLOR BRIGHTGREEN
-    PRINT s;
-    COLOR BRIGHTWHITE
-  END IF
+  s = uartread(PORT)
+  if s <> "" then
+    color brightgreen
+    print s;
+    color brightwhite
+  end if
   ' keys: a line is sent with ENTER
-  k = INKEY
-  SELECT CASE k
-    CASE "ESC"
-      EXIT DO
-    CASE "ENTER"
-      PRINT
-      UARTPRINT PORT, msg
+  k = inkey
+  select case k
+    case "ESC"
+      exit do
+    case "ENTER"
+      print
+      uartprint PORT, msg
       msg = ""
-    CASE "BACKSPACE"
-      IF LEN(msg) > 0 THEN
-        msg = LEFT(msg, LEN(msg) - 1)
-        IF POS > 1 THEN             ' erases the last character
-          LOCATE CSRLIN, POS - 1
-          PRINT " ";
-          LOCATE CSRLIN, POS - 1
-        END IF
-      END IF
-    CASE ELSE
-      IF LEN(k) = 1 THEN
+    case "BACKSPACE"
+      if len(msg) > 0 then
+        msg = left(msg, len(msg) - 1)
+        if pos > 1 then             ' erases the last character
+          locate csrlin, pos - 1
+          print " ";
+          locate csrlin, pos - 1
+        end if
+      end if
+    case else
+      if len(k) = 1 then
         msg &= k
-        PRINT k;
-      END IF
-  END SELECT
-  DELAY 10
-LOOP
-UARTEND PORT
+        print k;
+      end if
+  end select
+  delay 10
+loop
+uartend PORT
 )FABBASIC"
   },
 };

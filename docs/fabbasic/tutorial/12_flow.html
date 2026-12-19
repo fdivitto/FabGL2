@@ -2,47 +2,47 @@
 <h1>Decisions and loops</h1>
 
 <p class="lead">A program becomes interesting when it decides what to do and repeats things. This chapter covers
-<code>IF</code>, <code>SELECT CASE</code> and the loops <code>FOR</code>, <code>WHILE</code>, <code>DO</code> and
-<code>REPEAT</code>, and ends with a game.</p>
+<code>if</code>, <code>select case</code> and the loops <code>for</code>, <code>while</code>, <code>do</code> and
+<code>repeat</code>, and ends with a game.</p>
 
 <h2>Conditions</h2>
 
 <p>A condition is an expression that is true or false: comparisons (<code>=</code>, <code>&lt;&gt;</code>,
-<code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>) joined with <code>AND</code>,
-<code>OR</code>, <code>XOR</code> and <code>NOT</code>. True is -1 (<code>TRUE</code>), false is 0
-(<code>FALSE</code>), and any value other than 0 counts as true.</p>
+<code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>) joined with <code>and</code>,
+<code>or</code>, <code>xor</code> and <code>not</code>. True is -1 (<code>true</code>), false is 0
+(<code>false</code>), and any value other than 0 counts as true.</p>
 
 <pre class="bas prog run">
 x = 7
-PRINT x > 5, x = 3, x > 5 AND x < 10, NOT (x = 7)
-PRINT "abc" < "abd", TRUE, FALSE
+print x > 5, x = 3, x > 5 and x < 10, not (x = 7)
+print "abc" < "abd", true, false
 </pre>
 <pre class="output">
 -1            0             -1            0
 -1            -1            0
 </pre>
 
-<p><code>ANDALSO</code> and <code>ORELSE</code> evaluate the right side only when needed:
-<code>IF n &lt;&gt; 0 ANDALSO total / n &gt; 2 THEN</code> never divides by zero.</p>
+<p><code>andalso</code> and <code>orelse</code> evaluate the right side only when needed:
+<code>if n &lt;&gt; 0 andalso total / n &gt; 2 then</code> never divides by zero.</p>
 
 <h2>IF</h2>
 
-<p>The short form fits on one line. The block form has any number of statements, <code>ELSEIF</code> branches and
-an optional <code>ELSE</code>, and ends with <code>END IF</code>.</p>
+<p>The short form fits on one line. The block form has any number of statements, <code>elseif</code> branches and
+an optional <code>else</code>, and ends with <code>end if</code>.</p>
 
 <pre class="bas prog run">
 temperature = 23
-IF temperature > 30 THEN PRINT "Hot!" ELSE PRINT "Fine"
+if temperature > 30 then print "Hot!" else print "Fine"
 
-IF temperature < 0 THEN
-  PRINT "Ice"
-ELSEIF temperature < 15 THEN
-  PRINT "Cold"
-ELSEIF temperature < 25 THEN
-  PRINT "Mild"
-ELSE
-  PRINT "Warm"
-END IF
+if temperature < 0 then
+  print "Ice"
+elseif temperature < 15 then
+  print "Cold"
+elseif temperature < 25 then
+  print "Mild"
+else
+  print "Warm"
+end if
 </pre>
 <pre class="output">
 Fine
@@ -51,20 +51,20 @@ Mild
 
 <h2>SELECT CASE</h2>
 
-<p>When a value is compared with many alternatives, <code>SELECT CASE</code> is clearer than a chain of
-<code>ELSEIF</code>. A <code>CASE</code> can list values, ranges (<code>TO</code>) and comparisons
-(<code>IS</code>).</p>
+<p>When a value is compared with many alternatives, <code>select case</code> is clearer than a chain of
+<code>elseif</code>. A <code>case</code> can list values, ranges (<code>to</code>) and comparisons
+(<code>is</code>).</p>
 
 <pre class="bas prog run">
-FOR month = 1 TO 12 STEP 4
-  SELECT CASE month
-    CASE 12, 1, 2   : season = "winter"
-    CASE 3 TO 5     : season = "spring"
-    CASE 6 TO 8     : season = "summer"
-    CASE ELSE       : season = "autumn"
-  END SELECT
-  PRINT "Month {month}: {season}"
-NEXT
+for month = 1 to 12 step 4
+  select case month
+    case 12, 1, 2   : season = "winter"
+    case 3 to 5     : season = "spring"
+    case 6 to 8     : season = "summer"
+    case else       : season = "autumn"
+  end select
+  print "Month {month}: {season}"
+next
 </pre>
 <pre class="output">
 Month 1: winter
@@ -72,30 +72,30 @@ Month 5: spring
 Month 9: autumn
 </pre>
 
-<p>The colon <code>:</code> puts more statements on one line. <code>SELECT CASE</code> works with strings too:
-<code>CASE "UP", "DOWN"</code>.</p>
+<p>The colon <code>:</code> puts more statements on one line. <code>select case</code> works with strings too:
+<code>case "UP", "DOWN"</code>.</p>
 
 <h2>FOR</h2>
 
-<p><code>FOR</code> repeats a block for each value of a counter. <code>STEP</code> sets the increment (1 when
+<p><code>for</code> repeats a block for each value of a counter. <code>step</code> sets the increment (1 when
 missing), also negative.</p>
 
 <pre class="bas prog run">
-FOR i = 1 TO 5
-  PRINT i * i; " ";
-NEXT
-PRINT
-FOR i = 10 TO 0 STEP -2
-  PRINT i; " ";
-NEXT
-PRINT
+for i = 1 to 5
+  print i * i; " ";
+next
+print
+for i = 10 to 0 step -2
+  print i; " ";
+next
+print
 ' a multiplication table
-FOR row = 1 TO 4
-  FOR col = 1 TO 6
-    PRINT RIGHT("   " & row * col, 4);
-  NEXT
-  PRINT
-NEXT
+for row = 1 to 4
+  for col = 1 to 6
+    print right("   " & row * col, 4);
+  next
+  print
+next
 </pre>
 <pre class="output">
 1 4 9 16 25
@@ -114,27 +114,27 @@ NEXT
 ' how many years to double a sum at 5%?
 money = 1000
 years = 0
-WHILE money < 2000
+while money < 2000
   money *= 1.05
   years += 1
-WEND
-PRINT "{years} years: {ROUND(money, 2)}"
+wend
+print "{years} years: {round(money, 2)}"
 
 ' the Collatz sequence of 6
 n = 6
-DO
-  PRINT n; " ";
-  IF n MOD 2 = 0 THEN n = n \ 2 ELSE n = 3 * n + 1
-LOOP UNTIL n = 1
-PRINT 1
+do
+  print n; " ";
+  if n mod 2 = 0 then n = n \ 2 else n = 3 * n + 1
+loop until n = 1
+print 1
 
 ' digits of a number
 n = 2026
-REPEAT
-  PRINT n MOD 10; " ";
+repeat
+  print n mod 10; " ";
   n = n \ 10
-UNTIL n = 0
-PRINT
+until n = 0
+print
 </pre>
 <pre class="output">
 15 years: 2078.93
@@ -145,26 +145,26 @@ PRINT
 <p>The four forms:</p>
 
 <ul>
-<li><code>WHILE cond ... WEND</code>: checks the condition before each repetition;</li>
-<li><code>DO WHILE cond ... LOOP</code> and <code>DO UNTIL cond ... LOOP</code>: the same, with <code>DO</code>;</li>
-<li><code>DO ... LOOP WHILE cond</code>, <code>DO ... LOOP UNTIL cond</code> and
-<code>REPEAT ... UNTIL cond</code>: check the condition after each repetition (the block runs at least once);</li>
-<li><code>DO ... LOOP</code>: repeats forever, until an <code>EXIT DO</code>.</li>
+<li><code>while cond ... wend</code>: checks the condition before each repetition;</li>
+<li><code>do while cond ... loop</code> and <code>do until cond ... loop</code>: the same, with <code>do</code>;</li>
+<li><code>do ... loop while cond</code>, <code>do ... loop until cond</code> and
+<code>repeat ... until cond</code>: check the condition after each repetition (the block runs at least once);</li>
+<li><code>do ... loop</code>: repeats forever, until an <code>exit do</code>.</li>
 </ul>
 
 <h2>EXIT and CONTINUE</h2>
 
-<p><code>EXIT FOR</code> (<code>EXIT WHILE</code>, <code>EXIT DO</code>...) leaves a loop at once;
-<code>CONTINUE FOR</code> (<code>CONTINUE WHILE</code>...) skips to the next repetition. <code>END</code> stops the
+<p><code>exit for</code> (<code>exit while</code>, <code>exit do</code>...) leaves a loop at once;
+<code>continue for</code> (<code>continue while</code>...) skips to the next repetition. <code>end</code> stops the
 whole program.</p>
 
 <pre class="bas prog run">
 ' the first number above 100 divisible by 7 and 11
-FOR n = 101 TO 1000
-  IF n MOD 7 <> 0 THEN CONTINUE FOR
-  IF n MOD 11 = 0 THEN EXIT FOR
-NEXT
-PRINT n
+for n = 101 to 1000
+  if n mod 7 <> 0 then continue for
+  if n mod 11 = 0 then exit for
+next
+print n
 </pre>
 <pre class="output">
 154
@@ -176,28 +176,28 @@ PRINT n
 
 <pre class="bas prog">
 ' guess the number
-RANDOMIZE TIMER
-DO
-  CLS
-  COLOR BRIGHTYELLOW
-  PRINT "I'm thinking of a number from 1 to 100."
-  COLOR WHITE
-  secret = RND(100) + 1
+randomize timer
+do
+  cls
+  color brightyellow
+  print "I'm thinking of a number from 1 to 100."
+  color white
+  secret = rnd(100) + 1
   tries = 0
-  DO
-    INPUT "Your guess"; guess
+  do
+    input "Your guess"; guess
     tries += 1
-    IF guess < secret THEN
-      PRINT "Higher!"
-    ELSEIF guess > secret THEN
-      PRINT "Lower!"
-    END IF
-  LOOP UNTIL guess = secret
-  COLOR BRIGHTGREEN
-  PRINT "Right! {tries} tries."
-  COLOR WHITE
-  INPUT "Play again (Y/N)"; answer
-LOOP UNTIL UCASE(answer) <> "Y"
+    if guess < secret then
+      print "Higher!"
+    elseif guess > secret then
+      print "Lower!"
+    end if
+  loop until guess = secret
+  color brightgreen
+  print "Right! {tries} tries."
+  color white
+  input "Play again (Y/N)"; answer
+loop until ucase(answer) <> "Y"
 </pre>
 
 <div class="tip"><p>Try to improve it: limit the tries to 7, keep the best score, or let the player choose the

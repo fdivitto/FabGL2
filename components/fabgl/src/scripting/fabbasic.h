@@ -52,20 +52,23 @@ namespace fabgl {
  */
 enum class BasicType : uint8_t {
   Int,      /**< 32 bit signed integer */
+  UInt,     /**< Integer from 2147483648 to 4294967295 (smaller ones are Int) */
   Float,    /**< 32 bit floating point */
-  String,   /**< String (reference counted, immutable) */
+  String,   /**< String (reference counted) */
   Array,    /**< Array of values (reference counted) */
+  Struct,   /**< Structure, defined by TYPE ... END TYPE (reference counted) */
 };
 
 
 struct BasicString;
 struct BasicArray;
+struct BasicStruct;
 
 
 /**
- * @brief A FabBASIC value: integer, float, string or array
+ * @brief A FabBASIC value: integer, float, string, array or structure
  *
- * Strings and arrays are reference counted: copying a value shares them.
+ * Strings, arrays and structures are reference counted: copying a value shares them.
  *
  * @ingroup scripting
  */
@@ -91,7 +94,10 @@ public:
   /** @brief Creates a string from the first length characters of value (copied) */
   BasicValue(char const * value, int length);
 
-  /** @brief Copy (strings and arrays are shared) */
+  /** @brief Creates an unsigned integer: Int up to 2147483647, UInt above */
+  static BasicValue fromUnsigned(uint32_t value);
+
+  /** @brief Copy (strings, arrays and structures are shared) */
   BasicValue(BasicValue const & value);
 
   /** @brief Move */
@@ -99,7 +105,7 @@ public:
 
   ~BasicValue() { if (m_type >= BasicType::String) release(); }
 
-  /** @brief Assignment (strings and arrays are shared) */
+  /** @brief Assignment (strings, arrays and structures are shared) */
   BasicValue & operator=(BasicValue const & value);
 
   /** @brief Move assignment */
@@ -114,8 +120,11 @@ public:
   /** @brief True for integers and floats */
   bool isNumber() const              { return m_type <= BasicType::Float; }
 
-  /** @brief True for integers */
+  /** @brief True for integers up to 2147483647 */
   bool isInt() const                 { return m_type == BasicType::Int; }
+
+  /** @brief True for integers of any size (Int and UInt) */
+  bool isInteger() const             { return m_type <= BasicType::UInt; }
 
   /** @brief True for floats */
   bool isFloat() const               { return m_type == BasicType::Float; }
@@ -126,8 +135,14 @@ public:
   /** @brief True for arrays */
   bool isArray() const               { return m_type == BasicType::Array; }
 
-  /** @brief The value as integer (floats are truncated, strings and arrays give 0) */
+  /** @brief True for structures */
+  bool isStruct() const              { return m_type == BasicType::Struct; }
+
+  /** @brief The value as integer (floats are truncated, UInt gives the same 32 bits, the other types give 0) */
   int toInt() const;
+
+  /** @brief The value as 64 bit integer (floats are truncated, the other types give 0) */
+  int64_t toInt64() const;
 
   /** @brief The value as float (strings and arrays give 0) */
   float toFloat() const;
@@ -145,7 +160,14 @@ public:
   int count() const;
 
   /** @brief Element of an array value, by position in the whole array (0 up to count() - 1). No bounds check */
-  BasicValue & item(int index) const;
+  BasicValue item(int index) const;
+
+  /**
+   * @brief Changes an element of an array value, by position in the whole array. No bounds check
+   *
+   * Arrays with a declared type (dim a[10] as uint8) store the value in that type.
+   */
+  void setItem(int index, BasicValue const & value);
 
   /** @brief Number of dimensions of an array value */
   int dimensions() const;
@@ -176,6 +198,7 @@ public:
 private:
 
   friend class FabBasic;
+  friend struct BasicCoreNatives;
 
   void release();
 
@@ -183,9 +206,11 @@ private:
   union {
     intptr_t      m_bits;     // the whole union (pointer size)
     int32_t       m_int;
+    uint32_t      m_uint;
     float         m_float;
     BasicString * m_string;
     BasicArray *  m_array;
+    BasicStruct * m_struct;
   };
 };
 
@@ -252,11 +277,11 @@ class BasicHost {
 public:
   virtual ~BasicHost() { }
 
-  /** @brief Writes text to the console (PRINT) */
+  /** @brief Writes text to the console (print) */
   virtual void write(char const * text, int length);
 
   /**
-   * @brief Reads a line from the console (INPUT, LINE INPUT)
+   * @brief Reads a line from the console (input, line input)
    *
    * @param buffer Where to put the line (zero terminated, without line end)
    * @param size Size of buffer
@@ -273,7 +298,7 @@ public:
   virtual bool poll() { return true; }
 
   /**
-   * @brief Converts a path given by the program into a file system path (OPEN, KILL...)
+   * @brief Converts a path given by the program into a file system path (open, kill...)
    *
    * The default implementation copies it.
    */
@@ -284,14 +309,14 @@ public:
 /**
  * @brief The FabBASIC interpreter
  *
- * FabBASIC is a structured BASIC without line numbers: SUB and FUNCTION with parameters and local variables,
- * IF/ELSEIF/ELSE, FOR, FOREACH (also FOR EACH), WHILE, DO/LOOP, REPEAT/UNTIL, SELECT CASE, EXIT and CONTINUE, dynamic types
- * (integers, floats, strings, arrays), string interpolation ("Hello {name}"). The program is compiled to a compact bytecode run by a virtual machine: the
- * user code never uses the C stack, so deep recursion only uses the value stack and run() can execute a program a
- * piece at a time.
+ * FabBASIC is a structured BASIC without line numbers: sub and function with parameters and local variables,
+ * if/elseif/else, for, foreach (also for each), while, do/loop, repeat/until, select case, exit and continue, dynamic
+ * types (integers, floats, strings, arrays), declared types, structures (type ... end type), string interpolation
+ * ("Hello {name}"). The program is compiled to a compact bytecode run by a virtual machine: the user code never uses
+ * the C stack, so deep recursion only uses the value stack and run() can execute a program a piece at a time.
  *
  * The core includes math, string, array, file (stdio) and time functions. The application adds its own commands
- * and functions with addNative(), and can call the SUBs and FUNCTIONs of the program with call(): FabBASIC can be
+ * and functions with addNative(), and can call the subs and functions of the program with call(): FabBASIC can be
  * used as the scripting language of an application. fabgl::BasicRuntime adds graphics, sound, sprites, keyboard,
  * mouse and network commands.
  *
@@ -300,7 +325,7 @@ public:
  * Example:
  *
  *     fabgl::FabBasic basic;
- *     if (basic.compile("FOR i = 1 TO 3\n  PRINT \"Hello\"; i\nNEXT\n"))
+ *     if (basic.compile("for i = 1 to 3\n  print \"Hello\"; i\nnext\n"))
  *       basic.run();
  *     else
  *       printf("Line %d: %s\n", basic.errorLine(), basic.errorMessage());
@@ -362,8 +387,8 @@ public:
    * @brief Compiles one or more statements and prepares them to run (immediate mode)
    *
    * The statements are added to the compiled program (or to an empty one when there is none): they can use its
-   * global variables, CONST and SUB/FUNCTION, and the variables they create remain for the next calls. They can't
-   * define SUB or FUNCTION. Run them with run(), like a program: the program itself doesn't run again. The code of
+   * global variables, const and sub/function, and the variables they create remain for the next calls. They can't
+   * define sub or function. Run them with run(), like a program: the program itself doesn't run again. The code of
    * the previous call is removed.
    *
    * @param statements The statements (one line, ":" separates them; more lines are allowed)
@@ -373,14 +398,14 @@ public:
   bool execute(char const * statements);
 
   /**
-   * @brief Flags (BasicNativeFlags) of the natives used by the last compile() or execute(), OR-ed together
+   * @brief Flags (BasicNativeFlags) of the natives used by the last compile() or execute(), or-ed together
    *
-   * BasicUsesScreen tells whether the code draws or reads the keyboard (INPUT and LINE INPUT from the console count).
+   * BasicUsesScreen tells whether the code draws or reads the keyboard (input and line input from the console count).
    */
   uint8_t usedNativeFlags()             { return m_usedNativeFlags; }
 
   /**
-   * @brief True when the program compiled by compile() contains the GRAPHICS OFF directive
+   * @brief True when the program compiled by compile() contains the graphics off directive
    *
    * Such a program doesn't use the graphic screen: the natives with the BasicUsesGraphics flag are compile errors.
    * The host may then send its text somewhere else (the FabBASIC IDE runs it in the Immediate pane).
@@ -397,12 +422,13 @@ public:
   bool stopRequested()                  { return m_stopRequest; }
 
   /**
-   * @brief Calls a SUB or FUNCTION of the compiled program
+   * @brief Calls a sub or function of the compiled program
    *
    * Can be called before run(), after it and from natives. The main program does not need to run first, but the
    * global variables are initialized only by the main program.
+   * The values of the ref parameters are not given back: only the result and what changes in the arrays and structures.
    *
-   * @param name Name of the SUB or FUNCTION
+   * @param name Name of the sub or function
    * @param args Arguments
    * @param argc Number of arguments (must match the parameters)
    * @param result Optional return value
@@ -411,7 +437,7 @@ public:
    */
   bool call(char const * name, BasicValue const * args = nullptr, int argc = 0, BasicValue * result = nullptr);
 
-  /** @brief True when the program has a SUB or FUNCTION with this name */
+  /** @brief True when the program has a sub or function with this name */
   bool hasFunction(char const * name);
 
   /**
@@ -422,6 +448,26 @@ public:
    * @return The variable (writable), nullptr if the program doesn't have it
    */
   BasicValue * global(char const * name);
+
+  /**
+   * @brief Gets a field of a structure
+   *
+   * @param value A structure value
+   * @param name Name of the field
+   *
+   * @return The field (writable, with a value of its declared type), nullptr if value is not a structure or
+   *         doesn't have it
+   */
+  BasicValue * field(BasicValue const & value, char const * name);
+
+  /**
+   * @brief Creates a structure of a type defined by the program (type name)
+   *
+   * @param typeName Name of the type
+   *
+   * @return The structure, or an integer 0 when the type doesn't exist or there is not enough memory
+   */
+  BasicValue newStruct(char const * typeName);
 
   /** @brief Error message of the last compile(), run() or call() */
   char const * errorMessage()           { return m_errorMsg; }
@@ -450,7 +496,7 @@ public:
   /** @brief Sets the maximum number of values of the stack (default 1024, before compile()) */
   void setStackSize(int values)         { m_stackSize = values; }
 
-  /** @brief Sets the maximum depth of SUB/FUNCTION calls (default 256) */
+  /** @brief Sets the maximum depth of sub/function calls (default 256) */
   void setMaxCallDepth(int value)       { m_maxFrames = value; }
 
   /** @brief Closes every file opened by the program */
@@ -478,6 +524,7 @@ public:
     char                 name[32];
     uint32_t             entry;
     uint8_t              params;
+    uint32_t             refParams;    // bit i = parameter i is REF
     uint8_t              retType;      // declared type of the result (VarType)
     bool                 isFunction;
     bool                 defined;
@@ -488,6 +535,32 @@ public:
     char    name[32];
     uint8_t isConst;
     uint8_t type;       // declared type (VarType)
+    uint8_t hasValue;   // constant with a known integer value (array sizes of type)
+    int32_t value;
+  };
+
+  struct Name {
+    char    text[32];
+  };
+
+  struct StructField {
+    char     name[32];  // as written in the program
+    uint16_t nameId;    // index in m_fieldNames
+    uint8_t  type;      // declared type (VarType), of the elements for arrays
+    uint8_t  dims;      // dimensions of an array field, 0 = single value
+    int32_t  sizes[4];  // elements of each dimension
+  };
+
+  struct StructType {
+    char                     name[32];  // as written in the program
+    bool                     defined;
+    std::vector<StructField> fields;
+  };
+
+  // type of a path (variable, element or field) known when compiling
+  struct PathType {
+    int type;           // VarType, VT_ANY = unknown
+    int dims;           // array with elements of that type, 0 = single value
   };
 
   struct Frame {
@@ -500,6 +573,7 @@ public:
   struct Loop;
   struct Fixup;
   struct LValue;
+  struct Alias;
 
 private:
 
@@ -525,11 +599,16 @@ private:
   void skipNewLines();
   bool isBlockEnd();
   int  matchingParen(int pos);
+  int  pathEnd(int pos);
+  bool isTypeWord(int offset = 0);
   void tokName(Token const & t, char * name);
   void parseBlock();
   void statement();
   void stIdentifier();
   bool stGraphics();
+  bool stType();
+  int  parseSize();
+  bool typeContains(int type, int other, int depth);
   void useNative(char const * name, uint8_t flags);
   void stIf();
   void stFor();
@@ -551,12 +630,28 @@ private:
   void stRead();
   void stSwap();
   void callStatement(char const * name);
-  int  parseArgs(bool parens);
+  int  parseArgs(bool parens, int func = -1);
+  void argument(int func, int index);
+  void emitCall(int func, int argc, int firstRef);
+  void parseRefSource(LValue & lv, char const * what);
+  void freezeLValue(LValue & lv);
+  int  emitIndexes(LValue & lv, int index);
+  bool acceptRef();
+  Alias * findAlias(char const * name);
+  Alias * findAlias(int ref);
+  void checkNotAlias(char const * name);
+  void emitStoreAlias(Alias const & alias);
+  void emitAliasIndex(Alias const & alias);
+  void emitStoreIndexed(int ref, int n);
   void parseLValue(LValue & lv);
   void emitLValuePrefix(LValue & lv);
   void emitLValueLoad(LValue & lv);
   void emitLValueStore(LValue & lv);
-  int  parseIndexList();
+  void emitLValueSteps(LValue & lv, int count);
+  int  parseIndexes();
+  int  parseFieldName(PathType & path);
+  void indexedPath(PathType & path, int n);
+  void postfix(PathType path, bool paren);
   void expr();
   void exprOr();
   void exprAnd();
@@ -575,6 +670,9 @@ private:
   int  findNative(char const * name);
   int  addLocal(char const * name, bool isConst = false, int type = 0);
   int  addGlobal(char const * name, bool isConst = false);
+  int  findType(char const * name);
+  int  findFieldName(char const * name);
+  void typeName(int type, char * name);
   int  parseTypeName();
   Symbol & symbol(int ref);
   void declareType(int ref, int type, char const * name);
@@ -583,6 +681,8 @@ private:
   int  resolveVar(char const * name, bool create, bool * isConst = nullptr);
   void emitLoadVar(int ref);
   void emitStoreVar(int ref);
+  void emitLoadRaw(int ref);
+  void emitStoreRaw(int ref);
   void emit8(uint8_t v)                 { m_code.push_back(v); }
   void emit16(uint16_t v);
   void emit32(uint32_t v);
@@ -602,12 +702,25 @@ private:
   bool startFrames();
   bool runtimeError(char const * format, ...);
   bool convertValue(BasicValue & value, int type);
+  BasicValue defaultValue(int type);
+  BasicValue newInstance(int type);
+  BasicValue newTypedArray(int dimensions, int const * sizes, int type);
+  bool copyValue(BasicValue & value, int depth = 0);
+  bool ownValue(BasicValue & value);
+  bool convertField(BasicValue & value, StructField const & field);
+  BasicValue * structField(BasicValue const & value, int nameId, StructField const * * field);
+  bool loadIndexed(BasicValue & value, BasicValue * idx, int n);
+  bool storeIndexed(BasicValue & slot, BasicValue * idx, int n, BasicValue & value);
+  bool storeItem(BasicValue & array, int pos, BasicValue & value);
+  static bool sameObject(BasicValue const & a, BasicValue const & b);
+  bool storeChar(BasicValue & slot, BasicValue const & index, BasicValue const & value);
   bool opArith(int op);
   bool opCompare(int op);
+  static bool sameStruct(BasicValue const & a, BasicValue const & b, int depth);
   bool callFunction(int func, int argc);
   bool callNative(int native, int argc);
   bool doReturn();
-  bool getIndex(BasicValue & array, BasicValue * idx, int n, int * pos);
+  bool arrayPosition(BasicValue const & array, BasicValue * idx, int * pos);
   bool printValue(BasicValue const & value);
   void output(char const * text, int length);
   bool readInputLine(BasicValue & result);
@@ -626,6 +739,8 @@ private:
   std::vector<Symbol>  m_locals;      // of m_curFunc
   std::vector<Loop>    m_loops;
   std::vector<Fixup>   m_fixups;
+  std::vector<Alias>   m_aliases;     // variables of the open "foreach ref" loops
+  std::vector<LValue>  m_refArgs;     // arguments of the REF parameters of the calls being compiled
 
   // program
   std::vector<uint8_t>    m_code;
@@ -633,12 +748,14 @@ private:
   std::vector<BasicValue> m_strings;
   std::vector<BasicValue> m_data;
   std::vector<Symbol>     m_globalNames;
+  std::vector<StructType> m_types;           // type ... end type
+  std::vector<Name>       m_fieldNames;      // names of the fields of every type (upper case)
   std::vector<Function>   m_funcs;
   std::vector<Native>     m_natives;
   int                     m_coreNatives;
   uint8_t                 m_usedNativeFlags;
   bool                    m_immediate;       // compiling execute() statements
-  bool                    m_graphicsOff;     // the program contains GRAPHICS OFF
+  bool                    m_graphicsOff;     // the program contains graphics off
   uint32_t                m_programCodeSize; // code, lines, strings and data of the program (execute() adds after)
   uint32_t                m_programLines;
   uint32_t                m_programStrings;
@@ -658,8 +775,8 @@ private:
   uint32_t             m_instrPC;     // pc of the current instruction
   bool                 m_finished;
   volatile bool        m_stopRequest;
-  int                  m_channel;     // PRINT/INPUT channel, 0 = console
-  int                  m_column;      // console column (PRINT ,)
+  int                  m_channel;     // print/INPUT channel, 0 = console
+  int                  m_column;      // console column (print ,)
   int                  m_dataPos;
   FILE *               m_files[MaxFiles];
   uint32_t             m_rndState;

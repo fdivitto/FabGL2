@@ -97,3 +97,7 @@ pre.code.output {
 p.see { font-size: 8.6pt; color: var(--ink-soft); }
 p.see b { font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace; font-size: 8pt; color: var(--ink); }
 p.see .sp { color: var(--ink-soft); }
+
+/* syntax lines: typed words in color, values to replace in italic */
+.syntax { white-space: pre-wrap; }
+.syntax i { color: #4a5563; }

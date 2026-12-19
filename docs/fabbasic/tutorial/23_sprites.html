@@ -9,7 +9,7 @@ bitmaps, sprites and collisions you can write real games: this chapter ends with
 <p>A bitmap is a picture described by a string, one character per pixel, row after row: <code>.</code> (or a space)
 is transparent, <code>0</code>..<code>9</code> and <code>A</code>..<code>F</code> are the colors 0..15 (so
 <code>F</code> is bright white, <code>E</code> bright cyan, <code>B</code> bright yellow, <code>9</code> bright
-red). <code>BITMAP n, width, height, data</code> defines bitmap n (0..63); <code>DRAWBITMAP n, x, y</code> draws it
+red). <code>bitmap n, width, height, data</code> defines bitmap n (0..63); <code>drawbitmap n, x, y</code> draws it
 on the screen like a rubber stamp.</p>
 
 <pre class="bas prog">
@@ -22,52 +22,52 @@ smiley = "..BBBB.." + _
          "BB0000BB" + _
          ".BBBBBB." + _
          "..BBBB.."
-BITMAP 0, 8, 8, smiley
-CLS
-FOR i = 1 TO 100
-  DRAWBITMAP 0, RND(WIDTH - 8), RND(HEIGHT - 8)
-NEXT
-k = GETKEY
+bitmap 0, 8, 8, smiley
+cls
+for i = 1 to 100
+  drawbitmap 0, rnd(width - 8), rnd(height - 8)
+next
+k = getkey
 </pre>
 
 <p>Writing the rows one under the other, joined with <code>+</code> and the line continuation <code>_</code>, shows
-the picture in the source itself. <code>REPLACE</code> makes copies in other colors:
-<code>BITMAP 1, 8, 8, REPLACE(smiley, "B", "A")</code> is a green smiley.</p>
+the picture in the source itself. <code>replace</code> makes copies in other colors:
+<code>bitmap 1, 8, 8, replace(smiley, "B", "A")</code> is a green smiley.</p>
 
 <h2>Sprites</h2>
 
-<p><code>SPRITE n, bitmap</code> creates sprite n (0..31) with a bitmap and shows it; <code>SPRITEPOS n, x, y</code>
+<p><code>sprite n, bitmap</code> creates sprite n (0..31) with a bitmap and shows it; <code>spritepos n, x, y</code>
 moves it. When a sprite moves, the screen under it is restored: no erasing needed. With more bitmaps,
-<code>SPRITE n, b1, b2, ...</code> creates an animated sprite, and <code>SPRITEFRAME n, -1</code> shows its next
-frame. <code>SPRITESHOW n, FALSE</code> hides it.</p>
+<code>sprite n, b1, b2, ...</code> creates an animated sprite, and <code>spriteframe n, -1</code> shows its next
+frame. <code>spriteshow n, false</code> hides it.</p>
 
 <pre class="bas prog">
 ' a sprite over a background
 smiley = "..BBBB..|.BBBBBB.|BB0BB0BB|BBBBBBBB|B0BBBB0B|BB0000BB|.BBBBBB.|..BBBB.."
-BITMAP 0, 8, 8, REPLACE(smiley, "|", "")
-BITMAP 1, 8, 8, REPLACE(REPLACE(smiley, "|", ""), "B", "A")
-CLS
-FOR i = 1 TO 30                                    ' some background
-  FILLRECT RND(WIDTH), RND(HEIGHT), RND(WIDTH), RND(HEIGHT), RND(8)
-NEXT
-SPRITE 0, 0, 1                                     ' two frames
+bitmap 0, 8, 8, replace(smiley, "|", "")
+bitmap 1, 8, 8, replace(replace(smiley, "|", ""), "B", "A")
+cls
+for i = 1 to 30                                    ' some background
+  fillrect rnd(width), rnd(height), rnd(width), rnd(height), rnd(8)
+next
+sprite 0, 0, 1                                     ' two frames
 x = 0 : t = 0
-DO
-  x = (x + 2) MOD WIDTH
-  SPRITEPOS 0, x, HEIGHT / 2 + 40 * SIN(x / 30)
+do
+  x = (x + 2) mod width
+  spritepos 0, x, height / 2 + 40 * sin(x / 30)
   t += 1
-  IF t MOD 10 = 0 THEN SPRITEFRAME 0, -1           ' change color every 10 frames
-  WAITVSYNC
-LOOP UNTIL INKEY = "ESC"
+  if t mod 10 = 0 then spriteframe 0, -1           ' change color every 10 frames
+  waitvsync
+loop until inkey = "ESC"
 </pre>
 
-<p>Here the rows are separated by <code>|</code> for readability, and <code>REPLACE</code> removes them before
-<code>BITMAP</code>.</p>
+<p>Here the rows are separated by <code>|</code> for readability, and <code>replace</code> removes them before
+<code>bitmap</code>.</p>
 
 <h2>Collisions</h2>
 
-<p><code>SPRITEHIT(a, b)</code> is TRUE when the visible pixels of the sprites a and b touch.
-<code>SPRITEX(n)</code> and <code>SPRITEY(n)</code> give the position of a sprite. That is all a game needs to
+<p><code>spritehit(a, b)</code> is <code>true</code> when the visible pixels of the sprites a and b touch.
+<code>spritex(n)</code> and <code>spritey(n)</code> give the position of a sprite. That is all a game needs to
 know when the player catches something, or is caught.</p>
 
 <h2>Star Catcher</h2>
@@ -77,9 +77,9 @@ know when the player catches something, or is caught.</p>
 
 <pre class="bas prog">
 ' Star Catcher
-CONST STARS = 5, BASKET = 0
-RANDOMIZE TIMER
-w = WIDTH : h = HEIGHT
+const STARS = 5, BASKET = 0
+randomize timer
+w = width : h = height
 
 basketPic = "F..............F" + _
             "FF............FF" + _
@@ -94,72 +94,72 @@ starPic = "...B..." + _
           "..BBB.." + _
           ".BB.BB." + _
           "B.....B"
-BITMAP 0, 16, 6, basketPic
-BITMAP 1, 7, 7, starPic
-BITMAP 2, 7, 7, REPLACE(starPic, "B", "F")
+bitmap 0, 16, 6, basketPic
+bitmap 1, 7, 7, starPic
+bitmap 2, 7, 7, replace(starPic, "B", "F")
 
-DIM sx(STARS), sy(STARS), sv(STARS)
+dim sx[STARS], sy[STARS], sv[STARS]
 score = 0 : lives = 3 : level = 0
 
-SUB NewStar(i)
-  sx(i) = RND(w - 7)
-  sy(i) = 20 - RND(h \ 2)
-  sv(i) = 1 + RND(2) + level
-END SUB
+sub NewStar(i)
+  sx[i] = rnd(w - 7)
+  sy[i] = 20 - rnd(h \ 2)
+  sv[i] = 1 + rnd(2) + level
+end sub
 
-SUB ShowStatus
-  FILLRECT 0, 0, w - 1, 15, BLUE
-  FONT 2
-  TEXT 4, 4, "SCORE {score}   LIVES {lives}   LEVEL {level + 1}", BRIGHTWHITE
-END SUB
+sub ShowStatus
+  fillrect 0, 0, w - 1, 15, blue
+  font 2
+  text 4, 4, "SCORE {score}   LIVES {lives}   LEVEL {level + 1}", brightwhite
+end sub
 
-CLS
+cls
 ShowStatus
 bx = w \ 2 - 8 : by = h - 12
-SPRITE BASKET, 0
-FOR i = 1 TO STARS
-  SPRITE i, 1, 2
+sprite BASKET, 0
+for i = 1 to STARS
+  sprite i, 1, 2
   NewStar i
-NEXT
+next
 
 frame = 0
-DO
-  IF KEYDOWN("LEFT") THEN bx = MAX(0, bx - 5)
-  IF KEYDOWN("RIGHT") THEN bx = MIN(w - 16, bx + 5)
-  SPRITEPOS BASKET, bx, by
-  FOR i = 1 TO STARS
-    sy(i) += sv(i)
-    SPRITEPOS i, sx(i), sy(i)
-    IF SPRITEHIT(BASKET, i) THEN
+do
+  if keydown("LEFT") then bx = max(0, bx - 5)
+  if keydown("RIGHT") then bx = min(w - 16, bx + 5)
+  spritepos BASKET, bx, by
+  for i = 1 to STARS
+    sy[i] += sv[i]
+    spritepos i, sx[i], sy[i]
+    if spritehit(BASKET, i) then
       score += 10
       level = score \ 100
-      SOUND 1500, 40, 80
+      sound 1500, 40, 80
       NewStar i
       ShowStatus
-    ELSEIF sy(i) > h THEN
+    elseif sy[i] > h then
       lives -= 1
-      SOUND 120, 250, 100, 3
+      sound 120, 250, 100, 3
       NewStar i
       ShowStatus
-    END IF
-  NEXT
+    end if
+  next
   frame += 1
-  IF frame MOD 8 = 0 THEN
-    FOR i = 1 TO STARS
-      SPRITEFRAME i, -1
-    NEXT
-  END IF
-  WAITVSYNC
-LOOP UNTIL lives = 0 OR KEYDOWN("ESC")
+  if frame mod 8 = 0 then
+    for i = 1 to STARS
+      spriteframe i, -1
+    next
+  end if
+  waitvsync
+loop until lives = 0 or keydown("ESC")
 
-FOR i = 0 TO STARS
-  SPRITESHOW i, FALSE
-NEXT
-FONT 7
+for i = 0 to STARS
+  spriteshow i, false
+next
+font 7
 msg = "GAME OVER - {score} points"
-TEXT (w - TEXTWIDTH(msg)) \ 2, h \ 2 - 12, msg, BRIGHTYELLOW
-PLAY "T180 O4 L8 G E C < G2"
-k = GETKEY
+text (w - textwidth(msg)) \ 2, h \ 2 - 12, msg, brightyellow
+play "T180 O4 L8 G E C < G2"
+k = getkey
 </pre>
 <figure class="shot w60"><img src="docs/fabbasic/images/starcatcher.png"><figcaption>Star Catcher</figcaption></figure>
 
@@ -171,13 +171,13 @@ k = GETKEY
 8 screen frames: the stars twinkle;</li>
 <li>the arrays <code>sx</code>, <code>sy</code> and <code>sv</code> keep position and speed of each star;
 <code>NewStar</code> puts a star back above the top of the screen, with a speed that grows with the level;</li>
-<li><code>KEYDOWN</code> moves the basket smoothly, <code>MIN</code> and <code>MAX</code> keep it inside the
+<li><code>keydown</code> moves the basket smoothly, <code>min</code> and <code>max</code> keep it inside the
 screen;</li>
-<li><code>SPRITEHIT</code> detects the catch; the score, the lives and the level are redrawn only when they change.</li>
+<li><code>spritehit</code> detects the catch; the score, the lives and the level are redrawn only when they change.</li>
 </ul>
 
 <div class="tip"><p>Ideas to make it yours: a bomb sprite that must be avoided, a high score saved on the SD card
-(chapter "Files"), a background drawn with <code>FILLRECT</code> and <code>CIRCLE</code>, music between the
+(chapter "Files"), a background drawn with <code>fillrect</code> and <code>circle</code>, music between the
 levels.</p></div>
 
 </section>

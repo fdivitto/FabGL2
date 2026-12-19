@@ -4,44 +4,44 @@
 
 file = "fabbasic_test.txt"
 
-OPEN file FOR OUTPUT AS #1
-FOR i = 1 TO 10
-  PRINT #1, "Line {i}: {i * i}"
-NEXT
-CLOSE #1
-PRINT "Written "; file
+open file for output as #1
+for i = 1 to 10
+  print #1, "Line {i}: {i * i}"
+next
+close #1
+print "Written "; file
 
-OPEN file FOR APPEND AS #1
-PRINT #1, "Appended at "; TIME
-CLOSE #1
+open file for append as #1
+print #1, "Appended at "; time
+close #1
 
-PRINT "Reading it back:"
-OPEN file FOR INPUT AS #1
+print "Reading it back:"
+open file for input as #1
 n = 0
-WHILE NOT EOF(1)
-  LINE INPUT #1, l
+while not eof(1)
+  line input #1, l
   n += 1
-  COLOR BRIGHTCYAN
-  PRINT "  "; l
-WEND
-CLOSE #1
-COLOR BRIGHTWHITE
-PRINT n; " lines"
-PRINT
+  color brightcyan
+  print "  "; l
+wend
+close #1
+color brightwhite
+print n; " lines"
+print
 
-PRINT "Files in "; CURDIR; ":"
-COLOR BRIGHTGREEN
-FILES
-COLOR BRIGHTWHITE
-PRINT
+print "Files in "; curdir; ":"
+color brightgreen
+files
+color brightwhite
+print
 
-names = DIRLIST()
-PRINT "DIRLIST returned "; LEN(names); " names, sorted:"
-SORT names
-FOREACH entry IN names
-  PRINT entry; "  ";
-NEXT
-PRINT
+names = dirlist()
+print "DIRLIST returned "; len(names); " names, sorted:"
+sort names
+foreach entry in names
+  print entry; "  ";
+next
+print
 
-KILL file
-PRINT "Deleted {file}: exists = {EXISTS(file)}"
+kill file
+print "Deleted {file}: exists = {exists(file)}"

@@ -60,7 +60,7 @@ struct BasicRuntimeNatives;
  * @brief Runs FabBASIC programs on a display: text console, graphics, sprites, sound, keyboard, mouse, files, network
  *
  * BasicRuntime owns a fabgl::FabBasic interpreter, adds to it the commands of the library (see @ref guide_basic)
- * and implements its console: PRINT and INPUT use the whole screen as a text terminal, the graphics commands draw on
+ * and implements its console: print and input use the whole screen as a text terminal, the graphics commands draw on
  * the same screen. Keyboard and mouse are read directly from the devices: when the program runs inside a uiApp,
  * disable the application input first (uiApp::enableKeyboardAndMouseEvents()).
  *
@@ -72,7 +72,7 @@ struct BasicRuntimeNatives;
  *     runtime.setDisplay(&DisplayController);
  *     runtime.setPaletteDisplay(&DisplayController);
  *     runtime.setKeyboard(PS2Controller.keyboard());
- *     if (runtime.compile("FOR i = 1 TO 10\n  CIRCLE 320, 240, i * 20, i\nNEXT\n"))
+ *     if (runtime.compile("for i = 1 to 10\n  circle 320, 240, i * 20, i\nnext\n"))
  *       runtime.run();
  *     else
  *       printf("Error at line %d: %s\n", runtime.basic().errorLine(), runtime.basic().errorMessage());
@@ -89,7 +89,7 @@ public:
 
   ~BasicRuntime();
 
-  /** @brief The interpreter (to add more commands, call SUBs and FUNCTIONs, read globals...) */
+  /** @brief The interpreter (to add more commands, call subs and functions, read globals...) */
   FabBasic & basic()                           { return m_basic; }
 
   /** @brief Sets the display (required) */
@@ -102,24 +102,24 @@ public:
   Canvas * canvas()                            { return m_canvas; }
 
   /**
-   * @brief Sets the keyboard (INPUT, INKEY, GETKEY, KEYDOWN, CTRL+C)
+   * @brief Sets the keyboard (input, inkey, getkey, keydown, CTRL+C)
    *
    * The keyboard must have the virtual keys queue (KbdMode::CreateVirtualKeysQueue in PS2Controller::begin()). With a
    * uiApp detach it first (uiApp::enableKeyboardAndMouseEvents(false)): begin() empties the queue.
    */
   void setKeyboard(Keyboard * keyboard)        { m_keyboard = keyboard; }
 
-  /** @brief Sets the mouse (MOUSE, MOUSEX, MOUSEY, MOUSEB) */
+  /** @brief Sets the mouse (mouse, mousex, mousey, mouseb) */
   void setMouse(Mouse * mouse)                 { m_mouse = mouse; }
 
-  /** @brief Sets the sound generator (SOUND, PLAY, BEEP) */
+  /** @brief Sets the sound generator (sound, play, beep) */
   void setSoundGenerator(SoundGenerator * sound) { m_sound = sound; }
 
-  /** @brief Sets the network manager (WIFI, HTTPGET, DOWNLOAD, WEBSTART, MQTTCONNECT). Without it the network commands fail */
+  /** @brief Sets the network manager (wifi, httpget, download, webstart, mqttconnect). Without it the network commands fail */
   void setWiFiManager(WiFiManager * wifi)      { m_wifi = wifi; }
 
   /**
-   * @brief Enables the PALETTE command on a paletted display
+   * @brief Enables the palette command on a paletted display
    *
    * @param display A display with setPaletteItem() (VGA16Controller, Display16Controller...)
    */
@@ -136,7 +136,7 @@ public:
    */
   void setBasePath(char const * path);
 
-  /** @brief The current folder of the relative file paths (CHDIR changes it while the program runs) */
+  /** @brief The current folder of the relative file paths (chdir changes it while the program runs) */
   char const * currentDirectory()              { return m_curDir; }
 
   /**
@@ -171,7 +171,7 @@ public:
    *
    * @param screen If false the screen is not touched (neither here nor by end()): for code that doesn't use the
    *   screen (see FabBasic::usedNativeFlags() and FabBasic::graphicsOff()) whose output goes to onOutput
-   * @param keepFolder If true the current folder (CHDIR) of the previous run is kept, for example for statements run
+   * @param keepFolder If true the current folder (chdir) of the previous run is kept, for example for statements run
    *   with FabBasic::execute()
    */
   void begin(bool screen = true, bool keepFolder = false);
@@ -204,12 +204,12 @@ public:
   void updateSprites();
 
   /**
-   * @brief Called by PALETTE: sets a palette entry of the display (see setPaletteDisplay())
+   * @brief Called by palette: sets a palette entry of the display (see setPaletteDisplay())
    */
   Delegate<int, RGB888 const &> onSetPalette;
 
   /**
-   * @brief When set, the text of the console (PRINT, FILES, error messages...) goes to this function instead of
+   * @brief When set, the text of the console (print, files, error messages...) goes to this function instead of
    * the screen
    *
    * Parameters: the text and its length. Used by the IDE of the FabBASIC app for its Immediate pane.
@@ -217,18 +217,18 @@ public:
   Delegate<char const *, int> onOutput;
 
   /**
-   * @brief When set, INPUT and LINE INPUT read the line with this function instead of the console editor
+   * @brief When set, input and line input read the line with this function instead of the console editor
    *
    * Parameters: the buffer, its size and a pointer to the result (set it to true when a line has been read, leave it
    * false to stop the program). Used with onOutput.
    */
   Delegate<char *, int, bool *> onReadLine;
 
-  /** @brief When set, CLS calls this function instead of clearing the screen (used with onOutput) */
+  /** @brief When set, cls calls this function instead of clearing the screen (used with onOutput) */
   Delegate<> onClear;
 
   /**
-   * @brief Called while the program runs: by poll() and inside the waits (DELAY, INPUT, GETKEY, network...)
+   * @brief Called while the program runs: by poll() and inside the waits (delay, input, getkey, network...)
    *
    * Called often (up to thousands of times per second): use it to show the text of onOutput from time to time.
    */
@@ -287,8 +287,8 @@ private:
   Mouse *                      m_mouse;
   SoundGenerator *             m_sound;
   WiFiManager *                m_wifi;
-  WebServer *                  m_web;           // created by WEBSTART, deleted by end()
-  MQTTClient *                 m_mqtt;          // created by MQTTCONNECT, deleted by end()
+  WebServer *                  m_web;           // created by webstart, deleted by end()
+  MQTTClient *                 m_mqtt;          // created by mqttconnect, deleted by end()
   BasicHardware *              m_hw;            // GPIO/PWM/I2C/SPI state, released by end()
   int                          m_paletteSize;
 

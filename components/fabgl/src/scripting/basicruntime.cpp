@@ -1583,7 +1583,7 @@ struct BasicRuntimeNatives {
       strlcpy(name, e->d_name, sizeof(name));
       if (isDir)
         strlcat(name, "/", sizeof(name));
-      r.item(i++) = BasicValue(name);
+      r.setItem(i++, BasicValue(name));
     }
     closedir(dir);
     return true;
@@ -1839,7 +1839,7 @@ struct BasicRuntimeNatives {
     int n = RT->m_web ? RT->m_web->paramsCount() : 0;
     r = BasicValue::newArray(1, &n, true);
     for (int i = 0; i < n; ++i)
-      r.item(i) = BasicValue(RT->m_web->paramName(i));
+      r.setItem(i, BasicValue(RT->m_web->paramName(i)));
     return true;
   }
 
@@ -2093,12 +2093,12 @@ struct BasicRuntimeNatives {
         return -1;
       }
       for (int i = 0; i < n; ++i) {
-        auto const & item = v.item(i);
-        if (!item.isNumber()) {
-          basic->setError("Byte arrays must contain numbers");
+        BasicValue item = v.item(i);
+        if (!item.isNumber() && !(item.isString() && item.strLength() <= 1)) {
+          basic->setError("Byte arrays must contain numbers or characters");
           return -1;
         }
-        buffer[i] = (uint8_t) item.toInt();
+        buffer[i] = (uint8_t) (item.isString() ? item.str()[0] : item.toInt());
       }
       return n;
     } else if (v.isString()) {
@@ -2119,7 +2119,7 @@ struct BasicRuntimeNatives {
   {
     BasicValue r = BasicValue::newArray(1, &count);
     for (int i = 0; i < count; ++i)
-      r.item(i) = (int) buffer[i];
+      r.setItem(i, (int) buffer[i]);
     return r;
   }
 

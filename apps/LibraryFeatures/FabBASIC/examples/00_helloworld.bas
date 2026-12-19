@@ -1,17 +1,17 @@
 ' Hello World
 
-CLS
-w = WIDTH : h = HEIGHT
+cls
+w = width : h = height
 
 ' colored rectangles
-colors = [RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA]
-FOR i = 0 TO 5
+colors = [red, yellow, green, cyan, blue, magenta]
+for i = 0 to 5
   m = i * 4
-  RECT m, m, w - 1 - m, h - 1 - m, colors(i)
-NEXT
+  rect m, m, w - 1 - m, h - 1 - m, colors[i]
+next
 
 ' text centered
-FONT 7
-CTEXT h / 2 - 30, "Hello World FabGL2!", BRIGHTYELLOW
+font 7
+ctext h / 2 - 30, "Hello World FabGL2!", brightyellow
 
-GETKEY
+getkey

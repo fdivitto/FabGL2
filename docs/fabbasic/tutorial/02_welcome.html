@@ -11,12 +11,12 @@ and the help are all on the board.</p>
 your program. FabBASIC keeps that immediacy and adds what makes programs easy to read and to grow:</p>
 
 <ul>
-<li>no line numbers: programs are text, with <code>SUB</code> and <code>FUNCTION</code> instead of
-<code>GOSUB</code>, and blocks like <code>IF ... END IF</code>, <code>FOR ... NEXT</code>,
-<code>DO ... LOOP</code>, <code>SELECT CASE</code>;</li>
+<li>no line numbers: programs are text, with <code>sub</code> and <code>function</code> instead of
+<code>GOSUB</code>, and blocks like <code>if ... end if</code>, <code>for ... next</code>,
+<code>do ... loop</code>, <code>select case</code>;</li>
 <li>names of any length, without type signs: <code>score</code>, <code>playerName</code>,
 <code>lives</code>;</li>
-<li>integers, floating point numbers, strings and arrays, with <code>{expression}</code> inside strings:
+<li>integers, floating point numbers, strings, arrays and structures, with <code>{expression}</code> inside strings:
 <code>"You have {lives} lives"</code>;</li>
 <li>commands for everything the board can do: graphics, sprites, sound, keyboard and mouse, files on the SD card,
 WiFi, web pages, a web server, MQTT messages, GPIO pins, ADC, PWM, I2C, SPI and serial ports.</li>
@@ -26,10 +26,10 @@ WiFi, web pages, a web server, MQTT messages, GPIO pins, ADC, PWM, I2C, SPI and 
 
 <pre class="bas prog">
 ' circles
-CLS
-FOR r = 10 TO 200 STEP 10
-  CIRCLE WIDTH / 2, HEIGHT / 2, r, 9 + r \ 10 MOD 7
-NEXT
+cls
+for r = 10 to 200 step 10
+  circle width / 2, height / 2, r, 9 + r \ 10 mod 7
+next
 </pre>
 
 <p>Even if you have never seen BASIC you can guess what it does: for a radius <code>r</code> from 10 to 200, in steps
@@ -64,7 +64,7 @@ idf.py set-target esp32s3 build flash      # ESP32-S3 boards
 
 <p>From now on the board starts directly in the FabBASIC editor. On boards with PSRAM the screen is 640x480 pixels;
 without PSRAM it is 400x300, to leave memory for WiFi and HTTPS. The programs in this tutorial use
-<code>WIDTH</code> and <code>HEIGHT</code>, so they work on every screen size.</p>
+<code>width</code> and <code>height</code>, so they work on every screen size.</p>
 
 <h2>How this manual is organized</h2>
 

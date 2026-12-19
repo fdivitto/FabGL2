@@ -14,7 +14,7 @@ DELIM = "FABBASIC"
 
 def comment(line):
     line = line.strip()
-    return line[1:].strip() if line.startswith("'") else ""
+    return line[1:].strip() if line[:1] in ("'", "#") else ""
 
 
 def cstr(text):

@@ -29,7 +29,7 @@ opened.</p>
 a key" brings you back to the editor. <b>CTRL+C</b> stops a running program at any moment.</p>
 
 <p>If the program has an error, the status line shows the message and the editor highlights the line. Try it: type
-<code>PRINT 10 / </code> and press F5.</p>
+<code>print 10 / </code> and press F5.</p>
 
 <h2>Menus and keys</h2>
 
@@ -64,36 +64,36 @@ wheel scrolls.</p>
 to try a command and a window on the variables of your program.</p>
 
 <pre class="bas">
-PRINT 2 ^ 10, SQR(2)
-PRINT UCASE("fabgl"), LEN("hello")
-FILES
-CIRCLE 100, 100, 50, RED
+print 2 ^ 10, sqr(2)
+print ucase("fabgl"), len("hello")
+files
+circle 100, 100, 50, red
 </pre>
 
-<p>Statements that print (math, strings, files, network) write in the pane, <code>INPUT</code> reads the line typed
-in the input line and <code>CLS</code> clears the pane. Statements that draw or use the mouse (<code>CIRCLE</code>,
-<code>COLOR</code>, <code>MOUSE</code>...) take the whole screen, like a program. Up and Down recall the lines you
-typed. The statements can call the SUBs and FUNCTIONs of the program in the editor, and
+<p>Statements that print (math, strings, files, network) write in the pane, <code>input</code> reads the line typed
+in the input line and <code>cls</code> clears the pane. Statements that draw or use the mouse (<code>circle</code>,
+<code>color</code>, <code>mouse</code>...) take the whole screen, like a program. Up and Down recall the lines you
+typed. The statements can call the <code>sub</code>s and <code>function</code>s of the program in the editor, and
 after a run they see its variables with their last values: a quick way to look inside a program that did something
 unexpected. Drag the bar above the pane title to make it taller.</p>
 
 <h3>Programs in the Immediate pane</h3>
 
-<p>A program that doesn't draw can run in the pane too: write <code>GRAPHICS OFF</code> on its first line. F5 then
+<p>A program that doesn't draw can run in the pane too: write <code>graphics off</code> on its first line. F5 then
 runs it below the editor, its text appears while it runs and the code stays in view; when it ends you are back in
 the editor at once. If the pane is hidden, F5 shows it.</p>
 
 <pre class="bas prog">
-GRAPHICS OFF
-INPUT "How many squares"; n
-FOR i = 1 TO n
-  PRINT i, i * i
-NEXT
+graphics off
+input "How many squares"; n
+for i = 1 to n
+  print i, i * i
+next
 </pre>
 
-<p><code>INPUT</code> shows its prompt in the pane and reads the line typed in the input line at the bottom. Drawing
-commands, <code>COLOR</code>, <code>LOCATE</code>, sprites and the mouse are not allowed in such a program: the
-editor reports them as errors before running it. See <code>GRAPHICS OFF</code> in Part V.</p>
+<p><code>input</code> shows its prompt in the pane and reads the line typed in the input line at the bottom. Drawing
+commands, <code>color</code>, <code>locate</code>, sprites and the mouse are not allowed in such a program: the
+editor reports them as errors before running it. See <code>graphics off</code> in Part V.</p>
 
 <h2>Examples and help</h2>
 
@@ -120,7 +120,7 @@ examples, are in Part V of this manual.</p>
 
 <p><b>F9</b> (Tools, Options) sets the color theme (light, dark, blue) and the accent color, the editor font and its
 size, line numbers, automatic indentation, the indentation size, the cursor shape, the Immediate pane, the keyboard
-layout and the WiFi network used by the <code>WIFI</code> command. The settings are saved for the next start.
+layout and the WiFi network used by the <code>wifi</code> command. The settings are saved for the next start.
 <b>Defaults</b>, confirmed with OK, puts back the original values, the original height of the Immediate pane and the
 Hello World program; the WiFi network and your files are kept.</p>
 

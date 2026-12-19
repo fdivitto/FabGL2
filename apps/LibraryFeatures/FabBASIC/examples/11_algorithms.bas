@@ -1,85 +1,85 @@
 ' Algorithms
-' Recursion, arrays passed by reference, local variables, typed functions, SELECT CASE.
+' Recursion, arrays passed by reference, local variables, typed functions, select case.
 
-GRAPHICS OFF    ' text only: runs in the Immediate pane, next to the code
+graphics off    ' text only: runs in the Immediate pane, next to the code
 
 ' quicksort: arrays are passed by reference
-SUB QuickSort(a, lo, hi)
-  IF lo >= hi THEN EXIT SUB
-  LOCAL p = a((lo + hi) \ 2)
-  LOCAL i = lo
-  LOCAL j = hi
-  WHILE i <= j
-    WHILE a(i) < p : i += 1 : WEND
-    WHILE a(j) > p : j -= 1 : WEND
-    IF i <= j THEN
-      SWAP a(i), a(j)
+sub QuickSort(a, lo, hi)
+  if lo >= hi then exit sub
+  local p = a[(lo + hi) \ 2]
+  local i = lo
+  local j = hi
+  while i <= j
+    while a[i] < p : i += 1 : wend
+    while a[j] > p : j -= 1 : wend
+    if i <= j then
+      swap a[i], a[j]
       i += 1
       j -= 1
-    END IF
-  WEND
+    end if
+  wend
   QuickSort a, lo, j
   QuickSort a, i, hi
-END SUB
+end sub
 
-SUB Hanoi(n, source, target, via)
-  IF n = 0 THEN EXIT SUB
+sub Hanoi(n, source, target, via)
+  if n = 0 then exit sub
   Hanoi n - 1, source, via, target
   moves += 1
-  IF n = 3 THEN PRINT "  move disk 3 from {source} to {target}"
+  if n = 3 then print "  move disk 3 from {source} to {target}"
   Hanoi n - 1, via, target, source
-END SUB
+end sub
 
-FUNCTION IsPrime(n)
-  IF n < 2 THEN RETURN FALSE
-  FOR d = 2 TO SQR(n)
-    IF n MOD d = 0 THEN RETURN FALSE
-  NEXT
-  RETURN TRUE
-END FUNCTION
+function IsPrime(n)
+  if n < 2 then return false
+  for d = 2 to sqr(n)
+    if n mod d = 0 then return false
+  next
+  return true
+end function
 
-FUNCTION Describe(n) AS STRING
-  SELECT CASE n
-    CASE 0
-      RETURN "zero"
-    CASE 1 TO 9
-      RETURN "small"
-    CASE IS >= 1000
-      RETURN "big"
-    CASE ELSE
-      RETURN "medium"
-  END SELECT
-END FUNCTION
+function Describe(n) as string
+  select case n
+    case 0
+      return "zero"
+    case 1 to 9
+      return "small"
+    case is >= 1000
+      return "big"
+    case else
+      return "medium"
+  end select
+end function
 
-RANDOMIZE TIMER
-DIM v(19)
-FOR i = 0 TO 19 : v(i) = RND(100) : NEXT
-PRINT "Random: "; v
+randomize timer
+dim v[19]
+for i = 0 to 19 : v[i] = rnd(100) : next
+print "Random: "; v
 QuickSort v, 0, 19
-PRINT "Sorted: "; v
-PRINT
+print "Sorted: "; v
+print
 
 moves = 0
-PRINT "Towers of Hanoi, 6 disks"
+print "Towers of Hanoi, 6 disks"
 Hanoi 6, "A", "C", "B"
-PRINT moves; " moves"
-PRINT
+print moves; " moves"
+print
 
-PRINT "Primes under 100:"
-FOR n = 1 TO 100
-  IF IsPrime(n) THEN PRINT n; " ";
-NEXT
-PRINT
-PRINT
+print "Primes under 100:"
+for n = 1 to 100
+  if IsPrime(n) then print n; " ";
+next
+print
+print
 
-FOREACH n IN [0, 7, 42, 2026]
-  PRINT n; " is "; Describe(n)
-NEXT
+foreach n in [0, 7, 42, 2026]
+  print n; " is "; Describe(n)
+next
 
-t = MILLIS
+t = millis
 s = 0
-FOR i = 1 TO 100000
+for i = 1 to 100000
   s += i
-NEXT
-PRINT
-PRINT "100000 loop iterations in "; MILLIS - t; " ms"
+next
+print
+print "100000 loop iterations in "; millis - t; " ms"

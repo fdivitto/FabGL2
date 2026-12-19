@@ -48,28 +48,28 @@ on the monitor; <kbd>CTRL</kbd>+<kbd>C</kbd> stops it and the editor comes back.
 BASIC without line numbers:</p>
 
 <pre class="text">
-FUNCTION Square(n)
-  RETURN n * n
-END FUNCTION
+function Square(n)
+  return n * n
+end function
 
-FOR i = 1 TO 10
-  FILLCIRCLE RND(WIDTH), RND(HEIGHT), Square(i), RND(16)
-NEXT
-PLAY "T120 O4 L8 C E G > C"
+for i = 1 to 10
+  fillcircle rnd(width), rnd(height), Square(i), rnd(16)
+next
+play "T120 O4 L8 C E G > C"
 </pre>
 
-<p><code>SUB</code> and <code>FUNCTION</code> have parameters and local variables, the loops are <code>FOR</code>,
-<code>FOREACH</code>, <code>WHILE</code>, <code>DO/LOOP</code>, <code>REPEAT/UNTIL</code>, with <code>SELECT CASE</code>,
+<p><code>sub</code> and <code>function</code> have parameters and local variables, the loops are <code>for</code>,
+<code>foreach</code>, <code>while</code>, <code>do/loop</code>, <code>repeat/until</code>, with <code>select case</code>,
 arrays and strings; an expression in braces inside a string is replaced by its value
 (<code>"Hello {name}, you are {age}"</code>). Names carry no type sign: a variable takes the type of its value, or the one declared with
-<code>DIM name AS INTEGER</code>, <code>FLOAT</code> or <code>STRING</code>. The commands cover graphics, sprites, sound, the mouse, files on the SD card and the network
-(<code>HTTPGET</code>, <code>DOWNLOAD</code>, a web server with <code>WEBSTART</code>/<code>WEBREQUEST</code>/<code>WEBRESPOND</code>, an MQTT client) and the hardware of the board (GPIO, ADC, PWM, I2C, SPI, UART). Seventeen examples (<kbd>F4</kbd>) go from "Hello" to a Snake game, and
+<code>dim name as integer</code>, <code>float</code> or <code>string</code>. The commands cover graphics, sprites, sound, the mouse, files on the SD card and the network
+(<code>httpget</code>, <code>download</code>, a web server with <code>webstart</code>/<code>webrequest</code>/<code>webrespond</code>, an MQTT client) and the hardware of the board (GPIO, ADC, PWM, I2C, SPI, UART). Seventeen examples (<kbd>F4</kbd>) go from "Hello" to a Snake game, and
 <kbd>F1</kbd> opens the help, one topic per page. Every command is in the menu bar at the top (File, Edit, View, Run,
 Tools, Help: <kbd>ALT</kbd> + the underlined letter opens a menu).</p>
 
-<p>Below the editor the Immediate pane runs a statement as soon as you press <kbd>Enter</kbd>: <code>PRINT 2 ^ 10</code>
-answers in the pane, <code>CIRCLE 100, 100, 50</code> takes the screen like a program. It can call the SUBs and
-FUNCTIONs of the program in the editor. The Options (<kbd>F9</kbd>) choose the color theme (light, dark, blue) and
+<p>Below the editor the Immediate pane runs a statement as soon as you press <kbd>Enter</kbd>: <code>print 2 ^ 10</code>
+answers in the pane, <code>circle 100, 100, 50</code> takes the screen like a program. It can call the <code>sub</code>s and
+<code>function</code>s of the program in the editor. The Options (<kbd>F9</kbd>) choose the color theme (light, dark, blue) and
 accent, the editor font (proportional or fixed, three sizes), line numbers, the cursor shape, the keyboard layout and
 the WiFi network.</p>
 
@@ -78,7 +78,7 @@ the editor control (<code>uiCodeEditor</code>). Your own application can add com
 use FabBASIC as its scripting language: see "Scripting with FabBASIC" in the User Guide.</p>
 
 <p>FabBASIC has a manual of its own, for whoever uses the IDE: the <b>FabBASIC Manual</b> teaches programming
-step by step, from the first <code>PRINT</code> to games, files, web servers and sensors, and ends with the complete
+step by step, from the first <code>print</code> to games, files, web servers and sensors, and ends with the complete
 reference of every statement, command and function, each with an example. It is a PDF on www.fabglib.org
 (<a href="https://www.fabglib.org/FabBASIC_Manual.pdf">FabBASIC_Manual.pdf</a>) and in the repository
 (<code>docs/fabbasic</code>).</p>

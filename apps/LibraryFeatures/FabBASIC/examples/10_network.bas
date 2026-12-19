@@ -1,32 +1,32 @@
 ' Network
 ' Connects to WiFi, reads a web page and downloads a file to the SD card.
-' WIFI uses the network configured in the IDE (F7), or WIFI "name", "password".
+' wifi uses the network configured in the IDE (F7), or wifi "name", "password".
 
-PRINT "Connecting..."
-WIFI
-PRINT "Connected, IP address "; IPADDRESS
-PRINT
+print "Connecting..."
+wifi
+print "Connected, IP address "; ipaddress
+print
 
 url = "https://www.fabglib.org/"
-PRINT "GET "; url
-page = HTTPGET(url, 8192)
-PRINT "HTTP status "; HTTPSTATUS; ", "; LEN(page); " bytes"
+print "GET "; url
+page = httpget(url, 8192)
+print "HTTP status "; httpstatus; ", "; len(page); " bytes"
 
 ' the title of the page
-a = INSTR(page, "<title>")
-b = INSTR(page, "</title>")
-IF a > 0 AND b > a THEN
-  COLOR BRIGHTYELLOW
-  PRINT "Title: "; MID(page, a + 7, b - a - 7)
-  COLOR BRIGHTWHITE
-END IF
-PRINT
+a = instr(page, "<title>")
+b = instr(page, "</title>")
+if a > 0 and b > a then
+  color brightyellow
+  print "Title: "; mid(page, a + 7, b - a - 7)
+  color brightwhite
+end if
+print
 
-PRINT "Downloading a file..."
-IF DOWNLOAD("https://www.fabglib.org/downloads/fabgl_logo.png", "fabgl_logo.png") THEN
-  OPEN "fabgl_logo.png" FOR INPUT AS #1
-  PRINT "Saved fabgl_logo.png, "; LOF(1); " bytes"
-  CLOSE #1
-ELSE
-  PRINT "Download failed"
-END IF
+print "Downloading a file..."
+if download("https://www.fabglib.org/downloads/fabgl_logo.png", "fabgl_logo.png") then
+  open "fabgl_logo.png" for input as #1
+  print "Saved fabgl_logo.png, "; lof(1); " bytes"
+  close #1
+else
+  print "Download failed"
+end if

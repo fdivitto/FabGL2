@@ -1,8 +1,8 @@
 = Console, keyboard and mouse
 
-The console is the text screen of the programs: `PRINT` writes on it, `INPUT` reads what the user types. It is a grid of rows and columns (71 x 32 on a 640x480 screen, 50 x 23 at 400x300); the text scrolls up when it reaches the bottom. Graphics (next chapter) are drawn on the same screen, so text and drawings can be mixed.
+The console is the text screen of the programs: `print` writes on it, `input` reads what the user types. It is a grid of rows and columns (71 x 32 on a 640x480 screen, 50 x 23 at 400x300); the text scrolls up when it reaches the bottom. Graphics (next chapter) are drawn on the same screen, so text and drawings can be mixed.
 
-The commands of this chapter need a screen and a keyboard: they work in the FabBASIC app and in applications that give a display to the interpreter. When FabBASIC runs without a screen, `PRINT` goes to the output chosen by the application (the Immediate pane, a serial port...).
+The commands of this chapter need a screen and a keyboard: they work in the FabBASIC app and in applications that give a display to the interpreter. When FabBASIC runs without a screen, `print` goes to the output chosen by the application (the Immediate pane, a serial port...).
 
 == Programs without graphics
 
@@ -11,27 +11,27 @@ syntax: GRAPHICS OFF
 
 Says that the program doesn't use the graphic screen. In the FabBASIC app such a program runs in the Immediate pane, below the editor, instead of taking the whole screen: its text appears while it runs, next to the code, and when it ends the editor is back at once (no "Press a key"). If the Immediate pane is hidden, `RUN` shows it.
 
-`GRAPHICS OFF` is a directive: it is read when the program is compiled and it is valid for the whole program, wherever it is written (usually on the first line). It can't be inside a `SUB` or `FUNCTION`, and it has no effect when typed in the Immediate pane.
+`graphics off` is a directive: it is read when the program is compiled and it is valid for the whole program, wherever it is written (usually on the first line). It can't be inside a `sub` or `function`, and it has no effect when typed in the Immediate pane.
 
 In such a program:
 
-- `PRINT` writes in the pane; `CLS` clears the pane.
-- `INPUT` and `LINE INPUT` show the prompt in the pane and read the line typed in the input line of the pane (Backspace deletes, ESC clears, Enter confirms).
-- `INKEY`, `GETKEY` and `KEYDOWN` read the keyboard as usual.
+- `print` writes in the pane; `cls` clears the pane.
+- `input` and `line input` show the prompt in the pane and read the line typed in the input line of the pane (Backspace deletes, ESC clears, Enter confirms).
+- `inkey`, `getkey` and `keydown` read the keyboard as usual.
 - Files, sound, network, web server, MQTT and hardware commands work as usual.
-- The commands that need the screen (drawing, `COLOR`, `LOCATE`, `CSRLIN`, `POS`, `ROWS`, `COLUMNS`, `FONT`, `TEXT`, bitmaps, sprites, the mouse...) are compile errors, reported at the line that uses them.
+- The commands that need the screen (drawing, `color`, `locate`, `csrlin`, `pos`, `rows`, `columns`, `font`, `text`, bitmaps, sprites, the mouse...) are compile errors, reported at the line that uses them.
 
 CTRL+C stops the program, as on the screen. `graphics` and `off` are still usable as variable names.
 
 > Good for programs that only compute, read files or talk to the network: their output stays visible next to the code.
 
 example:
-  GRAPHICS OFF
+  graphics off
   total = 0
-  FOR i = 1 TO 5
+  for i = 1 to 5
     total += i * i
-    PRINT "{i}: {total}"
-  NEXT
+    print "{i}: {total}"
+  next
 output:
   1: 1
   2: 5
@@ -46,19 +46,19 @@ see: PRINT, INPUT, CLS
 syntax: PRINT [value] [; value] [, value]... [; | ,]
 syntax: ? value
 
-Writes values on the console and goes to the next line. More values are separated by `;` (written one after the other) or by `,` (each one starts at the next print zone, every 14 columns: useful for tables). A `;` or `,` at the end keeps the cursor on the same line, so that the next `PRINT` continues there. `PRINT` alone writes an empty line. `?` is a short form of `PRINT`.
+Writes values on the console and goes to the next line. More values are separated by `;` (written one after the other) or by `,` (each one starts at the next print zone, every 14 columns: useful for tables). A `;` or `,` at the end keeps the cursor on the same line, so that the next `print` continues there. `print` alone writes an empty line. `?` is a short form of `print`.
 
-Numbers are written without spaces around them: write the spaces in strings when needed (`PRINT "Total: "; n`). Floats are written with up to 7 significant digits.
+Numbers are written without spaces around them: write the spaces in strings when needed (`print "Total: "; n`). Floats are written with up to 7 significant digits. Arrays are written between square brackets and structures between braces, with the names of the fields.
 
-`PRINT #n` writes into a file (see "Files").
+`print #n` writes into a file (see "Files"). To write a comment after `print` alone, leave a space after the `#`.
 
 example:
-  PRINT "Hello"
-  PRINT "A"; "B"; 3
-  PRINT 1, "two", 3.5
-  PRINT "Loading";
-  PRINT "...";
-  PRINT " done"
+  print "Hello"
+  print "A"; "B"; 3
+  print 1, "two", 3.5
+  print "Loading";
+  print "...";
+  print " done"
   ? 6 * 7
 output:
   Hello
@@ -71,65 +71,65 @@ see: COLOR, LOCATE, TEXT
 ### CLS
 syntax: CLS
 
-Clears the console with the background color set by `COLOR` and moves the cursor to the top left corner (row 1, column 1). Graphics on the screen are cleared too.
+Clears the console with the background color set by `color` and moves the cursor to the top left corner (row 1, column 1). Graphics on the screen are cleared too.
 
-In a program with `GRAPHICS OFF` (and in the Immediate pane) `CLS` clears the text of the pane.
+In a program with `graphics off` (and in the Immediate pane) `cls` clears the text of the pane.
 
 example:
-  COLOR WHITE, BLUE
-  CLS
-  PRINT "A blue screen"
+  color white, blue
+  cls
+  print "A blue screen"
 see: COLOR, LOCATE, GRAPHICS OFF
 
 ### LOCATE
 syntax: LOCATE row, column
 
-Moves the cursor of the console: the next `PRINT` writes from there. Row 1, column 1 is the top left corner; `ROWS` and `COLUMNS` give the size of the console. Values out of the screen are limited to the first or last row and column.
+Moves the cursor of the console: the next `print` writes from there. Row 1, column 1 is the top left corner; `rows` and `columns` give the size of the console. Values out of the screen are limited to the first or last row and column.
 
-`LOCATE` is used to write in fixed places: a score at the top, a menu in the middle of the screen, a status line at the bottom.
+`locate` is used to write in fixed places: a score at the top, a menu in the middle of the screen, a status line at the bottom.
 
 example:
-  CLS
-  LOCATE 1, 1
-  PRINT "Score: 0"
-  LOCATE ROWS \ 2, (COLUMNS - 11) \ 2
-  PRINT "Hello there"
-  LOCATE ROWS, 1
-  PRINT "Press a key";
-  k = GETKEY
+  cls
+  locate 1, 1
+  print "Score: 0"
+  locate rows \ 2, (columns - 11) \ 2
+  print "Hello there"
+  locate rows, 1
+  print "Press a key";
+  k = getkey
 see: CSRLIN, POS, ROWS
 
 ### COLOR
 syntax: COLOR foreground [, background]
 
-Sets the colors of the text written by `PRINT` (and `INPUT`): the color of the characters and, optionally, of their background. The colors are numbers from 0 to 15 or the color functions (`RED`, `BRIGHTWHITE`...), or `RGB` values. Text already on the screen keeps its colors; `CLS` uses the new background for the whole screen.
+Sets the colors of the text written by `print` (and `input`): the color of the characters and, optionally, of their background. The colors are numbers from 0 to 15 or the color functions (`red`, `brightwhite`...), or `rgb` values. Text already on the screen keeps its colors; `cls` uses the new background for the whole screen.
 
 The program starts with bright white text on black.
 
 example:
-  COLOR BRIGHTYELLOW, RED
-  PRINT " WARNING "
-  COLOR WHITE, BLACK
-  PRINT " normal text"
-  FOR c = 9 TO 14
-    COLOR c
-    PRINT "Color "; c
-  NEXT
+  color brightyellow, red
+  print " WARNING "
+  color white, black
+  print " normal text"
+  for c = 9 to 14
+    color c
+    print "Color "; c
+  next
 see: Colors, CLS
 
 ### CSRLIN, POS
 syntax: CSRLIN -> row
 syntax: POS -> column
 
-Return the current position of the cursor of the console: the row (`CSRLIN`) and the column (`POS`), both starting from 1. Use them to remember a position and come back to it with `LOCATE`.
+Return the current position of the cursor of the console: the row (`csrlin`) and the column (`pos`), both starting from 1. Use them to remember a position and come back to it with `locate`.
 
 example:
-  PRINT "Name: ";
-  r = CSRLIN : c = POS
-  PRINT
-  PRINT "(the cursor was at row {r}, column {c})"
-  LOCATE r, c
-  PRINT "Ada"
+  print "Name: ";
+  r = csrlin : c = pos
+  print
+  print "(the cursor was at row {r}, column {c})"
+  locate r, c
+  print "Ada"
 see: LOCATE
 
 ### ROWS, COLUMNS
@@ -139,9 +139,9 @@ syntax: COLUMNS -> integer
 Return the number of rows and columns of the console. They depend on the screen resolution: write programs with them instead of fixed numbers, so that they work on every board.
 
 example:
-  PRINT "The console has "; ROWS; " rows and "; COLUMNS; " columns"
-  LOCATE ROWS, COLUMNS - 3
-  PRINT "end";
+  print "The console has "; rows; " rows and "; columns; " columns"
+  locate rows, columns - 3
+  print "end";
 see: LOCATE, WIDTH
 
 == Keyboard input
@@ -151,30 +151,30 @@ syntax: INPUT variable [, variable...]
 syntax: INPUT "prompt"; variable [, variable...]
 syntax: INPUT "prompt", variable [, variable...]
 
-Waits until the user types a line and presses ENTER, then assigns what was typed to the variables. With one variable it gets the whole line; with more variables the user separates the values with commas, and each variable gets one of them (missing values are empty). Spaces at the ends are removed. A value that looks like a number becomes a number, otherwise it stays a string (a variable declared `AS STRING` always gets a string).
+Waits until the user types a line and presses ENTER, then assigns what was typed to the variables. With one variable it gets the whole line; with more variables the user separates the values with commas, and each variable gets one of them (missing values are empty). Spaces at the ends are removed. A value that looks like a number becomes a number, otherwise it stays a string (a variable declared `as string` always gets a string).
 
 The prompt is written before the input: followed by `;` it gets a question mark (`Name? `), followed by `,` it is written as it is. Without a prompt only `? ` is shown. The prompt can contain `{expressions}`.
 
-While typing, BACKSPACE deletes the last character; CTRL+C stops the program. In a program with `GRAPHICS OFF` the line is typed in the input line of the Immediate pane. `INPUT #n` reads from a file (see "Files").
+While typing, BACKSPACE deletes the last character; CTRL+C stops the program. In a program with `graphics off` the line is typed in the input line of the Immediate pane. `input #n` reads from a file (see "Files").
 
 example:
-  INPUT "What is your name"; nm
-  INPUT "How old are you, {nm}? ", age
-  PRINT "In ten years you'll be "; age + 10
-  INPUT "Two numbers (a, b)"; a, b
-  PRINT "Sum: "; a + b
+  input "What is your name"; nm
+  input "How old are you, {nm}? ", age
+  print "In ten years you'll be "; age + 10
+  input "Two numbers (a, b)"; a, b
+  print "Sum: "; a + b
 see: LINE INPUT, INKEY, GETKEY, GRAPHICS OFF
 
 ### LINE INPUT
 syntax: LINE INPUT variable
 syntax: LINE INPUT "prompt"; variable
 
-Waits for a line typed by the user and assigns it to the variable exactly as typed: always as a string (also "42"), with its spaces. No question mark is added to the prompt. `LINE INPUT #n` reads a line from a file (see "Files").
+Waits for a line typed by the user and assigns it to the variable exactly as typed: always as a string (also "42"), with its spaces. No question mark is added to the prompt. `line input #n` reads a line from a file (see "Files").
 
 example:
-  LINE INPUT "Write a sentence: "; sentence
-  words = SPLIT(TRIM(sentence), " ")
-  PRINT "You wrote "; LEN(words); " words and "; LEN(sentence); " characters"
+  line input "Write a sentence: "; sentence
+  words = split(trim(sentence), " ")
+  print "You wrote "; len(words); " words and "; len(sentence); " characters"
 see: INPUT
 
 ### INKEY
@@ -185,59 +185,59 @@ Returns the key pressed by the user, without waiting: "" when no key was pressed
 | Name | Key |
 | `UP` `DOWN` `LEFT` `RIGHT` | cursor keys (also on the numeric keypad) |
 | `ENTER` `ESC` `SPACE` `TAB` `BACKSPACE` | |
-| `DEL` `INS` `HOME` `END` `PGUP` `PGDN` | |
+| `DEL` `INS` `HOME` `end` `PGUP` `PGDN` | |
 | `F1` ... `F12` | function keys |
 
-The keys are kept in a queue: each `INKEY` returns the next one, so no key is lost if the program is busy for a moment. Games call `INKEY` once per frame in their main loop.
+The keys are kept in a queue: each `inkey` returns the next one, so no key is lost if the program is busy for a moment. Games call `inkey` once per frame in their main loop.
 
 example:
-  PRINT "Arrows move the star, ESC quits"
+  print "Arrows move the star, ESC quits"
   x = 40
-  DO
-    k = INKEY
-    IF k = "LEFT" THEN x = MAX(1, x - 1)
-    IF k = "RIGHT" THEN x = MIN(COLUMNS, x + 1)
-    LOCATE 3, 1 : PRINT SPACE(COLUMNS);
-    LOCATE 3, x : PRINT "*";
-    WAITVSYNC
-  LOOP UNTIL k = "ESC"
+  do
+    k = inkey
+    if k = "LEFT" then x = max(1, x - 1)
+    if k = "RIGHT" then x = min(columns, x + 1)
+    locate 3, 1 : print space(columns);
+    locate 3, x : print "*";
+    waitvsync
+  loop until k = "ESC"
 see: GETKEY, KEYDOWN
 
 ### GETKEY
 syntax: GETKEY -> string
 syntax: GETKEY
 
-Waits until a key is pressed and returns it, with the same names as `INKEY`. It is used for "Press a key to continue" and for menus where the program has nothing else to do. CTRL+C still stops the program while it waits.
+Waits until a key is pressed and returns it, with the same names as `inkey`. It is used for "Press a key to continue" and for menus where the program has nothing else to do. CTRL+C still stops the program while it waits.
 
-Written alone, as a statement, it only waits for a key (the key is discarded): `PRINT "Press a key" : GETKEY`.
+Written alone, as a statement, it only waits for a key (the key is discarded): `print "Press a key" : getkey`.
 
 example:
-  PRINT "1) New game   2) Scores   3) Quit"
-  DO
-    k = GETKEY
-  LOOP UNTIL k = "1" OR k = "2" OR k = "3"
-  PRINT "You chose "; k
+  print "1) New game   2) Scores   3) Quit"
+  do
+    k = getkey
+  loop until k = "1" or k = "2" or k = "3"
+  print "You chose "; k
 see: INKEY
 
 ### KEYDOWN
 syntax: KEYDOWN(key) -> TRUE or FALSE
 
-Returns TRUE while a key is held down. The key is given with the names of `INKEY`, a letter or digit ("A", "5", "SPACE"), or one of the modifiers `SHIFT`, `CTRL`, `ALT`. An unknown name stops the program with "Unknown key name".
+Returns `true` while a key is held down. The key is given with the names of `inkey`, a letter or digit ("A", "5", "SPACE"), or one of the modifiers `SHIFT`, `CTRL`, `ALT`. An unknown name stops the program with "Unknown key name".
 
-Unlike `INKEY`, which returns each press once (and then repeats it after a while), `KEYDOWN` tells the state of the key at this moment: it is the way to move smoothly while a key is held, and to read more keys at the same time (move and fire together).
+Unlike `inkey`, which returns each press once (and then repeats it after a while), `keydown` tells the state of the key at this moment: it is the way to move smoothly while a key is held, and to read more keys at the same time (move and fire together).
 
 example:
   x = 300 : old = x
-  DO
-    IF KEYDOWN("LEFT") THEN x -= 4
-    IF KEYDOWN("RIGHT") THEN x += 4
-    IF KEYDOWN("SHIFT") THEN x += 4 * SGN(x - old)
-    x = CLAMP(x, 0, WIDTH - 20)
-    FILLRECT old, 400, old + 20, 420, BLACK
-    FILLRECT x, 400, x + 20, 420, BRIGHTGREEN
+  do
+    if keydown("LEFT") then x -= 4
+    if keydown("RIGHT") then x += 4
+    if keydown("SHIFT") then x += 4 * sgn(x - old)
+    x = clamp(x, 0, width - 20)
+    fillrect old, 400, old + 20, 420, black
+    fillrect x, 400, x + 20, 420, brightgreen
     old = x
-    WAITVSYNC
-  LOOP UNTIL KEYDOWN("ESC")
+    waitvsync
+  loop until keydown("ESC")
 see: INKEY
 
 == Mouse
@@ -245,50 +245,50 @@ see: INKEY
 ### MOUSE
 syntax: MOUSE on
 
-`MOUSE TRUE` (or any number not 0) shows the mouse pointer and starts following the mouse; `MOUSE FALSE` hides it. While the mouse is off, `MOUSEX`, `MOUSEY` and `MOUSEB` are 0. Nothing happens when no mouse is connected (PS/2 or Bluetooth).
+`mouse true` (or any number not 0) shows the mouse pointer and starts following the mouse; `mouse false` hides it. While the mouse is off, `mousex`, `mousey` and `mouseb` are 0. Nothing happens when no mouse is connected (PS/2 or Bluetooth).
 
 example:
-  MOUSE TRUE
-  PRINT "Click with the left button, the right one quits"
-  DO
-    IF MOUSEB AND 1 THEN FILLCIRCLE MOUSEX, MOUSEY, 4, BRIGHTCYAN
-    WAITVSYNC
-  LOOP UNTIL MOUSEB AND 2
-  MOUSE FALSE
+  mouse true
+  print "Click with the left button, the right one quits"
+  do
+    if mouseb and 1 then fillcircle mousex, mousey, 4, brightcyan
+    waitvsync
+  loop until mouseb and 2
+  mouse false
 see: MOUSEX, MOUSEB
 
 ### MOUSEX, MOUSEY
 syntax: MOUSEX -> x
 syntax: MOUSEY -> y
 
-Return the position of the mouse pointer in pixels (0, 0 is the top left corner of the screen, `WIDTH - 1`, `HEIGHT - 1` the bottom right). They need `MOUSE TRUE`.
+Return the position of the mouse pointer in pixels (0, 0 is the top left corner of the screen, `width - 1`, `height - 1` the bottom right). They need `mouse true`.
 
 example:
-  MOUSE TRUE
-  DO
-    LOCATE 1, 1
-    PRINT "X: "; MOUSEX; "   Y: "; MOUSEY; "      ";
-    WAITVSYNC
-  LOOP UNTIL INKEY = "ESC"
+  mouse true
+  do
+    locate 1, 1
+    print "X: "; mousex; "   Y: "; mousey; "      ";
+    waitvsync
+  loop until inkey = "ESC"
 see: MOUSE, MOUSEB
 
 ### MOUSEB
 syntax: MOUSEB -> buttons
 
-Returns the buttons of the mouse held down, as a sum: 1 = left, 2 = right, 4 = middle (0 when no button is pressed). Test one button with `AND`: `IF MOUSEB AND 1` is true while the left button is held, also if other buttons are pressed too.
+Returns the buttons of the mouse held down, as a sum: 1 = left, 2 = right, 4 = middle (0 when no button is pressed). Test one button with `and`: `if mouseb and 1` is true while the left button is held, also if other buttons are pressed too.
 
-A click is a change from "not pressed" to "pressed": remember the previous value to see it. Be careful with `NOT` on these values: `NOT 1` is -2, not FALSE; compare with 0 instead.
+A click is a change from "not pressed" to "pressed": remember the previous value to see it. Be careful with `not` on these values: `not 1` is -2, not `false`; compare with 0 instead.
 
 example:
-  MOUSE TRUE
+  mouse true
   clicks = 0 : before = 0
-  DO
-    b = MOUSEB
-    IF (b AND 1) <> 0 AND (before AND 1) = 0 THEN
+  do
+    b = mouseb
+    if (b and 1) <> 0 and (before and 1) = 0 then
       clicks += 1
-      LOCATE 1, 1 : PRINT "Clicks: "; clicks
-    END IF
+      locate 1, 1 : print "Clicks: "; clicks
+    end if
     before = b
-    WAITVSYNC
-  LOOP UNTIL INKEY = "ESC"
+    waitvsync
+  loop until inkey = "ESC"
 see: MOUSE, MOUSEX

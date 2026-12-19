@@ -1,20 +1,20 @@
 <section class="chapter">
 <h1>Procedures and functions</h1>
 
-<p class="lead">Long programs are built from small named pieces: a SUB does something, a FUNCTION computes a value.
+<p class="lead">Long programs are built from small named pieces: a <code>sub</code> does something, a <code>function</code> computes a value.
 They make programs shorter, easier to read and easier to change.</p>
 
 <h2>SUB</h2>
 
-<p>A <code>SUB</code> is a named block of statements with parameters. It is called like a command, with or without
+<p>A <code>sub</code> is a named block of statements with parameters. It is called like a command, with or without
 parentheses:</p>
 
 <pre class="bas prog run">
-SUB Banner(title, size)
-  PRINT STRING(size, "=")
-  PRINT SPACE((size - LEN(title)) \ 2); title
-  PRINT STRING(size, "=")
-END SUB
+sub Banner(title, size)
+  print string(size, "=")
+  print space((size - len(title)) \ 2); title
+  print string(size, "=")
+end sub
 
 Banner "FabBASIC", 20
 Banner("Procedures", 24)
@@ -28,27 +28,27 @@ Banner("Procedures", 24)
 ========================
 </pre>
 
-<p>SUBs and FUNCTIONs can be anywhere in the program, before or after the statements that use them: they run only
-when called. The program starts from its first statement that is not inside a SUB or FUNCTION. <code>CALL
+<p><code>sub</code>s and <code>function</code>s can be anywhere in the program, before or after the statements that use them: they run only
+when called. The program starts from its first statement that is not inside a <code>sub</code> or <code>function</code>. <code>call
 Banner("x", 10)</code> is the same as <code>Banner "x", 10</code>.</p>
 
 <h2>FUNCTION</h2>
 
-<p>A <code>FUNCTION</code> returns a value with <code>RETURN</code> and is used inside expressions:</p>
+<p>A <code>function</code> returns a value with <code>return</code> and is used inside expressions:</p>
 
 <pre class="bas prog run">
-FUNCTION Hypotenuse(a, b)
-  RETURN SQR(a * a + b * b)
-END FUNCTION
+function Hypotenuse(a, b)
+  return sqr(a * a + b * b)
+end function
 
-FUNCTION IsLeapYear(y)
-  RETURN (y MOD 4 = 0 AND y MOD 100 <> 0) OR y MOD 400 = 0
-END FUNCTION
+function IsLeapYear(y)
+  return (y mod 4 = 0 and y mod 100 <> 0) or y mod 400 = 0
+end function
 
-PRINT Hypotenuse(3, 4)
-FOR y = 1900 TO 2028 STEP 32
-  IF IsLeapYear(y) THEN PRINT y; " is a leap year" ELSE PRINT y; " is not"
-NEXT
+print Hypotenuse(3, 4)
+for y = 1900 to 2028 step 32
+  if IsLeapYear(y) then print y; " is a leap year" else print y; " is not"
+next
 </pre>
 <pre class="output">
 5
@@ -59,50 +59,73 @@ NEXT
 2028 is a leap year
 </pre>
 
-<p><code>EXIT SUB</code> and <code>EXIT FUNCTION</code> return at once. A function without parameters is called
-without parentheses, like <code>PI</code> or <code>TIMER</code>.</p>
+<p><code>exit sub</code> and <code>exit function</code> return at once. A function without parameters is called
+without parentheses, like <code>pi</code> or <code>timer</code>.</p>
 
 <h2>Local and global variables</h2>
 
-<p>The parameters of a SUB or FUNCTION, the variables declared with <code>LOCAL</code> and the variables assigned for
+<p>The parameters of a <code>sub</code> or <code>function</code>, the variables declared with <code>local</code> and the variables assigned for
 the first time inside it are <b>local</b>: they exist only while it runs, and don't disturb the variables with the
-same name elsewhere. Variables assigned outside any SUB are <b>global</b>: every SUB and FUNCTION can use them.</p>
+same name elsewhere. Variables assigned outside any <code>sub</code> are <b>global</b>: every <code>sub</code> and <code>function</code> can use them.</p>
 
 <pre class="bas prog run">
 score = 0                      ' global
 
-SUB AddPoints(n)
-  LOCAL bonus = 0
-  IF n >= 10 THEN bonus = 5
+sub AddPoints(n)
+  local bonus = 0
+  if n >= 10 then bonus = 5
   score += n + bonus           ' changes the global score
-END SUB
+end sub
 
 AddPoints 3
 AddPoints 10
-PRINT "Score: {score}"
+print "Score: {score}"
 </pre>
 <pre class="output">
 Score: 18
 </pre>
 
-<p>Numbers and strings are passed <b>by value</b>: the SUB gets a copy, changing it doesn't change the caller's
-variable. Arrays are passed <b>by reference</b>: the SUB works on the caller's array (see the next chapter).</p>
+<p>Numbers and strings are passed <b>by value</b>: the <code>sub</code> gets a copy, changing it doesn't change the caller's
+variable. Arrays are passed <b>by reference</b>: the <code>sub</code> works on the caller's array (see the next chapter). Structures too.</p>
+
+<h2>Changing the variables of the caller: REF</h2>
+
+<p>Write <code>ref</code> before a parameter to give its final value back to the variable of the caller. A <code>sub</code> can so
+change a number or a string, or return more than one result:</p>
+
+<pre class="bas prog run">
+sub AddTime(ref hours, ref minutes, n)
+  minutes += n
+  hours = (hours + minutes \ 60) mod 24
+  minutes = minutes mod 60
+end sub
+
+h = 22 : m = 50
+AddTime h, m, 95
+print "{h}:{m}"
+</pre>
+<pre class="output">
+0:25
+</pre>
+
+<p>The argument must be a variable, an array element or a field: <code>AddTime 22, m, 95</code> is an error, because 22 can't
+be changed.</p>
 
 <h2>Typed parameters and results</h2>
 
-<p>Parameters and results can be declared with <code>AS</code>, like variables: the values are converted when the
-SUB is called or the FUNCTION returns.</p>
+<p>Parameters and results can be declared with <code>as</code>, like variables: the values are converted when the
+<code>sub</code> is called or the <code>function</code> returns.</p>
 
 <pre class="bas prog run">
-FUNCTION Pad(n AS INTEGER, digits AS INTEGER) AS STRING
-  LOCAL s AS STRING = n
-  WHILE LEN(s) < digits
+function Pad(n as integer, digits as integer) as string
+  local s as string = n
+  while len(s) < digits
     s = "0" & s
-  WEND
-  RETURN s
-END FUNCTION
+  wend
+  return s
+end function
 
-PRINT Pad(7, 3), Pad(42.4, 5)
+print Pad(7, 3), Pad(42.4, 5)
 </pre>
 <pre class="output">
 007           00042
@@ -110,24 +133,24 @@ PRINT Pad(7, 3), Pad(42.4, 5)
 
 <h2>Recursion</h2>
 
-<p>A FUNCTION or SUB can call itself. Each call has its own local variables, so problems that contain smaller copies
+<p>A <code>function</code> or <code>sub</code> can call itself. Each call has its own local variables, so problems that contain smaller copies
 of themselves are written naturally:</p>
 
 <pre class="bas prog run">
-FUNCTION Factorial(n)
-  IF n <= 1 THEN RETURN 1
-  RETURN n * Factorial(n - 1)
-END FUNCTION
+function Factorial(n)
+  if n <= 1 then return 1
+  return n * Factorial(n - 1)
+end function
 
 ' towers of Hanoi: move n disks from one peg to another
-SUB Hanoi(n, source, target, via)
-  IF n = 0 THEN EXIT SUB
+sub Hanoi(n, source, target, via)
+  if n = 0 then exit sub
   Hanoi n - 1, source, via, target
-  PRINT "disk {n}: {source} -> {target}"
+  print "disk {n}: {source} -> {target}"
   Hanoi n - 1, via, target, source
-END SUB
+end sub
 
-PRINT Factorial(10)
+print Factorial(10)
 Hanoi 3, "A", "C", "B"
 </pre>
 <pre class="output">
@@ -147,36 +170,36 @@ the error "Too many nested calls" instead of crashing the board.</p></div>
 <h2>Organizing a program</h2>
 
 <p>A good habit for programs longer than a page: constants and global variables at the top, then the main part,
-short, written with calls to SUBs and FUNCTIONs that have clear names; the SUBs and FUNCTIONs below.</p>
+short, written with calls to <code>sub</code>s and <code>function</code>s that have clear names; the <code>sub</code>s and <code>function</code>s below.</p>
 
 <pre class="bas prog">
 ' structure of a program
-CONST MAX_LEVEL = 5
+const MAX_LEVEL = 5
 
 level = 1
 score = 0
 
 Setup
-WHILE level <= MAX_LEVEL
+while level <= MAX_LEVEL
   PlayLevel level
   level += 1
-WEND
+wend
 ShowResult
-END
+end
 
-SUB Setup
-  CLS
-  RANDOMIZE TIMER
-END SUB
+sub Setup
+  cls
+  randomize timer
+end sub
 
-SUB PlayLevel(n)
-  PRINT "Level {n}"
+sub PlayLevel(n)
+  print "Level {n}"
   score += n * 10
-END SUB
+end sub
 
-SUB ShowResult
-  PRINT "Final score: {score}"
-END SUB
+sub ShowResult
+  print "Final score: {score}"
+end sub
 </pre>
 
 </section>

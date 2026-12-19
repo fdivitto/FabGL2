@@ -13,6 +13,9 @@
 # The PDF is printed by Google Chrome (or Chromium / Edge) in headless mode, twice: the page of each heading is
 # read from the first PDF (pdftotext, poppler) and written into the table of contents of the second one.
 #
+# The PDF gets an outline (the bookmarks shown on the left by the PDF viewers: parts, chapters, sections and the
+# entries of a reference), added to the file written by Chrome as an incremental update.
+#
 # Requirements: python3, Google Chrome (or Chromium / Microsoft Edge), poppler (pdftotext, pdfinfo),
 #               ImageMagick or macOS sips (on macOS: brew install poppler imagemagick)
 #
@@ -124,20 +127,40 @@ BASIC_NATIVES  = set()
 
 TOKEN_BAS = re.compile(r"""
   (?P<comment>'[^\n]*|\bREM\b[^\n]*)
+ |(?P<hash>\#)
  |(?P<string>"(?:""|[^"\n])*")
  |(?P<number>&[hH][0-9a-fA-F]+|&[bB][01]+|\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b)
  |(?P<ident>[A-Za-z_]\w*)
 """, re.X | re.I)
 
 
+# a '#' starts a comment, unless it is the number of a file (PRINT #1, AS #n)
+BAS_FILENUM = re.compile(r"(?:\b(?:PRINT|INPUT|CLOSE|AS)|[?(,])\s*$", re.I)
+
+
 def highlightBasic(code):
   out, pos = [], 0
-  for m in TOKEN_BAS.finditer(code):
+  while True:
+    m = TOKEN_BAS.search(code, pos)
+    if not m:
+      break
     out.append(html.escape(code[pos:m.start()], quote=False))
     kind, text = m.lastgroup, m.group(0)
+    if kind == "hash":
+      before = code[code.rfind("\n", 0, m.start()) + 1:m.start()]
+      if BAS_FILENUM.search(before) and re.match(r"[\w(]", code[m.end():]):
+        out.append("#")
+        pos = m.end()
+      else:
+        end = code.find("\n", m.start())
+        pos = len(code) if end < 0 else end
+        out.append(span("cm", code[m.start():pos]))
+      continue
     if kind == "ident":
       up = text.upper()
-      if up in BASIC_KEYWORDS:
+      if re.search(r"[\w\])]\.$", code[:m.start()]):                # field of a structure
+        out.append(html.escape(text, quote=False))
+      elif up in BASIC_KEYWORDS:
         out.append(span("kw", text))
       elif up in BASIC_NATIVES:
         out.append(span("ty", text))
@@ -180,6 +203,7 @@ def assemble(srcdir):
   body = processPre(body)
 
   toc      = []       # (level, number, title, id): level 0 = part, 1 = chapter / appendix, 2 = section
+  outline  = []       # (level, title, id) of the PDF outline: like toc + the entries of a reference (level 3)
   chapter  = 0
   section  = 0
   appendix = None     # appendix letter, once inside the appendices
@@ -187,7 +211,8 @@ def assemble(srcdir):
   regex = (r'<section class="part" data-part="([^"]+)" data-title="([^"]+)">'
            r'|<section class="(chapter|appendix)"'
            r'|<h1>(.*?)</h1>'
-           r'|<h2>(.*?)</h2>')
+           r'|<h2>(.*?)</h2>'
+           r'|<h3>((?:<span class="pm">@@[\w-]+@@</span>)+)(.*?)</h3>')
   out, pos = [], 0
   for m in re.finditer(regex, body, re.S):
     out.append(body[pos:m.start()])
@@ -195,6 +220,7 @@ def assemble(srcdir):
     if m.group(1):                                                   # part divider
       pid = "part-%s" % m.group(1)
       toc.append((0, "Part " + m.group(1), m.group(2), pid))
+      outline.append((0, "Part %s \u2014 %s" % (m.group(1), m.group(2)), pid))
       out.append(m.group(0).replace("<section", '<section id="%s"' % pid, 1) +
                  '<span class="pm">@@%s@@</span>' % pid)
     elif m.group(3):                                                 # chapter or appendix section
@@ -211,18 +237,23 @@ def assemble(srcdir):
       section = 0
       hid = "ch-%s" % num
       toc.append((1, num, title, hid))
+      outline.append((0 if appendix else 1, "%s  %s" % (num, title), hid))
       out.append('<div class="chapter-label">%s</div><h1 id="%s"><span class="pm">@@%s@@</span>%s</h1>' %
                  (label, hid, hid, title))
+    elif m.group(6):                                                 # entry of a reference
+      outline.append((3, m.group(7), re.search(r"@@([\w-]+)@@", m.group(6)).group(1)))
+      out.append(m.group(0))
     else:                                                            # section title
       title = m.group(5)
       section += 1
       num = "%s.%d" % (appendix or chapter, section)
       hid = "s-%s" % num.replace(".", "-")
       toc.append((2, num, title, hid))
+      outline.append((2, "%s  %s" % (num, title), hid))
       out.append('<h2 id="%s"><span class="pm">@@%s@@</span><span class="num">%s</span>%s</h2>' %
                  (hid, hid, num, title))
   out.append(body[pos:])
-  return "".join(out), toc
+  return "".join(out), toc, outline
 
 
 def tocHTML(toc, pages):
@@ -235,7 +266,7 @@ def tocHTML(toc, pages):
     else:
       rows.append('<div class="%s"><a href="#%s"><span class="tn">%s</span><span class="tt">%s</span>'
                   '<span class="tp">%s</span></a></div>' % ("toc-ch" if level == 1 else "toc-s", hid, num, plain, page))
-  return '<section class="toc"><h1 class="toc-title">Contents</h1>%s</section>' % "\n".join(rows)
+  return '<section class="toc"><h1 class="toc-title"><span class="pm">@@toc@@</span>Contents</h1>%s</section>' % "\n".join(rows)
 
 
 def optimizeImages(text, workdir):
@@ -314,12 +345,119 @@ def headingPages(pdfPath):
   return pages
 
 
+def headingPositions(pdfPath):
+  """{id: (page index, distance of the heading from the bottom of the page, in points)}"""
+  text = subprocess.run(["pdftotext", "-enc", "UTF-8", "-bbox", pdfPath, "-"],
+                        stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
+  pos = {}
+  for i, page in enumerate(re.split(r"<page ", text)[1:]):
+    height = float(re.match(r'[^>]*height="([\d.]+)"', page).group(1))
+    for y, word in re.findall(r'<word [^>]*yMin="([\d.-]+)"[^>]*>([^<]*)</word>', page):
+      for hid in re.findall(r"@@([\w-]+)@@", word):
+        pos.setdefault(hid, (i, height - float(y)))
+  return pos
+
+
+def addOutline(pdfPath, outline, positions):
+  """appends the outline (bookmarks) to a PDF written by Chrome (classic cross-reference table, plain objects)"""
+  data = open(pdfPath, "rb").read()
+
+  def need(m, what):
+    if not m:
+      fail("cannot add the outline to the PDF: %s not found (has Chrome changed its PDF format?)" % what)
+    return m
+
+  startxref = int(need(re.search(rb"startxref\s+(\d+)\s+%%EOF\s*$", data), "startxref").group(1))
+  need(re.match(rb"xref\s", data[startxref:startxref + 8]), "cross-reference table")
+  trailer = need(re.search(rb"trailer\s*<<(.*?)>>\s*startxref", data[startxref:], re.S), "trailer").group(1)
+  size    = int(need(re.search(rb"/Size\s+(\d+)", trailer), "/Size").group(1))
+  root    = int(need(re.search(rb"/Root\s+(\d+)\s+0\s+R", trailer), "/Root").group(1))
+
+  # offsets of the objects
+  offsets = {}
+  lines = data[startxref:].split(b"trailer")[0].split(b"\n")[1:]
+  i = 0
+  while i < len(lines) and lines[i].strip():
+    first, count = map(int, lines[i].split())
+    for k in range(count):
+      f = lines[i + 1 + k].split()
+      if f[2] == b"n":
+        offsets[first + k] = int(f[0])
+    i += 1 + count
+
+  def obj(n):
+    return need(re.match(rb"\s*%d 0 obj\s*(.*?)\s*endobj" % n, data[offsets[n]:], re.S), "object %d" % n).group(1)
+
+  def pagesOf(n):
+    body = obj(n)
+    kids = re.search(rb"/Kids\s*\[(.*?)\]", body, re.S)
+    if not kids:
+      return [n]
+    return [p for k in re.findall(rb"(\d+)\s+0\s+R", kids.group(1)) for p in pagesOf(int(k))]
+
+  catalog = obj(root)
+  pages = pagesOf(int(need(re.search(rb"/Pages\s+(\d+)\s+0\s+R", catalog), "/Pages").group(1)))
+
+  # tree: nodes = [title, id, children]
+  top, stack = [], []
+  for level, title, hid in outline:
+    node = [html.unescape(re.sub(r"<[^>]+>", "", title)), hid, []]
+    while stack and stack[-1][0] >= level:
+      stack.pop()
+    (stack[-1][1][2] if stack else top).append(node)
+    stack.append((level, node))
+
+  objs, nextId = {}, [size]
+
+  def newId():
+    nextId[0] += 1
+    return nextId[0] - 1
+
+  def write(nodes, parent, depth):
+    ids = [newId() for _ in nodes]
+    for k, (title, hid, children) in enumerate(nodes):
+      page, y = positions[hid]
+      if not re.match(r"(?:s|ix)-", hid):
+        y = 830                                     # parts and chapters: top of the page (A4)
+      d = "<</Title <FEFF%s>/Parent %d 0 R" % (title.encode("utf-16-be").hex().upper(), parent)
+      d += "/Dest [%d 0 R /XYZ null %.1f null]" % (pages[page], y + 12)
+      if k > 0:
+        d += "/Prev %d 0 R" % ids[k - 1]
+      if k + 1 < len(nodes):
+        d += "/Next %d 0 R" % ids[k + 1]
+      if children:
+        sub = write(children, ids[k], depth + 1)
+        # the parts are shown open, the chapters closed
+        d += "/First %d 0 R/Last %d 0 R/Count %d" % (sub[0], sub[-1], len(children) if depth == 0 else -len(children))
+      objs[ids[k]] = d + ">>"
+    return ids
+
+  outlines = newId()
+  ids = write(top, outlines, 0)
+  visible = len(top) + sum(len(n[2]) for n in top)
+  objs[outlines] = "<</Type /Outlines/First %d 0 R/Last %d 0 R/Count %d>>" % (ids[0], ids[-1], visible)
+  catalog = re.sub(rb"/(?:Outlines\s+\d+\s+0\s+R|PageMode\s*/\w+)", b"", catalog)
+  end = catalog.rindex(b">>")
+  catalog = catalog[:end] + b"/Outlines %d 0 R/PageMode /UseOutlines" % outlines + catalog[end:]
+
+  out, xref = bytearray(data if data.endswith(b"\n") else data + b"\n"), []
+  for n, body in [(root, catalog)] + sorted((n, b.encode()) for n, b in objs.items()):
+    xref.append((n, len(out)))
+    out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+  pos = len(out)
+  out += b"xref\n%d 1\n%010d 00000 n \n" % xref[0]
+  out += b"%d %d\n" % (size, len(objs)) + b"".join(b"%010d 00000 n \n" % o for _, o in xref[1:])
+  trailer = re.sub(rb"/Size\s+\d+", b"/Size %d" % nextId[0], re.sub(rb"/Prev\s+\d+", b"", trailer))
+  out += b"trailer\n<<" + trailer + b"/Prev %d>>\nstartxref\n%d\n%%%%EOF\n" % (startxref, pos)
+  open(pdfPath, "wb").write(out)
+
+
 def build(book, keepHTML=False):
   """book: dict with srcdir, css (list of files), cover, out (PDF path), title, version, workdir"""
   workdir = book["workdir"]
   os.makedirs(workdir, exist_ok=True)
   chrome  = findChrome()
-  body, toc = assemble(book["srcdir"])
+  body, toc, outline = assemble(book["srcdir"])
 
   name     = os.path.splitext(os.path.basename(book["out"]))[0]
   htmlPath = os.path.join(workdir, name + ".html")
@@ -337,6 +475,13 @@ def build(book, keepHTML=False):
     pages = newPages
   else:
     fail("the page numbers of the table of contents do not converge")
+
+  positions = headingPositions(pdfPath)
+  outline = [(0, "Contents", "toc")] + outline
+  missing = [hid for _, _, hid in outline if hid not in positions]
+  if missing:
+    fail("headings not found in the PDF (outline): %s" % ", ".join(missing[:10]))
+  addOutline(pdfPath, outline, positions)
 
   out = book["out"]
   shutil.copyfile(pdfPath, out)

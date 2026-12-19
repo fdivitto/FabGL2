@@ -2,7 +2,7 @@
 <h1>FabBASIC in your application</h1>
 
 <p class="lead">FabBASIC is part of the FabGL2 library, not only an app: your own ESP-IDF applications can run BASIC
-programs, add their own commands and call the SUBs and FUNCTIONs of a script. This chapter is for C++ programmers;
+programs, add their own commands and call the <code>sub</code>s and <code>function</code>s of a script. This chapter is for C++ programmers;
 the FabGL2 User Guide ("Scripting with FabBASIC") has all the details.</p>
 
 <h2>The classes</h2>
@@ -35,10 +35,10 @@ fabgl::SoundGenerator  soundGenerator;
 fabgl::BasicRuntime    runtime;
 
 static const char * program = R"BAS(
-FOR r = 10 TO 200 STEP 10
-  CIRCLE WIDTH / 2, HEIGHT / 2, r, 9 + r \ 10 MOD 7
-NEXT
-k = GETKEY
+for r = 10 to 200 step 10
+  circle width / 2, height / 2, r, 9 + r \ 10 mod 7
+next
+k = getkey
 )BAS";
 
 extern "C" void app_main()
@@ -96,13 +96,13 @@ runtime.basic().addNative("TEMPERATURE", temperature, 0, 0, fabgl::BasicFunction
 <p>The user of your device then writes:</p>
 
 <pre class="bas">
-IF TEMPERATURE > 25 THEN LAMP 1, TRUE ELSE LAMP 1, FALSE
+if TEMPERATURE > 25 then LAMP 1, true else LAMP 1, false
 </pre>
 
 <h2>Calling the script</h2>
 
 <p>An application can also use a script as a set of functions: run it once to initialize its variables, then call
-its SUBs and FUNCTIONs when something happens.</p>
+its <code>sub</code>s and <code>function</code>s when something happens.</p>
 
 <pre class="cpp">
 fabgl::FabBasic script;

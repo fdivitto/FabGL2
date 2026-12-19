@@ -2,40 +2,40 @@
 
 A FabBASIC program can be a small web server: the browsers of the network (a PC, a phone) open the address of the board and get pages written by the program. It is the easiest way to control a board from a phone: buttons in a page that switch relays, forms that send settings, pages that show the readings of the sensors.
 
-The server is simple and works one request at a time: the program waits for a request (`WEBREQUEST`), looks at what was asked (`WEBPATH`, `WEBPARAM`...) and answers (`WEBRESPOND`, `WEBRESPONDFILE` or `WEBREDIRECT`), in its main loop. Between requests the program does its other work.
+The server is simple and works one request at a time: the program waits for a request (`webrequest`), looks at what was asked (`webpath`, `webparam`...) and answers (`webrespond`, `webrespondfile` or `webredirect`), in its main loop. Between requests the program does its other work.
 
 ### WEBSTART, WEBSTOP
 syntax: WEBSTART [port]
 syntax: WEBSTOP
 
-`WEBSTART` connects to the network (if needed) and starts the server on a TCP port (80, the standard port of the web, when missing: the address is then simply `http://` followed by `IPADDRESS`). A port already in use stops the program with "Can't open the port n". `WEBSTOP` stops the server; the end of the program stops it anyway.
+`webstart` connects to the network (if needed) and starts the server on a TCP port (80, the standard port of the web, when missing: the address is then simply `http://` followed by `ipaddress`). A port already in use stops the program with "Can't open the port n". `webstop` stops the server; the end of the program stops it anyway.
 
 example:
-  WEBSTART
-  PRINT "Open http://"; IPADDRESS; "/ - ESC quits"
-  DO
-    IF WEBREQUEST(100) THEN WEBRESPOND "<h1>Hello from FabBASIC!</h1>"
-  LOOP UNTIL INKEY = "ESC"
-  WEBSTOP
+  webstart
+  print "Open http://"; ipaddress; "/ - ESC quits"
+  do
+    if webrequest(100) then webrespond "<h1>Hello from FabBASIC!</h1>"
+  loop until inkey = "ESC"
+  webstop
 see: WEBREQUEST, WEBRESPOND
 
 ### WEBREQUEST
 syntax: WEBREQUEST([timeout]) -> TRUE or FALSE
 
-Waits for a request from a browser for at most `timeout` milliseconds (0, when missing, only looks if one is ready) and returns TRUE when one arrived: the functions `WEBPATH`, `WEBPARAM`... then describe it, and the program must answer it. A request left without answer gets a "404 Not Found" at the next `WEBREQUEST`. The display, the sprites and CTRL+C keep working while it waits.
+Waits for a request from a browser for at most `timeout` milliseconds (0, when missing, only looks if one is ready) and returns `true` when one arrived: the functions `webpath`, `webparam`... then describe it, and the program must answer it. A request left without answer gets a "404 Not Found" at the next `webrequest`. The display, the sprites and CTRL+C keep working while it waits.
 
 A short timeout (10..100 ms) in the main loop lets the program do other things between the requests: read the keyboard, update the screen, read sensors.
 
 example:
-  WEBSTART
+  webstart
   count = 0
-  DO
-    IF WEBREQUEST(50) THEN
+  do
+    if webrequest(50) then
       count += 1
-      WEBRESPOND "<p>You are visitor number {count}</p>"
-      LOCATE 1, 1 : PRINT "Visits: "; count
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+      webrespond "<p>You are visitor number {count}</p>"
+      locate 1, 1 : print "Visits: "; count
+    end if
+  loop until inkey = "ESC"
 see: WEBSTART, WEBPATH
 
 ### WEBMETHOD, WEBPATH, WEBQUERY
@@ -43,22 +43,22 @@ syntax: WEBMETHOD -> string
 syntax: WEBPATH -> string
 syntax: WEBQUERY -> string
 
-Describe the request received: `WEBMETHOD` is the method, "GET" (a page asked) or "POST" (a form sent); `WEBPATH` is the path of the page, from the `/` after the address to the `?` (for `http://192.168.1.34/led/on?x=1` it is "/led/on"); `WEBQUERY` is the part after the `?` ("x=1"), "" when there is none. The program chooses the answer by the path, usually with `SELECT CASE`.
+Describe the request received: `webmethod` is the method, "GET" (a page asked) or "POST" (a form sent); `webpath` is the path of the page, from the `/` after the address to the `?` (for `http://192.168.1.34/led/on?x=1` it is "/led/on"); `webquery` is the part after the `?` ("x=1"), "" when there is none. The program chooses the answer by the path, usually with `select case`.
 
 example:
-  CONST LED = 2
-  PINMODE LED, "OUTPUT"
-  WEBSTART
-  DO
-    IF WEBREQUEST(50) THEN
-      SELECT CASE WEBPATH
-        CASE "/"    : WEBRESPOND "<a href='/on'>ON</a> <a href='/off'>OFF</a>"
-        CASE "/on"  : PINWRITE LED, 1 : WEBREDIRECT "/"
-        CASE "/off" : PINWRITE LED, 0 : WEBREDIRECT "/"
-        CASE ELSE   : WEBRESPOND "No such page", 404
-      END SELECT
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  const LED = 2
+  pinmode LED, "OUTPUT"
+  webstart
+  do
+    if webrequest(50) then
+      select case webpath
+        case "/"    : webrespond "<a href='/on'>ON</a> <a href='/off'>OFF</a>"
+        case "/on"  : pinwrite LED, 1 : webredirect "/"
+        case "/off" : pinwrite LED, 0 : webredirect "/"
+        case else   : webrespond "No such page", 404
+      end select
+    end if
+  loop until inkey = "ESC"
 see: WEBPARAM, WEBREQUEST
 
 ### WEBCLIENT
@@ -67,53 +67,53 @@ syntax: WEBCLIENT -> string
 Returns the IP address of the computer or phone that sent the request. Programs use it to log the visitors or to accept requests only from some addresses.
 
 example:
-  WEBSTART
-  DO
-    IF WEBREQUEST(100) THEN
-      PRINT TIME; " "; WEBCLIENT; " asked "; WEBPATH
-      WEBRESPOND "Hello, {WEBCLIENT}"
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  webstart
+  do
+    if webrequest(100) then
+      print time; " "; webclient; " asked "; webpath
+      webrespond "Hello, {webclient}"
+    end if
+  loop until inkey = "ESC"
 see: WEBREQUEST
 
 ### WEBPARAM, WEBPARAMS
 syntax: WEBPARAM(name) -> string
 syntax: WEBPARAMS -> array
 
-`WEBPARAM` returns the value of a parameter of the request, "" when it is missing. Parameters come from the query (`/set?speed=5&dir=left`) and from the forms sent with the POST method; the special characters typed in a form are already decoded. Values are strings: convert numbers with `VAL`. `WEBPARAMS` returns the array of the names of all the parameters received.
+`webparam` returns the value of a parameter of the request, "" when it is missing. Parameters come from the query (`/set?speed=5&dir=left`) and from the forms sent with the POST method; the special characters typed in a form are already decoded. Values are strings: convert numbers with `val`. `webparams` returns the array of the names of all the parameters received.
 
 example:
-  WEBSTART
-  DO
-    IF WEBREQUEST(100) THEN
-      nm = WEBPARAM("name")
-      IF nm = "" THEN
-        WEBRESPOND "<form method='post'>Name: <input name='name'> <button>Send</button></form>"
-      ELSE
-        PRINT "Hello, "; nm
-        WEBRESPOND "<p>Thanks, {nm}!</p><p>Parameters: {JOIN(WEBPARAMS, ", ")}</p>"
-      END IF
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  webstart
+  do
+    if webrequest(100) then
+      nm = webparam("name")
+      if nm = "" then
+        webrespond "<form method='post'>Name: <input name='name'> <button>Send</button></form>"
+      else
+        print "Hello, "; nm
+        webrespond "<p>Thanks, {nm}!</p><p>Parameters: {join(webparams, ", ")}</p>"
+      end if
+    end if
+  loop until inkey = "ESC"
 see: WEBBODY, WEBQUERY
 
 ### WEBBODY
 syntax: WEBBODY -> string
 
-Returns the body of the request as it arrived (up to 16 KB): the data sent with POST or PUT. Forms are easier to read with `WEBPARAM`; `WEBBODY` serves the other formats, like JSON sent by programs and by scripts in the page.
+Returns the body of the request as it arrived (up to 16 KB): the data sent with POST or PUT. Forms are easier to read with `webparam`; `webbody` serves the other formats, like JSON sent by programs and by scripts in the page.
 
 example:
-  WEBSTART
-  DO
-    IF WEBREQUEST(100) THEN
-      IF WEBMETHOD = "POST" THEN
-        PRINT "Received: "; WEBBODY
-        WEBRESPOND "{{""ok"": true}}", 200, "application/json"
-      ELSE
-        WEBRESPOND "Send data with POST", 405
-      END IF
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  webstart
+  do
+    if webrequest(100) then
+      if webmethod = "POST" then
+        print "Received: "; webbody
+        webrespond "{{""ok"": true}}", 200, "application/json"
+      else
+        webrespond "Send data with POST", 405
+      end if
+    end if
+  loop until inkey = "ESC"
 see: WEBPARAM, WEBHEADER
 
 ### WEBHEADER
@@ -122,14 +122,14 @@ syntax: WEBHEADER(name) -> string
 Returns the value of a header of the request (the case of the name doesn't matter), "" when it is missing: "User-Agent" (the browser), "Content-Type" (the format of the body), "Accept-Language", a custom header with a password sent by a script...
 
 example:
-  WEBSTART
-  DO
-    IF WEBREQUEST(100) THEN
-      agent = WEBHEADER("User-Agent")
-      IF INSTR(agent, "Mobile") > 0 THEN kind = "a phone" ELSE kind = "a computer"
-      WEBRESPOND "You are using {kind}"
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  webstart
+  do
+    if webrequest(100) then
+      agent = webheader("User-Agent")
+      if instr(agent, "Mobile") > 0 then kind = "a phone" else kind = "a computer"
+      webrespond "You are using {kind}"
+    end if
+  loop until inkey = "ESC"
 see: WEBBODY
 
 ### WEBRESPOND
@@ -140,19 +140,19 @@ Answers the request with a text (or a number): usually a page in HTML. `status` 
 Pages are strings: build them with `&` and `{expressions}`. Remember that braces in interpolated strings must be doubled (`{{` `}}`) when they are part of the page, as in CSS and JSON.
 
 example:
-  WEBSTART
-  DO
-    IF WEBREQUEST(100) THEN
-      IF WEBPATH = "/data" THEN
-        WEBRESPOND "{{""uptime"": {ROUND(UPTIME)}, ""free"": {FREEMEM}}}", 200, "application/json"
-      ELSE
+  webstart
+  do
+    if webrequest(100) then
+      if webpath = "/data" then
+        webrespond "{{""uptime"": {round(uptime)}, ""free"": {freemem}}}", 200, "application/json"
+      else
         page = "<html><body style='font-family: sans-serif'>"
-        page &= "<h1>Board status</h1><p>Running for {ROUND(UPTIME)} s</p>"
-        page &= "<p>Free memory: {FREEMEM \ 1024} KB</p></body></html>"
-        WEBRESPOND page
-      END IF
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+        page &= "<h1>Board status</h1><p>Running for {round(uptime)} s</p>"
+        page &= "<p>Free memory: {freemem \ 1024} KB</p></body></html>"
+        webrespond page
+      end if
+    end if
+  loop until inkey = "ESC"
 see: WEBRESPONDFILE, WEBREDIRECT
 
 ### WEBRESPONDFILE
@@ -162,14 +162,14 @@ Answers the request with the content of a file of the SD card (or of the flash):
 
 example:
   ' serves the files of the folder /SD/www: http://address/index.html, /logo.png...
-  WEBSTART
-  DO
-    IF WEBREQUEST(100) THEN
-      p = WEBPATH
-      IF p = "/" THEN p = "/index.html"
-      IF INSTR(p, "..") > 0 THEN WEBRESPOND "Forbidden", 403 ELSE WEBRESPONDFILE "/SD/www" & p
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  webstart
+  do
+    if webrequest(100) then
+      p = webpath
+      if p = "/" then p = "/index.html"
+      if instr(p, "..") > 0 then webrespond "Forbidden", 403 else webrespondfile "/SD/www" & p
+    end if
+  loop until inkey = "ESC"
 see: WEBRESPOND
 
 ### WEBREDIRECT
@@ -178,16 +178,16 @@ syntax: WEBREDIRECT url
 Answers the request telling the browser to load another page (status "303 See Other"). It is used after a form or a command: the browser shows the page again (for example the main page with the new state) and a reload doesn't send the command twice.
 
 example:
-  WEBSTART
+  webstart
   counter = 0
-  DO
-    IF WEBREQUEST(100) THEN
-      IF WEBPATH = "/add" THEN
+  do
+    if webrequest(100) then
+      if webpath = "/add" then
         counter += 1
-        WEBREDIRECT "/"
-      ELSE
-        WEBRESPOND "<h1>{counter}</h1><form action='/add' method='post'><button>+1</button></form>"
-      END IF
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+        webredirect "/"
+      else
+        webrespond "<h1>{counter}</h1><form action='/add' method='post'><button>+1</button></form>"
+      end if
+    end if
+  loop until inkey = "ESC"
 see: WEBRESPOND

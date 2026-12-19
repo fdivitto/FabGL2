@@ -1,66 +1,66 @@
 ' Graphics
 ' Lines, rectangles, circles, ellipses, polygons and text.
-' Colors: 0..15 (or BLACK, RED, BRIGHTBLUE...) and RGB(r, g, b).
+' Colors: 0..15 (or black, red, brightblue...) and RGB(r, g, b).
 
-w = WIDTH
-h = HEIGHT
-RANDOMIZE TIMER
+w = width
+h = height
+randomize timer
 
 ' a star made of lines
-CLS
-FOR a = 0 TO 359 STEP 6
-  r = a * PI / 180
-  LINE w / 2, h / 2, w / 2 + COS(r) * h * 0.45, h / 2 + SIN(r) * h * 0.45, 9 + (a \ 6) MOD 7
-NEXT
-FONT 5
-TEXT 10, 10, "Lines", BRIGHTWHITE
-DELAY 1500
+cls
+for a = 0 to 359 step 6
+  r = a * pi / 180
+  line w / 2, h / 2, w / 2 + cos(r) * h * 0.45, h / 2 + sin(r) * h * 0.45, 9 + (a \ 6) mod 7
+next
+font 5
+text 10, 10, "Lines", brightwhite
+delay 1500
 
 ' random filled shapes
-CLS
-FOR i = 1 TO 300
-  x = RND(w)
-  y = RND(h)
-  SELECT CASE RND(4)
-    CASE 0
-      FILLRECT x, y, x + RND(80), y + RND(60), RND(16)
-    CASE 1
-      FILLCIRCLE x, y, 5 + RND(40), RND(16)
-    CASE 2
-      FILLELLIPSE x, y, 10 + RND(100), 10 + RND(50), RND(16)
-    CASE ELSE
-      CIRCLE x, y, 5 + RND(60), RND(16)
-  END SELECT
-NEXT
-TEXT 10, 10, "Shapes", BRIGHTWHITE
-DELAY 1500
+cls
+for i = 1 to 300
+  x = rnd(w)
+  y = rnd(h)
+  select case rnd(4)
+    case 0
+      fillrect x, y, x + rnd(80), y + rnd(60), rnd(16)
+    case 1
+      fillcircle x, y, 5 + rnd(40), rnd(16)
+    case 2
+      fillellipse x, y, 10 + rnd(100), 10 + rnd(50), rnd(16)
+    case else
+      circle x, y, 5 + rnd(60), rnd(16)
+  end select
+next
+text 10, 10, "Shapes", brightwhite
+delay 1500
 
 ' polygons from arrays of coordinates
-CLS
-DIM px(4), py(4)
-FOR n = 1 TO 30
-  cx = RND(w)
-  cy = RND(h)
-  size = 20 + RND(50)
-  FOR k = 0 TO 4
-    ang = k * 2 * PI / 5 - PI / 2
-    px(k) = cx + COS(ang) * size
-    py(k) = cy + SIN(ang) * size
-  NEXT
-  FILLPOLYGON px, py, RND(16)
-  POLYGON px, py, BRIGHTWHITE
-NEXT
-TEXT 10, 10, "Polygons", BRIGHTWHITE
-DELAY 1500
+cls
+dim px[4], py[4]
+for n = 1 to 30
+  cx = rnd(w)
+  cy = rnd(h)
+  size = 20 + rnd(50)
+  for k = 0 to 4
+    ang = k * 2 * pi / 5 - pi / 2
+    px[k] = cx + cos(ang) * size
+    py[k] = cy + sin(ang) * size
+  next
+  fillpolygon px, py, rnd(16)
+  polygon px, py, brightwhite
+next
+text 10, 10, "Polygons", brightwhite
+delay 1500
 
 ' gradients with RGB colors
-CLS
-FOR y = 0 TO h - 1 STEP 4
-  FILLRECT 0, y, w - 1, y + 3, RGB(0, y * 255 / h, 255 - y * 255 / h)
-NEXT
-FONT 7
-TEXT w / 2 - TEXTWIDTH("FabBASIC") / 2, h / 2 - 12, "FabBASIC", BRIGHTWHITE
-FONT 4
-LOCATE ROWS, 1
-PRINT "Press a key";
-k = GETKEY
+cls
+for y = 0 to h - 1 step 4
+  fillrect 0, y, w - 1, y + 3, rgb(0, y * 255 / h, 255 - y * 255 / h)
+next
+font 7
+text w / 2 - textwidth("FabBASIC") / 2, h / 2 - 12, "FabBASIC", brightwhite
+font 4
+locate rows, 1
+print "Press a key";
+k = getkey

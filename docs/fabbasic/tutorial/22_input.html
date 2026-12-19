@@ -2,159 +2,159 @@
 <h1>Keyboard and mouse</h1>
 
 <p class="lead">Interactive programs read the keys and the mouse while they run, without stopping like
-<code>INPUT</code>. FabBASIC gives three ways to read the keyboard and four functions for the mouse.</p>
+<code>input</code>. FabBASIC gives three ways to read the keyboard and four functions for the mouse.</p>
 
 <h2>INKEY, GETKEY and KEYDOWN</h2>
 
 <ul>
-<li><code>INKEY</code> returns the last key pressed, or an empty string if there is none. It never waits: it is the
+<li><code>inkey</code> returns the last key pressed, or an empty string if there is none. It never waits: it is the
 function for game loops;</li>
-<li><code>GETKEY</code> waits for a key and returns it;</li>
-<li><code>KEYDOWN(name)</code> is TRUE while a key is held down. It is the way to move something smoothly, and to
+<li><code>getkey</code> waits for a key and returns it;</li>
+<li><code>keydown(name)</code> is <code>true</code> while a key is held down. It is the way to move something smoothly, and to
 read several keys at the same time.</li>
 </ul>
 
 <p>Letters, digits and symbols are returned as they are (<code>"a"</code>, <code>"A"</code>, <code>"?"</code>);
 the other keys have names: <code>UP DOWN LEFT RIGHT ENTER ESC SPACE TAB BACKSPACE DEL INS HOME END PGUP PGDN F1</code>
-... <code>F12</code>. <code>KEYDOWN</code> also knows <code>SHIFT</code>, <code>CTRL</code> and
+... <code>F12</code>. <code>keydown</code> also knows <code>SHIFT</code>, <code>CTRL</code> and
 <code>ALT</code>.</p>
 
 <pre class="bas prog">
 ' what key?
-CLS
-PRINT "Press keys, ESC to exit"
-DO
-  k = GETKEY
-  PRINT "[{k}] ";
-LOOP UNTIL k = "ESC"
+cls
+print "Press keys, ESC to exit"
+do
+  k = getkey
+  print "[{k}] ";
+loop until k = "ESC"
 </pre>
 
 <h2>Moving with the arrow keys</h2>
 
-<p>With <code>KEYDOWN</code> a ship moves as long as an arrow is held, also diagonally, and SHIFT makes it
+<p>With <code>keydown</code> a ship moves as long as an arrow is held, also diagonally, and SHIFT makes it
 faster:</p>
 
 <pre class="bas prog">
 ' ship
-CLS
-x = WIDTH \ 2 : y = HEIGHT \ 2
-TEXT 4, 4, "Arrows move, SHIFT is faster, ESC exits", GRAY
-DO
-  FILLCIRCLE x, y, 8, BLACK
-  speed = IIF(KEYDOWN("SHIFT"), 6, 2)
-  IF KEYDOWN("LEFT") THEN x -= speed
-  IF KEYDOWN("RIGHT") THEN x += speed
-  IF KEYDOWN("UP") THEN y -= speed
-  IF KEYDOWN("DOWN") THEN y += speed
-  x = CLAMP(x, 8, WIDTH - 9)
-  y = CLAMP(y, 20, HEIGHT - 9)
-  FILLCIRCLE x, y, 8, BRIGHTCYAN
-  WAITVSYNC
-LOOP UNTIL KEYDOWN("ESC")
+cls
+x = width \ 2 : y = height \ 2
+text 4, 4, "Arrows move, SHIFT is faster, ESC exits", gray
+do
+  fillcircle x, y, 8, black
+  speed = IIF(keydown("SHIFT"), 6, 2)
+  if keydown("LEFT") then x -= speed
+  if keydown("RIGHT") then x += speed
+  if keydown("UP") then y -= speed
+  if keydown("DOWN") then y += speed
+  x = clamp(x, 8, width - 9)
+  y = clamp(y, 20, height - 9)
+  fillcircle x, y, 8, brightcyan
+  waitvsync
+loop until keydown("ESC")
 
-FUNCTION IIF(cond, a, b)
-  IF cond THEN RETURN a ELSE RETURN b
-END FUNCTION
+function IIF(cond, a, b)
+  if cond then return a else return b
+end function
 </pre>
 
 <h2>A menu</h2>
 
-<p><code>INKEY</code> and <code>SELECT CASE</code> make a menu that reacts to single keys:</p>
+<p><code>inkey</code> and <code>select case</code> make a menu that reacts to single keys:</p>
 
 <pre class="bas prog">
 ' menu
-DO
-  CLS
-  COLOR BRIGHTYELLOW
-  PRINT "MAIN MENU"
-  COLOR WHITE
-  PRINT "1 - Draw circles"
-  PRINT "2 - Draw squares"
-  PRINT "ESC - Exit"
-  k = GETKEY
-  SELECT CASE k
-    CASE "1"
-      CLS
-      FOR i = 1 TO 50 : CIRCLE RND(WIDTH), RND(HEIGHT), 5 + RND(40), RND(16) : NEXT
-      k = GETKEY
-    CASE "2"
-      CLS
-      FOR i = 1 TO 50
-        x = RND(WIDTH) : y = RND(HEIGHT) : s = 5 + RND(40)
-        RECT x, y, x + s, y + s, RND(16)
-      NEXT
-      k = GETKEY
-  END SELECT
-LOOP UNTIL k = "ESC"
+do
+  cls
+  color brightyellow
+  print "MAIN MENU"
+  color white
+  print "1 - Draw circles"
+  print "2 - Draw squares"
+  print "ESC - Exit"
+  k = getkey
+  select case k
+    case "1"
+      cls
+      for i = 1 to 50 : circle rnd(width), rnd(height), 5 + rnd(40), rnd(16) : next
+      k = getkey
+    case "2"
+      cls
+      for i = 1 to 50
+        x = rnd(width) : y = rnd(height) : s = 5 + rnd(40)
+        rect x, y, x + s, y + s, rnd(16)
+      next
+      k = getkey
+  end select
+loop until k = "ESC"
 </pre>
 
 <h2>The mouse</h2>
 
-<p><code>MOUSE TRUE</code> shows the mouse pointer. <code>MOUSEX</code> and <code>MOUSEY</code> give its position,
-<code>MOUSEB</code> its buttons: 1 left, 2 right, 4 middle, added together when more are pressed. Test a button
-with <code>AND</code>: <code>IF MOUSEB AND 1 THEN</code>.</p>
+<p><code>mouse true</code> shows the mouse pointer. <code>mousex</code> and <code>mousey</code> give its position,
+<code>mouseb</code> its buttons: 1 left, 2 right, 4 middle, added together when more are pressed. Test a button
+with <code>and</code>: <code>if mouseb and 1 then</code>.</p>
 
 <p>This program is a small drawing board: the left button draws, the right one clears, the keys 1 to 9 change the
 color.</p>
 
 <pre class="bas prog">
 ' drawing board
-CLS
-MOUSE TRUE
-c = BRIGHTYELLOW
-TEXT 4, 4, "Left: draw  Right: clear  1-9: color  ESC: exit", GRAY
+cls
+mouse true
+c = brightyellow
+text 4, 4, "Left: draw  Right: clear  1-9: color  ESC: exit", gray
 lastX = -1
-DO
-  b = MOUSEB
-  x = MOUSEX : y = MOUSEY
-  IF b AND 1 THEN
-    IF lastX >= 0 THEN LINE lastX, lastY, x, y, c
+do
+  b = mouseb
+  x = mousex : y = mousey
+  if b and 1 then
+    if lastX >= 0 then line lastX, lastY, x, y, c
     lastX = x : lastY = y
-  ELSE
+  else
     lastX = -1
-  END IF
-  IF b AND 2 THEN
-    CLS
-    TEXT 4, 4, "Left: draw  Right: clear  1-9: color  ESC: exit", GRAY
-  END IF
-  k = INKEY
-  IF k >= "1" AND k <= "9" AND LEN(k) = 1 THEN c = VAL(k) + 6
-  DELAY 5
-LOOP UNTIL k = "ESC"
+  end if
+  if b and 2 then
+    cls
+    text 4, 4, "Left: draw  Right: clear  1-9: color  ESC: exit", gray
+  end if
+  k = inkey
+  if k >= "1" and k <= "9" and len(k) = 1 then c = val(k) + 6
+  delay 5
+loop until k = "ESC"
 </pre>
 
 <p>The included example "Paint" (F4) is a more complete version, with a color bar and thick lines.</p>
 
 <h2>Buttons on the screen</h2>
 
-<p>A button is a rectangle and a test of the mouse position. With a few SUBs and FUNCTIONs a program gets a small
+<p>A button is a rectangle and a test of the mouse position. With a few <code>sub</code>s and <code>function</code>s a program gets a small
 user interface:</p>
 
 <pre class="bas prog">
 ' buttons
-SUB DrawButton(x, y, label, c)
-  FILLRECT x, y, x + 119, y + 39, c
-  RECT x, y, x + 119, y + 39, BRIGHTWHITE
-  FONT 6
-  TEXT x + (120 - TEXTWIDTH(label)) \ 2, y + 12, label, BRIGHTWHITE
-END SUB
+sub DrawButton(x, y, label, c)
+  fillrect x, y, x + 119, y + 39, c
+  rect x, y, x + 119, y + 39, brightwhite
+  font 6
+  text x + (120 - textwidth(label)) \ 2, y + 12, label, brightwhite
+end sub
 
-FUNCTION Inside(x, y, bx, by)
-  RETURN x >= bx AND x < bx + 120 AND y >= by AND y < by + 40
-END FUNCTION
+function Inside(x, y, bx, by)
+  return x >= bx and x < bx + 120 and y >= by and y < by + 40
+end function
 
-CLS
-MOUSE TRUE
-DrawButton 40, 40, "Beep", BLUE
-DrawButton 180, 40, "Exit", RED
-DO
-  IF MOUSEB AND 1 THEN
-    IF Inside(MOUSEX, MOUSEY, 40, 40) THEN BEEP
-    IF Inside(MOUSEX, MOUSEY, 180, 40) THEN EXIT DO
-    DO : DELAY 10 : LOOP WHILE MOUSEB AND 1     ' wait for the release
-  END IF
-  DELAY 10
-LOOP
+cls
+mouse true
+DrawButton 40, 40, "Beep", blue
+DrawButton 180, 40, "Exit", red
+do
+  if mouseb and 1 then
+    if Inside(mousex, mousey, 40, 40) then beep
+    if Inside(mousex, mousey, 180, 40) then exit do
+    do : delay 10 : loop while mouseb and 1     ' wait for the release
+  end if
+  delay 10
+loop
 </pre>
 
 </section>

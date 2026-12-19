@@ -10,99 +10,99 @@ Topic names are divided by `/`. Subscriptions can use two wildcards: `+` matches
 syntax: MQTTCONNECT broker [, port [, id [, user [, password]]]]
 syntax: MQTTDISCONNECT
 
-`MQTTCONNECT` connects to the network (if needed) and then to a broker, given by its name or IP address. `port` is 1883 when missing. `id` is the name of the client, which must be unique on the broker (a random "fabgl-..." name when missing or ""); `user` and `password` are needed by private brokers. Errors stop the program with "MQTT: " and the reason (broker not found, connection refused, wrong password...).
+`mqttconnect` connects to the network (if needed) and then to a broker, given by its name or IP address. `port` is 1883 when missing. `id` is the name of the client, which must be unique on the broker (a random "fabgl-..." name when missing or ""); `user` and `password` are needed by private brokers. Errors stop the program with "MQTT: " and the reason (broker not found, connection refused, wrong password...).
 
-`MQTTDISCONNECT` closes the connection (the will message is not sent). The end of the program disconnects anyway. While the program runs, the connection is kept alive automatically, also during `DELAY` and the other waits.
+`mqttdisconnect` closes the connection (the will message is not sent). The end of the program disconnects anyway. While the program runs, the connection is kept alive automatically, also during `delay` and the other waits.
 
 example:
-  MQTTCONNECT "test.mosquitto.org"
-  PRINT "Connected: "; MQTTCONNECTED
-  MQTTPUBLISH "fabbasic/test", "Hello from {MACADDRESS}"
-  MQTTDISCONNECT
+  mqttconnect "test.mosquitto.org"
+  print "Connected: "; mqttconnected
+  mqttpublish "fabbasic/test", "Hello from {macaddress}"
+  mqttdisconnect
 see: MQTTPUBLISH, MQTTSUBSCRIBE, MQTTWILL
 
 ### MQTTCONNECTED
 syntax: MQTTCONNECTED -> TRUE or FALSE
 
-Returns TRUE while the connection to the broker is open. The connection can drop (network lost, broker restarted): programs that run for a long time test it and connect again.
+Returns `true` while the connection to the broker is open. The connection can drop (network lost, broker restarted): programs that run for a long time test it and connect again.
 
 example:
-  MQTTCONNECT "test.mosquitto.org"
-  DO
-    IF NOT MQTTCONNECTED THEN
-      PRINT "Connecting again..."
-      MQTTCONNECT "test.mosquitto.org"
-    END IF
-    MQTTPUBLISH "fabbasic/uptime", ROUND(UPTIME)
-    DELAY 10000
-  LOOP UNTIL INKEY = "ESC"
+  mqttconnect "test.mosquitto.org"
+  do
+    if not mqttconnected then
+      print "Connecting again..."
+      mqttconnect "test.mosquitto.org"
+    end if
+    mqttpublish "fabbasic/uptime", round(uptime)
+    delay 10000
+  loop until inkey = "ESC"
 see: MQTTCONNECT
 
 ### MQTTWILL
 syntax: MQTTWILL topic, message [, qos [, retain]]
 
-Sets the "last will": a message that the broker publishes for the board if the connection drops without `MQTTDISCONNECT` (power off, crash, network lost). It must be given before `MQTTCONNECT`. The usual will is "offline" on a status topic, retained, while the program publishes "online" after connecting: the other devices always know if the board is alive.
+Sets the "last will": a message that the broker publishes for the board if the connection drops without `mqttdisconnect` (power off, crash, network lost). It must be given before `mqttconnect`. The usual will is "offline" on a status topic, retained, while the program publishes "online" after connecting: the other devices always know if the board is alive.
 
 example:
-  MQTTWILL "fabbasic/board1/status", "offline", 1, TRUE
-  MQTTCONNECT "test.mosquitto.org"
-  MQTTPUBLISH "fabbasic/board1/status", "online", 1, TRUE
-  PRINT "Switch off the board: the broker will publish offline"
+  mqttwill "fabbasic/board1/status", "offline", 1, true
+  mqttconnect "test.mosquitto.org"
+  mqttpublish "fabbasic/board1/status", "online", 1, true
+  print "Switch off the board: the broker will publish offline"
 see: MQTTCONNECT, MQTTPUBLISH
 
 ### MQTTPUBLISH
 syntax: MQTTPUBLISH topic, message [, qos [, retain]]
 
-Publishes a message (a string, or a number sent as text) to a topic. `qos` is the quality of service: 0 (when missing) sends the message once, without confirmation; 1 waits until the broker confirms it received the message. With `retain` TRUE, the broker keeps the message as the last value of the topic and sends it at once to every client that subscribes later: use it for states and settings (the last temperature, "online"), not for events.
+Publishes a message (a string, or a number sent as text) to a topic. `qos` is the quality of service: 0 (when missing) sends the message once, without confirmation; 1 waits until the broker confirms it received the message. With `retain` `true`, the broker keeps the message as the last value of the topic and sends it at once to every client that subscribes later: use it for states and settings (the last temperature, "online"), not for events.
 
 example:
-  MQTTCONNECT "test.mosquitto.org"
-  CONST ROOT = "fabbasic/demo/"
-  FOR i = 1 TO 5
-    v = ROUND(20 + RND * 5, 1)
-    MQTTPUBLISH ROOT & "temperature", v, 0, TRUE
-    PRINT "Published "; v
-    DELAY 2000
-  NEXT
-  MQTTPUBLISH ROOT & "event", "done", 1
+  mqttconnect "test.mosquitto.org"
+  const ROOT = "fabbasic/demo/"
+  for i = 1 to 5
+    v = round(20 + rnd * 5, 1)
+    mqttpublish ROOT & "temperature", v, 0, true
+    print "Published "; v
+    delay 2000
+  next
+  mqttpublish ROOT & "event", "done", 1
 see: MQTTSUBSCRIBE
 
 ### MQTTSUBSCRIBE, MQTTUNSUBSCRIBE
 syntax: MQTTSUBSCRIBE topic [, qos]
 syntax: MQTTUNSUBSCRIBE topic
 
-`MQTTSUBSCRIBE` asks the broker to send the messages published to a topic (the wildcards `+` and `#` select many topics); they are read with `MQTTRECEIVE`. `qos` (0 or 1) is the quality of service of the messages received. A topic with retained messages sends them at once. `MQTTUNSUBSCRIBE` stops the messages of a topic (the same text used to subscribe).
+`mqttsubscribe` asks the broker to send the messages published to a topic (the wildcards `+` and `#` select many topics); they are read with `mqttreceive`. `qos` (0 or 1) is the quality of service of the messages received. A topic with retained messages sends them at once. `mqttunsubscribe` stops the messages of a topic (the same text used to subscribe).
 
 example:
-  MQTTCONNECT "test.mosquitto.org"
-  MQTTSUBSCRIBE "fabbasic/demo/#"
-  PRINT "Listening for 30 seconds..."
-  t = TIMER
-  WHILE TIMER - t < 30
-    IF MQTTRECEIVE(500) THEN PRINT MQTTTOPIC; " = "; MQTTMESSAGE
-  WEND
-  MQTTUNSUBSCRIBE "fabbasic/demo/#"
+  mqttconnect "test.mosquitto.org"
+  mqttsubscribe "fabbasic/demo/#"
+  print "Listening for 30 seconds..."
+  t = timer
+  while timer - t < 30
+    if mqttreceive(500) then print mqtttopic; " = "; mqttmessage
+  wend
+  mqttunsubscribe "fabbasic/demo/#"
 see: MQTTRECEIVE
 
 ### MQTTRECEIVE
 syntax: MQTTRECEIVE([timeout]) -> TRUE or FALSE
 
-Waits for a message of the subscribed topics for at most `timeout` milliseconds (0, when missing, only looks if one is ready) and returns TRUE when one arrived: it becomes the current message, read with `MQTTTOPIC`, `MQTTMESSAGE` and `MQTTRETAINED`. Messages that arrive while the program is busy wait in a queue (up to 16; when the queue is full the oldest are lost). CTRL+C still stops the program while it waits.
+Waits for a message of the subscribed topics for at most `timeout` milliseconds (0, when missing, only looks if one is ready) and returns `true` when one arrived: it becomes the current message, read with `mqtttopic`, `mqttmessage` and `mqttretained`. Messages that arrive while the program is busy wait in a queue (up to 16; when the queue is full the oldest are lost). CTRL+C still stops the program while it waits.
 
 example:
-  CONST LED = 2
-  PINMODE LED, "OUTPUT"
-  MQTTCONNECT "test.mosquitto.org"
-  MQTTSUBSCRIBE "fabbasic/board1/led"
-  PRINT "Publish on or off to fabbasic/board1/led"
-  DO
-    IF MQTTRECEIVE(100) THEN
-      cmd = LCASE(MQTTMESSAGE)
-      IF cmd = "on" THEN PINWRITE LED, 1
-      IF cmd = "off" THEN PINWRITE LED, 0
-      PRINT "LED "; cmd
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  const LED = 2
+  pinmode LED, "OUTPUT"
+  mqttconnect "test.mosquitto.org"
+  mqttsubscribe "fabbasic/board1/led"
+  print "Publish on or off to fabbasic/board1/led"
+  do
+    if mqttreceive(100) then
+      cmd = lcase(mqttmessage)
+      if cmd = "on" then pinwrite LED, 1
+      if cmd = "off" then pinwrite LED, 0
+      print "LED "; cmd
+    end if
+  loop until inkey = "ESC"
 see: MQTTTOPIC, MQTTMESSAGE
 
 ### MQTTTOPIC, MQTTMESSAGE, MQTTRETAINED
@@ -110,17 +110,17 @@ syntax: MQTTTOPIC -> string
 syntax: MQTTMESSAGE -> string
 syntax: MQTTRETAINED -> TRUE or FALSE
 
-Describe the current message, the last one returned by `MQTTRECEIVE`: its topic (the real topic, also when the subscription used wildcards), its content as a string (convert numbers with `VAL`), and whether it is a retained message kept by the broker (an old value sent at the subscription) rather than a new one.
+Describe the current message, the last one returned by `mqttreceive`: its topic (the real topic, also when the subscription used wildcards), its content as a string (convert numbers with `val`), and whether it is a retained message kept by the broker (an old value sent at the subscription) rather than a new one.
 
 example:
-  MQTTCONNECT "test.mosquitto.org"
-  MQTTSUBSCRIBE "fabbasic/+/temperature"
-  DO
-    IF MQTTRECEIVE(200) THEN
-      parts = SPLIT(MQTTTOPIC, "/")
-      room = parts(1)
-      IF MQTTRETAINED THEN age = " (last known value)" ELSE age = ""
-      PRINT room; ": "; VAL(MQTTMESSAGE); " C"; age
-    END IF
-  LOOP UNTIL INKEY = "ESC"
+  mqttconnect "test.mosquitto.org"
+  mqttsubscribe "fabbasic/+/temperature"
+  do
+    if mqttreceive(200) then
+      parts = split(mqtttopic, "/")
+      room = parts[1]
+      if mqttretained then age = " (last known value)" else age = ""
+      print room; ": "; val(mqttmessage); " C"; age
+    end if
+  loop until inkey = "ESC"
 see: MQTTRECEIVE
