@@ -39,7 +39,7 @@ close the application came to running out, for example during a download.</p>
   <li>use a controller with fewer colors, or a smaller viewport (<code>setResolution(mode, width, height)</code>);</li>
   <li>avoid double buffering, or use it only at low resolution;</li>
   <li>move big data to flash (<code>const</code> arrays) or to PSRAM (<code>heap_caps_malloc(size, MALLOC_CAP_SPIRAM)</code>);</li>
-  <li>reduce the WiFi, TLS and Bluetooth buffers in <code>sdkconfig.defaults</code> (Chapters 20 and 22);</li>
+  <li>reduce the WiFi, TLS and Bluetooth buffers in <code>sdkconfig.defaults</code> (Chapters 21 and 23);</li>
   <li>start the memory-hungry subsystems in the right order: Bluetooth releases its Classic memory only before its
     controller starts; the frame buffer takes what is free when <code>setResolution()</code> is called.</li>
 </ul>
@@ -84,7 +84,7 @@ close the application came to running out, for example during a download.</p>
 <tr><td>Wrong characters</td><td>Keyboard layout: <code>setLayout()</code>; check with the KeyboardVirtualKeys app.</td></tr>
 <tr><td>No sound</td><td><code>play(true)</code>, <code>enable(true)</code> on the channels, the volume, the GPIO (25 for the DAC) and the audio circuit.</td></tr>
 <tr><td>Buzz on quiet sounds</td><td>The 8-bit DAC: enable <code>setOversampling(16)</code> with a 16-bit generator.</td></tr>
-<tr><td>HTTPS fails (<code>-0x008D</code>, "Failed to allocate memory")</td><td>TLS memory: apply the settings of Chapter 22.</td></tr>
+<tr><td>HTTPS fails (<code>-0x008D</code>, "Failed to allocate memory")</td><td>TLS memory: apply the settings of Chapter 23.</td></tr>
 <tr><td>Characters lost in the serial terminal</td><td>Increase <code>Terminal::inputQueueSize</code>, enable flow control.</td></tr>
 <tr><td>"Task watchdog got triggered"</td><td>A busy loop on a core where the idle task is checked: add delays or disable the check for that core.</td></tr>
 <tr><td>Flashing fails</td><td>Hold BOOT while connecting; the application may use the serial pins.</td></tr>

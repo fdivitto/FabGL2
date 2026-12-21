@@ -1,7 +1,8 @@
 # FabGL2 apps
 
 This folder contains 39 complete ESP-IDF projects built with FabGL2: emulators of retro computers, games, musical
-instruments, terminals and file tools, and small programs that show one feature of the library at a time. They run on
+instruments, terminals and file tools, small programs that show one feature of the library at a time and a BASIC
+programming environment. They run on
 the TTGO VGA32 board (or any ESP32 wired the same way: VGA through resistors, two PS/2 ports, audio on GPIO 25, SD
 card), and most of them also run on the Mac in the [FabGL Emulator](../Extras/FabGLEmulator/README.md).
 They can be installed from the browser, without building them, with the
@@ -16,6 +17,7 @@ They can be installed from the browser, without building them, with the
 | [Music](Music) | Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, songs and retro sound chip effects. | [DrumMachine](Music/DrumMachine), [Songs](Music/Songs), [SoundChipSimulator](Music/SoundChipSimulator), [Synth](Music/Synth) |
 | [Input/Output](InputOutput) | Terminals, files and network: serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTTP/HTTPS downloads. | [AnsiTerminal](InputOutput/AnsiTerminal), [FileBrowser](InputOutput/FileBrowser), [NetworkTerminal](InputOutput/NetworkTerminal) |
 | [Library features](LibraryFeatures) | Small programs focused on one part of the library (display controllers, graphics, sprites, GUI, terminal, keyboard and mouse, sound, video modes, board test): good starting points for your own code. | [Audio](LibraryFeatures/Audio), [BTKeyboardScanCodes](LibraryFeatures/BTKeyboardScanCodes), [BTMouseStudio](LibraryFeatures/BTMouseStudio), [CollisionDetection](LibraryFeatures/CollisionDetection), [CompositeBaseExample](LibraryFeatures/CompositeBaseExample), [DirectVGA](LibraryFeatures/DirectVGA), [DoubleBuffer](LibraryFeatures/DoubleBuffer), [GraphicalUserInterface](LibraryFeatures/GraphicalUserInterface), [HardwareTest](LibraryFeatures/HardwareTest), [InputBox](LibraryFeatures/InputBox), [KeyboardScanCodes](LibraryFeatures/KeyboardScanCodes), [KeyboardVirtualKeys](LibraryFeatures/KeyboardVirtualKeys), [LoopbackTerminal](LibraryFeatures/LoopbackTerminal), [ModelineStudio](LibraryFeatures/ModelineStudio), [MouseOnScreen](LibraryFeatures/MouseOnScreen), [MouseStudio](LibraryFeatures/MouseStudio), [SimpleTerminalOut](LibraryFeatures/SimpleTerminalOut), [SimpleTextTerminalOut](LibraryFeatures/SimpleTextTerminalOut), [Sprites](LibraryFeatures/Sprites), [TerminalCharSet](LibraryFeatures/TerminalCharSet), [TFTTest](LibraryFeatures/TFTTest) |
+| [Developing](Developing) | Programming on the board: FabBASIC, a structured BASIC with its IDE (code editor, Immediate pane, help, examples), and a runner that starts a BASIC program at power on. | [FabBASIC](Developing/FabBASIC), [FabBASICRunner](Developing/FabBASICRunner) |
 
 ## Layout of an app
 

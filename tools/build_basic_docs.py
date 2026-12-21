@@ -12,7 +12,7 @@
 # library commands as stubs; tutorial programs marked <pre class="bas prog run"> and reference examples followed by
 # "output:" are also run (they must not depend on the library commands) and their output must match the text.
 # The build fails when a keyword, command or function of the interpreter has no entry in the reference or is missing
-# from the help of the IDE (apps/LibraryFeatures/FabBASIC/main/help.h, the quick reference inside the app).
+# from the help of the IDE (apps/Developing/FabBASIC/main/help.h, the quick reference inside the app).
 #
 # The PDF is printed by tools/build_tutorial.py (Google Chrome headless, poppler): same requirements, plus a C++
 # compiler (clang++ or g++).
@@ -36,7 +36,7 @@ import build_tutorial as bt
 
 ROOT      = bt.ROOT
 SCRIPTING = os.path.join(ROOT, "components", "fabgl", "src", "scripting")
-APPDIR    = os.path.join(ROOT, "apps", "LibraryFeatures", "FabBASIC")
+APPDIR    = os.path.join(ROOT, "apps", "Developing", "FabBASIC")
 HELP      = os.path.join(APPDIR, "main", "help.h")
 EXAMPLES  = os.path.join(APPDIR, "examples")
 DOCDIR    = os.path.join(ROOT, "docs", "fabbasic")
@@ -88,7 +88,7 @@ def checkHelp(names, natives):
   words |= upper(text) - set(n.upper() for n in natives)
   missing = sorted(n for n in names if n not in words)
   if missing:
-    fail("names not described in the help of the IDE (apps/LibraryFeatures/FabBASIC/main/help.h): %s" %
+    fail("names not described in the help of the IDE (apps/Developing/FabBASIC/main/help.h): %s" %
          ", ".join(missing))
 
 

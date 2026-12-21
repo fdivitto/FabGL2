@@ -111,7 +111,7 @@ if total > 2 then print "done" else print "no"
   date`), `typename`, `error`. A variable may have the name of a function: it hides the function in that scope.
 
 The `Help` of the FabBASIC app (F1) is a complete quick reference: its text is in
-`apps/LibraryFeatures/FabBASIC/main/help.h`.
+`apps/Developing/FabBASIC/main/help.h`.
 
 # The library commands {#basic_runtime}
 

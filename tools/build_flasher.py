@@ -54,6 +54,7 @@ CATEGORIES = [
   ("Music",           "Music"),
   ("InputOutput",     "Input/Output"),
   ("LibraryFeatures", "Library features"),
+  ("Developing",      "Developing"),
 ]
 
 # apps not offered by the flasher

@@ -53,14 +53,15 @@ static NSString * resourcesExamplesFolder()
 // app categories (folders under apps/) in display order, with the launcher headers; unknown categories go last
 static NSArray<NSString *> * appCategories()
 {
-  return @[ @"Emulators", @"Games", @"Music", @"InputOutput", @"LibraryFeatures" ];
+  return @[ @"Emulators", @"Games", @"Music", @"InputOutput", @"LibraryFeatures", @"Developing" ];
 }
 
 
 static NSString * categoryTitle(NSString * category)
 {
   NSDictionary * titles = @{ @"Emulators" : @"EMULATORS", @"Games" : @"GAMES", @"Music" : @"MUSIC",
-                             @"InputOutput" : @"INPUT / OUTPUT", @"LibraryFeatures" : @"LIBRARY FEATURES" };
+                             @"InputOutput" : @"INPUT / OUTPUT", @"LibraryFeatures" : @"LIBRARY FEATURES",
+                             @"Developing" : @"DEVELOPING" };
   return titles[category] ?: category.uppercaseString;
 }
 

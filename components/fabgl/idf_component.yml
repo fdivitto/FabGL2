@@ -61,8 +61,6 @@ examples:
   - path: ../../apps/LibraryFeatures/CompositeBaseExample
   - path: ../../apps/LibraryFeatures/DirectVGA
   - path: ../../apps/LibraryFeatures/DoubleBuffer
-  - path: ../../apps/LibraryFeatures/FabBASIC
-  - path: ../../apps/LibraryFeatures/FabBASICRunner
   - path: ../../apps/LibraryFeatures/GraphicalUserInterface
   - path: ../../apps/LibraryFeatures/HardwareTest
   - path: ../../apps/LibraryFeatures/InputBox
@@ -77,3 +75,6 @@ examples:
   - path: ../../apps/LibraryFeatures/Sprites
   - path: ../../apps/LibraryFeatures/TerminalCharSet
   - path: ../../apps/LibraryFeatures/TFTTest
+  # Developing
+  - path: ../../apps/Developing/FabBASIC
+  - path: ../../apps/Developing/FabBASICRunner

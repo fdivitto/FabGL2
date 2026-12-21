@@ -120,6 +120,11 @@ Serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTT
 Small programs, one feature each: GUI, dialogs, terminal, sprites, sound, video modes, keyboard and mouse.<br>
 @ref app_GraphicalUserInterface "GUI" &middot; @ref app_InputBox "Dialogs" &middot; @ref app_Sprites "Sprites" &middot; @ref app_HardwareTest "Board test"
 </div>
+<div class="fabgl-feature">
+<b>@ref apps_developing "Developing"</b><br>
+Programming on the board: FabBASIC, a structured BASIC with an IDE, and a runner that starts a BASIC program at power on.<br>
+@ref app_FabBASIC "FabBASIC IDE" &middot; @ref app_FabBASICRunner "FabBASIC runner" &middot; @ref guide_basic "Scripting"
+</div>
 </div>
 
 

@@ -141,7 +141,7 @@ them.</p>
 point (the FPU cannot be used in interrupts on the ESP32) and it never waits. The synthesizer and the drum machine
 are built the same way: their parameters are set by the application, the sound is computed in fixed point in the
 interrupt. Optionally, the output can be <b>oversampled</b> with a 16 bit mix and noise shaping, so that the 8-bit
-DAC sounds much cleaner (Chapter 20).</p>
+DAC sounds much cleaner (Chapter 21).</p>
 
 <h2>Tasks and CPU cores</h2>
 
@@ -173,6 +173,6 @@ were actually allocated.</p>
 
 <p>The other big consumers of internal RAM are WiFi and TLS (HTTPS), Bluetooth and the GUI. A realistic budget for
 an application with a 16-color 640x480 display and a GUI leaves roughly 70-100 KB for everything else (the GraphicalUserInterface app shows 73 KB free); with WiFi and HTTPS, a lower
-resolution or fewer colors give more room. Chapter 24 shows how to measure and tune memory.</p>
+resolution or fewer colors give more room. Chapter 25 shows how to measure and tune memory.</p>
 
 </section>

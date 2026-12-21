@@ -16,7 +16,7 @@ FabGL2 is the successor of FabGL 1.x. It is a pure [ESP-IDF](https://github.com/
 
 - **API documentation and user guide:** [www.fabglib.org](https://www.fabglib.org) (sources of the guide in [docs/guide](docs/guide))
 - **Tutorial (PDF):** [FabGL2 Tutorial](docs/tutorial/FabGL2_Tutorial.pdf): installation on macOS, Windows and Linux, a tour of the library and of the apps, complete applications step by step (sources in [docs/tutorial](docs/tutorial), built by `tools/build_tutorial.py`)
-- **FabBASIC manual (PDF):** [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf), for the [FabBASIC](apps/LibraryFeatures/FabBASIC) IDE app: a tutorial (programming in BASIC on the board, from the first `print` to games, web servers and sensors) and the complete reference of the language and of every command, each with an example
+- **FabBASIC manual (PDF):** [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf), for the [FabBASIC](apps/Developing/FabBASIC) IDE app: a tutorial (programming in BASIC on the board, from the first `print` to games, web servers and sensors) and the complete reference of the language and of every command, each with an example
 - **Try it on your Mac:** [FabGL Emulator](https://www.fabglib.org/FabGL_Emulator_macOS.zip) (macOS 13 or newer, Apple silicon and Intel) runs the apps on the Mac, with no board: VGA monitor, sound, keyboard, mouse, SD card and network. See [Extras/FabGLEmulator](Extras/FabGLEmulator/README.md) (first launch, build from source)
 - **Web Flasher:** [install the apps from the browser](https://www.fabglib.org/flasher/) (Chrome or Edge, Web Serial): connect an ESP32 or ESP32-S3 board with USB, pick an app, press Install. No ESP-IDF needed
 - **Migrating from FabGL 1.x:** [docs/MIGRATION.md](docs/MIGRATION.md)
@@ -60,7 +60,7 @@ All the pictures are taken from the apps included in this repository, running on
 - **Audio**: multi-channel sound engine with sine, square, triangle, sawtooth and noise generators and sampled sounds, mixed to a mono output through the DAC, sigma-delta modulation or I2S (ES8311 codec or I2S amplifier, ESP32-S3), plus a polyphonic synthesizer (ADSR envelope and resonant low-pass filter per voice)
 - **Graphical user interface**: overlapping windows, mouse support and a rich set of controls (buttons, text edits, check boxes, combo boxes, list boxes, sliders, progress bars, knobs, toggle switches, level and led bars, graphs, an on-screen piano keyboard, etc.), plus ready-made InputBox dialogs and a dark theme (`uiDarkTheme`)
 - **Terminal**: ANSI/VT100 compatible terminal with VT52, ADM-3A, ADM-31, Hazeltine 1500, Osborne I and Kaypro emulations, plus FabGL-specific sequences for graphics, sound and GPIO
-- **Scripting**: FabBASIC, a structured BASIC without line numbers (`sub`/`function` with local variables, structures, modern loops) with graphics, sprites, sound, files, network commands (web server, MQTT, language models on Ollama or any OpenAI compatible server), usable as the scripting language of an application, plus a code editor control with syntax coloring (`uiCodeEditor`) and an IDE app ([FabBASIC](apps/LibraryFeatures/FabBASIC), manual: [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf))
+- **Scripting**: FabBASIC, a structured BASIC without line numbers (`sub`/`function` with local variables, structures, modern loops) with graphics, sprites, sound, files, network commands (web server, MQTT, language models on Ollama or any OpenAI compatible server), usable as the scripting language of an application, plus a code editor control with syntax coloring (`uiCodeEditor`) and an IDE app ([FabBASIC](apps/Developing/FabBASIC), manual: [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf))
 - **Emulation**: Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, VIC-20, IBM PC and Macintosh apps
 - **Utilities**: serial port, UART stream, I2C, DS3231 real-time clock, MCP23S17 GPIO expander, file browser (SPIFFS and SD card), NVS preferences, WiFi, HTTP, TCP and ICMP helpers, web server, MQTT and LLM clients
 
@@ -101,7 +101,7 @@ FabGL2 uses only components included in ESP-IDF: no third-party library is requi
 
 ```
 components/fabgl/       the FabGL2 ESP-IDF component (CMakeLists.txt, Kconfig, idf_component.yml, README.md, src/)
-apps/                   ESP-IDF projects of the apps: apps/<Category>/<Name> (Emulators, Games, Music, InputOutput, LibraryFeatures)
+apps/                   ESP-IDF projects of the apps: apps/<Category>/<Name> (Emulators, Games, Music, InputOutput, LibraryFeatures, Developing)
 docs/                   Doxygen configuration, migration guide and generated documentation
 tools/                  font, image and WAV converters, build_apps.sh, clean_apps.sh
 Extras/                 BASIC programs for the terminal and PC emulator apps
@@ -309,8 +309,6 @@ Small programs focused on one part of the library (display controllers, graphics
 | [CompositeBaseExample](apps/LibraryFeatures/CompositeBaseExample) | PAL/NTSC composite video test screen with mode selection |
 | [DirectVGA](apps/LibraryFeatures/DirectVGA) | Minimal direct scanline rendering with `VGADirectController` |
 | [DoubleBuffer](apps/LibraryFeatures/DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) |
-| [FabBASIC](apps/LibraryFeatures/FabBASIC) | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network |
-| [FabBASICRunner](apps/LibraryFeatures/FabBASICRunner) | Runs a FabBASIC program at power on, without the editor (Snaker, the snake game); shows how to load it from the SD card and give the program the SD card and WiFi |
 | [GraphicalUserInterface](apps/LibraryFeatures/GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, faders, pads, step grid, code editor, menu bar...), dialogs, timers |
 | [HardwareTest](apps/LibraryFeatures/HardwareTest) | Board test (dark theme): colors, keyboard, sound, SD card, GPIOs, MCP23S17, WiFi |
 | [InputBox](apps/LibraryFeatures/InputBox) | Ready-made dialogs: messages, menus, text input, progress bars, file selector, WiFi wizard |
@@ -325,6 +323,15 @@ Small programs focused on one part of the library (display controllers, graphics
 | [Sprites](apps/LibraryFeatures/Sprites) | The simplest sprite example, with the supported bitmap formats |
 | [TerminalCharSet](apps/LibraryFeatures/TerminalCharSet) | Shows the terminal character set with codes |
 | [TFTTest](apps/LibraryFeatures/TFTTest) | ESP32-S3 TFT display test: controller speed, colors, orientation, touch screen and BLE mouse pointer |
+
+### [Developing](apps/Developing)
+
+Programming on the board: FabBASIC, a structured BASIC with its IDE (code editor, Immediate pane, help, examples), and a runner that starts a BASIC program at power on.
+
+| App | Description |
+|---|---|
+| [FabBASIC](apps/Developing/FabBASIC) | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network |
+| [FabBASICRunner](apps/Developing/FabBASICRunner) | Runs a FabBASIC program at power on, without the editor (Snaker, the snake game); shows how to load it from the SD card and give the program the SD card and WiFi |
 
 
 ## Building the documentation
