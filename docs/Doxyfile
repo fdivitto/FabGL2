@@ -819,6 +819,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/LibraryFeatures/DirectVGA/README.md \
                          ../apps/LibraryFeatures/DoubleBuffer/README.md \
                          ../apps/LibraryFeatures/FabBASIC/README.md \
+                         ../apps/LibraryFeatures/FabBASICRunner/README.md \
                          ../apps/LibraryFeatures/GraphicalUserInterface/README.md \
                          ../apps/LibraryFeatures/HardwareTest/README.md \
                          ../apps/LibraryFeatures/InputBox/README.md \
@@ -992,6 +993,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/LibraryFeatures/DirectVGA/screenshots \
                          ../apps/LibraryFeatures/DoubleBuffer/screenshots \
                          ../apps/LibraryFeatures/FabBASIC/screenshots \
+                         ../apps/LibraryFeatures/FabBASICRunner/screenshots \
                          ../apps/LibraryFeatures/GraphicalUserInterface/screenshots \
                          ../apps/LibraryFeatures/HardwareTest/screenshots \
                          ../apps/LibraryFeatures/InputBox/screenshots \

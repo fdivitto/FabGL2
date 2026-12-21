@@ -83,6 +83,40 @@ reference of every statement, command and function, each with an example. It is 
 (<a href="https://www.fabglib.org/FabBASIC_Manual.pdf">FabBASIC_Manual.pdf</a>) and in the repository
 (<code>docs/fabbasic</code>).</p>
 
+<h2>FabBASICRunner</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/LibraryFeatures/FabBASICRunner/screenshots/fabbasicrunner_1.webp"><figcaption>Snaker: the
+  title screen</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/FabBASICRunner/screenshots/fabbasicrunner_2.webp"><figcaption>Playing</figcaption></figure>
+</div>
+
+<p>A BASIC program does not need the IDE to run: FabBASICRunner boots straight into one, here <b>Snaker</b>, the snake
+game (arrow keys or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to turn, <kbd>P</kbd> to pause). The program
+is a C++ raw string at the top of <code>main/FabBASICRunner.cpp</code>, compiled once and run again whenever it ends:</p>
+
+<pre class="cpp">
+static char const * Program = R"BASIC(' Snaker - by Fabrizio Di Vittorio - FabGL2
+...
+)BASIC";
+
+runtime.setDisplay(&DisplayController);
+runtime.setPaletteDisplay(&DisplayController);
+runtime.setKeyboard(PS2Controller.keyboard());
+runtime.setSoundGenerator(&soundGenerator);
+bool const compiled = runtime.compile(Program);
+while (true) {
+  runtime.begin();
+  runtime.basic().restart();
+  runtime.basic().run();
+  runtime.end();
+}
+</pre>
+
+<p>Write and try the program in the FabBASIC IDE, then paste it in place of Snaker to make it a standalone
+application. Comments in <code>app_main()</code> show how to load the program from the SD card instead, and how to
+give the program the SD card (<code>setBasePath()</code>) and a WiFi network (<code>setWiFiManager()</code>).</p>
+
 <h2>InputBox</h2>
 
 <div class="shots2">

@@ -62,6 +62,7 @@ examples:
   - path: ../../apps/LibraryFeatures/DirectVGA
   - path: ../../apps/LibraryFeatures/DoubleBuffer
   - path: ../../apps/LibraryFeatures/FabBASIC
+  - path: ../../apps/LibraryFeatures/FabBASICRunner
   - path: ../../apps/LibraryFeatures/GraphicalUserInterface
   - path: ../../apps/LibraryFeatures/HardwareTest
   - path: ../../apps/LibraryFeatures/InputBox

@@ -3,11 +3,14 @@ Scripting with FabBASIC {#guide_basic}
 
 FabBASIC is a structured BASIC included in the library: no line numbers, procedures and functions with local
 variables, modern loops, names of any length. The program is compiled to a compact bytecode and run by a small
-virtual machine. It has two uses:
+virtual machine. It has three uses:
 
 - a complete programming environment on the board: the @ref app_FabBASIC app is an IDE with a code
   editor with syntax coloring, an Immediate pane for direct commands, the examples, a help with topics, options
   (themes, fonts, keyboard layout, WiFi) and the commands for graphics, sprites, sound, files and network;
+- a program run at power on, without the editor: the @ref app_FabBASICRunner app compiles a program stored in the
+  firmware as a string (a snake game) and runs it; its comments show how to load it from the SD card and how to give
+  it the SD card and WiFi;
 - the scripting language of your own application: add your commands with fabgl::FabBasic::addNative(), call the `sub`s
   and `function`s of the script with fabgl::FabBasic::call().
 
