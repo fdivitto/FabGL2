@@ -15,7 +15,8 @@ language (see the User Guide, "Scripting with FabBASIC").
 **Manual (PDF):** the [FabBASIC Manual](../../../docs/fabbasic/FabBASIC_Manual.pdf) teaches programming in
 FabBASIC step by step, from the first `print` to games, files, web servers, MQTT, language models (LLM) and sensors, and ends with the
 complete reference: every statement, command and function explained in detail with an example, and an index. The
-help of the IDE (`F1`) is a quick reference.
+help of the IDE (`F1`) is a quick reference. Italian translation:
+[Manuale FabBASIC](../../../docs/fabbasic/FabBASIC_Manuale.pdf).
 
 ## Screenshots
 

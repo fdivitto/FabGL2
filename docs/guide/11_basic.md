@@ -16,7 +16,8 @@ virtual machine. It has three uses:
 
 The <a href="FabBASIC_Manual.pdf">FabBASIC Manual</a> (PDF) describes the language for the users of the IDE: a
 tutorial (programming step by step, from the first `print` to games, files, network and hardware) and the complete
-reference (every statement, command and function in detail, each with an example, and an index).
+reference (every statement, command and function in detail, each with an example, and an index). It is also
+available in Italian: <a href="FabBASIC_Manuale.pdf">Manuale FabBASIC</a>.
 
 | Class | Header | Description |
 |---|---|---|

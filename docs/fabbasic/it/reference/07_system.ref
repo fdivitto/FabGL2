@@ -1,0 +1,136 @@
+= Sistema
+
+Queste funzioni dicono che scheda è e come viene usata la sua memoria, e la riavviano. Servono per capire perché un programma esaurisce la memoria, e nei programmi che riportano lo stato della scheda (sullo schermo, in una pagina web, via MQTT).
+
+== Memoria
+
+L'ESP32 ha circa 300 KB di RAM interna, condivisi da interprete, display, rete e programma; molte schede aggiungono 4 o 8 MB di PSRAM, una memoria esterna più lenta. Le variabili, gli array e le stringhe del programma usano la memoria in modo dinamico: un programma che continua a far crescere un array, o che legge una grande pagina web in una stringa, può esaurire la memoria ("Out of memory").
+
+### FREEMEM
+syntax: FREEMEM([tipo]) -> byte
+
+Restituisce la memoria libera in byte. Senza argomento, tutta la memoria libera (RAM interna e PSRAM); `freemem("INTERNAL")` solo la RAM interna, `freemem("PSRAM")` solo la PSRAM (0 quando la scheda non ce l'ha). Un altro tipo ferma il programma con "Unknown memory type".
+
+example:
+  print "Libera: "; freemem \ 1024; " KB"
+  print "Interna: "; freemem("INTERNAL") \ 1024; " KB"
+  print "PSRAM: "; freemem("PSRAM") \ 1024; " KB"
+  before = freemem
+  dim big[9999]
+  print "L'array occupa circa "; (before - freemem) \ 1024; " KB"
+see: MAXALLOC, MINFREEMEM, TOTALMEM
+
+### MAXALLOC
+syntax: MAXALLOC([tipo]) -> byte
+
+Restituisce la dimensione del blocco di memoria più grande che si può allocare, con lo stesso `tipo` di `freemem`. La memoria viene divisa in pezzi dalle allocazioni: ci possono essere 100 KB liberi ma nessun blocco singolo di 30 KB, quindi un grande array o una grande stringa possono fallire anche se `freemem` sembra alto.
+
+example:
+  print "Libera "; freemem("INTERNAL"); ", blocco piu' grande "; maxalloc("INTERNAL")
+see: FREEMEM
+
+### MINFREEMEM
+syntax: MINFREEMEM([tipo]) -> byte
+
+Restituisce la memoria libera minima da quando la scheda è partita (con lo stesso `tipo` di `freemem`): quanto il sistema è andato vicino a esaurire la memoria. Un valore basso avverte che il programma (o un'operazione di rete) ha bisogno di più memoria di quanto sembri.
+
+example:
+  s = httpget("https://www.fabglib.org")
+  print "Pagina: "; len(s); " byte"
+  print "RAM interna libera minima: "; minfreemem("INTERNAL") \ 1024; " KB"
+see: FREEMEM
+
+### TOTALMEM
+syntax: TOTALMEM([tipo]) -> byte
+
+Restituisce la dimensione totale della memoria disponibile ai programmi (con lo stesso `tipo` di `freemem`), usata e libera. `freemem * 100 \ totalmem` è la percentuale libera.
+
+example:
+  print "Memoria: "; freemem * 100 \ totalmem; "% libera su "; totalmem \ 1024; " KB"
+  if totalmem("PSRAM") > 0 then print "Questa scheda ha la PSRAM"
+see: FREEMEM
+
+== Scheda
+
+### CHIPMODEL, CHIPREVISION
+syntax: CHIPMODEL -> stringa
+syntax: CHIPREVISION -> stringa
+
+`chipmodel` restituisce il modello del microcontrollore: "ESP32" o "ESP32-S3". `chiprevision` restituisce la sua revisione come "maggiore.minore" (per esempio "1.0" o "3.1"): alcune revisioni del chip hanno difetti che il software deve evitare. I programmi possono usare il modello per scegliere i pin: i pin liberi cambiano da una scheda all'altra.
+
+example:
+  print "Chip: "; chipmodel; " revisione "; chiprevision
+  ' un pin ADC libero: GPIO 36 sulla TTGO VGA32, GPIO 3 sul connettore della Freenove FNK0104
+  if chipmodel = "ESP32-S3" then sensorPin = 3 else sensorPin = 36
+  print "Leggo il sensore sul GPIO "; sensorPin
+see: CPUCORES, IDFVERSION
+
+### CPUCORES, CPUFREQ
+syntax: CPUCORES -> intero
+syntax: CPUFREQ -> MHz
+
+Restituiscono il numero di core del processore (2 sull'ESP32 e sull'ESP32-S3) e la sua frequenza di clock in MHz (di solito 240).
+
+example:
+  print cpucores; " core a "; cpufreq; " MHz"
+see: CHIPMODEL
+
+### UPTIME
+syntax: UPTIME -> secondi
+
+Restituisce i secondi passati da quando la scheda è stata accesa o riavviata, come float. A differenza di `timer`, non riparte quando parte un programma.
+
+example:
+  t = uptime
+  h = int(t / 3600) : m = int(t / 60) mod 60 : s = int(t) mod 60
+  print "Accesa da {h} h {m} min {s} s"
+see: TIMER, RESETREASON
+
+### IDFVERSION
+syntax: IDFVERSION -> stringa
+
+Restituisce la versione di ESP-IDF, il framework Espressif con cui è stato compilato il firmware (per esempio "v6.1.1"). È utile nei rapporti e quando si chiede aiuto.
+
+example:
+  print "Compilato con ESP-IDF "; idfversion
+see: CHIPMODEL
+
+### MACADDRESS
+syntax: MACADDRESS -> stringa
+
+Restituisce l'indirizzo MAC della scheda, nella forma "24:0a:c4:12:34:56". È diverso su ogni scheda: usalo come nome unico della scheda (un id di client MQTT, il nome di un dispositivo in una pagina web).
+
+example:
+  mac = macaddress
+  id = "scheda-" & replace(right(mac, 8), ":", "")
+  print "MAC "; mac; ", nome "; id
+see: MQTTCONNECT
+
+### RESETREASON
+syntax: RESETREASON -> stringa
+
+Restituisce perché la scheda è partita l'ultima volta: "Power on" (accensione), "External reset" (il pulsante di reset), "Software restart" (`restart` o un nuovo firmware), "Panic" (un crash), "Watchdog" (qualcosa ha bloccato il processore troppo a lungo), "Deep sleep", "Brownout" (la tensione di alimentazione è calata) o "Unknown". Una scheda che si riavvia da sola dice qui perché.
+
+example:
+  r = resetreason
+  print "Ultimo avvio: "; r
+  if r = "Brownout" then print "Controlla l'alimentazione!"
+see: UPTIME, RESTART
+
+### RESTART
+syntax: RESTART
+
+Riavvia subito la scheda, come farebbe il pulsante di reset. Il programma nell'editor va perso se non è stato salvato. I programmi che devono girare a lungo possono usarlo per riprendersi da situazioni che non sanno risolvere (per esempio una rete che non torna più).
+
+example:
+  tries = 0
+  do
+    tries += 1
+    if tries > 5 then
+      print "Rete persa: riavvio"
+      delay 1000
+      restart
+    end if
+    delay 2000
+  loop until netconnected
+see: RESETREASON

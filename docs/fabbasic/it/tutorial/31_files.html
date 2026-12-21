@@ -1,0 +1,183 @@
+<section class="chapter">
+<h1>File</h1>
+
+<p class="lead">I programmi conservano i dati tra un'esecuzione e l'altra nei file della scheda SD: record, impostazioni,
+misure, testi. FabBASIC legge e scrive file di testo con le stesse istruzioni usate per lo schermo.</p>
+
+<h2>Percorsi e cartelle</h2>
+
+<p>Quando un programma parte, la cartella corrente è <code>/SD</code>, la radice della scheda SD. Un percorso senza
+<code>/</code> all'inizio è relativo a essa: <code>"scores.txt"</code> è <code>/SD/scores.txt</code>,
+<code>"data/log.txt"</code> sta nella cartella <code>data</code>.</p>
+
+<pre class="bas prog">
+' cartelle
+files                         ' elenca la cartella corrente sullo schermo
+mkdir "mydata"
+chdir "mydata"
+print curdir
+chdir ".."
+foreach name in dirlist()     ' nomi, le cartelle finiscono con "/"
+  print name
+next
+print "Liberi: {diskfree} KB su {disksize} KB"
+k = getkey
+</pre>
+
+<h2>Scrivere e leggere</h2>
+
+<p><code>open percorso for modo as #n</code> apre un file con un numero da 1 a 8. I modi sono <code>output</code>
+(un file nuovo, oppure uno esistente svuotato), <code>append</code> (scrive in fondo) e <code>input</code> (legge).
+<code>print #n</code> scrive come <code>print</code>; <code>line input #n</code> legge una riga, <code>input #n</code>
+legge valori separati da virgole; <code>eof(n)</code> è <code>true</code> alla fine del file; <code>close #n</code> lo
+chiude.</p>
+
+<pre class="bas prog run">
+open "colors.txt" for output as #1
+print #1, "rosso"
+print #1, "verde"
+close #1
+
+open "colors.txt" for append as #1
+print #1, "blu"
+close #1
+
+open "colors.txt" for input as #1
+n = 0
+while not eof(1)
+  line input #1, c
+  n += 1
+  print n; ": "; c
+wend
+size = lof(1)
+close #1
+print "Dimensione: {size} byte"
+kill "colors.txt"
+print exists("colors.txt")
+</pre>
+<pre class="output">
+1: rosso
+2: verde
+3: blu
+Dimensione: 16 byte
+0
+</pre>
+
+<p><code>exists(percorso)</code> dice se un file esiste, <code>kill</code> lo cancella, <code>rename vecchio,
+nuovo</code> lo rinomina, <code>lof(n)</code> dà la dimensione di un file aperto. <code>close</code> senza numero
+chiude tutti i file; quando il programma finisce i file aperti vengono chiusi comunque.</p>
+
+<h2>Valori separati da virgole</h2>
+
+<p>Scrivere più valori separati da virgole su ogni riga crea un file CSV, leggibile anche dai fogli di calcolo.
+<code>input #n</code> li rilegge nelle variabili, oppure <code>split</code> taglia una riga letta con
+<code>line input</code>.</p>
+
+<pre class="bas prog run">
+' salva e rilegge una tabella
+data "Marte", 3389, 0.107, "Venere", 6051, 0.815, "Terra", 6371, 1
+open "planets.csv" for output as #1
+for i = 1 to 3
+  read name, radius, mass
+  print #1, name; ","; radius; ","; mass
+next
+close #1
+
+open "planets.csv" for input as #1
+while not eof(1)
+  input #1, name, radius, mass
+  print name, radius; " km", mass * 5.97; "e24 kg"
+wend
+close #1
+</pre>
+<pre class="output">
+Marte         3389 km       0.63879e24 kg
+Venere        6051 km       4.86555e24 kg
+Terra         6371 km       5.97e24 kg
+</pre>
+
+<h2>Una tabella dei record</h2>
+
+<p>Un uso tipico: i punteggi migliori di un gioco, conservati in un file. La <code>sub</code> legge il file (se
+esiste), inserisce il nuovo punteggio al suo posto e riscrive i primi cinque.</p>
+
+<pre class="bas prog run">
+const SCOREFILE = "best.txt", KEEP = 5
+
+sub AddScore(player as string, points)
+  dim names[KEEP] as string
+  dim pts[KEEP]
+  n = 0
+  if exists(SCOREFILE) then
+    open SCOREFILE for input as #1
+    while not eof(1) and n < KEEP
+      input #1, names[n], pts[n]
+      n += 1
+    wend
+    close #1
+  end if
+  ' trova la posizione e sposta in basso i punteggi minori
+  p = n
+  while p > 0 andalso pts[p - 1] < points
+    names[p] = names[p - 1]
+    pts[p] = pts[p - 1]
+    p -= 1
+  wend
+  names[p] = player
+  pts[p] = points
+  open SCOREFILE for output as #1
+  for i = 0 to min(n, KEEP - 1)
+    print #1, names[i]; ","; pts[i]
+  next
+  close #1
+end sub
+
+sub ShowScores
+  open SCOREFILE for input as #1
+  while not eof(1)
+    input #1, who, score
+    print who, score
+  wend
+  close #1
+end sub
+
+AddScore "Anna", 120
+AddScore "Bruno", 340
+AddScore "Carlo", 200
+ShowScores
+kill SCOREFILE
+</pre>
+<pre class="output">
+Bruno         340
+Carlo         200
+Anna          120
+</pre>
+
+<div class="tip"><p>Gli array sono passati per riferimento: <code>input #1, names[n], pts[n]</code> legge
+direttamente negli elementi degli array.</p></div>
+
+<h2>Un diario</h2>
+
+<p><code>append</code> è perfetto per registrare eventi o misure nel tempo: ogni esecuzione aggiunge righe in
+fondo. Questo programma chiede una nota e la aggiunge con l'ora:</p>
+
+<pre class="bas prog">
+' diario
+cls
+line input "Nota: "; note
+open "logbook.txt" for append as #1
+print #1, date; " "; time; " "; note
+close #1
+print "Diario:"
+open "logbook.txt" for input as #1
+while not eof(1)
+  line input #1, entry
+  print entry
+wend
+close #1
+</pre>
+
+<div class="note"><p>All'accensione l'orologio della scheda parte dal 1970-01-01. Con il WiFi connesso, l'app
+FabBASIC lo imposta da Internet.</p></div>
+
+</section>

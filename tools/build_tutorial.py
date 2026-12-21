@@ -195,7 +195,18 @@ def processPre(text):
 # ------------------------------------------------------------------------------------------------------------
 # assembling, numbering, table of contents
 
-def assemble(srcdir):
+# words written by the build, per language (book["lang"])
+LABELS = {
+  "en": {"part": "Part", "chapter": "Chapter", "appendix": "Appendix", "contents": "Contents",
+         "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+                    "October", "November", "December"]},
+  "it": {"part": "Parte", "chapter": "Capitolo", "appendix": "Appendice", "contents": "Sommario",
+         "months": ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
+                    "ottobre", "novembre", "dicembre"]},
+}
+
+
+def assemble(srcdir, L=LABELS["en"]):
   files = sorted(f for f in os.listdir(srcdir) if f.endswith(".html"))
   if not files:
     fail("no chapters in %s" % srcdir)
@@ -219,8 +230,8 @@ def assemble(srcdir):
     pos = m.end()
     if m.group(1):                                                   # part divider
       pid = "part-%s" % m.group(1)
-      toc.append((0, "Part " + m.group(1), m.group(2), pid))
-      outline.append((0, "Part %s \u2014 %s" % (m.group(1), m.group(2)), pid))
+      toc.append((0, L["part"] + " " + m.group(1), m.group(2), pid))
+      outline.append((0, "%s %s \u2014 %s" % (L["part"], m.group(1), m.group(2)), pid))
       out.append(m.group(0).replace("<section", '<section id="%s"' % pid, 1) +
                  '<span class="pm">@@%s@@</span>' % pid)
     elif m.group(3):                                                 # chapter or appendix section
@@ -230,10 +241,10 @@ def assemble(srcdir):
     elif m.group(4) is not None:                                     # chapter title
       title = m.group(4)
       if appendix:
-        num, label = appendix, "Appendix " + appendix
+        num, label = appendix, L["appendix"] + " " + appendix
       else:
         chapter += 1
-        num, label = str(chapter), "Chapter %d" % chapter
+        num, label = str(chapter), "%s %d" % (L["chapter"], chapter)
       section = 0
       hid = "ch-%s" % num
       toc.append((1, num, title, hid))
@@ -256,7 +267,7 @@ def assemble(srcdir):
   return "".join(out), toc, outline
 
 
-def tocHTML(toc, pages):
+def tocHTML(toc, pages, L=LABELS["en"]):
   rows = []
   for level, num, title, hid in toc:
     page = pages.get(hid, "000")
@@ -266,7 +277,7 @@ def tocHTML(toc, pages):
     else:
       rows.append('<div class="%s"><a href="#%s"><span class="tn">%s</span><span class="tt">%s</span>'
                   '<span class="tp">%s</span></a></div>' % ("toc-ch" if level == 1 else "toc-s", hid, num, plain, page))
-  return '<section class="toc"><h1 class="toc-title"><span class="pm">@@toc@@</span>Contents</h1>%s</section>' % "\n".join(rows)
+  return '<section class="toc"><h1 class="toc-title"><span class="pm">@@toc@@</span>%s</h1>%s</section>' % (L["contents"], "\n".join(rows))
 
 
 def optimizeImages(text, workdir):
@@ -300,15 +311,18 @@ def optimizeImages(text, workdir):
 def document(body, toc, pages, book):
   css = "\n".join(open(f, encoding="utf-8").read() for f in book["css"])
   css = css.replace('content: "FabGL2 Tutorial";', 'content: "%s";' % book["title"])
-  date = datetime.date.today().strftime("%B %Y")
+  L = LABELS[book.get("lang", "en")]
+  today = datetime.date.today()
+  date = "%s %d" % (L["months"][today.month - 1], today.year)
   cover = open(book["cover"], encoding="utf-8").read()
   cover = cover.replace("{{VERSION}}", book["version"]).replace("{{DATE}}", date)
   # {{PAGE:id}}: page of the marker @@id@@ (index entries)
   body = re.sub(r"\{\{PAGE:([\w-]+)\}\}", lambda m: pages.get(m.group(1), "000"), body)
-  return optimizeImages('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
+  return optimizeImages('<!DOCTYPE html>\n<html lang="%s"><head><meta charset="utf-8">'
                         '<base href="file://%s/">'
                         '<title>%s</title><style>%s</style></head><body>\n%s\n%s\n%s\n</body></html>' %
-                        (ROOT, book["title"], css, cover, tocHTML(toc, pages), body), book["workdir"])
+                        (book.get("lang", "en"), ROOT, book["title"], css, cover, tocHTML(toc, pages, L), body),
+                        book["workdir"])
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -453,11 +467,12 @@ def addOutline(pdfPath, outline, positions):
 
 
 def build(book, keepHTML=False):
-  """book: dict with srcdir, css (list of files), cover, out (PDF path), title, version, workdir"""
+  """book: dict with srcdir, css (list of files), cover, out (PDF path), title, version, workdir, lang (en, it)"""
   workdir = book["workdir"]
   os.makedirs(workdir, exist_ok=True)
   chrome  = findChrome()
-  body, toc, outline = assemble(book["srcdir"])
+  L = LABELS[book.get("lang", "en")]
+  body, toc, outline = assemble(book["srcdir"], L)
 
   name     = os.path.splitext(os.path.basename(book["out"]))[0]
   htmlPath = os.path.join(workdir, name + ".html")
@@ -477,7 +492,7 @@ def build(book, keepHTML=False):
     fail("the page numbers of the table of contents do not converge")
 
   positions = headingPositions(pdfPath)
-  outline = [(0, "Contents", "toc")] + outline
+  outline = [(0, L["contents"], "toc")] + outline
   missing = [hid for _, _, hid in outline if hid not in positions]
   if missing:
     fail("headings not found in the PDF (outline): %s" % ", ".join(missing[:10]))

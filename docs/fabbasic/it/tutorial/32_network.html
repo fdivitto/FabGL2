@@ -1,0 +1,231 @@
+<section class="chapter">
+<h1>Rete</h1>
+
+<p class="lead">Con il WiFi la scheda legge pagine web e API, scarica file, serve pagine ai browser del tuo telefono e
+del tuo PC, scambia messaggi con altre schede tramite MQTT e parla con un modello linguistico di intelligenza
+artificiale. Ognuna di queste cose richiede poche righe di FabBASIC.</p>
+
+<h2>Connettersi</h2>
+
+<p>Scegli la rete una volta nelle opzioni dell'IDE (F9, WiFi): nome e password vengono salvati. Poi un programma si
+connette con <code>wifi</code> da solo. <code>wifi nome, password</code> si connette a un'altra rete. Se la
+connessione non riesce il programma si ferma con un errore.</p>
+
+<pre class="bas prog">
+' connessione
+cls
+print "Connessione..."
+wifi
+print "Connesso, indirizzo "; ipaddress
+print netconnected
+</pre>
+
+<h2>Leggere pagine web e API</h2>
+
+<p><code>httpget(url)</code> restituisce il contenuto di una pagina (HTTP o HTTPS), oppure una stringa vuota in caso
+di errore; <code>httpstatus</code> dà lo stato HTTP dell'ultima richiesta (200 = OK). Molti servizi web rispondono
+con brevi testi in formato JSON, facili da leggere con le funzioni delle stringhe.</p>
+
+<p>Questo programma legge il meteo attuale di una città da Open-Meteo, un servizio gratuito che non richiede un
+account:</p>
+
+<pre class="bas prog">
+' meteo
+function JsonValue(json, key)
+  ' il testo dopo "key": fino alla virgola o alla graffa successiva
+  local p = instr(json, """" & key & """:")
+  if p = 0 then return ""
+  p += len(key) + 3
+  local e = p
+  while e <= len(json) andalso instr(",}", mid(json, e, 1)) = 0
+    e += 1
+  wend
+  return mid(json, p, e - p)
+end function
+
+cls
+wifi
+url = "https://api.open-meteo.com/v1/forecast?latitude=45.46&longitude=9.19&current_weather=true"
+json = httpget(url)
+if httpstatus <> 200 then error "Richiesta fallita: {httpstatus}"
+weather = mid(json, instr(json, """current_weather"":"))
+font 7
+text 20, 20, "Milano", brightwhite
+font 6
+text 20, 70, "Temperatura: {JsonValue(weather, "temperature")} C", brightyellow
+text 20, 100, "Vento: {JsonValue(weather, "windspeed")} km/h", brightcyan
+k = getkey
+</pre>
+<figure class="shot w45"><img src="docs/fabbasic/images/weather.png"><figcaption>Il meteo a Milano (dalla versione inglese del programma)</figcaption></figure>
+
+
+<p>Cambia latitudine e longitudine per la tua città. <code>""""</code> è una stringa fatta di una sola virgoletta
+doppia: il programma cerca <code>"temperature":</code> nella risposta e prende il numero che segue.</p>
+
+<h2>Scaricare file</h2>
+
+<p><code>download url, percorso</code> salva un file dal web sulla scheda SD; usato come funzione restituisce
+<code>true</code> quando il file è arrivato: <code>if download(url, "game.bas") then print "OK"</code>. Un programma
+può scaricare dati, immagini o altri programmi.</p>
+
+<h2>Un server web</h2>
+
+<p>La scheda può anche essere un server web: il browser di qualsiasi dispositivo sulla stessa rete apre
+<code>http://indirizzo/</code> (l'indirizzo dato da <code>ipaddress</code>) e il programma risponde. Il programma
+aspetta le richieste in un ciclo:</p>
+
+<ul>
+<li><code>webstart</code> avvia il server (porta 80);</li>
+<li><code>webrequest(ms)</code> aspetta fino a ms millisecondi e restituisce <code>true</code> quando è arrivata una
+richiesta;</li>
+<li><code>webpath</code> è il percorso richiesto (<code>"/"</code>, <code>"/on"</code>...),
+<code>webparam(nome)</code> un parametro dell'indirizzo o di un modulo;</li>
+<li><code>webrespond testo</code> invia la risposta, di solito una pagina HTML; <code>webredirect url</code> manda il
+browser a un'altra pagina.</li>
+</ul>
+
+<p>Questo programma mostra una pagina con due pulsanti che accendono e spengono un LED, e un contatore delle visite.
+Lo stato viene mostrato anche sullo schermo della scheda.</p>
+
+<pre class="bas prog">
+' server web per un LED
+const LED = 2                       ' il pin del tuo LED
+pinmode LED, "OUTPUT"
+ledOn = false
+visits = 0
+
+function Page() as string
+  local state = IIF(ledOn, "ACCESO", "SPENTO")
+  return "<html><body style=""font-family:sans-serif;text-align:center"">" & _
+         "<h1>FabBASIC LED</h1><p>Stato del LED: <b>{state}</b></p>" & _
+         "<p><a href=""/on"">Accendi</a> - <a href=""/off"">Spegni</a></p>" & _
+         "<p>Visite: {visits}</p></body></html>"
+end function
+
+function IIF(cond, a, b)
+  if cond then return a else return b
+end function
+
+sub ShowState
+  fillrect 0, 60, width - 1, 120, black
+  font 7
+  text 20, 70, "LED " & IIF(ledOn, "ACCESO", "SPENTO"), IIF(ledOn, brightgreen, gray)
+end sub
+
+cls
+wifi
+font 6
+text 20, 20, "Apri http://{ipaddress}/ - ESC esce", brightwhite
+ShowState
+webstart
+do
+  if webrequest(100) then
+    select case webpath
+      case "/"
+        visits += 1
+        webrespond Page()
+      case "/on", "/off"
+        ledOn = (webpath = "/on")
+        pinwrite LED, ledOn
+        ShowState
+        webredirect "/"
+    end select
+  end if
+loop until inkey = "ESC"
+webstop
+</pre>
+
+<p>Una richiesta senza risposta (per esempio il browser che chiede <code>/favicon.ico</code>) riceve
+automaticamente "404 Not Found". L'esempio incluso "Web Server" (F4) ha un modulo il cui testo compare sullo schermo
+della scheda.</p>
+
+<h2>Messaggi MQTT</h2>
+
+<p>MQTT è il linguaggio dell'Internet delle cose: i dispositivi pubblicano brevi messaggi su degli
+<b>argomenti</b> (<i>topic</i>, <code>home/kitchen/temperature</code>) presso un server chiamato <b>broker</b>, e
+ricevono i messaggi degli argomenti a cui sono iscritti. Schede, PC, telefoni e sistemi di domotica si parlano così.
+I broker pubblici di prova come <code>test.mosquitto.org</code> sono gratuiti (chiunque può leggere i messaggi: non
+inviare dati privati).</p>
+
+<pre class="bas prog">
+' MQTT: pubblica un valore ogni 5 secondi e mostra i messaggi dell'argomento
+const TOPIC = "fabbasic/demo/random"
+cls
+wifi
+mqttconnect "test.mosquitto.org"
+mqttsubscribe "fabbasic/demo/#"            ' # = ogni argomento sottostante
+print "Connesso. ESC esce."
+last = 0
+do
+  if millis - last > 5000 then
+    mqttpublish TOPIC, rnd(100)
+    last = millis
+  end if
+  if mqttreceive(100) then
+    print mqtttopic; " = "; mqttmessage
+  end if
+loop until inkey = "ESC"
+mqttdisconnect
+</pre>
+
+<p>Eseguilo su due schede (oppure su una scheda e su un'app MQTT del telefono iscritta a
+<code>fabbasic/demo/#</code>) e ognuna vedrà i messaggi dell'altra. <code>mqttwill</code> imposta un messaggio che il
+broker pubblica quando la scheda si disconnette in modo inatteso, e un messaggio <i>retained</i> viene conservato dal
+broker per i prossimi iscritti. L'esempio incluso "MQTT Chat" (F4) è una chat tra schede.</p>
+
+<h2>Fare domande a un modello di IA</h2>
+
+<p>Un modello linguistico (LLM) risponde a domande scritte con parole normali. Ha bisogno di un computer potente, ma
+la scheda può interrogarne uno in rete: un PC con <b>Ollama</b> (gratuito, da ollama.com), un altro server con lo
+stesso tipo di interfaccia (l'API di OpenAI) oppure un servizio su Internet. Nelle impostazioni di Ollama attiva
+"Expose Ollama to the network", e scrivi nel programma l'indirizzo IP del PC:</p>
+
+<pre class="bas prog">
+' fai una domanda
+cls
+llmserver "192.168.1.10"            ' il PC con Ollama
+print llmask("Spiega in due frasi il colore blu del cielo.")
+if llmerror <> "" then print "Errore: "; llmerror
+</pre>
+
+<p>Il secondo argomento di <code>llmserver</code> sceglie il modello (<code>"llama3.2"</code>), il terzo è la chiave
+richiesta dai servizi su Internet: <code>llmserver "https://api.openai.com/v1", modello, chiave</code>.</p>
+
+<p><code>llmask</code> aspetta la risposta completa. Con <code>llmsend</code> e <code>llmreceive</code> il programma
+la mostra mentre il modello la scrive, e le domande formano una conversazione: il modello ricorda quelle
+precedenti.</p>
+
+<pre class="bas prog">
+' una piccola chat
+cls
+llmserver "192.168.1.10"
+llmsystem "Sei la guida di un museo dello spazio. Rispondi in breve, senza Markdown."
+llmset "temperature", 0.5
+do
+  color brightgreen
+  input "> ", question
+  if question = "" then exit do
+  color brightwhite
+  llmsend question
+  while llmreceive                  ' true per ogni nuovo pezzo, false alla fine
+    print llmtext;
+  wend
+  print
+  if llmerror <> "" then print "Errore: "; llmerror
+loop
+</pre>
+
+<p><code>llmsystem</code> dice al modello come comportarsi; <code>llmset</code> cambia i parametri, qui la
+temperatura: valori bassi danno risposte precise, valori alti più fantasia. <code>llmclear</code> comincia una nuova
+conversazione. L'esempio incluso "LLM Chat" (F4) aggiunge il resto: parole non spezzate alla fine delle righe, il
+tempo di attesa, ESC per fermare una risposta, comandi per cambiare il modello e per mostrare il suo ragionamento
+(<code>llmset "show_thinking", true</code>).</p>
+
+<div class="note"><p>Le lettere accentate nelle stringhe dei programmi vengono scritte nella codifica del carattere
+dell'editor e possono arrivare al modello (o comparire sullo schermo) in modo sbagliato: nelle domande preferisci
+parole senza accenti. Le risposte invece arrivano in UTF-8 e vengono convertite per lo schermo.</p></div>
+
+<figure class="shot w60"><img src="apps/Developing/FabBASIC/screenshots/fabbasic_8.webp">
+<figcaption>L'esempio LLM Chat</figcaption></figure>
+
+</section>

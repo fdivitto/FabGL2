@@ -1,0 +1,298 @@
+= File e cartelle
+
+I programmi leggono e scrivono file di testo sulla scheda SD (la cartella `/SD`) o nella memoria flash interna (`/spiffs`, quando la scheda ce l'ha). Un nome di file che non comincia con `/` è relativo alla cartella attuale, che è `/SD` quando il programma parte e si cambia con `chdir`. Si possono tenere aperti fino a 8 file contemporaneamente, ognuno con il suo numero (da 1 a 8).
+
+== Leggere e scrivere file
+
+### OPEN, FOR INPUT, FOR OUTPUT, FOR APPEND, AS #
+syntax: OPEN percorso FOR INPUT AS #numero
+syntax: OPEN percorso FOR OUTPUT AS #numero
+syntax: OPEN percorso FOR APPEND AS #numero
+
+Apre un file e gli dà un numero (1..8), usato dagli altri comandi dei file. Il modo dice che cosa farà il programma:
+
+- `input` legge il file, dall'inizio; il file deve esistere, altrimenti il programma si ferma con "Can't open".
+- `output` scrive un file nuovo: se esiste un file con quel nome, il suo contenuto va perso.
+- `append` scrive in fondo al file, mantenendo il suo contenuto (il file viene creato se non esiste). È il modo dei registri e dei record.
+
+Un numero già in uso ferma il programma con "File #n is already open". Chiudi i file quando non servono più (`close`); la fine del programma li chiude comunque.
+
+example:
+  open "note.txt" for output as #1
+  print #1, "prima riga"
+  close #1
+  open "note.txt" for append as #1
+  print #1, "seconda riga"
+  close #1
+  open "note.txt" for input as #1
+  while not eof(1)
+    line input #1, ln
+    print ln
+  wend
+  close #1
+  kill "note.txt"
+output:
+  prima riga
+  seconda riga
+see: CLOSE, PRINT #, INPUT #, EOF
+
+### CLOSE
+syntax: CLOSE #numero
+syntax: CLOSE
+
+Chiude il file con il numero dato, o tutti i file aperti quando il numero manca. I dati scritti in un file sono sicuramente sulla scheda solo dopo `close`: chiudi sempre i file prima che il programma finisca, e prima di togliere la scheda. Il numero torna libero per un altro `open`.
+
+example:
+  open "a.txt" for output as #1
+  open "b.txt" for output as #2
+  print #1, "A"
+  print #2, "B"
+  close
+  print exists("a.txt"), exists("b.txt")
+  kill "a.txt" : kill "b.txt"
+output:
+  -1            -1
+see: OPEN
+
+### PRINT #
+syntax: PRINT #numero, valore [; valore] [, valore]... [;]
+
+Scrive valori in un file aperto per `output` o `append`, come `print` scrive sullo schermo: i valori separati da `;` vengono scritti uno dopo l'altro, una `,` scrive un carattere TAB fra di essi, e la riga termina con un fine riga (a meno che l'istruzione non finisca con `;`). Le stringhe possono contenere `{espressioni}`.
+
+Per scrivere dati da rileggere poi, scrivi un valore per riga, oppure separa i valori con virgole scritte nel testo (`print #1, name; ","; age`): `input #` divide la riga alle virgole.
+
+example:
+  open "persone.csv" for output as #1
+  data "Anna", 31, "Bruno", 25
+  for i = 1 to 2
+    read nm, age
+    print #1, nm; ","; age
+  next
+  close #1
+  open "persone.csv" for input as #1
+  while not eof(1)
+    line input #1, ln
+    print ln
+  wend
+  close #1
+  kill "persone.csv"
+output:
+  Anna,31
+  Bruno,25
+see: OPEN, INPUT #
+
+### INPUT #
+syntax: INPUT #numero, variabile [, variabile...]
+
+Legge la riga successiva di un file aperto per `input` e la assegna alle variabili. Con una variabile, la variabile riceve tutta la riga; con più variabili la riga viene divisa alle virgole, una parte per ogni variabile. I valori che sembrano numeri diventano numeri, gli altri stringhe; gli spazi agli estremi vengono tolti. È il modo per rileggere i file CSV scritti con `print #`.
+
+Leggere dopo la fine del file ferma il programma: controlla `eof` prima di leggere.
+
+example:
+  open "punti.csv" for output as #1
+  print #1, "Anna, 120"
+  print #1, "Bruno, 95"
+  close #1
+  total = 0
+  open "punti.csv" for input as #1
+  while not eof(1)
+    input #1, nm, points
+    print nm; " ha "; points
+    total += points
+  wend
+  close #1
+  print "Totale: "; total
+  kill "punti.csv"
+output:
+  Anna ha 120
+  Bruno ha 95
+  Totale: 215
+see: LINE INPUT #, EOF
+
+### LINE INPUT #
+syntax: LINE INPUT #numero, variabile
+
+Legge la riga successiva di un file e la assegna alla variabile come stringa, esattamente com'è (virgole e spazi compresi, senza il fine riga). È il modo per leggere i file di testo riga per riga.
+
+example:
+  open "poesia.txt" for output as #1
+  print #1, "Nel mezzo del cammin,"
+  print #1, "  di nostra vita"
+  close #1
+  open "poesia.txt" for input as #1
+  n = 0
+  while not eof(1)
+    line input #1, ln
+    n += 1
+    print n; ": ["; ln; "]"
+  wend
+  close #1
+  kill "poesia.txt"
+output:
+  1: [Nel mezzo del cammin,]
+  2: [  di nostra vita]
+see: INPUT #, EOF
+
+### EOF
+syntax: EOF(numero) -> TRUE o FALSE
+
+Restituisce `true` quando un file aperto per `input` non ha più dati da leggere. `while not eof(n)` ... `wend` legge un file fino alla fine. Un numero che non è un file aperto ferma il programma con "File #n is not open".
+
+example:
+  open "num.txt" for output as #1
+  for i = 1 to 5 : print #1, i * i : next
+  close #1
+  open "num.txt" for input as #1
+  total = 0
+  while not eof(1)
+    input #1, v
+    total += v
+  wend
+  close #1
+  print "Somma dei quadrati: "; total
+  kill "num.txt"
+output:
+  Somma dei quadrati: 55
+see: OPEN, LOF
+
+### LOF
+syntax: LOF(numero) -> byte
+
+Restituisce la lunghezza in byte di un file aperto. Ogni riga conta i suoi caratteri più uno per il fine riga.
+
+example:
+  open "dim.txt" for output as #1
+  print #1, "12345"
+  print #1, "abc"
+  close #1
+  open "dim.txt" for input as #1
+  print "Il file ha "; lof(1); " byte"
+  close #1
+  kill "dim.txt"
+output:
+  Il file ha 10 byte
+see: EOF, DISKFREE
+
+== Gestire i file
+
+### EXISTS
+syntax: EXISTS(percorso) -> TRUE o FALSE
+
+Restituisce `true` quando un file (o una cartella) esiste. Controllalo prima di aprire un file per `input`, o per evitare di sovrascrivere un file.
+
+example:
+  if exists("config.txt") then
+    print "Carico la configurazione"
+  else
+    print "Nessuna configurazione: uso i valori predefiniti"
+  end if
+output:
+  Nessuna configurazione: uso i valori predefiniti
+see: OPEN, KILL
+
+### KILL
+syntax: KILL percorso
+
+Cancella un file. Il file non deve essere aperto. Un file che non esiste (o che non si può cancellare) ferma il programma con "Can't delete".
+
+example:
+  open "temp.txt" for output as #1
+  close #1
+  print exists("temp.txt")
+  kill "temp.txt"
+  print exists("temp.txt")
+output:
+  -1
+  0
+see: EXISTS, RMDIR
+
+### RENAME
+syntax: RENAME vecchio, nuovo
+
+Cambia il nome di un file (o di una cartella). Con un percorso nel nuovo nome, il file si può anche spostare in un'altra cartella della stessa scheda. Un file con il nuovo nome non deve esistere.
+
+example:
+  open "bozza.txt" for output as #1
+  print #1, "testo"
+  close #1
+  if exists("finale.txt") then kill "finale.txt"
+  rename "bozza.txt", "finale.txt"
+  print exists("bozza.txt"), exists("finale.txt")
+  kill "finale.txt"
+output:
+  0             -1
+see: KILL
+
+== Cartelle
+
+### FILES
+syntax: FILES [cartella]
+
+Elenca sulla console il contenuto di una cartella (la cartella attuale se manca): una riga per ogni file con la sua dimensione in byte, `<DIR>` per le cartelle. Una cartella che non esiste ferma il programma con "Folder not found".
+
+example:
+  print "Cartella attuale: "; curdir
+  files
+  files "/SD/basic"
+see: DIRLIST, CHDIR
+
+### DIRLIST
+syntax: DIRLIST([cartella]) -> array
+
+Restituisce un array con i nomi dei file e delle cartelle di una cartella (la cartella attuale se manca); i nomi delle cartelle finiscono con `/`. Usala per far scegliere un file all'utente, o per elaborare tutti i file di una cartella.
+
+example:
+  names = dirlist()
+  sort names
+  foreach n in names
+    if right(n, 1) = "/" then
+      print "[cartella] "; n
+    elseif ucase(right(n, 4)) = ".BAS" then
+      print "programma: "; n
+    end if
+  next
+see: FILES
+
+### MKDIR, RMDIR
+syntax: MKDIR cartella
+syntax: RMDIR cartella
+
+`mkdir` crea una nuova cartella; `rmdir` toglie una cartella, che deve essere vuota. Gli errori fermano il programma ("Cannot create", "Cannot remove").
+
+example:
+  if not exists("registri") then mkdir "registri"
+  open "registri/oggi.txt" for append as #1
+  print #1, time; " programma avviato"
+  close #1
+  files "registri"
+see: CHDIR, KILL
+
+### CHDIR, CURDIR
+syntax: CHDIR cartella
+syntax: CURDIR -> percorso
+
+`chdir` cambia la cartella attuale: i nomi che non cominciano con `/` saranno relativi a essa. `chdir ".."` sale di una cartella. `curdir` restituisce la cartella attuale (un percorso completo, come `/SD/giochi`). Una cartella che non esiste ferma il programma con "Folder not found".
+
+example:
+  print curdir
+  if not exists("giochi") then mkdir "giochi"
+  chdir "giochi"
+  print curdir
+  chdir ".."
+  print curdir
+see: MKDIR, FILES
+
+### DISKFREE, DISKSIZE
+syntax: DISKFREE([percorso]) -> KB
+syntax: DISKSIZE([percorso]) -> KB
+
+Restituiscono lo spazio libero e la dimensione totale, in kilobyte (1024 byte), della scheda o della memoria che contiene il percorso (la cartella attuale se manca): `diskfree("/SD")` per la scheda SD, `diskfree("/spiffs")` per la flash interna. Restituiscono -1 quando lo spazio non si può leggere (nessuna scheda inserita).
+
+example:
+  free = diskfree("/SD")
+  if free < 0 then
+    print "Nessuna scheda SD"
+  else
+    print "Scheda SD: "; free \ 1024; " MB liberi su "; disksize("/SD") \ 1024; " MB"
+  end if
+see: LOF, FREEMEM

@@ -1,0 +1,126 @@
+= MQTT
+
+MQTT è il sistema di messaggi dell'Internet delle cose. I dispositivi si collegano a un server, il **broker**, e si scambiano brevi messaggi attraverso degli **argomenti** (topic): nomi come `casa/cucina/temperatura`. Un dispositivo pubblica messaggi su un argomento; ogni dispositivo iscritto a quell'argomento li riceve. I dispositivi non hanno bisogno di conoscere gli indirizzi l'uno dell'altro, e possono essere ovunque su Internet.
+
+Esistono broker pubblici per le prove (`test.mosquitto.org`, `broker.hivemq.com`: chiunque può leggere i messaggi, quindi non inviare mai dati privati), broker da installare a casa (Mosquitto, quello di Home Assistant) e servizi cloud. FabBASIC usa MQTT 3.1.1 senza cifratura (porta 1883).
+
+I nomi degli argomenti sono divisi da `/`. Le iscrizioni possono usare due caratteri jolly: `+` corrisponde a un livello (`casa/+/temperatura` riceve la temperatura di ogni stanza), `#` corrisponde a tutti i livelli sottostanti (`casa/#` riceve tutto ciò che sta sotto `casa`).
+
+### MQTTCONNECT, MQTTDISCONNECT
+syntax: MQTTCONNECT broker [, porta [, id [, utente [, password]]]]
+syntax: MQTTDISCONNECT
+
+`mqttconnect` si collega alla rete (se serve) e poi a un broker, indicato con il suo nome o indirizzo IP. `porta` è 1883 se manca. `id` è il nome del client, che deve essere unico sul broker (un nome casuale "fabgl-..." se manca o è ""); `utente` e `password` servono per i broker privati. Gli errori fermano il programma con "MQTT: " e il motivo (broker non trovato, collegamento rifiutato, password sbagliata...).
+
+`mqttdisconnect` chiude il collegamento (il messaggio di testamento non viene inviato). La fine del programma scollega comunque. Mentre il programma gira, il collegamento viene tenuto attivo automaticamente, anche durante `delay` e le altre attese.
+
+example:
+  mqttconnect "test.mosquitto.org"
+  print "Collegato: "; mqttconnected
+  mqttpublish "fabbasic/test", "Ciao da {macaddress}"
+  mqttdisconnect
+see: MQTTPUBLISH, MQTTSUBSCRIBE, MQTTWILL
+
+### MQTTCONNECTED
+syntax: MQTTCONNECTED -> TRUE o FALSE
+
+Restituisce `true` finché il collegamento al broker è aperto. Il collegamento può cadere (rete persa, broker riavviato): i programmi che girano a lungo lo controllano e si ricollegano.
+
+example:
+  mqttconnect "test.mosquitto.org"
+  do
+    if not mqttconnected then
+      print "Mi ricollego..."
+      mqttconnect "test.mosquitto.org"
+    end if
+    mqttpublish "fabbasic/uptime", round(uptime)
+    delay 10000
+  loop until inkey = "ESC"
+see: MQTTCONNECT
+
+### MQTTWILL
+syntax: MQTTWILL argomento, messaggio [, qos [, retain]]
+
+Imposta il "testamento" (last will): un messaggio che il broker pubblica per la scheda se il collegamento cade senza `mqttdisconnect` (spegnimento, crash, rete persa). Va dato prima di `mqttconnect`. Il testamento abituale è "offline" su un argomento di stato, conservato, mentre il programma pubblica "online" dopo essersi collegato: gli altri dispositivi sanno sempre se la scheda è viva.
+
+example:
+  mqttwill "fabbasic/board1/status", "offline", 1, true
+  mqttconnect "test.mosquitto.org"
+  mqttpublish "fabbasic/board1/status", "online", 1, true
+  print "Spegni la scheda: il broker pubblichera' offline"
+see: MQTTCONNECT, MQTTPUBLISH
+
+### MQTTPUBLISH
+syntax: MQTTPUBLISH argomento, messaggio [, qos [, retain]]
+
+Pubblica un messaggio (una stringa, o un numero inviato come testo) su un argomento. `qos` è la qualità del servizio: 0 (se manca) invia il messaggio una volta, senza conferma; 1 aspetta che il broker confermi di aver ricevuto il messaggio. Con `retain` `true`, il broker conserva il messaggio come ultimo valore dell'argomento e lo invia subito a ogni client che si iscrive dopo: usalo per stati e impostazioni (l'ultima temperatura, "online"), non per gli eventi.
+
+example:
+  mqttconnect "test.mosquitto.org"
+  const ROOT = "fabbasic/demo/"
+  for i = 1 to 5
+    v = round(20 + rnd * 5, 1)
+    mqttpublish ROOT & "temperature", v, 0, true
+    print "Pubblicato "; v
+    delay 2000
+  next
+  mqttpublish ROOT & "event", "done", 1
+see: MQTTSUBSCRIBE
+
+### MQTTSUBSCRIBE, MQTTUNSUBSCRIBE
+syntax: MQTTSUBSCRIBE argomento [, qos]
+syntax: MQTTUNSUBSCRIBE argomento
+
+`mqttsubscribe` chiede al broker di inviare i messaggi pubblicati su un argomento (i caratteri jolly `+` e `#` scelgono molti argomenti); si leggono con `mqttreceive`. `qos` (0 o 1) è la qualità del servizio dei messaggi ricevuti. Un argomento con messaggi conservati li invia subito. `mqttunsubscribe` ferma i messaggi di un argomento (lo stesso testo usato per iscriversi).
+
+example:
+  mqttconnect "test.mosquitto.org"
+  mqttsubscribe "fabbasic/demo/#"
+  print "Ascolto per 30 secondi..."
+  t = timer
+  while timer - t < 30
+    if mqttreceive(500) then print mqtttopic; " = "; mqttmessage
+  wend
+  mqttunsubscribe "fabbasic/demo/#"
+see: MQTTRECEIVE
+
+### MQTTRECEIVE
+syntax: MQTTRECEIVE([attesa]) -> TRUE o FALSE
+
+Aspetta un messaggio degli argomenti a cui si è iscritti per al massimo `attesa` millisecondi (0, se manca, guarda solo se ce n'è uno pronto) e restituisce `true` quando ne è arrivato uno: diventa il messaggio attuale, letto con `mqtttopic`, `mqttmessage` e `mqttretained`. I messaggi che arrivano mentre il programma è occupato aspettano in una coda (fino a 16; quando la coda è piena i più vecchi vanno persi). CTRL+C ferma comunque il programma durante l'attesa.
+
+example:
+  const LED = 2
+  pinmode LED, "OUTPUT"
+  mqttconnect "test.mosquitto.org"
+  mqttsubscribe "fabbasic/board1/led"
+  print "Pubblica on o off su fabbasic/board1/led"
+  do
+    if mqttreceive(100) then
+      cmd = lcase(mqttmessage)
+      if cmd = "on" then pinwrite LED, 1
+      if cmd = "off" then pinwrite LED, 0
+      print "LED "; cmd
+    end if
+  loop until inkey = "ESC"
+see: MQTTTOPIC, MQTTMESSAGE
+
+### MQTTTOPIC, MQTTMESSAGE, MQTTRETAINED
+syntax: MQTTTOPIC -> stringa
+syntax: MQTTMESSAGE -> stringa
+syntax: MQTTRETAINED -> TRUE o FALSE
+
+Descrivono il messaggio attuale, l'ultimo restituito da `mqttreceive`: il suo argomento (quello vero, anche quando l'iscrizione usava caratteri jolly), il suo contenuto come stringa (converti i numeri con `val`), e se è un messaggio conservato dal broker (un vecchio valore inviato all'iscrizione) invece di uno nuovo.
+
+example:
+  mqttconnect "test.mosquitto.org"
+  mqttsubscribe "fabbasic/+/temperature"
+  do
+    if mqttreceive(200) then
+      parts = split(mqtttopic, "/")
+      room = parts[1]
+      if mqttretained then age = " (ultimo valore noto)" else age = ""
+      print room; ": "; val(mqttmessage); " C"; age
+    end if
+  loop until inkey = "ESC"
+see: MQTTRECEIVE

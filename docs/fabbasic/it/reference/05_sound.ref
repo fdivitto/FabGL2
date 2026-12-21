@@ -1,0 +1,85 @@
+= Suono
+
+Le schede suonano con alcune voci che suonano insieme: toni delle cinque forme d'onda di base, rumore per gli effetti e melodie scritte come testo. Il suono va all'uscita audio della scheda (il pin DAC sulle schede VGA, il codec audio o l'amplificatore sulle schede ESP32-S3 con display).
+
+### SOUND
+syntax: SOUND frequenza, durata [, volume [, onda]]
+
+Suona un tono della frequenza data (in hertz: 440 è il La del diapason, 261 il Do centrale) per `durata` millisecondi. `volume` va da 0 a 127 (100 se manca). `onda` sceglie la forma d'onda, cioè il timbro:
+
+| Onda | Timbro |
+| 0 | sinusoide: morbido e puro (il valore predefinito) |
+| 1 | quadra: il suono dei vecchi videogiochi |
+| 2 | triangolare: fra sinusoide e quadra, come un flauto |
+| 3 | dente di sega: brillante, come un archetto o un ottone |
+| 4 | rumore: esplosioni, vento, tamburi (la frequenza ne cambia il colore) |
+
+`sound` non aspetta: il programma continua mentre il tono suona, e più `sound` suonano insieme (accordi, effetti sopra la musica). Per suonare note una dopo l'altra, aspetta con `delay` fra una e l'altra, oppure usa `play`. Non succede nulla quando la frequenza o la durata sono 0 o meno.
+
+example:
+  ' una sirena che sale
+  for f = 200 to 1200 step 20
+    sound f, 30, 80, 1
+    delay 15
+  next
+  ' un accordo: tre note insieme
+  sound 262, 1000 : sound 330, 1000 : sound 392, 1000
+  delay 1200
+  ' un'esplosione
+  sound 100, 600, 127, 4
+see: PLAY, BEEP, SILENCE
+
+### BEEP
+syntax: BEEP
+
+Suona un breve bip (un tono a onda quadra a 880 Hz per 120 ms). Usalo per segnalare un errore, un tasto sbagliato, la fine di un'operazione lunga.
+
+example:
+  input "Un numero da 1 a 10"; n
+  while n < 1 or n > 10
+    beep
+    input "Da 1 a 10, per favore"; n
+  wend
+  print "Grazie"
+see: SOUND
+
+### SILENCE
+syntax: SILENCE
+
+Ferma subito tutti i suoni in corso. I suoni si fermano anche quando il programma finisce.
+
+example:
+  sound 440, 10000
+  print "Premi un tasto per fermare il tono"
+  k = getkey
+  silence
+see: SOUND
+
+### PLAY
+syntax: PLAY musica
+
+Suona una melodia scritta in una stringa, con il linguaggio musicale dei BASIC classici, e aspetta che finisca (CTRL+C la ferma). La stringa è una sequenza di note e comandi, maiuscoli o minuscoli; spazi, virgole e punti e virgola vengono ignorati e possono separare le parti. Le note usano i nomi inglesi: C = Do, D = Re, E = Mi, F = Fa, G = Sol, A = La, B = Si.
+
+| Comando | Significato |
+| `C` `D` `E` `F` `G` `A` `B` | una nota; `+` o `#` dopo di essa la alza di un semitono (diesis), `-` la abbassa (bemolle); un numero dopo di essa è la sua durata (4 = semiminima, 8 = croma...); ogni `.` dopo di essa aggiunge metà della durata |
+| `R` o `P` | una pausa, con durata e punti facoltativi come le note |
+| `N`n | nota numero n, da 1 a 84 (N49 è il Do centrale, N58 il La a 440 Hz); N0 è una pausa |
+| `O`n | ottava da 0 a 7 (il Do centrale è nell'ottava 4, quella iniziale) |
+| `<` `>` | un'ottava sotto, un'ottava sopra |
+| `L`n | la durata delle note senza una propria durata: 1 semibreve, 2 minima, 4 semiminima (iniziale), 8, 16, fino a 64 |
+| `T`n | tempo: semiminime al minuto, da 32 a 255 (120 all'inizio) |
+| `V`n | volume da 0 a 15 (12 all'inizio) |
+| `W`n | forma d'onda da 0 a 4, come `sound` (0 sinusoide all'inizio) |
+| `MS` `MN` `ML` | staccato (le note suonano metà della loro durata), normale (7/8), legato (tutta la durata) |
+
+Ogni `play` riparte dall'ottava 4, durata 4, tempo 120, volume 12, onda sinusoidale, normale.
+
+example:
+  ' "Inno alla gioia" (Beethoven)
+  play "T140 L4 E E F G G F E D C C D E E. D8 D2"
+  play "E E F G G F E D C C D E D. C8 C2"
+  ' una scala con onda quadra, staccato
+  play "W1 MS L8 O4 C D E F G A B > C"
+  ' diesis, bemolli, pause e punti
+  play "T100 O3 G#8 A-8 R8 C4. R4 N49 N0 N52"
+see: SOUND

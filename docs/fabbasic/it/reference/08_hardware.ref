@@ -1,0 +1,409 @@
+= Pin, I2C, SPI e porte seriali
+
+Questi comandi collegano i programmi all'elettronica: LED, pulsanti, sensori, motori, display e moduli collegati ai pin (GPIO) della scheda. I pin si indicano con il loro numero GPIO, come è stampato sulla scheda o nel suo schema dei pin.
+
+Molti pin sono già usati dalla scheda: l'uscita VGA, le porte PS/2, la scheda SD, l'audio, il display e il touch delle schede ESP32-S3. Usa solo pin liberi: sulla TTGO VGA32 quasi ogni pin è occupato (GPIO 36, solo ingresso, è libero), la Freenove FNK0104 ha GPIO 2, 3, 14 e 21 sul suo connettore. I pin lavorano a 3,3 V: non collegare mai direttamente segnali a 5 V. I pin configurati da un programma vengono ripristinati quando il programma finisce.
+
+Gli esempi di questo capitolo usano i numeri di pin di una generica scheda ESP32 (I2C su 21 e 22, SPI su 18, 23, 19, 5, il pulsante BOOT su 0), scritti in costanti all'inizio: cambiali per la tua scheda.
+
+== Pin digitali
+
+### PINMODE
+syntax: PINMODE pin, modo
+
+Configura un pin. Il modo è una stringa:
+
+| Modo | Uso |
+| `"INPUT"` | legge un livello dall'esterno (un pulsante con una propria resistenza, un sensore digitale) |
+| `"INPUT_PULLUP"` | ingresso con una resistenza interna verso 3,3 V: un pulsante fra il pin e GND legge 1 quando è rilasciato, 0 quando è premuto |
+| `"INPUT_PULLDOWN"` | ingresso con una resistenza interna verso GND: un pulsante fra il pin e 3,3 V legge 1 quando è premuto |
+| `"OUTPUT"` | porta il pin alto (3,3 V) o basso (0 V): LED, moduli relè, transistor; `pinread` rilegge il livello |
+| `"OUTPUT_OPENDRAIN"` | porta basso o lascia il pin flottante (alto con una resistenza di pull-up): linee condivise, dispositivi a 5 V con il loro pull-up |
+
+Alcuni pin possono essere solo ingressi (GPIO 34..39 sull'ESP32): renderli uscite ferma il programma con "GPIO n can't be an output". Un modo sconosciuto lo ferma con "Unknown pin mode".
+
+example:
+  const LED = 2, BUTTON = 0
+  pinmode LED, "OUTPUT"
+  pinmode BUTTON, "INPUT_PULLUP"
+  print "Il LED segue il pulsante (ESC esce)"
+  do
+    pinwrite LED, pinread(BUTTON) = 0
+    delay 10
+  loop until inkey = "ESC"
+see: PINWRITE, PINREAD
+
+### PINWRITE
+syntax: PINWRITE pin, livello
+
+Imposta il livello di un pin di uscita: alto (3,3 V) quando `livello` non è 0, basso (0 V) quando è 0. Una condizione può essere direttamente il livello: `pinwrite LED, temperature > 30`. Il pin deve prima essere configurato con `pinmode`.
+
+Un pin fornisce pochi milliampere: abbastanza per un LED con la sua resistenza (220..1000 ohm), non per motori, relè o altoparlanti, che hanno bisogno di un transistor o di un modulo driver.
+
+example:
+  const LED = 2
+  pinmode LED, "OUTPUT"
+  for i = 1 to 10
+    pinwrite LED, 1
+    delay 200
+    pinwrite LED, 0
+    delay 200
+  next
+see: PINMODE, PWM
+
+### PINREAD
+syntax: PINREAD(pin) -> 0 o 1
+
+Restituisce il livello di un pin: 1 quando è alto, 0 quando è basso. Funziona sugli ingressi e sulle uscite (rilegge il livello impostato). Un ingresso lasciato scollegato legge valori casuali: usa una resistenza di pull-up o di pull-down (interna con `pinmode`, o esterna).
+
+I pulsanti meccanici "rimbalzano": per qualche millisecondo dopo una pressione si accendono e si spengono molte volte. Aspetta un poco (`delay 20`) dopo un cambiamento prima di leggere di nuovo.
+
+example:
+  const BUTTON = 0                  ' il pulsante BOOT
+  pinmode BUTTON, "INPUT_PULLUP"
+  presses = 0 : last = 1
+  do
+    now = pinread(BUTTON)
+    if now = 0 and last = 1 then
+      presses += 1
+      print "Premuto "; presses; " volte"
+      delay 20
+    end if
+    last = now
+  loop until inkey = "ESC"
+see: PINMODE
+
+== Ingressi analogici
+
+### ADCREAD
+syntax: ADCREAD(pin) -> 0..4095
+
+Legge la tensione di un pin con il convertitore analogico-digitale (ADC) e restituisce un numero da 0 (0 V) a 4095 (circa 3,1 V). Si possono leggere solo i pin dell'unità ADC1 (GPIO 32..39 sull'ESP32, GPIO 1..10 sull'ESP32-S3); gli altri pin fermano il programma con "GPIO n has no ADC1 channel". Non serve `pinmode`.
+
+Potenziometri (il piedino centrale, con gli altri due a GND e 3,3 V), sensori di luce (LDR con una resistenza), joystick danno un valore che cambia con la loro posizione. Le letture oscillano un poco: fai la media di alcune per avere valori stabili.
+
+example:
+  const POT = 36
+  do
+    total = 0
+    for i = 1 to 8 : total += adcread(POT) : next
+    v = total \ 8
+    locate 1, 1
+    print "Valore: "; v; "    "
+    fillrect 0, 40, v * (width - 1) \ 4095, 60, brightgreen
+    fillrect v * (width - 1) \ 4095 + 1, 40, width - 1, 60, black
+    delay 50
+  loop until inkey = "ESC"
+see: ADCVOLTAGE
+
+### ADCVOLTAGE
+syntax: ADCVOLTAGE(pin) -> millivolt
+
+Legge la tensione di un pin ADC1 come `adcread`, ma la restituisce in millivolt, corretta con la calibrazione scritta nel chip in fabbrica (quando il chip ce l'ha). L'intervallo va da 0 a circa 3100 mV: tensioni più alte hanno bisogno di un partitore di due resistenze, e non devono mai superare 3,3 V sul pin.
+
+example:
+  const BATTERY = 36
+  ' la batteria si legge con un partitore che dimezza la sua tensione
+  mv = adcvoltage(BATTERY) * 2
+  print "Batteria: "; round(mv / 1000, 2); " V"
+  if mv < 3400 then print "Batteria scarica"
+see: ADCREAD
+
+== PWM
+
+### PWM
+syntax: PWM pin, frequenza [, duty]
+
+Avvia un segnale PWM su un pin: un'onda quadra della frequenza data (da 1 Hz a 40 MHz) che resta alta per `duty` per cento di ogni periodo (da 0 a 100, con decimali; 50 se manca). Il segnale è prodotto dall'hardware: il programma prosegue e il segnale continua fino a `pwmstop` o alla fine del programma. Chiamare di nuovo `pwm` sullo stesso pin cambia subito frequenza e duty.
+
+Il PWM regola la luminosità dei LED (l'occhio vede la media: duty 10% è un LED tenue), controlla la velocità dei motori (attraverso un driver), muove i servomotori (50 Hz, impulsi di 1..2 ms = duty 5..10%) e suona note su un cicalino. Fino a 7 pin contemporaneamente, con al massimo 3 frequenze diverse: di più fermano il programma con "Too many PWM pins" o "Too many PWM frequencies".
+
+example:
+  const LED = 2, SERVO = 4
+  ' un LED che respira
+  for k = 1 to 3
+    for d = 0 to 100 step 2 : pwm LED, 1000, d : delay 10 : next
+    for d = 100 to 0 step -2 : pwm LED, 1000, d : delay 10 : next
+  next
+  ' un servo da 0 a 180 gradi
+  for angle = 0 to 180 step 10
+    pwm SERVO, 50, 5 + angle / 36
+    delay 100
+  next
+  pwmstop SERVO
+see: PWMSTOP, PINWRITE
+
+### PWMSTOP
+syntax: PWMSTOP pin
+
+Ferma il segnale PWM di un pin e lo lascia basso. Il suo canale torna libero per un altro pin.
+
+example:
+  const BUZZER = 4
+  foreach f in [523, 659, 784, 1047]
+    pwm BUZZER, f
+    delay 150
+  next
+  pwmstop BUZZER
+see: PWM
+
+== Bus I2C
+
+L'I2C collega molti dispositivi a due fili, SDA (dati) e SCL (clock), più GND e alimentazione: sensori di temperatura, pressione, luce, orologi (RTC), piccoli display, espansori di porte. Ogni dispositivo ha un indirizzo da 0 a 127 (scritto in esadecimale nei datasheet, come &H68). I dati vengono inviati e ricevuti come byte.
+
+I dati da inviare possono essere un array di numeri (byte 0..255), una stringa (i suoi caratteri) o un singolo numero. I dati ricevuti sono un array di byte.
+
+### I2CBEGIN
+syntax: I2CBEGIN sda, scl [, frequenza [, bus]]
+
+Avvia il bus I2C su due pin. La frequenza va da 1000 a 1000000 Hz (100000, la velocità standard, se manca; 400000 è il modo veloce). L'ESP32 ha due bus: il programma usa il bus 1 (il predefinito); il bus 0 è condiviso con il codec audio e il touch screen sulle schede ESP32-S3 con display, e si può usare con `bus` 0 e i pin di quei dispositivi.
+
+Le linee hanno bisogno di resistenze di pull-up (di solito già presenti sui moduli). Avviare un bus già avviato lo riavvia.
+
+example:
+  const SDA = 21, SCL = 22
+  i2cbegin SDA, SCL, 400000
+  print "Dispositivi: "; join(i2cscan, ", ")
+  i2cend
+see: I2CSCAN, I2CEND
+
+### I2CEND
+syntax: I2CEND
+
+Ferma il bus I2C e libera i suoi pin. La fine del programma lo fa comunque.
+
+example:
+  i2cbegin 21, 22
+  found = i2cprobe(&h68)
+  i2cend
+  print "Orologio trovato: "; found
+see: I2CBEGIN
+
+### I2CSCAN
+syntax: I2CSCAN -> array
+
+Prova ogni indirizzo da 8 a 119 e restituisce l'array degli indirizzi dei dispositivi che rispondono. È la prima prova di un nuovo collegamento: se un dispositivo manca, controlla i fili, l'alimentazione e le resistenze di pull-up.
+
+example:
+  i2cbegin 21, 22
+  devices = i2cscan
+  if len(devices) = 0 then print "Nessun dispositivo trovato"
+  foreach d in devices
+    print "Dispositivo a &H"; hex(d, 2)
+  next
+see: I2CPROBE
+
+### I2CPROBE
+syntax: I2CPROBE(indirizzo) -> TRUE o FALSE
+
+Restituisce `true` quando un dispositivo risponde all'indirizzo dato. I programmi la usano per controllare che un sensore sia collegato prima di usarlo.
+
+example:
+  i2cbegin 21, 22
+  if i2cprobe(&h76) then
+    print "Sensore di pressione trovato"
+  else
+    print "Sensore di pressione non collegato"
+  end if
+see: I2CSCAN
+
+### I2CWRITE
+syntax: I2CWRITE indirizzo, dati
+
+Invia byte a un dispositivo. Di solito il primo byte è il numero di un registro del dispositivo, e i successivi sono i valori da scriverci. Un dispositivo che non risponde ferma il programma con "I2C device &Hnn doesn't answer".
+
+example:
+  const RTC = &h68
+  i2cbegin 21, 22
+  ' orologio DS3231: scrive 12:30:00 nei registri 0 (secondi), 1 (minuti), 2 (ore), in BCD
+  i2cwrite RTC, [0, &h00, &h30, &h12]
+see: I2CREAD, I2CWRITEREAD
+
+### I2CREAD
+syntax: I2CREAD(indirizzo, quanti) -> array
+
+Legge `quanti` byte da un dispositivo e li restituisce in un array. Legge da dove si trova il dispositivo: la maggior parte dei dispositivi vuole prima il numero del registro (scritto con `i2cwrite`, oppure usa `i2cwriteread`).
+
+example:
+  const SENSOR = &h48
+  i2cbegin 21, 22
+  ' un sensore di temperatura TMP102 invia 2 byte: 12 bit, 1/16 di grado
+  b = i2cread(SENSOR, 2)
+  raw = (b[0] * 256 + b[1]) \ 16
+  print "Temperatura: "; raw / 16; " C"
+see: I2CWRITEREAD
+
+### I2CWRITEREAD
+syntax: I2CWRITEREAD(indirizzo, dati, quanti) -> array
+
+Invia `dati` e poi legge `quanti` byte, in un'unica transazione: il modo normale per leggere i registri (invia il numero del registro, leggi il suo valore). È come `i2cwrite` seguito da `i2cread`, ma senza rilasciare il bus in mezzo, come richiedono molti dispositivi.
+
+example:
+  const RTC = &h68
+  function FromBCD(v)
+    return (v \ 16) * 10 + (v and 15)
+  end function
+  i2cbegin 21, 22
+  t = i2cwriteread(RTC, 0, 3)
+  print "Orologio: "; FromBCD(t[2]); ":"; right("0" & FromBCD(t[1]), 2); ":"; right("0" & FromBCD(t[0]), 2)
+see: I2CWRITE, I2CREAD
+
+== Bus SPI
+
+L'SPI è un bus veloce per display, memorie, moduli radio e convertitori: una linea di clock (CLK), dati in uscita (MOSI) e in ingresso (MISO), e una linea di selezione (CS) per il dispositivo. Ogni trasferimento invia byte e riceve contemporaneamente lo stesso numero di byte.
+
+### SPIBEGIN
+syntax: SPIBEGIN clk, mosi, miso, cs [, frequenza [, modo]]
+
+Avvia il bus SPI con un dispositivo. I pin che il dispositivo non usa valgono -1 (per esempio `miso` per un display che viene solo scritto). La frequenza va da 1000 Hz a 80 MHz (1 MHz se manca); `modo` (0..3, 0 se manca) è la polarità e la fase del clock richieste dal dispositivo, scritte nel suo datasheet. Il programma usa un proprio bus SPI (SPI3), separato da quello della scheda SD; "Can't start the SPI bus (already in use?)" significa che un'altra parte del sistema lo usa.
+
+example:
+  spibegin 18, 23, 19, 5, 1000000, 0
+  ' legge il JEDEC ID di una memoria flash SPI: comando 9F, poi 3 byte
+  r = spitransfer([&h9F, 0, 0, 0])
+  print "Produttore &H"; hex(r[1], 2); ", tipo &H"; hex(r[2], 2); ", dimensione &H"; hex(r[3], 2)
+  spiend
+see: SPITRANSFER, SPIEND
+
+### SPITRANSFER
+syntax: SPITRANSFER(dati) -> array
+syntax: SPITRANSFER dati
+
+Invia i byte di `dati` (un array, una stringa o un numero) al dispositivo, con la sua linea CS attiva per tutto il trasferimento, e restituisce i byte ricevuti nello stesso momento (tanti quanti quelli inviati). Per leggere, invia byte a 0 dopo il comando. Usata come istruzione, i byte ricevuti vengono ignorati. Al massimo 4096 byte per trasferimento.
+
+example:
+  spibegin 18, 23, -1, 5, 10000000
+  ' una matrice di LED MAX7219: registro, valore
+  spitransfer [&h0C, 1]       ' funzionamento normale
+  spitransfer [&h0F, 1]       ' tutti i LED accesi (test del display)
+  delay 1000
+  spitransfer [&h0F, 0]
+  spiend
+see: SPIBEGIN
+
+### SPIEND
+syntax: SPIEND
+
+Ferma il bus SPI e libera i suoi pin. La fine del programma lo fa comunque.
+
+example:
+  spibegin 18, 23, 19, 5
+  r = spitransfer([&h9F, 0, 0, 0])
+  spiend
+  print "Ricevuti "; len(r); " byte"
+see: SPIBEGIN
+
+== Porte seriali (UART)
+
+Le porte seriali scambiano byte con ricevitori GPS, altri microcontrollori (Arduino), modem, adattatori RS-232 e RS-485, moduli Bluetooth. Usano due pin: TX (dati inviati) e RX (dati ricevuti), incrociati con il dispositivo (TX della scheda all'RX del dispositivo), più GND; entrambi i lati devono usare la stessa velocità (baud rate).
+
+La porta 0 è la console della scheda (USB): i programmi usano le porte da 1 in su (porta 1 e 2 sull'ESP32). I byte ricevuti vengono tenuti in un buffer di 1 KB finché il programma non li legge.
+
+### UARTBEGIN
+syntax: UARTBEGIN porta, baud, tx, rx [, formato]
+
+Apre una porta seriale su due pin (-1 per un pin non usato, ma ne serve almeno uno). `baud` è la velocità, da 300 a 5000000 bit al secondo (9600 e 115200 sono le più comuni). `formato` indica bit di dati, parità e bit di stop, come "8N1" (il predefinito): 5..8 bit, parità N (nessuna), E (pari) o O (dispari), 1 o 2 bit di stop. Una porta usata dal sistema ferma il programma con "UART n is used by the system".
+
+example:
+  const GPS_RX = 16
+  uartbegin 1, 9600, -1, GPS_RX
+  print "Aspetto il GPS..."
+  for i = 1 to 10
+    print uartreadline(1, 2000)
+  next
+  uartend 1
+see: UARTREADLINE, UARTEND
+
+### UARTEND
+syntax: UARTEND porta
+
+Chiude una porta seriale e libera i suoi pin. La fine del programma lo fa comunque.
+
+example:
+  uartbegin 1, 115200, 17, 16
+  uartprint 1, "ciao"
+  uartend 1
+see: UARTBEGIN
+
+### UARTWRITE
+syntax: UARTWRITE porta, dati
+
+Invia byte: i caratteri di una stringa, i byte di un array, o un singolo byte dato come numero. Non viene aggiunto nulla (nessun fine riga). Usalo per i protocolli binari e per i comandi che non devono finire con un fine riga.
+
+example:
+  uartbegin 1, 9600, 17, 16
+  uartwrite 1, "AT"                    ' testo
+  uartwrite 1, 13                      ' un byte: CR
+  uartwrite 1, [&hAA, &h01, &h55]      ' i byte di un comando binario
+see: UARTPRINT
+
+### UARTPRINT
+syntax: UARTPRINT porta [, valore]
+
+Invia un testo (o un numero scritto come testo) seguito da un fine riga CR LF, come si aspetta la maggior parte dei dispositivi per i comandi di testo. Senza valore invia solo il fine riga.
+
+example:
+  uartbegin 1, 115200, 17, 16
+  for i = 1 to 3
+    uartprint 1, "Messaggio {i} da FabBASIC"
+  next
+see: UARTWRITE, UARTREADLINE
+
+### UARTAVAILABLE
+syntax: UARTAVAILABLE(porta) -> byte
+
+Restituisce quanti byte sono stati ricevuti e non ancora letti. Controllala nel ciclo principale per leggere solo quando è arrivato qualcosa, senza aspettare.
+
+example:
+  uartbegin 1, 115200, 17, 16
+  do
+    if uartavailable(1) > 0 then print uartread(1);
+    k = inkey
+    if len(k) = 1 then uartwrite 1, k
+    if k = "ENTER" then uartwrite 1, 13
+  loop until k = "ESC"
+see: UARTREAD
+
+### UARTREAD
+syntax: UARTREAD(porta [, massimo [, attesa]]) -> stringa
+
+Restituisce i byte ricevuti come stringa, al massimo `massimo` (1..4096, 256 se manca). `attesa` è quanti millisecondi aspettare almeno un byte: 0 (il predefinito) ritorna subito, anche con una stringa vuota; -1 aspetta per sempre (CTRL+C ferma comunque il programma).
+
+example:
+  uartbegin 1, 9600, 17, 16
+  uartprint 1, "AT"
+  answer = uartread(1, 100, 1000)
+  if answer = "" then print "Nessuna risposta" else print "Risposta: "; trim(answer)
+see: UARTREADLINE, UARTREADBYTES
+
+### UARTREADBYTES
+syntax: UARTREADBYTES(porta, quanti [, attesa]) -> array
+
+Aspetta che vengano ricevuti `quanti` byte e li restituisce come array di numeri 0..255: il modo per leggere pacchetti binari di dimensione fissa. `attesa` in millisecondi (-1, per sempre, se manca); quando scade, l'array contiene i byte ricevuti fino a quel momento (forse nessuno).
+
+example:
+  uartbegin 1, 9600, 17, 16
+  ' un sensore di polveri PM2.5 invia pacchetti di 10 byte che iniziano con &HAA
+  p = uartreadbytes(1, 10, 2000)
+  if len(p) = 10 andalso p[0] = &hAA then
+    print "PM2.5: "; (p[3] * 256 + p[2]) / 10
+  else
+    print "Nessun dato"
+  end if
+see: UARTREAD
+
+### UARTREADLINE
+syntax: UARTREADLINE(porta [, attesa]) -> stringa
+
+Aspetta un'intera riga di testo e la restituisce senza il suo fine riga (CR, LF o entrambi). `attesa` in millisecondi (-1, per sempre, se manca): quando scade il risultato è "", e la parte di riga ricevuta finora viene tenuta per la chiamata successiva, così le righe non vengono mai spezzate. Ricevitori GPS, modem e molti sensori inviano i loro dati come righe di testo.
+
+example:
+  uartbegin 1, 9600, -1, 16
+  do
+    ln = uartreadline(1, 100)
+    if left(ln, 6) = "$GPGGA" then
+      f = split(ln)
+      print "Ora "; f[1]; ", satelliti "; val(f[7])
+    end if
+  loop until inkey = "ESC"
+see: UARTREAD, SPLIT

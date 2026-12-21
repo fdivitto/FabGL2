@@ -1,0 +1,155 @@
+<section class="chapter">
+<h1>I primi programmi</h1>
+
+<p class="lead">Testo sullo schermo, colori, variabili, domande all'utente e stringhe che contengono valori: gli
+strumenti di base di ogni programma.</p>
+
+<h2>PRINT</h2>
+
+<p>Premi CTRL+N per un nuovo programma, scrivi questa riga e premi F5:</p>
+
+<pre class="bas prog run">
+print "Ciao, mondo!"
+</pre>
+<pre class="output">
+Ciao, mondo!
+</pre>
+
+<p><code>print</code> scrive sullo schermo e va a capo. Può stampare più valori: il punto e virgola li mette uno dopo
+l'altro, la virgola passa alla zona di colonne successiva. Un punto e virgola alla fine lascia il cursore sulla stessa
+riga.</p>
+
+<pre class="bas prog run">
+print "Uno"; "Due"; "Tre"
+print "Nome", "Anni"
+print "Anna", 31
+print "2 + 3 = "; 2 + 3
+print "stessa ";
+print "riga"
+</pre>
+<pre class="output">
+UnoDueTre
+Nome          Anni
+Anna          31
+2 + 3 = 5
+stessa riga
+</pre>
+
+<p>Le righe che cominciano con <code>'</code> o <code>#</code> (o <code>rem</code>) sono commenti: FabBASIC le
+ignora. Anche un <code>'</code> o un <code>#</code> dopo un'istruzione comincia un commento. Usali per spiegare che
+cosa fa il programma.</p>
+
+<h2>Lo schermo</h2>
+
+<p>I comandi della console lavorano sullo schermo di testo: <code>cls</code> lo cancella, <code>color</code> imposta
+i colori del testo (e del suo sfondo), <code>locate riga, colonna</code> sposta il cursore (1, 1 è l'angolo in alto a
+sinistra).</p>
+
+<pre class="bas prog">
+' colori e posizioni
+cls
+color brightyellow, blue
+print " FabBASIC "
+color white, black
+locate 5, 10
+print "Riga 5, colonna 10"
+for c = 0 to 15
+  color c
+  print "Colore "; c
+next
+</pre>
+
+<p>I colori sono numerati da 0 a 15 e ognuno ha un nome: <code>black</code>, <code>blue</code>, <code>red</code>,
+<code>brightyellow</code>... (vedi "Colori" nel riferimento, parte V). La console usa sempre lo stesso carattere;
+i testi con altri caratteri e dimensioni si disegnano con <code>text</code> (capitolo "Grafica").</p>
+
+<h2>Variabili</h2>
+
+<p>Una variabile è un nome che contiene un valore. Viene creata la prima volta che le assegni qualcosa:</p>
+
+<pre class="bas prog run">
+lives = 3
+playerName = "Anna"
+speed = 2.5
+lives = lives - 1
+print playerName; " ha "; lives; " vite, passo "; speed
+</pre>
+<pre class="output">
+Anna ha 2 vite, passo 2.5
+</pre>
+
+<p>I nomi possono essere lunghi quanto vuoi, con lettere, cifre e <code>_</code>, e maiuscole e minuscole sono
+uguali (<code>Lives</code> e <code>lives</code> sono la stessa variabile). Una variabile contiene qualsiasi cosa ci
+metti: un intero, un numero in virgola mobile, una stringa o un array. Alcune parole sono riservate, come
+<code>print</code>, <code>for</code> o <code>line</code>: non si possono usare come nomi.</p>
+
+<p>Cambiare una variabile di una certa quantità è così comune che ci sono forme brevi:</p>
+
+<pre class="bas prog run">
+score = 10
+score += 5          ' come score = score + 5
+score *= 2
+msg = "Punti"
+msg &= ": " & score
+print msg
+</pre>
+<pre class="output">
+Punti: 30
+</pre>
+
+<p><code>&amp;</code> unisce le stringhe: i numeri uniti a una stringa diventano testo. Anche <code>+</code> unisce
+le stringhe.</p>
+
+<h2>Valori dentro le stringhe</h2>
+
+<p>Un'espressione tra parentesi graffe dentro una stringa viene sostituita dal suo valore. È il modo più semplice
+per costruire messaggi:</p>
+
+<pre class="bas prog run">
+name = "Bruno"
+age = 41
+print "Ciao {name}, l'anno prossimo avrai {age + 1} anni"
+print "{age} * 2 = {age * 2}"
+</pre>
+<pre class="output">
+Ciao Bruno, l'anno prossimo avrai 42 anni
+41 * 2 = 82
+</pre>
+
+<p>Per scrivere una graffa in una stringa, raddoppiala: <code>"{{"</code> è <code>{</code>.</p>
+
+<h2>Fare domande all'utente</h2>
+
+<p><code>input</code> mostra una domanda, aspetta che l'utente scriva un valore e prema Invio, e lo mette in una
+variabile. Un valore che sembra un numero viene memorizzato come numero:</p>
+
+<pre class="bas prog">
+' saluti
+cls
+input "Come ti chiami"; name
+input "Quanti anni hai"; age
+print "Ciao {name}!"
+print "Fra dieci anni ne avrai {age + 10}."
+</pre>
+
+<p><code>line input</code> legge tutta la riga, virgole comprese, sempre come stringa.</p>
+
+<h2>Errori</h2>
+
+<p>Nessuno scrive programmi senza errori. FabBASIC ne trova di due tipi:</p>
+
+<ul>
+<li><b>errori di compilazione</b>, trovati prima che il programma parta: una parola chiave scritta male, una
+parentesi mancante, un <code>for</code> senza <code>next</code>. Il programma non parte;</li>
+<li><b>errori di esecuzione</b>, trovati mentre il programma gira: una divisione per zero, un indice fuori da un
+array, un file che non esiste.</li>
+</ul>
+
+<p>In entrambi i casi la riga di stato mostra il messaggio e la riga, e l'editor vi sposta il cursore. Un programma
+può fermarsi da solo con un errore suo: <code>error "Manca la scheda SD"</code>.</p>
+
+<div class="tip"><p>Quando un programma non fa quello che ti aspetti, aggiungi istruzioni <code>print</code> per
+vedere i valori delle variabili, oppure guardali dal pannello Immediate dopo l'esecuzione:
+<code>print score, lives</code>.</p></div>
+
+</section>

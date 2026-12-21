@@ -1,0 +1,142 @@
+<section class="chapter">
+<h1>Suono e musica</h1>
+
+<p class="lead">La scheda suona toni con cinque forme d'onda, rumore e intere melodie scritte in un linguaggio
+musicale compatto. I suoni vengono riprodotti in sottofondo mentre il programma continua.</p>
+
+<h2>SOUND</h2>
+
+<p><code>sound frequenza, durata [, volume [, onda]]</code> suona un tono della frequenza data (Hz) per durata
+millisecondi. Il volume va da 0 a 127 (100 se manca), le onde sono 0 sinusoide, 1 quadra, 2 triangolare, 3 dente di
+sega, 4 rumore. <code>sound</code> non aspetta: il programma va avanti mentre il suono viene riprodotto, e più suoni
+si sentono insieme. <code>beep</code> è un breve bip, <code>silence</code> ferma tutto.</p>
+
+<pre class="bas prog">
+' le cinque onde
+names = ["sinusoide", "quadra", "triangolare", "dente di sega", "rumore"]
+cls
+for wave = 0 to 4
+  print names[wave]
+  sound 440, 600, 100, wave
+  delay 800
+next
+</pre>
+
+<h2>Effetti sonori</h2>
+
+<p>Suoni brevi con una frequenza che cambia sono buoni effetti per i giochi:</p>
+
+<pre class="bas prog">
+' effetti
+sub Laser
+  for f = 2000 to 300 step -100
+    sound f, 10, 80, 1
+    delay 8
+  next
+end sub
+
+sub PowerUp
+  for f = 300 to 1500 step 60
+    sound f, 15, 70, 2
+    delay 10
+  next
+end sub
+
+sub Explosion
+  sound 100, 500, 127, 4
+end sub
+
+cls
+print "1 laser   2 power-up   3 esplosione   ESC esce"
+do
+  k = getkey
+  select case k
+    case "1" : Laser
+    case "2" : PowerUp
+    case "3" : Explosion
+  end select
+loop until k = "ESC"
+</pre>
+
+<h2>PLAY: la musica</h2>
+
+<p><code>play</code> suona una melodia scritta come una stringa di comandi e aspetta che finisca:</p>
+
+<table class="compact">
+<thead><tr><th>Comando</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td><code>C D E F G A B</code></td><td>una nota (do re mi fa sol la si); <code>#</code> o <code>+</code> dopo la nota è diesis, <code>-</code> bemolle; poi una durata e dei punti facoltativi</td></tr>
+<tr><td><code>R</code></td><td>una pausa, con una durata facoltativa</td></tr>
+<tr><td><code>O0</code>..<code>O7</code>, <code>&lt;</code> <code>&gt;</code></td><td>l'ottava; un'ottava sotto o sopra</td></tr>
+<tr><td><code>L1</code>..<code>L64</code></td><td>la durata predefinita: 1 semibreve, 2 minima, 4 semiminima, 8 croma...</td></tr>
+<tr><td><code>T32</code>..<code>T255</code></td><td>il tempo, in semiminime al minuto</td></tr>
+<tr><td><code>V0</code>..<code>V15</code>, <code>W0</code>..<code>W4</code></td><td>il volume e la forma d'onda</td></tr>
+<tr><td><code>N0</code>..<code>N84</code></td><td>una nota per numero</td></tr>
+<tr><td><code>MS MN ML</code></td><td>staccato, normale, legato</td></tr>
+</tbody>
+</table>
+
+<pre class="bas prog">
+' una melodia
+play "T120 O4 L4 C C G G A A G2 F F E E D D C2"
+play "T160 W2 O5 L8 E D# E D# E < B > D C < A4"
+</pre>
+
+<p>Le melodie sono stringhe: si possono costruire con <code>&amp;</code>, tenere in righe <code>data</code> o in
+array, e trasporre cambiando il comando dell'ottava.</p>
+
+<h2>Un pianoforte sulla tastiera</h2>
+
+<p>La fila di tasti A S D F G H J K suona le note di un'ottava, e lo schermo mostra il tasto suonato:</p>
+
+<pre class="bas prog">
+' pianoforte
+keys = "asdfghjk"
+dim freq[7]
+data 262, 294, 330, 349, 392, 440, 494, 523
+for i = 0 to 7 : read freq[i] : next
+names = split("Do,Re,Mi,Fa,Sol,La,Si,Do")
+
+sub DrawKey(i, pressed)
+  x = 20 + i * 44
+  fillrect x, 60, x + 40, 200, IIF(pressed, brightcyan, brightwhite)
+  rect x, 60, x + 40, 200, gray
+  font 6
+  text x + (41 - textwidth(names[i])) \ 2, 170, names[i], black
+  text x + 15, 210, ucase(mid(keys, i + 1, 1)), gray
+end sub
+
+function IIF(cond, a, b)
+  if cond then return a else return b
+end function
+
+cls
+font 6
+text 20, 20, "Suona con A S D F G H J K - ESC esce", brightwhite
+for i = 0 to 7 : DrawKey i, false : next
+lastKey = -1
+do
+  k = lcase(inkey)
+  if len(k) = 1 then
+    p = instr(keys, k) - 1
+    if p >= 0 then
+      if lastKey >= 0 then DrawKey lastKey, false
+      sound freq[p], 300, 100, 2
+      DrawKey p, true
+      lastKey = p
+      t = millis
+    end if
+  end if
+  if lastKey >= 0 andalso millis - t > 300 then
+    DrawKey lastKey, false
+    lastKey = -1
+  end if
+  delay 5
+loop until k = "esc"
+</pre>
+
+<p><code>inkey</code> restituisce il nome dei tasti speciali in maiuscolo, quindi dopo <code>lcase</code> ESC
+diventa <code>"esc"</code>. <code>millis</code> misura da quanto tempo il tasto viene mostrato premuto. L'esempio
+incluso "Music" (F4) ha un brano più lungo e un pianoforte con due ottave.</p>
+
+</section>

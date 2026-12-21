@@ -1,0 +1,79 @@
+<section class="appendix">
+<h1>Dal BASIC classico a FabBASIC</h1>
+
+<p class="lead">Se hai imparato il BASIC su un home computer (o con GW-BASIC e QBasic), gran parte di FabBASIC ti è
+familiare. Queste sono le differenze che contano.</p>
+
+<table>
+<thead><tr><th>BASIC classico</th><th>FabBASIC</th></tr></thead>
+<tbody>
+<tr><td><code>10 PRINT "HI"</code>, <code>GOTO 10</code></td><td>Niente numeri di riga e niente <code>GOTO</code>: usa
+i cicli (<code>do ... loop</code>), <code>exit</code> e <code>continue</code></td></tr>
+<tr><td><code>GOSUB 1000</code> ... <code>RETURN</code></td><td><code>sub Nome(parametri) ... end sub</code>, chiamata
+per nome, con variabili locali</td></tr>
+<tr><td><code>DEF FN F(X) = X * X</code></td><td><code>function F(x) ... return x * x ... end function</code>, con
+quante istruzioni vuoi</td></tr>
+<tr><td><code>A$</code>, <code>N%</code>, <code>X!</code></td><td>I nomi non hanno simboli di tipo: il tipo viene dal
+valore, oppure da <code>dim nome as string|integer|float</code> (e altri tipi)</td></tr>
+<tr><td><code>LEFT$(S$, 3)</code>, <code>CHR$(65)</code>, <code>STR$(N)</code></td><td><code>left(s, 3)</code>,
+<code>chr(65)</code>, <code>str(n)</code>: le stesse funzioni senza <code>$</code></td></tr>
+<tr><td>Nomi di variabile di due lettere</td><td>Nomi di qualsiasi lunghezza, senza distinzione tra maiuscole e
+minuscole</td></tr>
+<tr><td><code>DIM A(10)</code>: 0..10 o 1..10</td><td>Sempre da 0: <code>dim a[10]</code> è a[0]..a[10] (oppure
+<code>a(0)</code>, come preferisci)</td></tr>
+<tr><td><code>A$ + STR$(N)</code></td><td><code>s &amp; n</code>, oppure <code>"{s}{n}"</code> dentro una
+stringa</td></tr>
+<tr><td><code>IF X THEN 100</code></td><td>Blocchi <code>if ... then ... elseif ... else ... end if</code></td></tr>
+<tr><td><code>ON X GOTO</code></td><td><code>select case</code></td></tr>
+<tr><td><code>PEEK</code>, <code>POKE</code></td><td>Non disponibili: usa i comandi per lo schermo, i pin e i
+dispositivi</td></tr>
+<tr><td><code>RUN</code>, <code>LIST</code>, <code>SAVE</code></td><td>L'IDE: F5, l'editor, CTRL+S</td></tr>
+</tbody>
+</table>
+
+<p>Ciò che resta uguale: <code>print</code> con <code>;</code> e <code>,</code>, <code>input</code>,
+<code>for ... next</code> con <code>step</code>, <code>while ... wend</code>, <code>data</code> /
+<code>read</code> / <code>restore</code>, <code>open ... as #n</code>, <code>mod</code> e <code>\</code>,
+<code>and</code> / <code>or</code> / <code>not</code> con <code>true</code> = -1, le funzioni delle stringhe e
+matematiche.</p>
+</section>
+
+<section class="appendix">
+<h1>Errori comuni</h1>
+
+<p class="lead">I messaggi che incontrerai più spesso, e che cosa significano di solito. I messaggi dell'interprete
+sono in inglese.</p>
+
+<table>
+<thead><tr><th>Messaggio</th><th>Causa abituale</th></tr></thead>
+<tbody>
+<tr><td>"Syntax error", "Expected ...", "Unexpected ..."</td><td>Una parola chiave scritta male, una parentesi, una
+virgola o una virgoletta mancante, un'istruzione nel posto sbagliato</td></tr>
+<tr><td>"FOR without NEXT", "IF without END IF", "DO without LOOP"...</td><td>Un blocco non chiuso: l'indentazione
+mostra dove finisce ogni blocco</td></tr>
+<tr><td>"... is a constant", "... is a function: use it in an expression"</td><td>I nomi non distinguono maiuscole e
+minuscole: <code>basket</code> è lo stesso nome di <code>const BASKET</code>. Le parole riservate
+(<code>line</code>, <code>text</code>, <code>print</code>...) non possono essere nomi di variabile</td></tr>
+<tr><td>"Type mismatch"</td><td>Una stringa dove serve un numero (o il contrario), per esempio una stringa assegnata
+a una variabile dichiarata <code>as integer</code></td></tr>
+<tr><td>"Index 11 out of range (0 to 10)"</td><td>Un indice di array minore di 0 o maggiore dell'ultimo elemento:
+<code>dim a[10]</code> ha gli indici 0..10</td></tr>
+<tr><td>"Array ... not declared (use DIM)"</td><td>Un array usato prima del suo <code>dim</code></td></tr>
+<tr><td>"Division by zero"</td><td>Controlla il divisore prima di dividere, oppure usa <code>andalso</code></td></tr>
+<tr><td>"... needs 2 arguments"</td><td>Un comando o una funzione chiamati con troppi o troppo pochi argomenti: vedi la
+loro voce nella parte V (o premi F1)</td></tr>
+<tr><td>"Unknown SUB or FUNCTION ..."</td><td>Un nome scritto male, oppure una <code>sub</code> che non
+esiste</td></tr>
+<tr><td>"Out of DATA"</td><td>Più <code>read</code> dei valori nelle righe <code>data</code> (usa
+<code>restore</code> per rileggerli)</td></tr>
+<tr><td>"Can't open ...", "File #1 is not open"</td><td>Manca la scheda SD, un percorso sbagliato,
+<code>print #</code> prima di <code>open</code>, più di 8 file aperti</td></tr>
+<tr><td>"Too many nested calls (stack overflow)"</td><td>Una ricorsione che non finisce mai</td></tr>
+<tr><td>"Network connection failed"</td><td>Nessuna rete WiFi impostata nelle opzioni (F9), password sbagliata, rete
+fuori portata</td></tr>
+</tbody>
+</table>
+
+<div class="tip"><p>Dopo un errore, il pannello Immediate vede ancora le variabili del programma: stampale per capire
+che cosa è successo.</p></div>
+</section>

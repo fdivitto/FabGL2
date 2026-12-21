@@ -1,0 +1,175 @@
+<section class="chapter">
+<h1>Numeri e stringhe</h1>
+
+<p class="lead">FabBASIC ha tre tipi di valori semplici: interi, numeri in virgola mobile e stringhe. Questo capitolo
+li descrive, con i loro operatori e funzioni. Array e strutture, che raggruppano più valori, arrivano dopo.</p>
+
+<h2>Interi e numeri in virgola mobile</h2>
+
+<p>Gli interi sono numeri senza parte decimale a 32 bit (da circa -2 miliardi a +4 miliardi). I numeri in virgola
+mobile hanno una parte decimale. FabBASIC sceglie da solo il tipo giusto: una divisione che non dà un numero intero
+dà un numero in virgola mobile, e un'operazione intera che va oltre i limiti diventa in virgola mobile.</p>
+
+<pre class="bas prog run">
+print 7 + 2, 7 - 2, 7 * 2
+print 7 / 2, 6 / 2
+print 7 \ 2, 7 mod 2      ' divisione intera e resto
+print 2 ^ 10, 2 ^ 0.5     ' potenza
+print 1.5E3, &hFF, &b1010
+print 3000000000 + 3000000000
+</pre>
+<pre class="output">
+9             5             14
+3.5           3
+3             1
+1024          1.414214
+1500          255           10
+6e+09
+</pre>
+
+<p><code>&amp;h</code> comincia un numero esadecimale, <code>&amp;b</code> un numero binario. Gli operatori hanno
+le solite precedenze: prima <code>^</code>, poi <code>*</code> <code>/</code> <code>\</code> <code>mod</code>, poi
+<code>+</code> <code>-</code>. Nel dubbio usa le parentesi: <code>(2 + 3) * 4</code>.</p>
+
+<h2>Funzioni matematiche</h2>
+
+<pre class="bas prog run">
+print abs(-5), sgn(-5), sqr(16)
+print int(2.7), int(-2.7), fix(-2.7)
+print cint(2.5), round(3.14159, 2)
+print min(4, 9, 2), max(4, 9, 2), clamp(15, 0, 10)
+print round(sin(pi / 6), 3), round(cos(0), 3)
+</pre>
+<pre class="output">
+5             -1            4
+2             -3            -2
+3             3.14
+2             9             10
+0.5           1
+</pre>
+
+<p>Le funzioni trigonometriche usano i radianti: gradi * <code>pi</code> / 180. <code>rnd</code> dà un numero
+casuale tra 0 e 1, <code>rnd(n)</code> un intero casuale da 0 a n - 1: <code>rnd(6) + 1</code> lancia un dado.
+<code>randomize timer</code> all'inizio di un programma rende la sequenza casuale diversa a ogni esecuzione.</p>
+
+<h2>Stringhe</h2>
+
+<p>Una stringa è testo tra virgolette doppie. Due virgolette doppie dentro una stringa sono una virgoletta:
+<code>"Dì ""ciao"""</code>. Le stringhe si uniscono con <code>&amp;</code> o <code>+</code> e si confrontano con
+<code>=</code>, <code>&lt;</code>, <code>&gt;</code> (ordine alfabetico).</p>
+
+<pre class="bas prog run">
+s = "FabBASIC su ESP32"
+print len(s)
+print left(s, 8); "|"; right(s, 5); "|"; mid(s, 10, 2)
+print instr(s, "ESP"), instr(s, "Z80")
+print ucase(s); " "; lcase("ABC")
+print replace(s, "ESP32", "la scheda")
+print "[" & trim("   spazi   ") & "]"
+print asc("A"), chr(66), string(5, "*")
+print str(3.5) & "!", val("42") + 1
+print hex(255), bin(5, 8)
+</pre>
+<pre class="output">
+17
+FabBASIC|ESP32|su
+13            0
+FABBASIC SU ESP32 abc
+FabBASIC su la scheda
+[spazi]
+65            B             *****
+3.5!          43
+FF            00000101
+</pre>
+
+<p>Un singolo carattere si legge e si cambia con il suo indice tra parentesi quadre, contando da 0:</p>
+
+<pre class="bas prog run">
+word = "basic"
+print word[0], word[4]
+word[0] = "B"
+print word
+</pre>
+<pre class="output">
+b             c
+Basic
+</pre>
+
+<p>Le posizioni usate dalle funzioni invece partono da 1. <code>instr</code> restituisce 0 quando il testo non viene
+trovato. <code>str</code> trasforma un numero in testo e <code>val</code> fa il contrario.</p>
+
+<h2>Tipi</h2>
+
+<p>Una variabile prende il tipo del valore che le viene assegnato e può cambiare tipo in seguito. Quando vuoi che una
+variabile abbia sempre lo stesso tipo, dichiarala con <code>dim ... as</code>: parte da 0, 0.0 o una stringa vuota, e
+converte ciò che le assegni.</p>
+
+<pre class="bas prog run">
+dim count as integer
+dim title as string = "Totale"
+dim average as float
+count = 7.6              ' arrotondato: 8
+average = 10             ' 10.0
+title &= ": " & count
+print title, average, typename(count), typename(average)
+</pre>
+<pre class="output">
+Totale: 8     10            INTEGER       FLOAT
+</pre>
+
+<p>I tipi sono <code>integer</code>, <code>float</code>, <code>string</code> e <code>any</code> (qualsiasi valore,
+il tipo predefinito). <code>typename</code> dice il tipo di un valore.</p>
+
+<h2>Interi piccoli e caratteri</h2>
+
+<p>Altri tipi contengono interi di una dimensione precisa: <code>int8</code> (da -128 a 127), <code>uint8</code> (da
+0 a 255), <code>int16</code> (da -32768 a 32767), <code>uint16</code> (da 0 a 65535), <code>int32</code> (uguale a
+<code>integer</code>) e <code>uint32</code> (da 0 a 4294967295). <code>char</code> contiene un carattere.</p>
+
+<pre class="bas prog run">
+dim red8 as uint8 = 200, offset as int16 = -1000
+dim letter as char = "A"
+red8 += 55
+letter = asc(letter) + 1       # un numero è il codice di un carattere
+print red8, offset, letter
+</pre>
+<pre class="output">
+255           -1000         B
+</pre>
+
+<p>Un valore che non ci sta ferma il programma con un errore: <code>red8 += 1</code> darebbe "Overflow: 256 doesn't
+fit in a UINT8". Le variabili normali non hanno bisogno di questi tipi; sono comodi per gli array grandi, dove
+risparmiano memoria, e per i byte scambiati con file e dispositivi.</p>
+
+<h2>Costanti</h2>
+
+<p><code>const</code> dà un nome a un valore che non cambia mai: il programma è più facile da leggere e da
+modificare.</p>
+
+<pre class="bas prog run">
+const TAX = 0.22, CURRENCY = "EUR"
+price = 50
+print "Prezzo con IVA: {price * (1 + TAX)} {CURRENCY}"
+</pre>
+<pre class="output">
+Prezzo con IVA: 61 EUR
+</pre>
+
+<h2>Un convertitore di unità</h2>
+
+<p>Un piccolo programma completo: chiede una temperatura e la converte.</p>
+
+<pre class="bas prog">
+' convertitore di temperature
+cls
+color brightcyan
+print "Convertitore di temperature"
+color white
+print
+input "Gradi Celsius"; c
+f = c * 9 / 5 + 32
+k = c + 273.15
+print "{c} C = {round(f, 1)} F = {round(k, 2)} K"
+</pre>
+
+</section>

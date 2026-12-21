@@ -172,7 +172,7 @@ escape sequences for graphics, sound and GPIOs.<br>
 FabBASIC, a structured BASIC without line numbers (procedures, local variables, modern loops) with graphics, sprites,
 sound, files, web server, MQTT and language models (LLM), a code editor control with syntax coloring and a complete IDE app.<br>
 @ref guide_basic "FabBASIC" &middot; @ref app_FabBASIC "IDE" &middot;
-<a href="FabBASIC_Manual.pdf">Manual (PDF)</a>
+<a href="FabBASIC_Manual.pdf">Manual (PDF)</a> (<a href="FabBASIC_Manuale.pdf">Italiano</a>)
 </div>
 <div class="fabgl-feature">
 <b>Emulation</b><br>

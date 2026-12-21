@@ -1,0 +1,294 @@
+= Console, tastiera e mouse
+
+La console è lo schermo di testo dei programmi: `print` ci scrive, `input` legge ciò che l'utente scrive. È una griglia di righe e colonne (71 x 32 su uno schermo di 640x480, 50 x 23 a 400x300); il testo scorre verso l'alto quando arriva in fondo. La grafica (capitolo successivo) viene disegnata sullo stesso schermo, quindi testi e disegni si possono mescolare.
+
+I comandi di questo capitolo hanno bisogno di uno schermo e di una tastiera: funzionano nell'app FabBASIC e nelle applicazioni che danno un display all'interprete. Quando FabBASIC gira senza schermo, `print` va all'uscita scelta dall'applicazione (il pannello Immediate, una porta seriale...).
+
+== Programmi senza grafica
+
+### GRAPHICS OFF
+syntax: GRAPHICS OFF
+
+Dice che il programma non usa lo schermo grafico. Nell'app FabBASIC un programma così gira nel pannello Immediate, sotto l'editor, invece di occupare tutto lo schermo: il suo testo compare mentre gira, accanto al codice, e quando finisce l'editor torna subito (niente "Press a key"). Se il pannello Immediate è nascosto, `RUN` lo mostra.
+
+`graphics off` è una direttiva: viene letta quando il programma è compilato e vale per tutto il programma, ovunque sia scritta (di solito sulla prima riga). Non può stare dentro una `sub` o una `function`, e non ha effetto se scritta nel pannello Immediate.
+
+In un programma così:
+
+- `print` scrive nel pannello; `cls` cancella il pannello.
+- `input` e `line input` mostrano la domanda nel pannello e leggono la riga scritta nella riga di input del pannello (Backspace cancella, ESC svuota, Invio conferma).
+- `inkey`, `getkey` e `keydown` leggono la tastiera come al solito.
+- File, suono, rete, server web, MQTT, LLM e comandi hardware funzionano come al solito.
+- I comandi che hanno bisogno dello schermo (disegno, `color`, `locate`, `csrlin`, `pos`, `rows`, `columns`, `font`, `text`, bitmap, sprite, il mouse...) sono errori di compilazione, segnalati alla riga che li usa.
+
+CTRL+C ferma il programma, come sullo schermo. `graphics` e `off` si possono ancora usare come nomi di variabile.
+
+> Adatto ai programmi che fanno solo calcoli, leggono file o parlano con la rete: il loro risultato resta visibile accanto al codice.
+
+example:
+  graphics off
+  total = 0
+  for i = 1 to 5
+    total += i * i
+    print "{i}: {total}"
+  next
+output:
+  1: 1
+  2: 5
+  3: 14
+  4: 30
+  5: 55
+see: PRINT, INPUT, CLS
+
+== Scrivere testo
+
+### PRINT, ;, ,
+syntax: PRINT [valore] [; valore] [, valore]... [; | ,]
+syntax: ? valore
+
+Scrive valori sulla console e va a capo. Più valori si separano con `;` (scritti uno dopo l'altro) o con `,` (ognuno comincia alla zona di stampa successiva, ogni 14 colonne: utile per le tabelle). Un `;` o una `,` alla fine lascia il cursore sulla stessa riga, così il `print` successivo continua lì. `print` da solo scrive una riga vuota. `?` è una forma breve di `print`.
+
+I numeri vengono scritti senza spazi intorno: scrivi gli spazi nelle stringhe quando servono (`print "Totale: "; n`). I float sono scritti con al massimo 7 cifre significative. Gli array vengono scritti tra parentesi quadre e le strutture tra graffe, con i nomi dei campi.
+
+`print #n` scrive in un file (vedi "File"). Per scrivere un commento dopo un `print` da solo, lascia uno spazio dopo il `#`.
+
+example:
+  print "Ciao"
+  print "A"; "B"; 3
+  print 1, "due", 3.5
+  print "Caricamento";
+  print "...";
+  print " fatto"
+  ? 6 * 7
+output:
+  Ciao
+  AB3
+  1             due           3.5
+  Caricamento... fatto
+  42
+see: COLOR, LOCATE, TEXT
+
+### CLS
+syntax: CLS
+
+Cancella la console con il colore di sfondo impostato da `color` e porta il cursore nell'angolo in alto a sinistra (riga 1, colonna 1). Viene cancellata anche la grafica sullo schermo.
+
+In un programma con `graphics off` (e nel pannello Immediate) `cls` cancella il testo del pannello.
+
+example:
+  color white, blue
+  cls
+  print "Uno schermo blu"
+see: COLOR, LOCATE, GRAPHICS OFF
+
+### LOCATE
+syntax: LOCATE riga, colonna
+
+Sposta il cursore della console: il `print` successivo scrive da lì. Riga 1, colonna 1 è l'angolo in alto a sinistra; `rows` e `columns` danno la dimensione della console. I valori fuori dallo schermo vengono limitati alla prima o all'ultima riga e colonna.
+
+`locate` si usa per scrivere in posti fissi: un punteggio in alto, un menu al centro dello schermo, una riga di stato in basso.
+
+example:
+  cls
+  locate 1, 1
+  print "Punti: 0"
+  locate rows \ 2, (columns - 11) \ 2
+  print "Eccomi qui!"
+  locate rows, 1
+  print "Premi un tasto";
+  k = getkey
+see: CSRLIN, POS, ROWS
+
+### COLOR
+syntax: COLOR primo_piano [, sfondo]
+
+Imposta i colori del testo scritto da `print` (e da `input`): il colore dei caratteri e, se vuoi, del loro sfondo. I colori sono numeri da 0 a 15 o le funzioni dei colori (`red`, `brightwhite`...), oppure valori `rgb`. Il testo già sullo schermo mantiene i suoi colori; `cls` usa il nuovo sfondo per tutto lo schermo.
+
+Il programma parte con testo bianco brillante su nero.
+
+example:
+  color brightyellow, red
+  print " ATTENZIONE "
+  color white, black
+  print " testo normale"
+  for c = 9 to 14
+    color c
+    print "Colore "; c
+  next
+see: Colori, CLS
+
+### CSRLIN, POS
+syntax: CSRLIN -> riga
+syntax: POS -> colonna
+
+Restituiscono la posizione attuale del cursore della console: la riga (`csrlin`) e la colonna (`pos`), entrambe a partire da 1. Usale per ricordare una posizione e tornarci con `locate`.
+
+example:
+  print "Nome: ";
+  r = csrlin : c = pos
+  print
+  print "(il cursore era alla riga {r}, colonna {c})"
+  locate r, c
+  print "Ada"
+see: LOCATE
+
+### ROWS, COLUMNS
+syntax: ROWS -> intero
+syntax: COLUMNS -> intero
+
+Restituiscono il numero di righe e di colonne della console. Dipendono dalla risoluzione dello schermo: scrivi i programmi usandole invece di numeri fissi, così funzionano su ogni scheda.
+
+example:
+  print "La console ha "; rows; " righe e "; columns; " colonne"
+  locate rows, columns - 3
+  print "fine";
+see: LOCATE, WIDTH
+
+== Input da tastiera
+
+### INPUT
+syntax: INPUT variabile [, variabile...]
+syntax: INPUT "domanda"; variabile [, variabile...]
+syntax: INPUT "domanda", variabile [, variabile...]
+
+Aspetta che l'utente scriva una riga e prema INVIO, poi assegna ciò che è stato scritto alle variabili. Con una variabile riceve tutta la riga; con più variabili l'utente separa i valori con virgole, e ogni variabile ne riceve uno (i valori mancanti sono vuoti). Gli spazi agli estremi vengono tolti. Un valore che sembra un numero diventa un numero, altrimenti resta una stringa (una variabile dichiarata `as string` riceve sempre una stringa).
+
+La domanda viene scritta prima dell'input: seguita da `;` riceve un punto interrogativo (`Nome? `), seguita da `,` viene scritta così com'è. Senza domanda viene mostrato solo `? `. La domanda può contenere `{espressioni}`.
+
+Mentre si scrive, BACKSPACE cancella l'ultimo carattere; CTRL+C ferma il programma. In un programma con `graphics off` la riga si scrive nella riga di input del pannello Immediate. `input #n` legge da un file (vedi "File").
+
+example:
+  input "Come ti chiami"; nm
+  input "Quanti anni hai, {nm}? ", age
+  print "Fra dieci anni ne avrai "; age + 10
+  input "Due numeri (a, b)"; a, b
+  print "Somma: "; a + b
+see: LINE INPUT, INKEY, GETKEY, GRAPHICS OFF
+
+### LINE INPUT
+syntax: LINE INPUT variabile
+syntax: LINE INPUT "domanda"; variabile
+
+Aspetta una riga scritta dall'utente e la assegna alla variabile esattamente come è stata scritta: sempre come stringa (anche "42"), con i suoi spazi. Alla domanda non viene aggiunto il punto interrogativo. `line input #n` legge una riga da un file (vedi "File").
+
+example:
+  line input "Scrivi una frase: "; sentence
+  words = split(trim(sentence), " ")
+  print "Hai scritto "; len(words); " parole e "; len(sentence); " caratteri"
+see: INPUT
+
+### INKEY
+syntax: INKEY -> stringa
+
+Restituisce il tasto premuto dall'utente, senza aspettare: "" quando non è stato premuto nessun tasto. I tasti stampabili danno il loro carattere ("a", "A", "7", "?"); gli altri tasti danno un nome:
+
+| Nome | Tasto |
+| `UP` `DOWN` `LEFT` `RIGHT` | tasti cursore (anche sul tastierino numerico) |
+| `ENTER` `ESC` `SPACE` `TAB` `BACKSPACE` | |
+| `DEL` `INS` `HOME` `end` `PGUP` `PGDN` | |
+| `F1` ... `F12` | tasti funzione |
+
+I tasti vengono tenuti in una coda: ogni `inkey` restituisce il successivo, così nessun tasto va perso se il programma è occupato per un momento. I giochi chiamano `inkey` una volta per fotogramma nel loro ciclo principale.
+
+example:
+  print "Le frecce muovono la stella, ESC esce"
+  x = 40
+  do
+    k = inkey
+    if k = "LEFT" then x = max(1, x - 1)
+    if k = "RIGHT" then x = min(columns, x + 1)
+    locate 3, 1 : print space(columns);
+    locate 3, x : print "*";
+    waitvsync
+  loop until k = "ESC"
+see: GETKEY, KEYDOWN
+
+### GETKEY
+syntax: GETKEY -> stringa
+syntax: GETKEY
+
+Aspetta che venga premuto un tasto e lo restituisce, con gli stessi nomi di `inkey`. Si usa per "Premi un tasto per continuare" e per i menu dove il programma non ha altro da fare. CTRL+C ferma comunque il programma mentre aspetta.
+
+Scritto da solo, come istruzione, aspetta soltanto un tasto (il tasto viene scartato): `print "Premi un tasto" : getkey`.
+
+example:
+  print "1) Nuova partita   2) Record   3) Esci"
+  do
+    k = getkey
+  loop until k = "1" or k = "2" or k = "3"
+  print "Hai scelto "; k
+see: INKEY
+
+### KEYDOWN
+syntax: KEYDOWN(tasto) -> TRUE o FALSE
+
+Restituisce `true` finché un tasto è tenuto premuto. Il tasto si indica con i nomi di `inkey`, una lettera o una cifra ("A", "5", "SPACE"), oppure uno dei modificatori `SHIFT`, `CTRL`, `ALT`. Un nome sconosciuto ferma il programma con "Unknown key name".
+
+A differenza di `inkey`, che restituisce ogni pressione una volta (e poi la ripete dopo un po'), `keydown` dice lo stato del tasto in questo momento: è il modo per muoversi in modo fluido mentre un tasto è premuto, e per leggere più tasti contemporaneamente (muoversi e sparare insieme).
+
+example:
+  x = 300 : old = x
+  do
+    if keydown("LEFT") then x -= 4
+    if keydown("RIGHT") then x += 4
+    if keydown("SHIFT") then x += 4 * sgn(x - old)
+    x = clamp(x, 0, width - 20)
+    fillrect old, 400, old + 20, 420, black
+    fillrect x, 400, x + 20, 420, brightgreen
+    old = x
+    waitvsync
+  loop until keydown("ESC")
+see: INKEY
+
+== Mouse
+
+### MOUSE
+syntax: MOUSE stato
+
+`mouse true` (o qualsiasi numero diverso da 0) mostra il puntatore del mouse e comincia a seguire il mouse; `mouse false` lo nasconde. Mentre il mouse è spento, `mousex`, `mousey` e `mouseb` valgono 0. Non succede nulla quando non c'è un mouse collegato (PS/2 o Bluetooth).
+
+example:
+  mouse true
+  print "Clicca con il pulsante sinistro, il destro esce"
+  do
+    if mouseb and 1 then fillcircle mousex, mousey, 4, brightcyan
+    waitvsync
+  loop until mouseb and 2
+  mouse false
+see: MOUSEX, MOUSEB
+
+### MOUSEX, MOUSEY
+syntax: MOUSEX -> x
+syntax: MOUSEY -> y
+
+Restituiscono la posizione del puntatore del mouse in pixel (0, 0 è l'angolo in alto a sinistra dello schermo, `width - 1`, `height - 1` quello in basso a destra). Hanno bisogno di `mouse true`.
+
+example:
+  mouse true
+  do
+    locate 1, 1
+    print "X: "; mousex; "   Y: "; mousey; "      ";
+    waitvsync
+  loop until inkey = "ESC"
+see: MOUSE, MOUSEB
+
+### MOUSEB
+syntax: MOUSEB -> pulsanti
+
+Restituisce i pulsanti del mouse tenuti premuti, come somma: 1 = sinistro, 2 = destro, 4 = centrale (0 quando non è premuto nessun pulsante). Controlla un pulsante con `and`: `if mouseb and 1` è vero finché il pulsante sinistro è premuto, anche se sono premuti anche altri pulsanti.
+
+Un clic è un passaggio da "non premuto" a "premuto": ricorda il valore precedente per vederlo. Attenzione a `not` su questi valori: `not 1` è -2, non `false`; confronta invece con 0.
+
+example:
+  mouse true
+  clicks = 0 : before = 0
+  do
+    b = mouseb
+    if (b and 1) <> 0 and (before and 1) = 0 then
+      clicks += 1
+      locate 1, 1 : print "Clic: "; clicks
+    end if
+    before = b
+    waitvsync
+  loop until inkey = "ESC"
+see: MOUSE, MOUSEX

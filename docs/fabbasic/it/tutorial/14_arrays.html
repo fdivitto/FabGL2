@@ -1,0 +1,297 @@
+<section class="chapter">
+<h1>Array, strutture e dati</h1>
+
+<p class="lead">Un array contiene molti valori sotto un solo nome, numerati da 0. Con gli array un programma gestisce
+elenchi di punteggi, le caselle di una scacchiera, i punti di un disegno o le righe di un file. Una struttura
+raggruppa valori di tipo diverso, come il nome e l'età di una persona.</p>
+
+<h2>Creare array</h2>
+
+<p><code>dim nome[n]</code> crea un array di n + 1 elementi, da 0 a n, tutti a 0. Un array letterale elenca i suoi
+valori tra parentesi quadre.</p>
+
+<pre class="bas prog run">
+dim scores[4]                     ' scores[0] .. scores[4]
+scores[0] = 120
+scores[3] = 75
+print scores[0], scores[1], scores[3]
+
+colors = ["rosso", "verde", "blu"]
+print colors[1], len(colors), ubound(colors)
+
+dim names[2] as string            ' un array di stringhe
+names[0] = "Anna"
+print "[" & names[0] & "][" & names[1] & "]"
+</pre>
+<pre class="output">
+120           0             75
+verde         3             2
+[Anna][]
+</pre>
+
+<p>L'indice si può scrivere anche tra parentesi tonde: <code>scores(0)</code> è uguale a <code>scores[0]</code>.
+<code>len(a)</code> è il numero di elementi, <code>ubound(a)</code> l'ultimo indice. <code>redim a[n]</code> dà a un
+array una nuova dimensione (e lo azzera). Un indice fuori dall'array è un errore di esecuzione.</p>
+
+<h2>FOREACH</h2>
+
+<p><code>foreach</code> esegue un blocco per ogni elemento di un array, in ordine. Una seconda variabile facoltativa
+conta gli elementi da 0.</p>
+
+<pre class="bas prog run">
+fruits = ["mela", "pera", "prugna"]
+foreach f in fruits
+  print f; " ";
+next
+print
+foreach f, i in fruits
+  print i; ": "; ucase(f)
+next
+foreach ch in "abc"               ' una stringa: un carattere alla volta
+  print asc(ch); " ";
+next
+print
+</pre>
+<pre class="output">
+mela pera prugna
+0: MELA
+1: PERA
+2: PRUGNA
+97 98 99
+</pre>
+
+<p>La variabile è una copia dell'elemento: cambiarla non cambia l'array. Per cambiare gli elementi scrivi
+<code>foreach ref</code>: la variabile diventa l'elemento stesso.</p>
+
+<pre class="bas prog run">
+prices = [10, 25, 40]
+foreach ref p in prices
+  p = p * 2
+next
+print join(prices, ", ")
+
+dim grid[1, 2]
+foreach ref cell, i in grid       ' ogni cella, una riga dopo l'altra
+  cell = i + 1
+next
+print grid[0, 2], grid[1, 0]
+</pre>
+<pre class="output">
+20, 50, 80
+3             4
+</pre>
+
+<h2>Array nelle SUB e nelle FUNCTION</h2>
+
+<p>Gli array sono passati per riferimento: una <code>sub</code> può riempire o cambiare l'array del chiamante, senza
+<code>ref</code>.</p>
+
+<pre class="bas prog run">
+sub FillSquares(a)
+  for i = 0 to ubound(a)
+    a[i] = i * i
+  next
+end sub
+
+function Sum(a)
+  total = 0
+  foreach v in a
+    total += v
+  next
+  return total
+end function
+
+dim sq[5]
+FillSquares sq
+print join(sq, ", "); " -> somma "; Sum(sq)
+</pre>
+<pre class="output">
+0, 1, 4, 9, 16, 25 -> somma 55
+</pre>
+
+<h2>Ordinare, dividere e unire</h2>
+
+<pre class="bas prog run">
+nums = [42, 7, 19, 3, 25]
+sort nums
+print join(nums)
+sort nums, true                   ' decrescente
+print join(nums, " > ")
+print min(nums), max(nums)
+
+words = split("la volpe rossa salta", " ")
+sort words
+print join(words, "/"), len(words)
+</pre>
+<pre class="output">
+3,7,19,25,42
+42 > 25 > 19 > 7 > 3
+3             42
+la/rossa/salta/volpe        4
+</pre>
+
+<p><code>split</code> taglia una stringa in un array (alle virgole quando non si dà un separatore), <code>join</code>
+fa una stringa da un array. Sono comode per leggere e scrivere dati nei file di testo.</p>
+
+<h2>Tabelle: array con più dimensioni</h2>
+
+<p>Un array può avere fino a 4 dimensioni: <code>dim board[7, 7]</code> è una scacchiera di 8 x 8 caselle.</p>
+
+<pre class="bas prog run">
+' il triangolo di Tartaglia
+const N = 6
+dim p[N, N]
+for r = 0 to N
+  p[r, 0] = 1
+  for c = 1 to r
+    p[r, c] = p[r - 1, c - 1] + p[r - 1, c]
+  next
+next
+for r = 0 to N
+  print space((N - r) * 2);
+  for c = 0 to r
+    print right("   " & p[r, c], 4);
+  next
+  print
+next
+</pre>
+<pre class="output">
+               1
+             1   1
+           1   2   1
+         1   3   3   1
+       1   4   6   4   1
+     1   5  10  10   5   1
+   1   6  15  20  15   6   1
+</pre>
+
+<h2>Strutture</h2>
+
+<p>Una struttura è un tipo fatto da te: raggruppa più valori, i <b>campi</b>, sotto un solo nome. Si definisce tra
+<code>type</code> e <code>end type</code>, poi si usa dopo <code>as</code> come gli altri tipi. Un punto separa la
+variabile dal campo.</p>
+
+<pre class="bas prog run">
+type Person
+  dim name as string
+  dim age as integer
+end type
+
+dim p as Person
+p.name = "Anna"
+p.age = 31
+print "{p.name} ha {p.age} anni"
+
+q = p                    # una copia di tutti i campi
+q.name = "Bruno"
+print p.name, q.name
+</pre>
+<pre class="output">
+Anna ha 31 anni
+Anna          Bruno
+</pre>
+
+<p>La definizione può stare ovunque nel programma, fuori da <code>sub</code> e <code>function</code>. I campi possono
+essere array o altre strutture. Assegnare una struttura la copia; una <code>sub</code> la riceve per riferimento e
+può cambiarne i campi.</p>
+
+<p>Gli array di strutture sono il modo naturale per gestire elenchi di cose: persone, nemici, record di un file. Qui
+<code>foreach</code> dà gli elementi stessi, quindi assegnare un campo cambia l'array:</p>
+
+<pre class="bas prog run">
+type Ball
+  dim x as integer, y as integer
+  dim speed as integer
+end type
+
+const COUNT = 3
+dim balls[COUNT - 1] as Ball
+foreach b, i in balls
+  b.x = i * 100
+  b.speed = 5 + i
+next
+
+sub Move(b)
+  b.y += b.speed
+end sub
+
+for t = 1 to 10
+  foreach b in balls : Move b : next
+next
+foreach b, i in balls
+  print "palla {i}: {b.x}, {b.y}"
+next
+</pre>
+<pre class="output">
+palla 0: 0, 50
+palla 1: 100, 60
+palla 2: 200, 70
+</pre>
+
+<h2>DATA e READ</h2>
+
+<p>Le righe <code>data</code> contengono valori costanti dentro il programma; <code>read</code> li prende uno dopo
+l'altro, <code>restore</code> ricomincia dal primo. Sono adatte per livelli, tabelle, melodie.</p>
+
+<pre class="bas prog run">
+' media e miglior voto
+data "Anna", 28, "Bruno", 24, "Carlo", 30, "Dora", 27
+const STUDENTS = 4
+total = 0
+best = ""
+bestGrade = 0
+for i = 1 to STUDENTS
+  read name, grade
+  total += grade
+  if grade > bestGrade then bestGrade = grade : best = name
+next
+print "Media: {total / STUDENTS}"
+print "Migliore: {best} ({bestGrade})"
+</pre>
+<pre class="output">
+Media: 27.25
+Migliore: Carlo (30)
+</pre>
+
+<h2>Un contatore di parole</h2>
+
+<p>Un ultimo esempio mette tutto insieme: conta quante volte compare ogni parola in un testo e le stampa a partire
+dalla più frequente.</p>
+
+<pre class="bas prog run">
+sentence = "il gatto e il cane e il topo"
+words = split(sentence, " ")
+dim seen[ubound(words)] as string
+dim counts[ubound(words)]
+found = 0
+foreach w in words
+  k = -1
+  for i = 0 to found - 1
+    if seen[i] = w then k = i : exit for
+  next
+  if k < 0 then
+    seen[found] = w
+    k = found
+    found += 1
+  end if
+  counts[k] += 1
+next
+' stampa a partire dalla parola più frequente (selezione semplice)
+for n = 1 to found
+  b = 0
+  for i = 1 to found - 1
+    if counts[i] > counts[b] then b = i
+  next
+  print seen[b]; ": "; counts[b]
+  counts[b] = -1
+next
+</pre>
+<pre class="output">
+il: 3
+e: 2
+gatto: 1
+cane: 1
+topo: 1
+</pre>
+
+</section>

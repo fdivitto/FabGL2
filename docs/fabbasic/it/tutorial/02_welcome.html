@@ -1,0 +1,87 @@
+<section class="chapter">
+<h1>Benvenuti in FabBASIC</h1>
+
+<p class="lead">FabBASIC trasforma una scheda ESP32 con un monitor VGA e una tastiera in un piccolo home computer:
+scrivi un programma sulla scheda, premi F5 e il programma parte. Niente PC, niente compilatore, niente cavi per
+programmare la scheda: l'editor, l'interprete e l'aiuto sono tutti sulla scheda.</p>
+
+<h2>Che cos'è FabBASIC</h2>
+
+<p>Il BASIC era il linguaggio degli home computer degli anni '80: accendevi il computer e lui aspettava il tuo
+programma. FabBASIC conserva quell'immediatezza e aggiunge ciò che rende i programmi facili da leggere e da far
+crescere:</p>
+
+<ul>
+<li>niente numeri di riga: i programmi sono testo, con <code>sub</code> e <code>function</code> al posto di
+<code>GOSUB</code>, e blocchi come <code>if ... end if</code>, <code>for ... next</code>,
+<code>do ... loop</code>, <code>select case</code>;</li>
+<li>nomi di qualsiasi lunghezza, senza simboli di tipo: <code>score</code>, <code>playerName</code>,
+<code>lives</code>;</li>
+<li>numeri interi, numeri in virgola mobile, stringhe, array e strutture, con <code>{espressione}</code> dentro le
+stringhe: <code>"Hai {lives} vite"</code>;</li>
+<li>comandi per tutto ciò che la scheda sa fare: grafica, sprite, suono, tastiera e mouse, file sulla scheda SD,
+WiFi, pagine web, un server web, messaggi MQTT, modelli linguistici di intelligenza artificiale, pin GPIO, ADC, PWM,
+I2C, SPI e porte seriali.</li>
+</ul>
+
+<p>Ecco un programma completo. Disegna cerchi di molti colori al centro dello schermo:</p>
+
+<pre class="bas prog">
+' cerchi
+cls
+for r = 10 to 200 step 10
+  circle width / 2, height / 2, r, 9 + r \ 10 mod 7
+next
+</pre>
+
+<p>Anche se non hai mai visto il BASIC puoi indovinare che cosa fa: per un raggio <code>r</code> da 10 a 200, a
+passi di 10, disegna un cerchio al centro dello schermo. Alla fine di questo tutorial scriverai giochi, leggerai
+sensori e servirai pagine web nello stesso modo semplice.</p>
+
+<h2>Che cosa serve</h2>
+
+<ul>
+<li><b>Una scheda ESP32 con uscita VGA</b>, per esempio la TTGO VGA32 (la scheda usata per provare FabGL2), con un
+monitor VGA, una tastiera PS/2 e, se vuoi, un mouse PS/2. Funzionano anche tastiera e mouse Bluetooth LE.</li>
+<li><b>Oppure una scheda ESP32-S3 con display</b>, per esempio le schede Freenove ESP32-S3 Display (4" 480x320 o
+5" 800x480): il programma usa tutto il display, tastiera e mouse sono Bluetooth LE.</li>
+<li><b>Una scheda SD</b> (formattata FAT) per salvare i programmi. Senza puoi scrivere ed eseguire programmi, ma
+non salvarli.</li>
+<li><b>Altoparlanti</b> sull'uscita audio per i comandi del suono (sulla TTGO VGA32 il jack audio).</li>
+</ul>
+
+<div class="tip"><p>Non hai ancora una scheda? Su un Mac, il FabGL Emulator (www.fabglib.org, "Try it on your Mac")
+esegue l'app FabBASIC in una finestra, con la tastiera, il mouse, il suono e una cartella del Mac come scheda
+SD.</p></div>
+
+<h2>Installare l'app FabBASIC</h2>
+
+<p>FabBASIC è una delle app di FabGL2 (apps/Developing/FabBASIC). Compilala e caricala una volta con ESP-IDF, come
+spiegato nel README di FabGL2 ("Building the apps") e nel FabGL2 Tutorial:</p>
+
+<pre class="sh">
+cd apps/Developing/FabBASIC
+idf.py build flash                         # ESP32 (TTGO VGA32...)
+idf.py set-target esp32s3 build flash      # schede ESP32-S3
+</pre>
+
+<p>Da quel momento la scheda si avvia direttamente nell'editor di FabBASIC. Sulle schede con PSRAM lo schermo è di
+640x480 pixel; senza PSRAM è di 400x300, per lasciare memoria a WiFi e HTTPS. I programmi di questo tutorial usano
+<code>width</code> e <code>height</code>, quindi funzionano con ogni dimensione di schermo.</p>
+
+<h2>Come è organizzato questo manuale</h2>
+
+<p>Le parti dalla I alla IV insegnano FabBASIC passo per passo, con programmi completi: i primi passi, il
+linguaggio, grafica e suono, file, rete e hardware. La parte V è il <b>riferimento</b>: ogni istruzione, comando e
+funzione spiegati in dettaglio, con la sintassi e un breve esempio, raggruppati per argomento. L'indice analitico in
+fondo dà la pagina di ogni nome. Una versione breve del riferimento è dentro l'app: premi <b>F1</b>.</p>
+
+<p>Ogni programma di questo manuale, compresi gli esempi del riferimento, viene controllato dall'interprete
+FabBASIC quando il manuale viene generato: puoi digitarli così come sono. I risultati mostrati nei riquadri scuri
+sono i risultati reali dei programmi.</p>
+
+<div class="note"><p>Le parole del linguaggio (<code>print</code>, <code>circle</code>, <code>width</code>...) sono
+in inglese, come i menu e i messaggi dell'app. Nei programmi di questo manuale sono tradotti i commenti e i testi
+mostrati, mentre i nomi delle variabili restano spesso in inglese, come negli esempi inclusi nell'app.</p></div>
+
+</section>

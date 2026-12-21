@@ -1,0 +1,679 @@
+= Funzioni predefinite
+
+Le funzioni di questo capitolo fanno parte del linguaggio: funzionano in ogni programma e anche quando FabBASIC è usato come linguaggio di scripting di un'altra applicazione. Calcolano numeri, lavorano su stringhe e array, misurano il tempo.
+
+Una funzione si usa dentro un'espressione, con i suoi argomenti tra parentesi; una funzione senza argomenti si scrive con il solo nome (`pi`, `timer`). Passare una stringa dove serve un numero (o il contrario) ferma il programma con "Argument n must be a number" (o "a string").
+
+== Funzioni matematiche
+
+### ABS
+syntax: ABS(numero) -> numero
+
+Restituisce il valore assoluto di un numero: il numero senza il suo segno. Il risultato ha lo stesso tipo dell'argomento (un intero resta intero).
+
+example:
+  print abs(-7), abs(3.5), abs(0)
+  distance = abs(10 - 25)
+  print "Distanza: "; distance
+output:
+  7             3.5           0
+  Distanza: 15
+see: SGN
+
+### SGN
+syntax: SGN(numero) -> -1, 0 o 1
+
+Restituisce il segno di un numero: -1 quando è negativo, 0 quando è zero, 1 quando è positivo. È utile per muovere qualcosa di un passo verso un obiettivo: `x += sgn(target - x)`.
+
+example:
+  print sgn(-12), sgn(0), sgn(0.5)
+  x = 3 : target = 6
+  while x <> target
+    x += sgn(target - x)
+    print x; " ";
+  wend
+  print
+output:
+  -1            0             1
+  4 5 6
+see: ABS
+
+### INT
+syntax: INT(numero) -> intero
+
+Restituisce il più grande intero non maggiore del numero: toglie i decimali arrotondando per difetto, anche per i numeri negativi (`int(-2.5)` è -3). Un argomento intero viene restituito così com'è. Per i numeri oltre l'intervallo degli interi il risultato resta un float.
+
+example:
+  print int(2.7), int(-2.5), int(5)
+  price = 7.85
+  print "Euro: "; int(price); ", centesimi: "; round((price - int(price)) * 100)
+output:
+  2             -3            5
+  Euro: 7, centesimi: 85
+see: FIX, CINT, ROUND
+
+### FIX
+syntax: FIX(numero) -> intero
+
+Restituisce la parte intera di un numero: toglie i decimali arrotondando verso zero (`fix(-2.5)` è -2, mentre `int(-2.5)` è -3). Per i numeri positivi `fix` e `int` sono uguali.
+
+example:
+  print fix(2.7), fix(-2.7), int(-2.7)
+output:
+  2             -2            -3
+see: INT, CINT
+
+### CINT
+syntax: CINT(numero) -> intero
+
+Restituisce l'intero più vicino al numero. Le metà vengono arrotondate allontanandosi dallo zero: `cint(2.5)` è 3, `cint(-2.5)` è -3.
+
+example:
+  print cint(2.4), cint(2.5), cint(-2.5), cint(7)
+output:
+  2             3             -3            7
+see: ROUND, INT, FIX
+
+### ROUND
+syntax: ROUND(numero) -> intero
+syntax: ROUND(numero, cifre) -> numero
+
+Senza `cifre`, uguale a `cint`: l'intero più vicino. Con `cifre`, arrotonda a quel numero di decimali (`round(3.14159, 2)` è 3.14); un numero di cifre negativo arrotonda alle decine, alle centinaia... (`round(1234, -2)` è 1200). Usala prima di stampare risultati con molti decimali.
+
+example:
+  print round(2.5), round(3.14159, 2), round(1234, -2)
+  average = 17 / 3
+  print "Media: "; round(average, 1)
+output:
+  3             3.14          1200
+  Media: 5.7
+see: CINT, INT
+
+### SQR
+syntax: SQR(numero) -> float
+
+Restituisce la radice quadrata di un numero. L'argomento non può essere negativo: questo ferma il programma con "Square root of a negative number".
+
+example:
+  print sqr(16), sqr(2)
+  dx = 3 : dy = 4
+  print "Distanza: "; sqr(dx * dx + dy * dy)
+output:
+  4             1.414214
+  Distanza: 5
+
+### SIN, COS, TAN
+syntax: SIN(angolo) -> float
+syntax: COS(angolo) -> float
+syntax: TAN(angolo) -> float
+
+Le funzioni trigonometriche: seno, coseno e tangente di un angolo in **radianti** (un giro completo è `2 * pi` radianti; i gradi si convertono con `angolo * pi / 180`).
+
+In grafica, `x = cx + r * cos(a)` e `y = cy + r * sin(a)` danno il punto all'angolo `a` su un cerchio di centro cx, cy e raggio r (con y che cresce verso il basso, gli angoli positivi girano in senso orario).
+
+example:
+  deg = 30
+  rad = deg * pi / 180
+  print round(sin(rad), 3), round(cos(rad), 3), round(tan(rad), 3)
+  for a = 0 to 270 step 90
+    print a; ": "; round(100 * cos(a * pi / 180)); ", "; round(100 * sin(a * pi / 180))
+  next
+output:
+  0.5           0.866         0.577
+  0: 100, 0
+  90: 0, 100
+  180: -100, 0
+  270: 0, -100
+see: ATN, ATAN2, PI
+
+### ATN
+syntax: ATN(numero) -> float
+
+Restituisce l'arcotangente di un numero: l'angolo (in radianti, tra -PI/2 e PI/2) la cui tangente è il numero. `atn(1) * 4` è PI.
+
+example:
+  print atn(1), atn(1) * 4
+  slope = 0.5
+  print "Angolo della pendenza: "; round(atn(slope) * 180 / pi, 1); " gradi"
+output:
+  0.7853982     3.141593
+  Angolo della pendenza: 26.6 gradi
+see: ATAN2, TAN
+
+### ATAN2
+syntax: ATAN2(y, x) -> float
+
+Restituisce l'angolo (in radianti, tra -PI e PI) del punto x, y visto dall'origine. A differenza di `atn(y / x)` funziona in tutti e quattro i quadranti e quando x è 0. I giochi la usano per mirare a un bersaglio: `angle = atan2(ty - y, tx - x)`.
+
+example:
+  print round(atan2(1, 1) * 180 / pi), round(atan2(1, -1) * 180 / pi), round(atan2(-1, 0) * 180 / pi)
+output:
+  45            135           -90
+see: ATN, SIN, COS
+
+### EXP
+syntax: EXP(numero) -> float
+
+Restituisce e (2.718282...) elevato al numero. Descrive crescite e decadimenti: `exp(-t / tau)` è il livello di qualcosa che si attenua con il tempo t.
+
+example:
+  print exp(0), exp(1), round(exp(2), 3)
+output:
+  1             2.718282      7.389
+see: LOG
+
+### LOG
+syntax: LOG(numero) -> float
+
+Restituisce il logaritmo naturale (in base e) di un numero, l'inverso di `exp`. Il numero deve essere maggiore di 0, altrimenti il programma si ferma con "Logarithm of a number <= 0". Il logaritmo in un'altra base b è `log(n) / log(b)`.
+
+example:
+  print log(1), log(exp(3))
+  print "Bit per 1000 valori: "; int(log(1000) / log(2)) + 1
+output:
+  0             3
+  Bit per 1000 valori: 10
+see: LOG10, EXP
+
+### LOG10
+syntax: LOG10(numero) -> float
+
+Restituisce il logaritmo in base 10 di un numero (maggiore di 0). `int(log10(n)) + 1` è il numero di cifre di un intero positivo n.
+
+example:
+  print log10(1000), log10(2)
+  n = 45678
+  print n; " ha "; int(log10(n)) + 1; " cifre"
+output:
+  3             0.30103
+  45678 ha 5 cifre
+see: LOG
+
+### PI
+syntax: PI -> 3.141593
+
+Restituisce il numero pi greco, il rapporto tra una circonferenza e il suo diametro.
+
+example:
+  r = 10
+  print "Circonferenza: "; 2 * pi * r
+  print "Area: "; pi * r ^ 2
+output:
+  Circonferenza: 62.83186
+  Area: 314.1593
+
+### MIN, MAX
+syntax: MIN(numero, numero [, numero...]) -> numero
+syntax: MAX(numero, numero [, numero...]) -> numero
+syntax: MIN(array)    MAX(array)
+
+Restituiscono il più piccolo (`min`) o il più grande (`max`) dei loro argomenti, che possono essere quanti numeri vuoi, oppure un solo array di numeri. Il risultato è uno dei valori, con il suo tipo. Un array vuoto ferma il programma con "Empty array".
+
+example:
+  print min(4, -2, 7), max(4, -2, 7), max(2, 2.5)
+  temps = [18.5, 21, 16, 24.5, 19]
+  print "Da "; min(temps); " a "; max(temps)
+output:
+  -2            7             2.5
+  Da 16 a 24.5
+see: CLAMP
+
+### CLAMP
+syntax: CLAMP(numero, minimo, massimo) -> numero
+
+Restituisce il numero limitato all'intervallo minimo..massimo: `minimo` quando il numero è più piccolo, `massimo` quando è più grande, il numero stesso altrimenti. I giochi la usano per tenere un'astronave sullo schermo: `x = clamp(x, 0, width - 1)`.
+
+example:
+  print clamp(15, 0, 10), clamp(-3, 0, 10), clamp(4, 0, 10)
+  volume = 120
+  volume = clamp(volume, 0, 100)
+  print "Volume: "; volume
+output:
+  10            0             4
+  Volume: 100
+see: MIN, MAX
+
+== Numeri casuali
+
+### RND
+syntax: RND -> float, 0 <= valore < 1
+syntax: RND(n) -> intero, 0 .. n-1
+
+Restituisce un numero casuale. Senza argomento, un float da 0 (compreso) a 1 (escluso). Con un argomento n, un intero da 0 a n-1: `rnd(6) + 1` lancia un dado, `rnd(width)` è una x casuale sullo schermo, `items[rnd(len(items))]` sceglie un elemento di un array. Con n <= 0 il risultato è 0.
+
+I numeri vengono da una sequenza che sembra casuale. All'inizio di ogni programma la sequenza è diversa; `randomize` con un numero ripete la stessa sequenza.
+
+example:
+  dice = rnd(6) + 1
+  colors = ["rosso", "verde", "blu"]
+  print "Dado: "; dice; ", colore: "; colors[rnd(3)]
+  if rnd < 0.5 then print "testa" else print "croce"
+see: RANDOMIZE
+
+### RANDOMIZE
+syntax: RANDOMIZE [seme]
+
+Comincia una nuova sequenza di numeri casuali. Con un numero (il seme), la sequenza è sempre la stessa per lo stesso seme: utile per ripetere una prova, o per generare ogni volta lo stesso livello "casuale". Senza argomento, il seme viene dall'orologio.
+
+example:
+  randomize 1
+  print rnd(100), rnd(100), rnd(100)
+  randomize 1
+  print rnd(100), rnd(100), rnd(100)
+output:
+  29            32            99
+  29            32            99
+see: RND
+
+== Stringhe
+
+Le posizioni nelle stringhe partono da 1: il primo carattere di "Ciao" è alla posizione 1. Le funzioni che prendono una parte di una stringa non fermano mai il programma per posizioni o lunghezze fuori dalla stringa: restituiscono ciò che c'è (eventualmente una stringa vuota).
+
+### LEN
+syntax: LEN(stringa) -> intero
+syntax: LEN(array) -> intero
+
+Restituisce il numero di caratteri di una stringa, o il numero di elementi di un array (tutti gli elementi, per un array a più dimensioni).
+
+example:
+  print len("Ciao"), len(""), len([10, 20, 30])
+  name = "FabBASIC"
+  print name; " ha "; len(name); " lettere"
+output:
+  4             0             3
+  FabBASIC ha 8 lettere
+see: UBOUND
+
+### LEFT
+syntax: LEFT(stringa, n) -> stringa
+
+Restituisce i primi n caratteri di una stringa (tutta la stringa quando è più corta, "" quando n è 0 o meno).
+
+example:
+  print left("FabBASIC", 3)
+  day = "Domenica"
+  print left(day, 3); "."
+output:
+  Fab
+  Dom.
+see: RIGHT, MID
+
+### RIGHT
+syntax: RIGHT(stringa, n) -> stringa
+
+Restituisce gli ultimi n caratteri di una stringa. Con una stringa di zeri completa i numeri: `right("000" & n, 3)` scrive 7 come "007".
+
+example:
+  print right("FabBASIC", 5)
+  n = 7
+  print right("000" & n, 3)
+  file = "photo.jpg"
+  print "Estensione: "; right(file, 3)
+output:
+  BASIC
+  007
+  Estensione: jpg
+see: LEFT, MID
+
+### MID
+syntax: MID(stringa, inizio [, n]) -> stringa
+
+Restituisce n caratteri di una stringa a partire dalla posizione `inizio` (il primo carattere è 1). Senza n, restituisce tutto da `inizio` alla fine.
+
+example:
+  s = "Ciao, mondo"
+  print mid(s, 7, 5)
+  print mid(s, 7)
+  for i = 1 to 5 : print mid("ABCDE", i, 1); " "; : next
+  print
+output:
+  mondo
+  mondo
+  A B C D E
+see: LEFT, RIGHT, INSTR
+
+### INSTR
+syntax: INSTR(stringa, cerca) -> posizione
+syntax: INSTR(inizio, stringa, cerca) -> posizione
+
+Cerca il testo `cerca` dentro `stringa` e restituisce la posizione del suo primo carattere, oppure 0 quando non c'è. Con `inizio`, la ricerca comincia da quella posizione: trova le occorrenze successive. Maiuscole e minuscole sono diverse (usa `ucase` su entrambe le stringhe per ignorarle).
+
+example:
+  s = "banana"
+  print instr(s, "an"), instr(3, s, "an"), instr(s, "x")
+  mail = "anna@example.com"
+  at = instr(mail, "@")
+  print "Utente: "; left(mail, at - 1); ", dominio: "; mid(mail, at + 1)
+output:
+  2             4             0
+  Utente: anna, dominio: example.com
+see: MID, REPLACE, SPLIT
+
+### UCASE, LCASE
+syntax: UCASE(stringa) -> stringa
+syntax: LCASE(stringa) -> stringa
+
+Restituiscono la stringa con tutte le lettere maiuscole (`ucase`) o minuscole (`lcase`). Gli altri caratteri non cambiano. Confronta `ucase(answer) = "SI"` per accettare "si", "Si" e "SI".
+
+example:
+  print ucase("Ciao 123"), lcase("FabBASIC")
+  answer = "Si"
+  if ucase(answer) = "SI" then print "ok"
+output:
+  CIAO 123      fabbasic
+  ok
+
+### TRIM, LTRIM, RTRIM
+syntax: TRIM(stringa) -> stringa
+syntax: LTRIM(stringa) -> stringa
+syntax: RTRIM(stringa) -> stringa
+
+Restituiscono la stringa senza gli spazi (e le tabulazioni, i fine riga) ai due estremi (`trim`), all'inizio (`ltrim`) o alla fine (`rtrim`). Usale sul testo scritto dall'utente o letto dai file.
+
+example:
+  s = "   tanto spazio   "
+  print "[" & trim(s) & "]"
+  print "[" & ltrim(s) & "]"
+  print "[" & rtrim(s) & "]"
+output:
+  [tanto spazio]
+  [tanto spazio   ]
+  [   tanto spazio]
+
+### STR
+syntax: STR(valore) -> stringa
+
+Restituisce un numero come testo, scritto come lo scriverebbe `print` (senza spazi). Una stringa viene restituita così com'è. Per unire numeri a stringhe, `&` e `{espressione}` fanno la stessa conversione da soli.
+
+example:
+  s = str(3.5) & "|" & str(42)
+  print s, len(str(1 / 3))
+output:
+  3.5|42        9
+see: VAL, HEX
+
+### VAL
+syntax: VAL(stringa) -> numero
+
+Restituisce il numero scritto all'inizio di una stringa, come intero o float: gli spazi prima vengono saltati, la lettura si ferma al primo carattere che non può far parte del numero. Sono accettati i numeri esadecimali `&H` e binari `&B`. Una stringa che non comincia con un numero dà 0.
+
+example:
+  print val("42"), val(" 3.5 kg"), val("&HFF"), val("-2e3"), val("abc")
+  total = val("12") + val("30")
+  print total
+output:
+  42            3.5           255           -2000         0
+  42
+see: STR
+
+### CHR
+syntax: CHR(codice) -> stringa
+
+Restituisce la stringa di un carattere con il codice dato (32 è uno spazio, 65 è "A", 97 è "a"; i codici 0..127 sono ASCII, 128..255 dipendono dal carattere tipografico).
+
+example:
+  print chr(65); chr(66); chr(67)
+  for c = 97 to 101 : print chr(c); : next
+  print
+output:
+  ABC
+  abcde
+see: ASC
+
+### ASC
+syntax: ASC(stringa) -> codice
+
+Restituisce il codice del primo carattere di una stringa (0 per una stringa vuota). Con `chr` converte tra caratteri e codici: `chr(asc(c) + 1)` è la lettera successiva.
+
+example:
+  print asc("A"), asc("a"), asc("")
+  c = "F"
+  print "Dopo "; c; " viene "; chr(asc(c) + 1)
+output:
+  65            97            0
+  Dopo F viene G
+see: CHR
+
+### HEX
+syntax: HEX(numero [, cifre]) -> stringa
+
+Restituisce un intero scritto in esadecimale (cifre 0-9 e A-F), con almeno `cifre` cifre (zeri aggiunti a sinistra). I numeri negativi sono scritti come valori a 32 bit (`hex(-1)` è "FFFFFFFF").
+
+example:
+  print hex(255), hex(10, 4), hex(-1)
+  print "Colore: #"; hex(255, 2); hex(128, 2); hex(0, 2)
+output:
+  FF            000A          FFFFFFFF
+  Colore: #FF8000
+see: BIN, VAL
+
+### BIN
+syntax: BIN(numero [, cifre]) -> stringa
+
+Restituisce un intero scritto in binario (cifre 0 e 1), con almeno `cifre` cifre. Utile per vedere i singoli bit di un valore letto da un sensore o da una porta.
+
+example:
+  print bin(5), bin(5, 8), bin(255)
+output:
+  101           00000101      11111111
+see: HEX
+
+### SPACE
+syntax: SPACE(n) -> stringa
+
+Restituisce una stringa di n spazi. Allinea i testi in colonne: `name & space(10 - len(name))`.
+
+example:
+  foreach f in ["fico", "banana", "kiwi"]
+    print f; space(8 - len(f)); "|"
+  next
+output:
+  fico    |
+  banana  |
+  kiwi    |
+see: STRING
+
+### STRING
+syntax: STRING(n, carattere) -> stringa
+syntax: STRING(n, codice) -> stringa
+
+Restituisce una stringa fatta di n volte lo stesso carattere, dato come stringa (ne viene usato il primo carattere) o come codice.
+
+example:
+  print string(10, "-")
+  print string(3, 42)
+  score = 4
+  print "Voto: "; string(score, "*"); string(5 - score, ".")
+output:
+  ----------
+  ***
+  Voto: ****.
+see: SPACE
+
+### REPLACE
+syntax: REPLACE(stringa, cerca, nuovo) -> stringa
+
+Restituisce la stringa con ogni occorrenza di `cerca` sostituita da `nuovo` (che può essere vuoto, per togliere `cerca`). Maiuscole e minuscole sono diverse.
+
+example:
+  print replace("2026-12-17", "-", "/")
+  print replace("a  b   c", " ", "")
+  print replace("gatto e gatto", "gatto", "cane")
+output:
+  2026/12/17
+  abc
+  cane e cane
+see: INSTR
+
+### SPLIT
+syntax: SPLIT(stringa [, separatore]) -> array
+
+Divide una stringa a ogni occorrenza del separatore (una virgola se manca) e restituisce l'array delle parti, senza i separatori. Due separatori di fila danno una parte vuota. Con un separatore vuoto l'intera stringa è l'unico elemento. È il modo per leggere righe CSV ed elenchi scritti dall'utente.
+
+example:
+  parts = split("rosso,verde,,blu")
+  print len(parts); " parti: "; parts[0]; " "; parts[1]; " ["; parts[2]; "] "; parts[3]
+  words = split("la volpe rossa salta", " ")
+  foreach w in words : print ucase(left(w, 1)); : next
+  print
+output:
+  4 parti: rosso verde [] blu
+  LVRS
+see: JOIN, INSTR
+
+### JOIN
+syntax: JOIN(array [, separatore]) -> stringa
+
+Restituisce gli elementi di un array uniti in una sola stringa, con il separatore (una virgola se manca) tra uno e l'altro. I numeri vengono scritti come testo. È l'inverso di `split`.
+
+example:
+  print join([1, 2, 3])
+  print join(["a", "b", "c"], " - ")
+  print join(split("x y z", " "), "")
+output:
+  1,2,3
+  a - b - c
+  xyz
+see: SPLIT
+
+== Array
+
+### UBOUND
+syntax: UBOUND(array [, dimensione]) -> intero
+
+Restituisce l'ultimo indice di un array: per `dim a[10]` è 10. Con `dimensione` (da 1 a 4), restituisce l'ultimo indice di quella dimensione di un array a più dimensioni. `for i = 0 to ubound(a)` percorre ogni elemento.
+
+example:
+  dim grid[4, 9]
+  print ubound(grid, 1), ubound(grid, 2)
+  v = [3, 1, 4, 1, 5]
+  for i = 0 to ubound(v) : print v[i] * 10; " "; : next
+  print
+output:
+  4             9
+  30 10 40 10 50
+see: LBOUND, LEN
+
+### LBOUND
+syntax: LBOUND(array [, dimensione]) -> 0
+
+Restituisce il primo indice di un array, che in FabBASIC è sempre 0. Esiste per compatibilità con i programmi scritti per altri BASIC.
+
+example:
+  v = [7, 8, 9]
+  for i = lbound(v) to ubound(v) : print v[i]; " "; : next
+  print
+output:
+  7 8 9
+see: UBOUND
+
+### SORT
+syntax: SORT array [, decrescente]
+
+Ordina sul posto gli elementi di un array, dal più piccolo al più grande (dal più grande quando `decrescente` è vero). I numeri sono ordinati per valore, le stringhe secondo i codici dei caratteri (maiuscole prima delle minuscole); in un array misto i numeri vengono prima delle stringhe. Gli elementi uguali mantengono il loro ordine. Un array di strutture non si può ordinare.
+
+example:
+  nums = [42, 7, 19, 3, 25]
+  sort nums
+  print join(nums, " ")
+  sort nums, true
+  print join(nums, " ")
+  names = ["Paolo", "anna", "Carlo"]
+  sort names
+  print join(names, " ")
+output:
+  3 7 19 25 42
+  42 25 19 7 3
+  Carlo Paolo anna
+
+== Tipi ed errori
+
+### TYPENAME
+syntax: TYPENAME(valore) -> "INTEGER", "UINT32", "FLOAT", "STRING", "ARRAY" o nome di una struttura
+
+Restituisce il nome del tipo di un valore. Utile nelle funzioni che accettano valori di tipi diversi, e per capire che cosa contiene una variabile. "UINT32" è il tipo degli interi sopra 2147483647; quelli più piccoli sono "INTEGER", anche quando vengono da una variabile `uint8` o `int16`. Un `char` è una "STRING". Per una struttura è il nome scritto dopo `type`.
+
+example:
+  print typename(1), typename(1.5), typename("s"), typename([1])
+  print typename(6 / 2), typename(7 / 2)
+output:
+  INTEGER       FLOAT         STRING        ARRAY
+  INTEGER       FLOAT
+
+### ERROR
+syntax: ERROR messaggio
+
+Ferma il programma con un messaggio di errore, mostrato come gli errori dell'interprete, con il numero di riga. Usalo quando un programma trova una situazione che non sa gestire: un file con un contenuto sbagliato, un dispositivo che non risponde, un valore non valido ricevuto dalla rete.
+
+example:
+  sub SetSpeed(v)
+    if v < 0 or v > 10 then error "La velocita' deve essere 0..10, non {v}"
+    print "Velocita' impostata a "; v
+  end sub
+  SetSpeed 5
+
+== Tempo
+
+### TIMER
+syntax: TIMER -> float
+
+Restituisce i secondi passati dall'avvio (con i millisecondi come decimali). La differenza tra due letture misura quanto dura qualcosa.
+
+example:
+  start = timer
+  total = 0
+  for i = 1 to 10000 : total += i : next
+  print "10000 addizioni in "; round(timer - start, 3); " s"
+see: MILLIS
+
+### MILLIS
+syntax: MILLIS -> intero
+
+Restituisce i millisecondi passati dall'avvio, come intero. I programmi la usano per fare qualcosa a intervalli regolari senza fermarsi, mentre continuano a leggere la tastiera: `if millis - last >= 1000 then ... last = millis`.
+
+example:
+  last = millis
+  ticks = 0
+  do
+    if millis - last >= 200 then
+      ticks += 1
+      print "tic "; ticks
+      last = millis
+    end if
+  loop until ticks = 5
+see: TIMER, DELAY
+
+### TIME
+syntax: TIME -> "hh:mm:ss"
+
+Restituisce l'ora dell'orologio della scheda come stringa di ore, minuti e secondi. L'orologio non è impostato quando la scheda viene accesa: parte dalle 00:00:00 del 1 gennaio 1970, a meno che la scheda non lo abbia impostato dalla rete (l'app FabBASIC non lo fa da sola).
+
+example:
+  t = time
+  print "Ora: "; t
+  print "Ore: "; val(left(t, 2)); ", minuti: "; val(mid(t, 4, 2))
+see: DATE
+
+### DATE
+syntax: DATE -> "yyyy-mm-dd"
+
+Restituisce la data dell'orologio della scheda come stringa di anno, mese e giorno (lo stesso orologio di `time`). Questo formato si ordina correttamente come stringa, il che lo rende adatto per nomi di file e registri.
+
+example:
+  d = date
+  parts = split(d, "-")
+  print "Giorno "; parts[2]; " del mese "; parts[1]; " del "; parts[0]
+see: TIME
+
+### DELAY
+syntax: DELAY ms
+
+Aspetta il numero di millisecondi indicato (1000 = un secondo). Il display, gli sprite e il suono continuano a funzionare durante l'attesa, e CTRL+C ferma comunque il programma. Per le animazioni preferisci `waitvsync`, che segue l'aggiornamento del monitor.
+
+example:
+  for i = 3 to 1 step -1
+    print i; "..."
+    delay 1000
+  next
+  print "Via!"
+see: MILLIS, WAITVSYNC

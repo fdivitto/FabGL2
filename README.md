@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/license-GPL%20v3-1F6FEB)](#license)
 [![Docs](https://img.shields.io/badge/docs-fabglib.org-F28C28)](https://www.fabglib.org)
 
-**[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[FabBASIC manual (PDF)](docs/fabbasic/FabBASIC_Manual.pdf)** &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Web Flasher](https://www.fabglib.org/flasher/)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Apps](#apps)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
+**[Documentation](https://www.fabglib.org)** &nbsp;·&nbsp; **[Tutorial (PDF)](docs/tutorial/FabGL2_Tutorial.pdf)** &nbsp;·&nbsp; **[FabBASIC manual (PDF)](docs/fabbasic/FabBASIC_Manual.pdf)** ([Italiano](docs/fabbasic/FabBASIC_Manuale.pdf)) &nbsp;·&nbsp; **[Try it on your Mac](https://www.fabglib.org/FabGL_Emulator_macOS.zip)** &nbsp;·&nbsp; **[Web Flasher](https://www.fabglib.org/flasher/)** &nbsp;·&nbsp; **[Screenshots](#screenshots)** &nbsp;·&nbsp; **[Apps](#apps)** &nbsp;·&nbsp; **[Quick start](#using-fabgl2-in-your-project)** &nbsp;·&nbsp; **[Migrating from FabGL 1.x](docs/MIGRATION.md)**
 
 FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video output, PS/2 and Bluetooth (BLE) keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine, a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000).
 
@@ -16,7 +16,7 @@ FabGL2 is the successor of FabGL 1.x. It is a pure [ESP-IDF](https://github.com/
 
 - **API documentation and user guide:** [www.fabglib.org](https://www.fabglib.org) (sources of the guide in [docs/guide](docs/guide))
 - **Tutorial (PDF):** [FabGL2 Tutorial](docs/tutorial/FabGL2_Tutorial.pdf): installation on macOS, Windows and Linux, a tour of the library and of the apps, complete applications step by step (sources in [docs/tutorial](docs/tutorial), built by `tools/build_tutorial.py`)
-- **FabBASIC manual (PDF):** [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf), for the [FabBASIC](apps/Developing/FabBASIC) IDE app: a tutorial (programming in BASIC on the board, from the first `print` to games, web servers and sensors) and the complete reference of the language and of every command, each with an example
+- **FabBASIC manual (PDF):** [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf) (Italian translation: [Manuale FabBASIC](docs/fabbasic/FabBASIC_Manuale.pdf)), for the [FabBASIC](apps/Developing/FabBASIC) IDE app: a tutorial (programming in BASIC on the board, from the first `print` to games, web servers and sensors) and the complete reference of the language and of every command, each with an example
 - **Try it on your Mac:** [FabGL Emulator](https://www.fabglib.org/FabGL_Emulator_macOS.zip) (macOS 13 or newer, Apple silicon and Intel) runs the apps on the Mac, with no board: VGA monitor, sound, keyboard, mouse, SD card and network. See [Extras/FabGLEmulator](Extras/FabGLEmulator/README.md) (first launch, build from source)
 - **Web Flasher:** [install the apps from the browser](https://www.fabglib.org/flasher/) (Chrome or Edge, Web Serial): connect an ESP32 or ESP32-S3 board with USB, pick an app, press Install. No ESP-IDF needed
 - **Migrating from FabGL 1.x:** [docs/MIGRATION.md](docs/MIGRATION.md)
@@ -60,7 +60,7 @@ All the pictures are taken from the apps included in this repository, running on
 - **Audio**: multi-channel sound engine with sine, square, triangle, sawtooth and noise generators and sampled sounds, mixed to a mono output through the DAC, sigma-delta modulation or I2S (ES8311 codec or I2S amplifier, ESP32-S3), plus a polyphonic synthesizer (ADSR envelope and resonant low-pass filter per voice)
 - **Graphical user interface**: overlapping windows, mouse support and a rich set of controls (buttons, text edits, check boxes, combo boxes, list boxes, sliders, progress bars, knobs, toggle switches, level and led bars, graphs, an on-screen piano keyboard, etc.), plus ready-made InputBox dialogs and a dark theme (`uiDarkTheme`)
 - **Terminal**: ANSI/VT100 compatible terminal with VT52, ADM-3A, ADM-31, Hazeltine 1500, Osborne I and Kaypro emulations, plus FabGL-specific sequences for graphics, sound and GPIO
-- **Scripting**: FabBASIC, a structured BASIC without line numbers (`sub`/`function` with local variables, structures, modern loops) with graphics, sprites, sound, files, network commands (web server, MQTT, language models on Ollama or any OpenAI compatible server), usable as the scripting language of an application, plus a code editor control with syntax coloring (`uiCodeEditor`) and an IDE app ([FabBASIC](apps/Developing/FabBASIC), manual: [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf))
+- **Scripting**: FabBASIC, a structured BASIC without line numbers (`sub`/`function` with local variables, structures, modern loops) with graphics, sprites, sound, files, network commands (web server, MQTT, language models on Ollama or any OpenAI compatible server), usable as the scripting language of an application, plus a code editor control with syntax coloring (`uiCodeEditor`) and an IDE app ([FabBASIC](apps/Developing/FabBASIC), manual: [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf), [in Italian](docs/fabbasic/FabBASIC_Manuale.pdf))
 - **Emulation**: Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, VIC-20, IBM PC and Macintosh apps
 - **Utilities**: serial port, UART stream, I2C, DS3231 real-time clock, MCP23S17 GPIO expander, file browser (SPIFFS and SD card), NVS preferences, WiFi, HTTP, TCP and ICMP helpers, web server, MQTT and LLM clients
 
@@ -356,7 +356,8 @@ tools/build_tutorial.py      # run it before tools/build_docs.sh
 ```
 
 The FabBASIC manual (`docs/fabbasic/FabBASIC_Manual.pdf`) is generated the same way, from the tutorial chapters in
-`docs/fabbasic/tutorial` and the reference sources in `docs/fabbasic/reference`. The script compiles every program
+`docs/fabbasic/tutorial` and the reference sources in `docs/fabbasic/reference`, together with its Italian translation
+(`docs/fabbasic/FabBASIC_Manuale.pdf`, sources in `docs/fabbasic/it`, same files and names). The script compiles every program
 of the manual and of the app examples with the interpreter (and runs the ones with a printed output, comparing it),
 and fails when a command of the interpreter has no entry in the reference or is missing from the help of the IDE
 app. `tools/build_docs.sh` refuses to run when the manual is older than the FabBASIC sources:
@@ -365,6 +366,10 @@ app. `tools/build_docs.sh` refuses to run when the manual is older than the FabB
 tools/build_basic_docs.py           # after every change of FabBASIC, before tools/build_docs.sh
 tools/build_basic_docs.py --check   # only check the programs, the reference and the help
 ```
+
+The Italian manual must follow the English one: when an English chapter or reference file changes, the build fails
+until the same change is made in `docs/fabbasic/it`; then `tools/build_basic_docs.py --translated` records the English
+sources the translation corresponds to.
 
 
 ## License

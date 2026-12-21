@@ -1,0 +1,134 @@
+<section class="chapter">
+<h1>Un giro dell'IDE</h1>
+
+<p class="lead">L'app FabBASIC è un IDE (ambiente di sviluppo integrato): un editor con la colorazione della
+sintassi, una barra dei menu, un pannello Immediate per i comandi diretti, gli esempi, l'aiuto e le opzioni. Questo
+capitolo mostra come usarli.</p>
+
+<figure class="shot w80"><img src="apps/Developing/FabBASIC/screenshots/fabbasic_1.webp">
+<figcaption>L'IDE: barra dei menu, editor, pannello Immediate e riga di stato</figcaption></figure>
+
+<h2>Lo schermo</h2>
+
+<p>Dall'alto:</p>
+
+<ul>
+<li>la <b>barra dei menu</b>: File, Edit, View, Run, Tools, Help;</li>
+<li>l'<b>editor</b>, dove scrivi il programma. Parole chiave, comandi, numeri, stringhe e commenti hanno colori
+diversi;</li>
+<li>il <b>pannello Immediate</b>: le istruzioni che scrivi nella sua riga in basso vengono eseguite subito;</li>
+<li>la <b>riga di stato</b>: posizione del cursore, messaggi ed errori.</li>
+</ul>
+
+<p>Al primo avvio l'editor mostra l'esempio Hello World. In seguito l'app riapre l'ultimo programma che hai salvato
+o aperto.</p>
+
+<h2>Eseguire un programma</h2>
+
+<p>Premi <b>F5</b> (oppure <b>CTRL+R</b>, oppure Run nel menu). Il programma occupa tutto lo schermo; quando
+finisce, "Press a key" ti riporta all'editor. <b>CTRL+C</b> ferma in qualsiasi momento un programma in
+esecuzione.</p>
+
+<p>Se il programma contiene un errore, la riga di stato mostra il messaggio e l'editor evidenzia la riga. Prova:
+scrivi <code>print 10 / </code> e premi F5.</p>
+
+<h2>Menu e tasti</h2>
+
+<p>I menu si aprono con il mouse, con <b>ALT</b> + la lettera sottolineata del titolo (ALT+F apre File) oppure con
+<b>F10</b>. Sulle tastiere compatte senza ALT sinistro funziona anche AltGr + la lettera. Ogni comando ha anche un
+tasto:</p>
+
+<table class="compact">
+<thead><tr><th>Tasto</th><th>Azione</th></tr></thead>
+<tbody>
+<tr><td>F5, CTRL+R</td><td>Esegue il programma (CTRL+C lo ferma)</td></tr>
+<tr><td>CTRL+S</td><td>Salva (chiede un nome solo la prima volta)</td></tr>
+<tr><td>F2</td><td>Salva con nome: scegli un nome e una cartella sulla scheda SD (viene aggiunto <code>.bas</code>)</td></tr>
+<tr><td>CTRL+O</td><td>Apre un programma dalla scheda SD</td></tr>
+<tr><td>CTRL+N</td><td>Nuovo programma</td></tr>
+<tr><td>F4</td><td>Esempi: apre uno dei programmi inclusi</td></tr>
+<tr><td>CTRL+F, F3</td><td>Cerca, cerca il successivo</td></tr>
+<tr><td>CTRL+G</td><td>Va a una riga</td></tr>
+<tr><td>F6</td><td>Passa dall'editor al pannello Immediate e viceversa</td></tr>
+<tr><td>F9</td><td>Opzioni</td></tr>
+<tr><td>F1</td><td>Aiuto: il riferimento rapido</td></tr>
+</tbody>
+</table>
+
+<p>Nell'editor: le frecce, Home/End, PgUp/PgDn e CTRL+frecce spostano il cursore, SHIFT seleziona, CTRL+C, CTRL+X e
+CTRL+V copiano, tagliano e incollano, CTRL+Z e CTRL+Y annullano e ripristinano, CTRL+D duplica la riga, CTRL+L la
+cancella, TAB e SHIFT+TAB indentano le righe selezionate. Invio mantiene l'indentazione della riga sopra. Il mouse
+seleziona il testo e la rotellina scorre.</p>
+
+<h2>Il pannello Immediate</h2>
+
+<p>Scrivi un'istruzione nella riga in basso del pannello e premi Invio: viene eseguita subito. È una calcolatrice,
+un modo rapido per provare un comando e una finestra sulle variabili del tuo programma.</p>
+
+<pre class="bas">
+print 2 ^ 10, sqr(2)
+print ucase("fabgl"), len("ciao")
+files
+circle 100, 100, 50, red
+</pre>
+
+<p>Le istruzioni che stampano (matematica, stringhe, file, rete) scrivono nel pannello, <code>input</code> legge la
+riga scritta nella riga di input e <code>cls</code> cancella il pannello. Le istruzioni che disegnano o usano il
+mouse (<code>circle</code>, <code>color</code>, <code>mouse</code>...) occupano tutto lo schermo, come un programma.
+Su e Giù richiamano le righe già scritte. Le istruzioni possono chiamare le <code>sub</code> e le
+<code>function</code> del programma nell'editor e, dopo un'esecuzione, vedono le sue variabili con gli ultimi
+valori: un modo rapido per guardare dentro un programma che ha fatto qualcosa di inatteso. Trascina la barra sopra il
+titolo del pannello per renderlo più alto.</p>
+
+<h3>Programmi nel pannello Immediate</h3>
+
+<p>Anche un programma che non disegna può girare nel pannello: scrivi <code>graphics off</code> nella sua prima
+riga. F5 allora lo esegue sotto l'editor, il suo testo compare mentre gira e il codice resta in vista; quando
+finisce sei subito di nuovo nell'editor. Se il pannello è nascosto, F5 lo mostra.</p>
+
+<pre class="bas prog">
+graphics off
+input "Quanti quadrati"; n
+for i = 1 to n
+  print i, i * i
+next
+</pre>
+
+<p><code>input</code> mostra la sua domanda nel pannello e legge la riga scritta nella riga di input in basso. I
+comandi di disegno, <code>color</code>, <code>locate</code>, gli sprite e il mouse non sono ammessi in un programma
+così: l'editor li segnala come errori prima di eseguirlo. Vedi <code>graphics off</code> nella parte V.</p>
+
+<h2>Esempi e aiuto</h2>
+
+<div class="shots2">
+<figure class="shot"><img src="apps/Developing/FabBASIC/screenshots/fabbasic_2.webp">
+<figcaption>F4: gli esempi inclusi</figcaption></figure>
+<figure class="shot"><img src="apps/Developing/FabBASIC/screenshots/fabbasic_7.webp">
+<figcaption>F1: l'aiuto</figcaption></figure>
+</div>
+
+<p><b>F4</b> elenca i programmi inclusi: Hello World, grafica, l'insieme di Mandelbrot, sprite, musica, un gioco
+Snake, un orologio analogico, un programma di disegno, file, rete, algoritmi, un campo di stelle, un server web, una
+chat MQTT, I/O hardware, un terminale seriale e una chat con un modello linguistico. Aprine uno, eseguilo,
+modificalo: è il modo più rapido per imparare. Salvando un esempio scrivi la tua copia sulla scheda SD.</p>
+
+<p><b>F1</b> apre l'aiuto: un elenco di argomenti a sinistra (l'IDE, il linguaggio, ogni gruppo di comandi) e il
+riferimento rapido a destra: la sintassi di ogni comando e funzione. Le descrizioni dettagliate, con esempi, sono
+nella parte V di questo manuale. L'aiuto nell'app è in inglese.</p>
+
+<h2>Opzioni</h2>
+
+<figure class="shot w60"><img src="apps/Developing/FabBASIC/screenshots/fabbasic_6.webp">
+<figcaption>F9: le opzioni</figcaption></figure>
+
+<p><b>F9</b> (Tools, Options) imposta il tema dei colori (chiaro, scuro, blu) e il colore d'accento, il carattere
+dell'editor e la sua dimensione, i numeri di riga, l'indentazione automatica, la dimensione dell'indentazione, la
+forma del cursore, il pannello Immediate, la disposizione della tastiera e la rete WiFi usata dal comando
+<code>wifi</code>. Le impostazioni vengono salvate per l'avvio successivo. <b>Defaults</b>, confermato con OK,
+rimette i valori originali, l'altezza originale del pannello Immediate e il programma Hello World; la rete WiFi e i
+tuoi file restano.</p>
+
+<div class="note"><p>Imposta per prima la disposizione della tastiera: con quella sbagliata alcuni simboli
+(virgolette, parentesi, due punti) sono su tasti inattesi.</p></div>
+
+</section>

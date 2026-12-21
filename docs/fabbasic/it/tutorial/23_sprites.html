@@ -1,0 +1,184 @@
+<section class="chapter">
+<h1>Sprite e un gioco completo</h1>
+
+<p class="lead">Gli sprite sono piccole immagini che si muovono sullo schermo senza cancellare ciò che sta sotto.
+Con bitmap, sprite e collisioni puoi scrivere veri giochi: questo capitolo finisce con uno.</p>
+
+<h2>Bitmap</h2>
+
+<p>Una bitmap è un'immagine descritta da una stringa, un carattere per pixel, una riga dopo l'altra:
+<code>.</code> (o uno spazio) è trasparente, <code>0</code>..<code>9</code> e <code>A</code>..<code>F</code> sono i
+colori 0..15 (quindi <code>F</code> è bianco brillante, <code>E</code> ciano brillante, <code>B</code> giallo
+brillante, <code>9</code> rosso brillante). <code>bitmap n, larghezza, altezza, dati</code> definisce la bitmap n
+(0..63); <code>drawbitmap n, x, y</code> la disegna sullo schermo come un timbro.</p>
+
+<pre class="bas prog">
+' un timbro sorridente
+smiley = "..BBBB.." + _
+         ".BBBBBB." + _
+         "BB0BB0BB" + _
+         "BBBBBBBB" + _
+         "B0BBBB0B" + _
+         "BB0000BB" + _
+         ".BBBBBB." + _
+         "..BBBB.."
+bitmap 0, 8, 8, smiley
+cls
+for i = 1 to 100
+  drawbitmap 0, rnd(width - 8), rnd(height - 8)
+next
+k = getkey
+</pre>
+
+<p>Scrivere le righe una sotto l'altra, unite con <code>+</code> e con la continuazione di riga <code>_</code>,
+mostra l'immagine nel sorgente stesso. <code>replace</code> crea copie in altri colori:
+<code>bitmap 1, 8, 8, replace(smiley, "B", "A")</code> è un sorriso verde.</p>
+
+<h2>Sprite</h2>
+
+<p><code>sprite n, bitmap</code> crea lo sprite n (0..31) con una bitmap e lo mostra; <code>spritepos n, x, y</code>
+lo sposta. Quando uno sprite si muove, lo schermo sotto di lui viene ripristinato: non serve cancellare. Con più
+bitmap, <code>sprite n, b1, b2, ...</code> crea uno sprite animato, e <code>spriteframe n, -1</code> mostra il suo
+fotogramma successivo. <code>spriteshow n, false</code> lo nasconde.</p>
+
+<pre class="bas prog">
+' uno sprite sopra uno sfondo
+smiley = "..BBBB..|.BBBBBB.|BB0BB0BB|BBBBBBBB|B0BBBB0B|BB0000BB|.BBBBBB.|..BBBB.."
+bitmap 0, 8, 8, replace(smiley, "|", "")
+bitmap 1, 8, 8, replace(replace(smiley, "|", ""), "B", "A")
+cls
+for i = 1 to 30                                    ' un po' di sfondo
+  fillrect rnd(width), rnd(height), rnd(width), rnd(height), rnd(8)
+next
+sprite 0, 0, 1                                     ' due fotogrammi
+x = 0 : t = 0
+do
+  x = (x + 2) mod width
+  spritepos 0, x, height / 2 + 40 * sin(x / 30)
+  t += 1
+  if t mod 10 = 0 then spriteframe 0, -1           ' cambia colore ogni 10 fotogrammi
+  waitvsync
+loop until inkey = "ESC"
+</pre>
+
+<p>Qui le righe sono separate da <code>|</code> per leggibilità, e <code>replace</code> le toglie prima di
+<code>bitmap</code>.</p>
+
+<h2>Collisioni</h2>
+
+<p><code>spritehit(a, b)</code> è <code>true</code> quando i pixel visibili degli sprite a e b si toccano.
+<code>spritex(n)</code> e <code>spritey(n)</code> danno la posizione di uno sprite. È tutto ciò che serve a un gioco
+per sapere quando il giocatore prende qualcosa, o viene preso.</p>
+
+<h2>Star Catcher</h2>
+
+<p>Le stelle cadono dal cielo; muovi il cestino con le frecce e prendile. Ogni stella vale 10 punti, ogni 100 punti
+le stelle cadono più veloci, e una stella che tocca terra costa una vita.</p>
+
+<pre class="bas prog">
+' Star Catcher
+const STARS = 5, BASKET = 0
+randomize timer
+w = width : h = height
+
+basketPic = "F..............F" + _
+            "FF............FF" + _
+            ".FEEEEEEEEEEEEF." + _
+            ".FEEEEEEEEEEEEF." + _
+            "..FEEEEEEEEEEF.." + _
+            "..FFFFFFFFFFFF.."
+starPic = "...B..." + _
+          "..BBB.." + _
+          "BBBBBBB" + _
+          ".BBBBB." + _
+          "..BBB.." + _
+          ".BB.BB." + _
+          "B.....B"
+bitmap 0, 16, 6, basketPic
+bitmap 1, 7, 7, starPic
+bitmap 2, 7, 7, replace(starPic, "B", "F")
+
+dim sx[STARS], sy[STARS], sv[STARS]
+score = 0 : lives = 3 : level = 0
+
+sub NewStar(i)
+  sx[i] = rnd(w - 7)
+  sy[i] = 20 - rnd(h \ 2)
+  sv[i] = 1 + rnd(2) + level
+end sub
+
+sub ShowStatus
+  fillrect 0, 0, w - 1, 15, blue
+  font 2
+  text 4, 4, "PUNTI {score}   VITE {lives}   LIVELLO {level + 1}", brightwhite
+end sub
+
+cls
+ShowStatus
+bx = w \ 2 - 8 : by = h - 12
+sprite BASKET, 0
+for i = 1 to STARS
+  sprite i, 1, 2
+  NewStar i
+next
+
+frame = 0
+do
+  if keydown("LEFT") then bx = max(0, bx - 5)
+  if keydown("RIGHT") then bx = min(w - 16, bx + 5)
+  spritepos BASKET, bx, by
+  for i = 1 to STARS
+    sy[i] += sv[i]
+    spritepos i, sx[i], sy[i]
+    if spritehit(BASKET, i) then
+      score += 10
+      level = score \ 100
+      sound 1500, 40, 80
+      NewStar i
+      ShowStatus
+    elseif sy[i] > h then
+      lives -= 1
+      sound 120, 250, 100, 3
+      NewStar i
+      ShowStatus
+    end if
+  next
+  frame += 1
+  if frame mod 8 = 0 then
+    for i = 1 to STARS
+      spriteframe i, -1
+    next
+  end if
+  waitvsync
+loop until lives = 0 or keydown("ESC")
+
+for i = 0 to STARS
+  spriteshow i, false
+next
+font 7
+msg = "FINE PARTITA - {score} punti"
+text (w - textwidth(msg)) \ 2, h \ 2 - 12, msg, brightyellow
+play "T180 O4 L8 G E C < G2"
+k = getkey
+</pre>
+<figure class="shot w60"><img src="docs/fabbasic/images/starcatcher.png"><figcaption>Star Catcher (dalla versione inglese del programma)</figcaption></figure>
+
+
+<p>Come funziona:</p>
+
+<ul>
+<li>lo sprite 0 è il cestino, gli sprite da 1 a 5 le stelle, ognuna con due fotogrammi (giallo e bianco) che si
+alternano ogni 8 fotogrammi dello schermo: le stelle brillano;</li>
+<li>gli array <code>sx</code>, <code>sy</code> e <code>sv</code> conservano posizione e velocità di ogni stella;
+<code>NewStar</code> rimette una stella sopra il bordo superiore dello schermo, con una velocità che cresce con il
+livello;</li>
+<li><code>keydown</code> muove il cestino in modo fluido, <code>min</code> e <code>max</code> lo tengono dentro lo
+schermo;</li>
+<li><code>spritehit</code> rileva la presa; punteggio, vite e livello vengono ridisegnati solo quando cambiano.</li>
+</ul>
+
+<div class="tip"><p>Idee per farlo tuo: uno sprite bomba da evitare, un record salvato sulla scheda SD (capitolo
+"File"), uno sfondo disegnato con <code>fillrect</code> e <code>circle</code>, musica tra un livello e
+l'altro.</p></div>
+
+</section>

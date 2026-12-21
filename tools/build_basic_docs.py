@@ -4,6 +4,12 @@
 # docs/fabbasic/tutorial) followed by the reference of the language and of every command and function
 # (docs/fabbasic/reference/*.ref, format described above writeReference()) and an index.
 #
+# It also builds the Italian translation, docs/fabbasic/FabBASIC_Manuale.pdf, from docs/fabbasic/it (same file
+# names and format: tutorial/, reference/, cover.html, plus fabbasic_it.css). The translation must follow the English
+# manual: docs/fabbasic/it/sources_en.sha256 holds the hashes of the English sources it was translated from, and the
+# build fails when an English file changed after that (or when the two versions differ in files, entries, examples,
+# programs or sections). Update the Italian files, then record the new state with --translated.
+#
 # Run it after every change of FabBASIC (language, commands, help, examples): tools/build_docs.sh refuses to run
 # when the sources changed after the last build (hash in docs/fabbasic/sources.sha256).
 #
@@ -22,6 +28,7 @@
 #   tools/build_basic_docs.py --check     # only check the programs, the reference and the help
 #   tools/build_basic_docs.py --hash      # print the sources hash (used by tools/build_docs.sh)
 #   tools/build_basic_docs.py --html      # also keep the assembled HTML files (build_docs/fabbasic)
+#   tools/build_basic_docs.py --translated  # the Italian translation is up to date: record the English hashes
 
 import hashlib
 import html
@@ -47,6 +54,21 @@ CHECKER   = os.path.join(ROOT, "tools", "fabbasic_check.cpp")
 
 REFSRC    = os.path.join(DOCDIR, "reference")
 MANUAL_PDF = os.path.join(DOCDIR, "FabBASIC_Manual.pdf")
+ITDIR     = os.path.join(DOCDIR, "it")
+TRANSHASH = os.path.join(ITDIR, "sources_en.sha256")
+
+# the manuals: sources and the words written by this script
+LANGS = {
+  "en": {"tut": TUTSRC, "ref": REFSRC, "cover": os.path.join(DOCDIR, "cover.html"), "css": [], "out": MANUAL_PDF,
+         "title": "FabBASIC Manual", "label": "",
+         "example": "Example", "see": "See also", "page": "p.", "index": "Index", "symbols": "Symbols",
+         "indexText": "Keywords, statements, commands and functions, with the page of their entry in the reference."},
+  "it": {"tut": os.path.join(ITDIR, "tutorial"), "ref": os.path.join(ITDIR, "reference"),
+         "cover": os.path.join(ITDIR, "cover.html"), "css": [os.path.join(ITDIR, "fabbasic_it.css")],
+         "out": os.path.join(DOCDIR, "FabBASIC_Manuale.pdf"), "title": "Manuale FabBASIC", "label": "it/",
+         "example": "Esempio", "see": "Vedi anche", "page": "pag.", "index": "Indice analitico", "symbols": "Simboli",
+         "indexText": "Parole chiave, istruzioni, comandi e funzioni, con la pagina della loro voce nel riferimento."},
+}
 
 
 def fail(msg):
@@ -155,9 +177,10 @@ def lowerName(item, names):
 
 
 class RefChapter:
-  def __init__(self, path, names):
+  def __init__(self, path, names, W=LANGS["en"]):
     self.path  = path
     self.names = names
+    self.W     = W
     self.lines = open(path, encoding="utf-8").read().split("\n")
 
   def block(self, i):
@@ -272,14 +295,15 @@ class RefChapter:
         if i < len(self.lines) and self.lines[i].rstrip() == "output:":
           output, i = self.block(i + 1)
         examples.append(("%s:%d" % (label, lineno), code + "\n", output))
-        out.append('<div class="codecap">Example</div><pre class="bas">%s</pre>' % code)
+        out.append('<div class="codecap">%s</div><pre class="bas">%s</pre>' % (self.W["example"], code))
         if output is not None:
           out.append('<pre class="output">%s</pre>' % output)
       elif line.startswith("see:"):
         flush()
         refs = [x.strip() for x in line[4:].split(",") if x.strip()]
-        out.append('<p class="see">See also: %s</p>' % ", ".join(
-          '<b>%s</b> <span class="sp">p.&nbsp;{{PAGE:ix-%s}}</span>' % (html.escape(lowerName(r, self.names)), slug(r)) for r in refs))
+        out.append('<p class="see">%s: %s</p>' % (self.W["see"], ", ".join(
+          '<b>%s</b> <span class="sp">%s&nbsp;{{PAGE:ix-%s}}</span>' % (html.escape(lowerName(r, self.names)),
+                                                                     self.W["page"], slug(r)) for r in refs)))
         self.seeRefs = getattr(self, "seeRefs", []) + [(lineno, r) for r in refs]
         i += 1
       else:
@@ -293,14 +317,14 @@ class RefChapter:
     return "\n".join(out), entries, examples
 
 
-def writeReference(names, srcdir):
-  """generates the reference chapters into srcdir; returns (number of entries, examples)"""
-  files = sorted(f for f in os.listdir(REFSRC) if f.endswith(".ref"))
+def writeReference(names, srcdir, W=LANGS["en"]):
+  """generates the reference chapters into srcdir; returns (entries {item: id}, examples)"""
+  files = sorted(f for f in os.listdir(W["ref"]) if f.endswith(".ref"))
   if not files:
-    fail("no reference chapters in %s" % REFSRC)
+    fail("no reference chapters in %s" % W["ref"])
   entries, examples, chapters, seeRefs = {}, [], [], []
   for f in files:
-    ch = RefChapter(os.path.join(REFSRC, f), names)
+    ch = RefChapter(os.path.join(W["ref"], f), names, W)
     text, e, ex = ch.parse()
     for k in e:
       if k in entries:
@@ -316,42 +340,112 @@ def writeReference(names, srcdir):
     covered |= set(re.findall(r"[A-Z][A-Z0-9_]*", it))
   missing = sorted(set(names) - covered)
   if missing:
-    fail("names without an entry in the reference (docs/fabbasic/reference): %s" % ", ".join(missing))
+    fail("names without an entry in the reference (%s): %s" % (os.path.relpath(W["ref"], ROOT), ", ".join(missing)))
   for f, l, r in seeRefs:
     if r not in entries:
-      fail("reference/%s:%d: \"see: %s\" has no entry" % (f, l, r))
+      fail("%sreference/%s:%d: \"see: %s\" has no entry" % (W["label"], f, l, r))
 
   # index
   rows, letter = [], None
   # symbols (operators, punctuation) first in one group, then the names by initial
-  group = lambda n: n[0].upper() if n[0].isalpha() else "Symbols"
+  group = lambda n: n[0].upper() if n[0].isalpha() else W["symbols"]
   for name in sorted(entries, key=lambda n: (n[0].isalpha(), n.upper())):
     if group(name) != letter:
       letter = group(name)
       rows.append('<div class="ix-letter">%s</div>' % letter)
     rows.append('<div class="ix"><span>%s</span><span class="tp">{{PAGE:%s}}</span></div>' %
                 (html.escape(lowerName(name, names)), entries[name]))
-  index = ('<section class="appendix"><h1>Index</h1>'
-           '<p>Keywords, statements, commands and functions, with the page of their entry in the reference.</p>'
-           '<div class="index">%s</div></section>' % "\n".join(rows))
+  index = ('<section class="appendix"><h1>%s</h1><p>%s</p><div class="index">%s</div></section>' %
+           (W["index"], W["indexText"], "\n".join(rows)))
 
   for i, c in enumerate(chapters):
     open(os.path.join(srcdir, "41_%02d.html" % (i + 1)), "w", encoding="utf-8").write(c)
   open(os.path.join(srcdir, "90_index.html"), "w", encoding="utf-8").write(index)
-  return len(entries), examples
+  return entries, examples
 
 
-def assembleManual(names):
-  """the sources of the manual: tutorial chapters + reference + index; returns (srcdir, entries, examples)"""
-  srcdir = os.path.join(WORKDIR, "manual_src")
+def assembleManual(names, lang):
+  """the sources of a manual: tutorial chapters + reference + index; returns (srcdir, entries, examples)"""
+  W = LANGS[lang]
+  srcdir = os.path.join(WORKDIR, "manual_src" + ("" if lang == "en" else "_" + lang))
   if os.path.exists(srcdir):
     shutil.rmtree(srcdir)
   os.makedirs(srcdir)
-  for f in os.listdir(TUTSRC):
+  for f in os.listdir(W["tut"]):
     if f.endswith(".html"):
-      shutil.copy(os.path.join(TUTSRC, f), srcdir)
-  count, examples = writeReference(names, srcdir)
-  return srcdir, count, examples
+      shutil.copy(os.path.join(W["tut"], f), srcdir)
+  entries, examples = writeReference(names, srcdir, W)
+  return srcdir, entries, examples
+
+
+# ------------------------------------------------------------------------------------------------------------
+# Italian translation: same structure as the English manual, translated from the current English sources
+
+def englishSources():
+  files = [os.path.join(TUTSRC, f) for f in sorted(os.listdir(TUTSRC)) if f.endswith(".html")]
+  files += [os.path.join(REFSRC, f) for f in sorted(os.listdir(REFSRC)) if f.endswith(".ref")]
+  files.append(os.path.join(DOCDIR, "cover.html"))
+  return files
+
+
+def fileHash(path):
+  return hashlib.sha256(open(path, "rb").read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def italianOf(path):
+  return os.path.join(ITDIR, os.path.relpath(path, DOCDIR))
+
+
+def recordTranslation():
+  with open(TRANSHASH, "w") as f:
+    for p in englishSources():
+      f.write("%s  %s\n" % (fileHash(p), os.path.relpath(p, DOCDIR)))
+  print("Updated %s" % os.path.relpath(TRANSHASH, ROOT))
+
+
+def checkTranslation(enEntries, itEntries):
+  problems = []
+  # files: one Italian file for each English one, and no others
+  for p in englishSources():
+    if not os.path.exists(italianOf(p)):
+      problems.append("%s: no Italian translation (%s)" % (os.path.relpath(p, ROOT), os.path.relpath(italianOf(p), ROOT)))
+  for sub, ext in (("tutorial", ".html"), ("reference", ".ref")):
+    for f in sorted(os.listdir(os.path.join(ITDIR, sub))):
+      if f.endswith(ext) and not os.path.exists(os.path.join(DOCDIR, sub, f)):
+        problems.append("docs/fabbasic/it/%s/%s: no English original" % (sub, f))
+  # structure: sections, programs, outputs, entries and examples of each file
+  count = lambda text, rx: len(re.findall(rx, text, re.M))
+  for p in englishSources():
+    q = italianOf(p)
+    if not os.path.exists(q):
+      continue
+    a, b = open(p, encoding="utf-8").read(), open(q, encoding="utf-8").read()
+    for what, rx in (("chapters", r"<h1>|^= "), ("sections", r"<h2>|^== "), ("entries", r"^### "),
+                     ("programs", r'<pre class="bas prog'), ("run programs", r'<pre class="bas prog run'),
+                     ("outputs", r'<pre class="output"|^output:'), ("examples", r"^example:"),
+                     ("parts", r'<section class="part"'), ("images", r"<img ")):
+      if count(a, rx) != count(b, rx):
+        problems.append("%s: %d %s, the English file has %d" % (os.path.relpath(q, ROOT), count(b, rx), what, count(a, rx)))
+  # same entries in the same order: the names of the language must be the same, the words of the text (Numbers,
+  # DIM (arrays)...) are translated
+  key = lambda item: re.sub(r"\s+", " ", re.sub(r"\b\w*[a-z]\w*\b", "", item)).strip()
+  en, it = [key(e) for e in enEntries], [key(e) for e in itEntries]
+  if en != it:
+    k = next((i for i in range(min(len(en), len(it))) if en[i] != it[i]), min(len(en), len(it)))
+    problems.append("entries of the Italian reference differ from the English ones at entry %d: %s / %s" %
+                    (k + 1, list(enEntries)[k] if k < len(en) else "-", list(itEntries)[k] if k < len(it) else "-"))
+  # English files changed after the translation
+  recorded = {}
+  if os.path.exists(TRANSHASH):
+    for line in open(TRANSHASH):
+      h, _, name = line.strip().partition("  ")
+      recorded[name] = h
+  changed = [os.path.relpath(p, DOCDIR) for p in englishSources() if recorded.get(os.path.relpath(p, DOCDIR)) != fileHash(p)]
+  if changed:
+    problems.append("English sources changed after the Italian translation (update docs/fabbasic/it, then run "
+                    "tools/build_basic_docs.py --translated): %s" % ", ".join(changed))
+  if problems:
+    fail("Italian manual not in sync with the English one:\n  " + "\n  ".join(problems))
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -390,7 +484,7 @@ def shadowedNames(source, names):
   return sorted(set(w for w in found if w.upper() in names))
 
 
-def checkPrograms(rtNatives, names, refExamples):
+def checkPrograms(rtNatives, names, refExamples, tutDirs):
   os.makedirs(WORKDIR, exist_ok=True)
   exe = buildChecker()
   nat = os.path.join(WORKDIR, "natives.txt")
@@ -402,14 +496,16 @@ def checkPrograms(rtNatives, names, refExamples):
       f.write("%s %d %d %d\n" % (name, mn, mx, fl))
 
   progs = []           # (label, source, run, expected output or None)
-  for f in sorted(os.listdir(TUTSRC)):
-    if not f.endswith(".html"):
-      continue
-    text = open(os.path.join(TUTSRC, f), encoding="utf-8").read()
-    for m in re.finditer(r'<pre class="bas prog( run)?">(.*?)</pre>(\s*<pre class="output">(.*?)</pre>)?', text, re.S):
-      line = text[:m.start()].count("\n") + 1
-      expected = m.group(4).strip("\n") if m.group(3) and m.group(1) else None
-      progs.append(("%s:%d" % (f, line), m.group(2).strip("\n") + "\n", bool(m.group(1)), expected))
+  for tutdir in tutDirs:
+    for f in sorted(os.listdir(tutdir)):
+      if not f.endswith(".html"):
+        continue
+      text = open(os.path.join(tutdir, f), encoding="utf-8").read()
+      for m in re.finditer(r'<pre class="bas prog( run)?">(.*?)</pre>(\s*<pre class="output">(.*?)</pre>)?', text, re.S):
+        line = text[:m.start()].count("\n") + 1
+        expected = m.group(4).strip("\n") if m.group(3) and m.group(1) else None
+        progs.append(("%s:%d" % (os.path.relpath(os.path.join(tutdir, f), DOCDIR), line),
+                      m.group(2).strip("\n") + "\n", bool(m.group(1)), expected))
   for label, code, output in refExamples:
     progs.append((label, code, output is not None, output))
   for f in sorted(os.listdir(EXAMPLES)):
@@ -457,6 +553,9 @@ def sourcesHash():
   files += [os.path.join(TUTSRC, f) for f in sorted(os.listdir(TUTSRC)) if f.endswith(".html")]
   files += [os.path.join(REFSRC, f) for f in sorted(os.listdir(REFSRC)) if f.endswith(".ref")]
   files += [os.path.join(DOCDIR, f) for f in sorted(os.listdir(DOCDIR)) if f.endswith((".html", ".css"))]
+  for sub in ("tutorial", "reference", ""):
+    d = os.path.join(ITDIR, sub)
+    files += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith((".html", ".ref", ".css", ".sha256"))]
   images = os.path.join(DOCDIR, "images")
   files += [os.path.join(images, f) for f in sorted(os.listdir(images))]
   h = hashlib.sha256()
@@ -472,6 +571,9 @@ def main():
   if "--hash" in sys.argv:
     print(sourcesHash())
     return
+  if "--translated" in sys.argv:
+    recordTranslation()
+    return
   keepHTML = "--html" in sys.argv
   keywords, context, types, coreNatives, rtNatives = readNames()
   bt.BASIC_KEYWORDS.update(k.upper() for k in keywords + context + types)
@@ -480,15 +582,20 @@ def main():
 
   os.makedirs(WORKDIR, exist_ok=True)
   checkHelp(names, coreNatives + [r[0] for r in rtNatives])
-  srcdir, count, examples = assembleManual(names)
-  print("Reference: %d entries, %d examples" % (count, len(examples)))
-  checkPrograms(rtNatives, names, examples)
+  manuals = {lang: assembleManual(names, lang) for lang in LANGS}
+  for lang, (srcdir, entries, examples) in manuals.items():
+    print("Reference (%s): %d entries, %d examples" % (lang, len(entries), len(examples)))
+  checkTranslation(manuals["en"][1], manuals["it"][1])
+  checkPrograms(rtNatives, names, [e for m in manuals.values() for e in m[2]], [LANGS[l]["tut"] for l in LANGS])
   if "--check" in sys.argv:
     return
 
-  bt.build({"srcdir": srcdir, "css": [bt.CSS, os.path.join(DOCDIR, "fabbasic.css")],
-            "cover": os.path.join(DOCDIR, "cover.html"), "out": MANUAL_PDF, "title": "FabBASIC Manual",
-            "version": bt.projectVersion(), "workdir": os.path.join(WORKDIR, "manual")}, keepHTML)
+  for lang, (srcdir, entries, examples) in manuals.items():
+    W = LANGS[lang]
+    bt.build({"srcdir": srcdir, "css": [bt.CSS, os.path.join(DOCDIR, "fabbasic.css")] + W["css"],
+              "cover": W["cover"], "out": W["out"], "title": W["title"], "lang": lang,
+              "version": bt.projectVersion(),
+              "workdir": os.path.join(WORKDIR, "manual" + ("" if lang == "en" else "_" + lang))}, keepHTML)
   open(HASHFILE, "w").write(sourcesHash() + "\n")
   print("Updated %s" % os.path.relpath(HASHFILE, ROOT))
 

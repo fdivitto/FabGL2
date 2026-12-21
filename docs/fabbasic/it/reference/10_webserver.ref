@@ -1,0 +1,195 @@
+= Server web
+
+Un programma FabBASIC può essere un piccolo server web: i browser della rete (un PC, un telefono) aprono l'indirizzo della scheda e ricevono pagine scritte dal programma. È il modo più facile per controllare una scheda da un telefono: pulsanti in una pagina che azionano relè, moduli che inviano impostazioni, pagine che mostrano le letture dei sensori.
+
+Il server è semplice e lavora una richiesta alla volta: il programma aspetta una richiesta (`webrequest`), guarda che cosa è stato chiesto (`webpath`, `webparam`...) e risponde (`webrespond`, `webrespondfile` o `webredirect`), nel suo ciclo principale. Fra una richiesta e l'altra il programma fa il suo altro lavoro.
+
+### WEBSTART, WEBSTOP
+syntax: WEBSTART [porta]
+syntax: WEBSTOP
+
+`webstart` si collega alla rete (se serve) e avvia il server su una porta TCP (80, la porta standard del web, se manca: l'indirizzo è allora semplicemente `http://` seguito da `ipaddress`). Una porta già in uso ferma il programma con "Can't open the port n". `webstop` ferma il server; la fine del programma lo ferma comunque.
+
+example:
+  webstart
+  print "Apri http://"; ipaddress; "/ - ESC esce"
+  do
+    if webrequest(100) then webrespond "<h1>Ciao da FabBASIC!</h1>"
+  loop until inkey = "ESC"
+  webstop
+see: WEBREQUEST, WEBRESPOND
+
+### WEBREQUEST
+syntax: WEBREQUEST([attesa]) -> TRUE o FALSE
+
+Aspetta una richiesta da un browser per al massimo `attesa` millisecondi (0, se manca, guarda solo se ce n'è una pronta) e restituisce `true` quando ne è arrivata una: le funzioni `webpath`, `webparam`... la descrivono, e il programma deve risponderle. Una richiesta lasciata senza risposta riceve un "404 Not Found" al `webrequest` successivo. Il display, gli sprite e CTRL+C continuano a funzionare durante l'attesa.
+
+Un'attesa breve (10..100 ms) nel ciclo principale permette al programma di fare altro fra le richieste: leggere la tastiera, aggiornare lo schermo, leggere i sensori.
+
+example:
+  webstart
+  count = 0
+  do
+    if webrequest(50) then
+      count += 1
+      webrespond "<p>Sei il visitatore numero {count}</p>"
+      locate 1, 1 : print "Visite: "; count
+    end if
+  loop until inkey = "ESC"
+see: WEBSTART, WEBPATH
+
+### WEBMETHOD, WEBPATH, WEBQUERY
+syntax: WEBMETHOD -> stringa
+syntax: WEBPATH -> stringa
+syntax: WEBQUERY -> stringa
+
+Descrivono la richiesta ricevuta: `webmethod` è il metodo, "GET" (una pagina richiesta) o "POST" (un modulo inviato); `webpath` è il percorso della pagina, dalla `/` dopo l'indirizzo fino al `?` (per `http://192.168.1.34/led/on?x=1` è "/led/on"); `webquery` è la parte dopo il `?` ("x=1"), "" quando non c'è. Il programma sceglie la risposta in base al percorso, di solito con `select case`.
+
+example:
+  const LED = 2
+  pinmode LED, "OUTPUT"
+  webstart
+  do
+    if webrequest(50) then
+      select case webpath
+        case "/"    : webrespond "<a href='/on'>ACCESO</a> <a href='/off'>SPENTO</a>"
+        case "/on"  : pinwrite LED, 1 : webredirect "/"
+        case "/off" : pinwrite LED, 0 : webredirect "/"
+        case else   : webrespond "Pagina inesistente", 404
+      end select
+    end if
+  loop until inkey = "ESC"
+see: WEBPARAM, WEBREQUEST
+
+### WEBCLIENT
+syntax: WEBCLIENT -> stringa
+
+Restituisce l'indirizzo IP del computer o del telefono che ha inviato la richiesta. I programmi lo usano per registrare i visitatori o per accettare richieste solo da alcuni indirizzi.
+
+example:
+  webstart
+  do
+    if webrequest(100) then
+      print time; " "; webclient; " ha chiesto "; webpath
+      webrespond "Ciao, {webclient}"
+    end if
+  loop until inkey = "ESC"
+see: WEBREQUEST
+
+### WEBPARAM, WEBPARAMS
+syntax: WEBPARAM(nome) -> stringa
+syntax: WEBPARAMS -> array
+
+`webparam` restituisce il valore di un parametro della richiesta, "" quando manca. I parametri arrivano dalla query (`/set?speed=5&dir=left`) e dai moduli inviati con il metodo POST; i caratteri speciali scritti in un modulo sono già decodificati. I valori sono stringhe: converti i numeri con `val`. `webparams` restituisce l'array dei nomi di tutti i parametri ricevuti.
+
+example:
+  webstart
+  do
+    if webrequest(100) then
+      nm = webparam("name")
+      if nm = "" then
+        webrespond "<form method='post'>Nome: <input name='name'> <button>Invia</button></form>"
+      else
+        print "Ciao, "; nm
+        webrespond "<p>Grazie, {nm}!</p><p>Parametri: {join(webparams, ", ")}</p>"
+      end if
+    end if
+  loop until inkey = "ESC"
+see: WEBBODY, WEBQUERY
+
+### WEBBODY
+syntax: WEBBODY -> stringa
+
+Restituisce il corpo della richiesta così come è arrivato (fino a 16 KB): i dati inviati con POST o PUT. I moduli si leggono più facilmente con `webparam`; `webbody` serve per gli altri formati, come il JSON inviato dai programmi e dagli script nella pagina.
+
+example:
+  webstart
+  do
+    if webrequest(100) then
+      if webmethod = "POST" then
+        print "Ricevuto: "; webbody
+        webrespond "{{""ok"": true}}", 200, "application/json"
+      else
+        webrespond "Invia i dati con POST", 405
+      end if
+    end if
+  loop until inkey = "ESC"
+see: WEBPARAM, WEBHEADER
+
+### WEBHEADER
+syntax: WEBHEADER(nome) -> stringa
+
+Restituisce il valore di un'intestazione della richiesta (maiuscole e minuscole del nome non contano), "" quando manca: "User-Agent" (il browser), "Content-Type" (il formato del corpo), "Accept-Language", un'intestazione personalizzata con una password inviata da uno script...
+
+example:
+  webstart
+  do
+    if webrequest(100) then
+      agent = webheader("User-Agent")
+      if instr(agent, "Mobile") > 0 then kind = "un telefono" else kind = "un computer"
+      webrespond "Stai usando {kind}"
+    end if
+  loop until inkey = "ESC"
+see: WEBBODY
+
+### WEBRESPOND
+syntax: WEBRESPOND testo [, stato [, tipo]]
+
+Risponde alla richiesta con un testo (o un numero): di solito una pagina in HTML. `stato` è il codice di stato HTTP (200 = OK se manca; 404 = non trovato, 400 = richiesta errata, 405 = metodo non permesso...). `tipo` è il formato del testo ("text/html; charset=utf-8" se manca): "text/plain" per il testo semplice, "application/json" per il JSON, "text/csv" per dati da aprire in un foglio di calcolo. A una richiesta si può rispondere una sola volta; rispondere senza una richiesta ferma il programma con "No request to answer (use WEBREQUEST)".
+
+Le pagine sono stringhe: costruiscile con `&` e `{espressioni}`. Ricorda che le graffe nelle stringhe interpolate vanno raddoppiate (`{{` `}}`) quando fanno parte della pagina, come nel CSS e nel JSON.
+
+Il browser riceve il testo in UTF-8: scrivi i testi delle pagine senza lettere accentate, o con le entità HTML (`&agrave;` per la a accentata, `&egrave;`, `&ograve;`...).
+
+example:
+  webstart
+  do
+    if webrequest(100) then
+      if webpath = "/data" then
+        webrespond "{{""uptime"": {round(uptime)}, ""free"": {freemem}}}", 200, "application/json"
+      else
+        page = "<html><body style='font-family: sans-serif'>"
+        page &= "<h1>Stato della scheda</h1><p>Accesa da {round(uptime)} s</p>"
+        page &= "<p>Memoria libera: {freemem \ 1024} KB</p></body></html>"
+        webrespond page
+      end if
+    end if
+  loop until inkey = "ESC"
+see: WEBRESPONDFILE, WEBREDIRECT
+
+### WEBRESPONDFILE
+syntax: WEBRESPONDFILE percorso [, tipo]
+
+Risponde alla richiesta con il contenuto di un file della scheda SD (o della flash): pagine scritte con un editor, immagini, fogli di stile, script, file da scaricare. Il tipo viene scelto dall'estensione del file (.html, .css, .js, .json, .png, .jpg, .txt...) a meno che non sia indicato. Un file mancante risponde "404 Not Found".
+
+example:
+  ' serve i file della cartella /SD/www: http://indirizzo/index.html, /logo.png...
+  webstart
+  do
+    if webrequest(100) then
+      p = webpath
+      if p = "/" then p = "/index.html"
+      if instr(p, "..") > 0 then webrespond "Vietato", 403 else webrespondfile "/SD/www" & p
+    end if
+  loop until inkey = "ESC"
+see: WEBRESPOND
+
+### WEBREDIRECT
+syntax: WEBREDIRECT url
+
+Risponde alla richiesta dicendo al browser di caricare un'altra pagina (stato "303 See Other"). Si usa dopo un modulo o un comando: il browser mostra di nuovo la pagina (per esempio la pagina principale con il nuovo stato) e un ricaricamento non invia il comando due volte.
+
+example:
+  webstart
+  counter = 0
+  do
+    if webrequest(100) then
+      if webpath = "/add" then
+        counter += 1
+        webredirect "/"
+      else
+        webrespond "<h1>{counter}</h1><form action='/add' method='post'><button>+1</button></form>"
+      end if
+    end if
+  loop until inkey = "ESC"
+see: WEBRESPOND

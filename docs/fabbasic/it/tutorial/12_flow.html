@@ -1,0 +1,208 @@
+<section class="chapter">
+<h1>Decisioni e cicli</h1>
+
+<p class="lead">Un programma diventa interessante quando decide che cosa fare e ripete le cose. Questo capitolo
+tratta <code>if</code>, <code>select case</code> e i cicli <code>for</code>, <code>while</code>, <code>do</code> e
+<code>repeat</code>, e finisce con un gioco.</p>
+
+<h2>Condizioni</h2>
+
+<p>Una condizione è un'espressione vera o falsa: confronti (<code>=</code>, <code>&lt;&gt;</code>,
+<code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>) uniti con <code>and</code>,
+<code>or</code>, <code>xor</code> e <code>not</code>. Vero è -1 (<code>true</code>), falso è 0
+(<code>false</code>), e qualsiasi valore diverso da 0 conta come vero.</p>
+
+<pre class="bas prog run">
+x = 7
+print x > 5, x = 3, x > 5 and x < 10, not (x = 7)
+print "abc" < "abd", true, false
+</pre>
+<pre class="output">
+-1            0             -1            0
+-1            -1            0
+</pre>
+
+<p><code>andalso</code> e <code>orelse</code> valutano la parte destra solo quando serve:
+<code>if n &lt;&gt; 0 andalso total / n &gt; 2 then</code> non divide mai per zero.</p>
+
+<h2>IF</h2>
+
+<p>La forma breve sta su una riga. La forma a blocco ha quante istruzioni vuoi, rami <code>elseif</code> e un
+<code>else</code> facoltativo, e finisce con <code>end if</code>.</p>
+
+<pre class="bas prog run">
+temperature = 23
+if temperature > 30 then print "Caldo!" else print "Bene"
+
+if temperature < 0 then
+  print "Ghiaccio"
+elseif temperature < 15 then
+  print "Freddo"
+elseif temperature < 25 then
+  print "Mite"
+else
+  print "Tiepido"
+end if
+</pre>
+<pre class="output">
+Bene
+Mite
+</pre>
+
+<h2>SELECT CASE</h2>
+
+<p>Quando un valore va confrontato con molte alternative, <code>select case</code> è più chiaro di una catena di
+<code>elseif</code>. Un <code>case</code> può elencare valori, intervalli (<code>to</code>) e confronti
+(<code>is</code>).</p>
+
+<pre class="bas prog run">
+for month = 1 to 12 step 4
+  select case month
+    case 12, 1, 2   : season = "inverno"
+    case 3 to 5     : season = "primavera"
+    case 6 to 8     : season = "estate"
+    case else       : season = "autunno"
+  end select
+  print "Mese {month}: {season}"
+next
+</pre>
+<pre class="output">
+Mese 1: inverno
+Mese 5: primavera
+Mese 9: autunno
+</pre>
+
+<p>I due punti <code>:</code> mettono più istruzioni su una riga. <code>select case</code> funziona anche con le
+stringhe: <code>case "UP", "DOWN"</code>.</p>
+
+<h2>FOR</h2>
+
+<p><code>for</code> ripete un blocco per ogni valore di un contatore. <code>step</code> imposta l'incremento (1 se
+manca), anche negativo.</p>
+
+<pre class="bas prog run">
+for i = 1 to 5
+  print i * i; " ";
+next
+print
+for i = 10 to 0 step -2
+  print i; " ";
+next
+print
+' una tavola pitagorica
+for row = 1 to 4
+  for col = 1 to 6
+    print right("   " & row * col, 4);
+  next
+  print
+next
+</pre>
+<pre class="output">
+1 4 9 16 25
+10 8 6 4 2 0
+   1   2   3   4   5   6
+   2   4   6   8  10  12
+   3   6   9  12  15  18
+   4   8  12  16  20  24
+</pre>
+
+<h2>WHILE, DO e REPEAT</h2>
+
+<p>Quando il numero di ripetizioni non si conosce in anticipo, il ciclo si ripete finché una condizione è vera (o
+finché diventa vera):</p>
+
+<pre class="bas prog run">
+' quanti anni per raddoppiare una somma al 5%?
+money = 1000
+years = 0
+while money < 2000
+  money *= 1.05
+  years += 1
+wend
+print "{years} anni: {round(money, 2)}"
+
+' la sequenza di Collatz di 6
+n = 6
+do
+  print n; " ";
+  if n mod 2 = 0 then n = n \ 2 else n = 3 * n + 1
+loop until n = 1
+print 1
+
+' le cifre di un numero
+n = 2026
+repeat
+  print n mod 10; " ";
+  n = n \ 10
+until n = 0
+print
+</pre>
+<pre class="output">
+15 anni: 2078.93
+6 3 10 5 16 8 4 2 1
+6 2 0 2
+</pre>
+
+<p>Le quattro forme:</p>
+
+<ul>
+<li><code>while cond ... wend</code>: controlla la condizione prima di ogni ripetizione;</li>
+<li><code>do while cond ... loop</code> e <code>do until cond ... loop</code>: lo stesso, con <code>do</code>;</li>
+<li><code>do ... loop while cond</code>, <code>do ... loop until cond</code> e
+<code>repeat ... until cond</code>: controllano la condizione dopo ogni ripetizione (il blocco viene eseguito almeno
+una volta);</li>
+<li><code>do ... loop</code>: ripete per sempre, fino a un <code>exit do</code>.</li>
+</ul>
+
+<h2>EXIT e CONTINUE</h2>
+
+<p><code>exit for</code> (<code>exit while</code>, <code>exit do</code>...) esce subito da un ciclo;
+<code>continue for</code> (<code>continue while</code>...) salta alla ripetizione successiva. <code>end</code> ferma
+tutto il programma.</p>
+
+<pre class="bas prog run">
+' il primo numero sopra 100 divisibile per 7 e per 11
+for n = 101 to 1000
+  if n mod 7 <> 0 then continue for
+  if n mod 11 = 0 then exit for
+next
+print n
+</pre>
+<pre class="output">
+154
+</pre>
+
+<h2>Un gioco: indovina il numero</h2>
+
+<p>La scheda pensa un numero da 1 a 100; tu provi a indovinarlo e lei ti dice se è più alto o più basso.</p>
+
+<pre class="bas prog">
+' indovina il numero
+randomize timer
+do
+  cls
+  color brightyellow
+  print "Sto pensando a un numero da 1 a 100."
+  color white
+  secret = rnd(100) + 1
+  tries = 0
+  do
+    input "Il tuo tentativo"; guess
+    tries += 1
+    if guess < secret then
+      print "Troppo basso!"
+    elseif guess > secret then
+      print "Troppo alto!"
+    end if
+  loop until guess = secret
+  color brightgreen
+  print "Giusto! {tries} tentativi."
+  color white
+  input "Giochi ancora (S/N)"; answer
+loop until ucase(answer) <> "S"
+</pre>
+
+<div class="tip"><p>Prova a migliorarlo: limita i tentativi a 7, ricorda il punteggio migliore, oppure lascia
+scegliere al giocatore l'intervallo.</p></div>
+
+</section>

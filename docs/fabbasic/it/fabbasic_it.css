@@ -1,0 +1,5 @@
+/* Italian FabBASIC manual: added after docs/fabbasic/fabbasic.css by tools/build_basic_docs.py */
+
+.note::before { content: "Nota"; }
+.tip::before  { content: "Suggerimento"; }
+.warn::before { content: "Importante"; }

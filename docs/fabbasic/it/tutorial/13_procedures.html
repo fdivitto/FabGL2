@@ -1,0 +1,210 @@
+<section class="chapter">
+<h1>Procedure e funzioni</h1>
+
+<p class="lead">I programmi lunghi si costruiscono con piccoli pezzi che hanno un nome: una <code>sub</code> fa
+qualcosa, una <code>function</code> calcola un valore. Rendono i programmi più corti, più facili da leggere e da
+cambiare.</p>
+
+<h2>SUB</h2>
+
+<p>Una <code>sub</code> è un blocco di istruzioni con un nome e dei parametri. Si chiama come un comando, con o senza
+parentesi:</p>
+
+<pre class="bas prog run">
+sub Banner(title, size)
+  print string(size, "=")
+  print space((size - len(title)) \ 2); title
+  print string(size, "=")
+end sub
+
+Banner "FabBASIC", 20
+Banner("Procedure", 24)
+</pre>
+<pre class="output">
+====================
+      FabBASIC
+====================
+========================
+       Procedure
+========================
+</pre>
+
+<p>Le <code>sub</code> e le <code>function</code> possono stare ovunque nel programma, prima o dopo le istruzioni che
+le usano: vengono eseguite solo quando sono chiamate. Il programma parte dalla sua prima istruzione che non sta dentro
+una <code>sub</code> o una <code>function</code>. <code>call Banner("x", 10)</code> è uguale a
+<code>Banner "x", 10</code>.</p>
+
+<h2>FUNCTION</h2>
+
+<p>Una <code>function</code> restituisce un valore con <code>return</code> e si usa dentro le espressioni:</p>
+
+<pre class="bas prog run">
+function Hypotenuse(a, b)
+  return sqr(a * a + b * b)
+end function
+
+function IsLeapYear(y)
+  return (y mod 4 = 0 and y mod 100 <> 0) or y mod 400 = 0
+end function
+
+print Hypotenuse(3, 4)
+for y = 1900 to 2028 step 32
+  if IsLeapYear(y) then print y; " bisestile" else print y; " non bisestile"
+next
+</pre>
+<pre class="output">
+5
+1900 non bisestile
+1932 bisestile
+1964 bisestile
+1996 bisestile
+2028 bisestile
+</pre>
+
+<p><code>exit sub</code> e <code>exit function</code> ritornano subito. Una funzione senza parametri si chiama senza
+parentesi, come <code>pi</code> o <code>timer</code>.</p>
+
+<h2>Variabili locali e globali</h2>
+
+<p>I parametri di una <code>sub</code> o di una <code>function</code>, le variabili dichiarate con
+<code>local</code> e le variabili assegnate per la prima volta al suo interno sono <b>locali</b>: esistono solo
+mentre viene eseguita e non disturbano le variabili con lo stesso nome altrove. Le variabili assegnate fuori da ogni
+<code>sub</code> sono <b>globali</b>: ogni <code>sub</code> e <code>function</code> può usarle.</p>
+
+<pre class="bas prog run">
+score = 0                      ' globale
+
+sub AddPoints(n)
+  local bonus = 0
+  if n >= 10 then bonus = 5
+  score += n + bonus           ' cambia la variabile globale score
+end sub
+
+AddPoints 3
+AddPoints 10
+print "Punti: {score}"
+</pre>
+<pre class="output">
+Punti: 18
+</pre>
+
+<p>Numeri e stringhe sono passati <b>per valore</b>: la <code>sub</code> riceve una copia, e cambiarla non cambia la
+variabile di chi la chiama. Gli array sono passati <b>per riferimento</b>: la <code>sub</code> lavora sull'array di
+chi la chiama (vedi il prossimo capitolo). Anche le strutture.</p>
+
+<h2>Cambiare le variabili del chiamante: REF</h2>
+
+<p>Scrivi <code>ref</code> prima di un parametro per restituire il suo valore finale alla variabile del chiamante.
+Così una <code>sub</code> può cambiare un numero o una stringa, o restituire più di un risultato:</p>
+
+<pre class="bas prog run">
+sub AddTime(ref hours, ref minutes, n)
+  minutes += n
+  hours = (hours + minutes \ 60) mod 24
+  minutes = minutes mod 60
+end sub
+
+h = 22 : m = 50
+AddTime h, m, 95
+print "{h}:{m}"
+</pre>
+<pre class="output">
+0:25
+</pre>
+
+<p>L'argomento deve essere una variabile, un elemento di un array o un campo: <code>AddTime 22, m, 95</code> è un
+errore, perché 22 non si può cambiare.</p>
+
+<h2>Parametri e risultati con tipo</h2>
+
+<p>Parametri e risultati si possono dichiarare con <code>as</code>, come le variabili: i valori vengono convertiti
+quando la <code>sub</code> viene chiamata o quando la <code>function</code> ritorna.</p>
+
+<pre class="bas prog run">
+function Pad(n as integer, digits as integer) as string
+  local s as string = n
+  while len(s) < digits
+    s = "0" & s
+  wend
+  return s
+end function
+
+print Pad(7, 3), Pad(42.4, 5)
+</pre>
+<pre class="output">
+007           00042
+</pre>
+
+<h2>Ricorsione</h2>
+
+<p>Una <code>function</code> o una <code>sub</code> può chiamare se stessa. Ogni chiamata ha le sue variabili
+locali, quindi i problemi che contengono copie più piccole di se stessi si scrivono in modo naturale:</p>
+
+<pre class="bas prog run">
+function Factorial(n)
+  if n <= 1 then return 1
+  return n * Factorial(n - 1)
+end function
+
+' torre di Hanoi: sposta n dischi da un piolo a un altro
+sub Hanoi(n, source, target, via)
+  if n = 0 then exit sub
+  Hanoi n - 1, source, via, target
+  print "disco {n}: {source} -> {target}"
+  Hanoi n - 1, via, target, source
+end sub
+
+print Factorial(10)
+Hanoi 3, "A", "C", "B"
+</pre>
+<pre class="output">
+3628800
+disco 1: A -> C
+disco 2: A -> B
+disco 1: C -> B
+disco 3: A -> C
+disco 1: B -> A
+disco 2: B -> C
+disco 1: A -> C
+</pre>
+
+<div class="note"><p>La ricorsione non usa lo stack dell'ESP32: FabBASIC ha il suo, quindi una ricorsione che non
+finisce mai si ferma con l'errore "Too many nested calls" invece di bloccare la scheda.</p></div>
+
+<h2>Organizzare un programma</h2>
+
+<p>Una buona abitudine per i programmi più lunghi di una pagina: costanti e variabili globali in cima, poi la parte
+principale, breve, scritta con chiamate a <code>sub</code> e <code>function</code> dai nomi chiari; le
+<code>sub</code> e le <code>function</code> sotto.</p>
+
+<pre class="bas prog">
+' struttura di un programma
+const MAX_LEVEL = 5
+
+level = 1
+score = 0
+
+Setup
+while level <= MAX_LEVEL
+  PlayLevel level
+  level += 1
+wend
+ShowResult
+end
+
+sub Setup
+  cls
+  randomize timer
+end sub
+
+sub PlayLevel(n)
+  print "Livello {n}"
+  score += n * 10
+end sub
+
+sub ShowResult
+  print "Punteggio finale: {score}"
+end sub
+</pre>
+
+</section>

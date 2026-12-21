@@ -1,0 +1,878 @@
+= Il linguaggio
+
+Questo capitolo descrive le istruzioni di FabBASIC: come si scrive un programma, valori, variabili e costanti, operatori, decisioni e cicli, procedure e funzioni, array, strutture. I capitoli seguenti descrivono le funzioni predefinite e i comandi della libreria, raggruppati per argomento.
+
+Ogni voce comincia con la sintassi. Le parole colorate si scrivono così come sono; le parole in corsivo stanno per nomi e valori che scrivi tu; le parti tra parentesi quadre `[ ]` sono facoltative (tranne dove il testo dice che le parentesi vanno scritte); `->` indica il risultato di una funzione.
+
+FabBASIC non distingue maiuscole e minuscole: `print`, `Print` e `PRINT` sono la stessa parola. In questo manuale le parole del linguaggio sono sempre scritte in minuscolo; solo i titoli usano le maiuscole.
+
+== Il testo del programma
+
+### REM, ', #
+syntax: ' commento
+syntax: # commento
+syntax: REM commento
+syntax: istruzione ' commento
+syntax: istruzione # commento
+
+Un commento viene ignorato dall'interprete: spiega il programma a chi lo legge. Comincia con un apostrofo `'` o con `#`, da solo sulla riga o dopo un'istruzione, e prosegue fino alla fine della riga. `rem` fa lo stesso, ma deve essere la prima parola di un'istruzione. Dentro una stringa `'` e `#` sono caratteri normali.
+
+Il `#` di un numero di file (`print #1, name`, `open file for input as #n`) non è un commento: segue `print`, `input`, `close`, `as`, una virgola o una parentesi ed è attaccato al numero. Dopo quelle parole scrivi un commento con uno spazio dopo il segno: `print # una riga vuota`.
+
+L'editor mostra i commenti in grigio. I commenti non costano nulla quando il programma gira: vengono tolti quando il programma viene compilato.
+
+example:
+  rem Area di un cerchio
+  r = 5            ' raggio in cm
+  print pi * r ^ 2 # pi è una funzione
+  # anche questa riga è un commento
+output:
+  78.53982
+
+### :, _
+syntax: istruzione : istruzione [: istruzione...]
+syntax: inizio di un'istruzione lunga _
+syntax:   resto dell'istruzione
+
+Normalmente ogni istruzione sta sulla sua riga. I due punti `:` separano più istruzioni scritte sulla stessa riga: vengono eseguite da sinistra a destra, come se fossero su righe separate.
+
+Uno spazio seguito da un trattino basso `_` alla fine di una riga continua l'istruzione sulla riga successiva: usalo per spezzare espressioni lunghe, stringhe unite con `&`, lunghi elenchi di argomenti. Il trattino basso non può stare dentro una stringa.
+
+Non ci sono numeri di riga: il programma viene eseguito dalla prima riga all'ultima (o fino a `end`), e i cicli e le procedure sostituiscono `GOTO` e `GOSUB`.
+
+example:
+  x = 1 : y = 2 : print x + y
+  total = 10 + 20 + _
+          30 + 40
+  print total
+output:
+  3
+  100
+
+### END
+syntax: END
+
+Ferma subito il programma. Senza `end` il programma si ferma dopo la sua ultima istruzione, quindi `end` serve solo per fermarsi a metà, per esempio dopo un errore o quando l'utente sceglie "esci".
+
+`end` è anche la prima parola delle istruzioni che chiudono un blocco: `end if`, `end select`, `end sub`, `end function`, `end type`, descritte con i loro blocchi.
+
+Quando il programma si ferma, torna l'IDE; le variabili si possono ancora stampare nel pannello Immediate. I file aperti vengono chiusi, i suoni si fermano, i pin usati dal programma vengono ripristinati e i servizi di rete (server web, MQTT, LLM) vengono chiusi.
+
+example:
+  for i = 1 to 10
+    print i
+    if i = 3 then end
+  next
+output:
+  1
+  2
+  3
+
+== Valori e variabili
+
+### Numeri, stringhe, &H, &B
+syntax: 123    -45    3.14    2.5E3    1E-6
+syntax: &hFF   &b1010
+syntax: "testo"    "di' ""ciao"""
+
+FabBASIC ha tre tipi di valori semplici:
+
+- **interi**: numeri senza decimali a 32 bit, da -2147483648 a 2147483647; i numeri positivi possono arrivare a 4294967295 (l'intervallo di `uint32`). Si scrivono in decimale, in esadecimale dopo `&h` (`&hFF` = 255) o in binario dopo `&b` (`&b101` = 5).
+- **numeri in virgola mobile** (`float`): numeri con decimali, scritti con il punto (`3.14`) o con un esponente (`2.5E3` = 2500, `1E-6` = 0.000001). Hanno circa 7 cifre significative: `123456789.0` viene memorizzato come 123456792.
+- **stringhe**: testi tra virgolette doppie, di qualsiasi lunghezza (finché basta la memoria). Due virgolette doppie `""` dentro una stringa stanno per una virgoletta doppia.
+
+Interi e float si mescolano liberamente nelle espressioni. Un'operazione intera il cui risultato non sta in 32 bit (è minore di -2147483648 o maggiore di 4294967295) dà un float invece di un numero sbagliato: `4294967295 + 1` è 4.294967e+09. I float vengono stampati con al massimo 7 cifre, quelli molto grandi o molto piccoli con un esponente (`1e+10`).
+
+Più valori si raggruppano negli array (vedi "Array") e nelle strutture (vedi "Strutture").
+
+example:
+  print 7, 2.5E3, &hFF, &b101
+  print "Lei disse ""ciao"""
+  print 2147483647 + 1, 4294967295 + 1, 1 / 3
+output:
+  7             2500          255           5
+  Lei disse "ciao"
+  2147483648    4.294967e+09  0.3333333
+
+### {espressione}
+syntax: "testo {espressione} testo"
+syntax: "{{ e }} sono { e }"
+
+Un'espressione tra parentesi graffe dentro una stringa viene sostituita dal suo valore quando la stringa viene usata. È il modo più semplice per costruire messaggi: `"Hai {lives} vite"` invece di `"Hai " & lives & " vite"`. È ammessa qualsiasi espressione, anche con chiamate di funzione e altre stringhe: `"{ucase(name)}"`, `"{left(s, 2) & "."}"`.
+
+Per scrivere una graffa in una stringa così, raddoppiala: `{{` e `}}`. Una stringa senza graffe è una stringa normale. Le graffe funzionano in ogni stringa del programma (`print`, `text`, nomi di file, pagine web...), non nelle righe `data`.
+
+example:
+  player = "Anna"
+  score = 1250
+  print "{player}: {score} punti, livello {score \ 500 + 1}"
+  print "le {{graffe}} si scrivono due volte"
+output:
+  Anna: 1250 punti, livello 3
+  le {graffe} si scrivono due volte
+
+### LET, +=, -=, *=, /=, &=
+syntax: [LET] variabile = espressione
+syntax: variabile += espressione     ' anche -= *= /= &=
+
+Assegna un valore a una variabile. `let` è facoltativo e non si scrive quasi mai. Una variabile viene creata dal suo primo assegnamento: non serve dichiararla, e prende il tipo del valore assegnato (in seguito può ricevere valori di un altro tipo, a meno che non sia stata dichiarata con `dim ... as`).
+
+Le forme composte cambiano una variabile con un'operazione: `x += 5` è `x = x + 5`, `x -= 1` è `x = x - 1`, `x *= 2`, `x /= 2`, e `s &= "!"` aggiunge un testo in fondo a una stringa.
+
+I nomi delle variabili sono fatti di lettere, cifre e `_`, cominciano con una lettera, possono essere lunghi quanto vuoi e non distinguono maiuscole e minuscole: `Score`, `score` e `SCORE` sono la stessa variabile. Un nome non può essere una parola chiave, e non dovrebbe essere il nome di una funzione predefinita (la funzione non sarebbe più raggiungibile).
+
+example:
+  let a = 10
+  b = a * 2
+  b += 1
+  name = "Fab"
+  name &= "BASIC"
+  print a, b, name
+output:
+  10            21            FabBASIC
+
+### DIM, AS, INTEGER, FLOAT, ANY
+syntax: DIM nome AS tipo [= valore] [, nome AS tipo [= valore]...]
+syntax: tipo: INTEGER  FLOAT  STRING  ANY
+syntax:       INT8  UINT8  INT16  UINT16  INT32  UINT32  CHAR
+syntax:       nome di una struttura
+
+Dichiara variabili con un tipo. Una variabile dichiarata mantiene sempre il suo tipo: i numeri assegnati a un `integer` vengono arrotondati (2.6 diventa 3), i numeri assegnati a un `float` diventano float, i numeri assegnati a una `string` diventano il loro testo, e `any` accetta ogni valore (come una variabile non dichiarata). Una stringa assegnata a un numero è un errore ("Type mismatch"): convertila con `val`. Senza un valore, i numeri partono da 0 e le stringhe vuote.
+
+I tipi numerici con una dimensione (`int8`, `uint8`...) e `char` hanno la loro voce qui sotto; le strutture sono descritte in "Strutture".
+
+Le dichiarazioni sono facoltative: aiutano a scoprire gli errori e documentano il programma. `as tipo` si usa anche per i parametri, i risultati delle funzioni e le variabili locali (vedi "Procedure e funzioni"), e `dim` crea anche gli array (vedi "Array").
+
+example:
+  dim count as integer, ratio as float
+  dim user as string = "ospite"
+  count = 2.6
+  ratio = 3
+  print count, ratio, typename(ratio), user
+output:
+  3             3             FLOAT         ospite
+
+### INT8, UINT8, INT16, UINT16, INT32, UINT32, CHAR
+syntax: DIM nome AS INT8 | UINT8 | INT16 | UINT16 | INT32 | UINT32 | CHAR
+syntax: DIM nome[ultimo] AS UINT8
+
+Interi di una dimensione precisa e singoli caratteri. Una variabile con uno di questi tipi contiene solo i valori del suo intervallo:
+
+| Tipo | Valori | Byte in un array |
+| `int8` | da -128 a 127 | 1 |
+| `uint8` | da 0 a 255 | 1 |
+| `int16` | da -32768 a 32767 | 2 |
+| `uint16` | da 0 a 65535 | 2 |
+| `int32`, `integer` | da -2147483648 a 2147483647 | 4 |
+| `uint32` | da 0 a 4294967295 | 4 |
+| `char` | un carattere, o una stringa vuota | 1 |
+
+I float vengono arrotondati all'intero più vicino. Un valore fuori dall'intervallo ferma il programma con un errore ("Overflow: 256 doesn't fit in a UINT8"): non viene mai tagliato a un numero sbagliato. Quando vuoi solo i bit bassi, chiedili: `b = n and &hFF`.
+
+Questi tipi sono utili in due casi: array grandi (un array di 10000 `uint8` occupa 10000 byte, uno senza tipo 80000) e dati di file, dispositivi e reti, dove la dimensione conta. Nelle altre variabili basta `integer`. Si possono usare ovunque sia accettato un tipo: `dim`, `local`, parametri, risultati di funzioni, campi di strutture.
+
+Un `char` è una stringa di un carattere: confrontalo con `=`, uniscilo con `&`, ottieni il suo codice con `asc`. Un numero assegnato a un `char` è il codice del carattere (`c = 65` è `c = "A"`), 0 è la stringa vuota.
+
+example:
+  dim level as uint8 = 250, delta as int16 = -300
+  dim mask as uint32 = &hFFFFFFFF
+  dim key as char = "A"
+  level += 5
+  print level, delta, mask
+  key = asc(key) + 1
+  print key, asc(key)
+  dim samples[999] as int16       # 2000 byte
+  samples[0] = 12.6
+  print samples[0], len(samples)
+output:
+  255           -300          4294967295
+  B             66
+  13            1000
+see: DIM, TYPENAME, DIM (array)
+
+### CONST
+syntax: CONST nome = valore [, nome = valore...]
+
+Definisce costanti: nomi per valori che non cambiano mai, come dimensioni, velocità, colori, nomi di file. Il valore deve essere un numero o una stringa noti quando il programma viene scritto (può essere calcolato da altre costanti). Assegnare un nuovo valore a una costante è un errore, trovato prima che il programma parta.
+
+Le costanti di solito si scrivono in maiuscolo, per distinguerle dalle variabili. Ricorda che i nomi non distinguono maiuscole e minuscole: una costante `SPEED` e una variabile `speed` sarebbero lo stesso nome, quindi la variabile non è ammessa.
+
+example:
+  const WIDTH_CM = 20, HEIGHT_CM = 30
+  const AREA = WIDTH_CM * HEIGHT_CM, UNIT = "cm2"
+  print AREA; " "; UNIT
+output:
+  600 cm2
+
+### TRUE, FALSE
+syntax: TRUE     ' -1
+syntax: FALSE    ' 0
+
+I risultati dei confronti. `true` è -1 (tutti i bit a 1) e `false` è 0. Le condizioni (`if`, `while`, `until`...) considerano vero qualsiasi valore diverso da 0, quindi `if n then` significa "se n non è 0".
+
+Poiché `true` è -1, gli operatori sui bit `and`, `or`, `not` funzionano come operatori logici sui risultati dei confronti.
+
+example:
+  print true, false, 5 > 3, 5 < 3
+  ok = (2 + 2 = 4)
+  if ok then print "giusto"
+output:
+  -1            0             -1            0
+  giusto
+
+### SWAP
+syntax: SWAP variabile1, variabile2
+
+Scambia i valori di due variabili (o elementi di array). Sostituisce i tre assegnamenti con una variabile temporanea, e si usa spesso per ordinare.
+
+example:
+  a = 1 : b = "due"
+  swap a, b
+  print a, b
+  v = [5, 9]
+  swap v[0], v[1]
+  print v[0], v[1]
+output:
+  due           1
+  9             5
+
+### DATA, READ, RESTORE
+syntax: DATA valore [, valore...]
+syntax: READ variabile [, variabile...]
+syntax: RESTORE
+
+Le righe `data` contengono un elenco di numeri e stringhe scritti nel programma; non vengono eseguite. `read` assegna i valori successivi dell'elenco alle sue variabili, dal primo `data` del programma all'ultimo, in ordine. `restore` fa ricominciare il prossimo `read` dal primo valore.
+
+Usa `data` per le tabelle scritte nel programma: livelli di un gioco, note di una melodia, nomi, coordinate di un disegno. Leggere oltre l'ultimo valore ferma il programma con l'errore "Out of DATA". Le stringhe di `data` si scrivono tra virgolette e non vengono interpolate.
+
+example:
+  data "Mercurio", 0.39, "Venere", 0.72, "Terra", 1
+  for i = 1 to 3
+    read planet, au
+    print planet; " dista "; au; " UA dal Sole"
+  next
+  restore
+  read first
+  print "Primo: "; first
+output:
+  Mercurio dista 0.39 UA dal Sole
+  Venere dista 0.72 UA dal Sole
+  Terra dista 1 UA dal Sole
+  Primo: Mercurio
+
+== Operatori
+
+Gli operatori, dalla precedenza più alta alla più bassa:
+
+| Operatori | Significato |
+| `^` | potenza |
+| `-` `+` (prima di un valore) | segno |
+| `*` `/` `\` `mod` | moltiplicazione, divisione, divisione intera, resto |
+| `+` `-` | addizione, sottrazione |
+| `&` | unione di stringhe |
+| `=` `<>` `<` `>` `<=` `>=` | confronto |
+| `not` | negazione |
+| `and` `andalso` | e |
+| `or` `xor` `orelse` | o, o esclusivo |
+
+Gli operatori con la stessa precedenza vengono valutati da sinistra a destra. Le parentesi cambiano l'ordine: `(2 + 3) * 4` è 20, `2 + 3 * 4` è 14.
+
+### +, -, *, /, ^
+syntax: a + b    a - b    a * b    a / b    a ^ b
+
+Gli operatori aritmetici. `+` unisce anche le stringhe (`"a" + "b"` è "ab", e una stringa più un numero aggiunge il numero come testo), ma per questo `&` è più chiaro.
+
+`/` è la divisione reale: `7 / 2` è 3.5. Quando la divisione è esatta il risultato è un intero (`6 / 2` è 3). Dividere per zero ferma il programma con "Division by zero".
+
+`^` eleva a potenza: `2 ^ 10` è 1024, `2 ^ 0.5` è la radice quadrata di 2, `2 ^ -1` è 0.5. Con operandi interi e un risultato intero dà un intero.
+
+example:
+  print 7 + 2, 7 - 2, 7 * 2, 7 / 2, 6 / 2
+  print 2 ^ 10, 2 ^ 0.5, 2 ^ -1
+output:
+  9             5             14            3.5           3
+  1024          1.414214      0.5
+
+### \, MOD
+syntax: a \ b
+syntax: a MOD b
+
+`\` è la divisione intera: il quoziente senza decimali, arrotondato verso zero (`7 \ 2` è 3, `-7 \ 2` è -3). `mod` dà il resto della divisione (`7 mod 3` è 1); il resto ha il segno del primo numero (`-7 mod 3` è -1) e funziona anche con i float (`7.5 mod 2` è 1.5).
+
+Sono utili per dividere un numero in parti (minuti e secondi, righe e colonne), per ripetere qualcosa ogni n passi (`if frame mod 10 = 0`) e per controllare se un numero è pari (`n mod 2 = 0`).
+
+example:
+  seconds = 200
+  print seconds \ 60; " min "; seconds mod 60; " s"
+  print -7 \ 2, -7 mod 3, 7.5 mod 2
+output:
+  3 min 20 s
+  -3            -1            1.5
+
+### &
+syntax: a & b
+
+Unisce due valori in una stringa. I numeri vengono convertiti in testo come li mostrerebbe `print`: `"Livello " & 3` è "Livello 3". Usalo per costruire testi per `text`, file e pagine web (oppure usa `{espressione}` dentro la stringa).
+
+example:
+  n = 3
+  msg = "Hai " & n & " vite" & "!"
+  print msg
+  print 1 & 2
+output:
+  Hai 3 vite!
+  12
+
+### =, <>, <, >, <=, >=
+syntax: a = b    a <> b    a < b    a > b    a <= b    a >= b
+
+Confrontano due numeri o due stringhe e danno `true` (-1) o `false` (0). `<>` significa "diverso". Interi e float si confrontano per valore (`3 = 3.0` è vero). Le stringhe si confrontano carattere per carattere secondo i loro codici: le lettere maiuscole vengono prima delle minuscole (`"B" < "a"`), e `"abc" < "abd"`. Confrontare un numero con una stringa è un errore.
+
+In un'istruzione `x = 5` è un assegnamento; dentro un'espressione (`if x = 5`, `ok = (x = 5)`) è un confronto.
+
+example:
+  print 3 < 5, 3 = 3.0, "abc" < "abd", "B" < "a", 2 <> 2
+output:
+  -1            -1            -1            -1            0
+
+### AND, OR, XOR, NOT
+syntax: a AND b    a OR b    a XOR b    NOT a
+
+Operatori logici e sui bit. Sulle condizioni (`true` = -1, `false` = 0) sono gli operatori logici: `and` è vero quando sono vere entrambe, `or` quando ne è vera almeno una, `xor` quando ne è vera esattamente una, `not` inverte.
+
+Sugli altri interi lavorano sui singoli bit: `6 and 3` è 2 (in binario 110 and 011 = 010), `6 or 3` è 7, `6 xor 3` è 5, `not 5` è -6. Per invertire i bit di un numero senza segno (`uint8`, `uint16`, `uint32`) usa `xor` con tutti i bit a 1: `b xor &hFF`. Così si controllano i flag e i pulsanti di `mouseb`: `if mouseb and 1`.
+
+Entrambi i lati vengono sempre valutati: usa `andalso` e `orelse` quando il lato destro va saltato.
+
+example:
+  age = 25
+  print age >= 18 and age < 65, not (age > 30)
+  print 6 and 3, 6 or 3, 6 xor 3, not 0
+output:
+  -1            -1
+  2             7             5             -1
+
+### ANDALSO, ORELSE
+syntax: a ANDALSO b
+syntax: a ORELSE b
+
+"E" e "o" logici che valutano il lato destro solo quando serve: `andalso` lo salta quando il lato sinistro è falso (il risultato è comunque falso), `orelse` lo salta quando il lato sinistro è vero. Il risultato è `true` o `false`.
+
+Usali quando il lato destro in certi casi non si può valutare: `if n <> 0 andalso total / n > 10` non divide mai per zero, `if i > ubound(a) orelse a[i] = 0` non legge mai fuori dall'array.
+
+example:
+  n = 0
+  if n <> 0 andalso 100 / n > 5 then print "grande" else print "nessuna divisione"
+  v = [4, 0]
+  for i = 0 to 2
+    if i > ubound(v) orelse v[i] = 0 then print i; ": vuoto" else print i; ": "; v[i]
+  next
+output:
+  nessuna divisione
+  0: 4
+  1: vuoto
+  2: vuoto
+
+== Decisioni e cicli
+
+### IF, THEN, ELSE, ELSEIF, END IF, ENDIF
+syntax: IF condizione THEN istruzione [: istruzione...] [ELSE istruzione [: istruzione...]]
+syntax: IF condizione THEN
+syntax:   istruzioni
+syntax: [ELSEIF condizione THEN
+syntax:   istruzioni]...
+syntax: [ELSE
+syntax:   istruzioni]
+syntax: END IF
+
+Esegue delle istruzioni solo quando una condizione è vera (diversa da 0). La forma su una riga ha le istruzioni dopo `then` (ed eventualmente dopo `else`) sulla stessa riga. La forma a blocco ha `then` alla fine della riga e finisce con `end if` (o `endif`): quante istruzioni vuoi, e quanti `elseif` vuoi, che controllano altre condizioni quando le precedenti sono false. Viene eseguito al massimo un ramo: il primo la cui condizione è vera, oppure il ramo `else` quando nessuna lo è.
+
+Indenta le istruzioni dentro il blocco (l'editor lo fa da solo): rende visibile quali istruzioni appartengono a quale ramo.
+
+example:
+  for t = 5 to 35 step 15
+    if t < 10 then
+      print t; ": freddo"
+    elseif t < 25 then
+      print t; ": mite"
+    else
+      print t; ": caldo"
+    end if
+  next
+  if t > 30 then print "estate" else print "non estate"
+output:
+  5: freddo
+  20: mite
+  35: caldo
+  estate
+
+### SELECT CASE, CASE, CASE ELSE, IS, END SELECT
+syntax: SELECT CASE espressione
+syntax:   CASE valore [, valore...]
+syntax:     istruzioni
+syntax:   CASE minimo TO massimo
+syntax:   CASE IS operatore valore
+syntax:   CASE ELSE
+syntax: END SELECT
+
+Sceglie tra molti rami secondo il valore di un'espressione, calcolata una sola volta. Ogni `case` elenca valori (numeri o stringhe), intervalli `minimo to massimo`, o confronti `is > 10` (con qualsiasi operatore di confronto), separati da virgole. Viene eseguito il primo `case` che corrisponde; `case else` viene eseguito quando nessun altro corrisponde. Dopo il ramo, il programma continua dopo `end select`.
+
+Un `case` e le sue istruzioni possono stare su una riga, separati dai due punti.
+
+example:
+  foreach k in ["s", "n", "?"]
+    select case k
+      case "s", "S" : print "si'"
+      case "n", "N" : print "no"
+      case else     : print "cosa?"
+    end select
+  next
+  foreach v in [-4, 7, 300]
+    select case v
+      case is < 0  : print v; " negativo"
+      case 0 to 99 : print v; " piccolo"
+      case else    : print v; " grande"
+    end select
+  next
+output:
+  si'
+  no
+  cosa?
+  -4 negativo
+  7 piccolo
+  300 grande
+
+### FOR, TO, STEP, NEXT
+syntax: FOR variabile = inizio TO fine [STEP incremento]
+syntax:   istruzioni
+syntax: NEXT [variabile]
+
+Ripete le istruzioni contando: la variabile parte da `inizio` e cresce di `incremento` (1 quando manca `step`) dopo ogni giro; il ciclo finisce quando la variabile supera `fine`. Con uno `step` negativo conta all'indietro e finisce quando la variabile scende sotto `fine`. `inizio`, `fine` e `step` vengono calcolati una volta sola, all'inizio; possono essere float.
+
+Quando `inizio` è già oltre `fine` le istruzioni non vengono mai eseguite. Dopo il ciclo la variabile mantiene l'ultimo valore che aveva. `next` può ripetere il nome della variabile (`next i`): viene controllato e rende più leggibili i cicli annidati.
+
+example:
+  for i = 1 to 5 : print i; " "; : next
+  print
+  for x = 10 to 0 step -2.5 : print x; " "; : next
+  print
+  for row = 1 to 3
+    for col = 1 to 3
+      print row * col; " ";
+    next col
+    print
+  next row
+output:
+  1 2 3 4 5
+  10 7.5 5 2.5 0
+  1 2 3
+  2 4 6
+  3 6 9
+
+### FOREACH, FOR EACH, IN
+syntax: FOREACH [REF] elemento [, indice] IN array_o_stringa
+syntax:   istruzioni
+syntax: NEXT
+
+Ripete le istruzioni una volta per ogni elemento di un array, in ordine: a ogni giro `elemento` è una copia dell'elemento successivo. Con una seconda variabile, `indice` è la posizione dell'elemento (0, 1, 2...). Con una stringa, gli elementi sono i suoi caratteri. Gli array a più dimensioni vengono percorsi una riga dopo l'altra.
+
+Poiché `elemento` è una copia, cambiarlo non cambia l'array. Con `foreach ref`, invece, `elemento` è un altro nome dell'elemento stesso: assegnarlo cambia subito l'array, anche uno con tipo o con più dimensioni (con una stringa, cambia i caratteri). Dopo `in` ci deve essere una variabile, un elemento o un campo, non un valore come `split(s)`, ed `elemento` esiste solo dentro il ciclo.
+
+Le strutture non hanno bisogno di `ref` per cambiare i loro campi: `elemento` è già la struttura dell'array (vedi "Strutture"). `for each` (due parole) è uguale a `foreach`.
+
+example:
+  fruits = ["mela", "pera", "prugna"]
+  foreach f in fruits
+    print ucase(f)
+  next
+  foreach ref f, i in fruits
+    f = "{i + 1} {f}"
+  next
+  print join(fruits, ", ")
+  foreach ch in "abc" : print ch; "-"; : next
+  print
+output:
+  MELA
+  PERA
+  PRUGNA
+  1 mela, 2 pera, 3 prugna
+  a-b-c-
+
+see: REF, EXIT, CONTINUE
+
+### WHILE, WEND
+syntax: WHILE condizione
+syntax:   istruzioni
+syntax: WEND
+
+Ripete le istruzioni finché la condizione è vera. La condizione viene controllata prima di ogni giro: se è falsa all'inizio, le istruzioni non vengono mai eseguite. Usalo quando il numero di giri non si conosce in anticipo.
+
+example:
+  n = 1
+  while n < 100
+    n *= 3
+  wend
+  print n
+  total = 0 : k = 0
+  while total < 20
+    k += 1
+    total += k
+  wend
+  print "1 + ... + "; k; " = "; total
+output:
+  243
+  1 + ... + 6 = 21
+
+### DO, LOOP
+syntax: DO [WHILE condizione | UNTIL condizione]
+syntax:   istruzioni
+syntax: LOOP [WHILE condizione | UNTIL condizione]
+
+Il ciclo più flessibile. La condizione può essere controllata all'inizio (dopo `do`) o alla fine (dopo `loop`); `while` ripete finché la condizione è vera, `until` ripete finché non diventa vera. Con la condizione alla fine le istruzioni vengono eseguite almeno una volta. Senza condizioni il ciclo si ripete per sempre: finisce con `exit do` (o `end`).
+
+`do ... loop until inkey = "ESC"` è il ciclo principale di molti programmi: si ripete finché non viene premuto il tasto ESC.
+
+example:
+  n = 0
+  do while n < 3
+    n += 1
+  loop
+  print n
+  do
+    n -= 1
+  loop until n = 0
+  print n
+  do
+    n += 7
+    if n > 30 then exit do
+  loop
+  print n
+output:
+  3
+  0
+  35
+
+### REPEAT, UNTIL
+syntax: REPEAT
+syntax:   istruzioni
+syntax: UNTIL condizione
+
+Ripete le istruzioni finché la condizione non diventa vera. La condizione viene controllata alla fine, quindi le istruzioni vengono eseguite almeno una volta. È uguale a `do ... loop until condizione`.
+
+example:
+  randomize 7
+  tries = 0
+  repeat
+    dice = rnd(6) + 1
+    tries += 1
+  until dice = 6
+  print "Un sei dopo "; tries; " lanci"
+
+### EXIT
+syntax: EXIT FOR | FOREACH | WHILE | DO | REPEAT
+syntax: EXIT SUB | FUNCTION
+
+`exit` seguito dal tipo di ciclo esce subito dal ciclo più interno di quel tipo: il programma continua dopo il suo `next`, `wend`, `loop` o `until`. Si usa per fermare una ricerca quando l'elemento è stato trovato, o un ciclo quando succede qualcosa.
+
+`exit sub` ed `exit function` escono subito da una procedura (una `function` che esce così restituisce 0, a meno che non si usi invece un `return` con un valore).
+
+example:
+  primes = [2, 3, 5, 7, 11, 13]
+  found = -1
+  for i = 0 to ubound(primes)
+    if primes[i] > 6 then
+      found = i
+      exit for
+    end if
+  next
+  print "Primo numero primo sopra 6: "; primes[found]
+output:
+  Primo numero primo sopra 6: 7
+
+### CONTINUE
+syntax: CONTINUE FOR | FOREACH | WHILE | DO | REPEAT
+
+Salta il resto delle istruzioni del giro corrente e prosegue con il giro successivo del ciclo più interno di quel tipo (per un `for`, prima viene incrementata la variabile). Evita blocchi `if` profondi quando alcuni elementi vanno ignorati.
+
+example:
+  for i = 1 to 10
+    if i mod 3 <> 0 then continue for
+    print i; " ";
+  next
+  print
+output:
+  3 6 9
+
+== Procedure e funzioni
+
+### SUB, END SUB
+syntax: SUB Nome[([REF] parametro [AS tipo], ...)]
+syntax:   istruzioni
+syntax: END SUB
+syntax: Nome argomento, ...
+
+Una `sub` (subroutine) è un gruppo di istruzioni con un nome, chiamato come un comando scrivendo il suo nome seguito dagli argomenti. I valori degli argomenti vanno nei parametri, che sono variabili locali della `sub`. Le `sub` rendono i programmi più corti (codice scritto una volta, usato molte volte) e più facili da leggere (un nome per ogni compito).
+
+Una `sub` si può scrivere ovunque nel programma, anche dopo il codice che la chiama: viene eseguita solo quando è chiamata. I parametri possono avere un tipo (`as integer`, `as string`...): gli argomenti vengono convertiti, o rifiutati con un errore. Numeri e stringhe sono passati per valore (la `sub` riceve una copia), array e strutture per riferimento (la `sub` può cambiare quelli del chiamante). Con `ref` prima di un parametro la `sub` può cambiare qualsiasi tipo di variabile (vedi "REF").
+
+Gli argomenti si possono anche scrivere tra parentesi: `Box(3, 4)`.
+
+example:
+  sub Line2(ch as string, n as integer)
+    print string(n, ch)
+  end sub
+  sub Box(w, h)
+    Line2 "#", w
+    for i = 1 to h - 2
+      print "#"; space(w - 2); "#"
+    next
+    Line2 "#", w
+  end sub
+  Box 6, 4
+output:
+  ######
+  #    #
+  #    #
+  ######
+
+### FUNCTION, END FUNCTION
+syntax: FUNCTION Nome[([REF] parametro [AS tipo], ...)] [AS tipo]
+syntax:   istruzioni
+syntax:   RETURN valore
+syntax: END FUNCTION
+syntax: variabile = Nome(argomento, ...)
+
+Una `function` è come una `sub` che calcola un valore: si usa dentro le espressioni, con gli argomenti tra parentesi, e `return valore` dà il suo risultato. Una funzione senza parametri si chiama con il solo nome (o con le parentesi vuote).
+
+`as tipo` dopo i parametri converte il risultato in quel tipo. Le funzioni possono chiamare altre funzioni e se stesse (ricorsione): ogni chiamata ha le sue variabili locali. Se la funzione finisce senza `return`, il risultato è 0.
+
+example:
+  function Factorial(n as integer)
+    if n <= 1 then return 1
+    return n * Factorial(n - 1)
+  end function
+  function Greeting() as string
+    return "Ciao"
+  end function
+  print Factorial(5), Factorial(10)
+  print Greeting; ", "; Greeting()
+output:
+  120           3628800
+  Ciao, Ciao
+
+### REF
+syntax: SUB Nome(REF parametro [AS tipo], ...)
+syntax: FUNCTION Nome(REF parametro [AS tipo], ...)
+syntax: FOREACH REF elemento [, indice] IN array_o_stringa
+
+Prima di un parametro: quando la `sub` o la `function` finisce, il valore del parametro torna nella variabile del chiamante. È il modo per cambiare un numero o una stringa del chiamante, o per restituire più di un risultato. Ogni parametro può avere il suo `ref`; la chiamata si scrive come al solito.
+
+L'argomento deve essere qualcosa che si può assegnare: una variabile, un elemento di un array (`a[i]`), un carattere di una stringa o un campo (`p.age`). Una costante o un'espressione come `x + 1` è un errore. Mentre la `sub` gira, la variabile del chiamante ha ancora il vecchio valore. Il nuovo valore viene convertito nel tipo della variabile, con un errore se non ci sta.
+
+Array e strutture sono sempre passati per riferimento: i loro elementi e campi si possono cambiare senza `ref`. Ne hanno bisogno solo per essere sostituiti interamente, con un assegnamento o `redim`.
+
+Dopo `foreach`, la variabile è l'elemento stesso e non una copia (vedi "FOREACH"). `ref` non è riservata: una variabile può avere questo nome.
+
+example:
+  sub Limit(ref x, top)
+    if x > top then x = top
+  end sub
+  sub Divide(a, b, ref quotient, ref remainder)
+    quotient = a \ b
+    remainder = a mod b
+  end sub
+  speed = 130
+  Limit speed, 100
+  Divide 17, 5, q, r
+  print speed, q, r
+  marks = [12, 105, 99]
+  Limit marks[1], 100
+  foreach ref m in marks : m -= 10 : next
+  print join(marks, " ")
+output:
+  100           3             2
+  2 90 89
+
+see: SUB, FUNCTION, FOREACH
+
+### RETURN
+syntax: RETURN [valore]
+
+Esce subito dalla `sub` o dalla `function` corrente. In una `function`, `return valore` dà il risultato. Può stare ovunque nella procedura, anche dentro i cicli, e una procedura può avere molti `return`.
+
+example:
+  function Sign(n) as string
+    if n > 0 then return "positivo"
+    if n < 0 then return "negativo"
+    return "zero"
+  end function
+  print Sign(5); " "; Sign(-2); " "; Sign(0)
+output:
+  positivo negativo zero
+
+### LOCAL
+syntax: LOCAL nome [AS tipo] [= valore] [, nome...]
+
+Dichiara variabili locali dentro una `sub` o una `function`. Le variabili locali esistono solo mentre la procedura gira e sono nuove a ogni chiamata; non cambiano mai una variabile globale con lo stesso nome.
+
+Dentro una procedura, una variabile assegnata per la prima volta è comunque locale, a meno che non esista già una variabile globale con quel nome: allora l'assegnamento cambia quella globale. `local` rende chiara l'intenzione e protegge da questo caso. Le variabili globali sono quelle assegnate fuori da ogni procedura, e sono visibili ovunque.
+
+example:
+  counter = 100
+  sub Count3
+    local counter
+    for counter = 1 to 3 : print counter; " "; : next
+    print
+  end sub
+  Count3
+  print "counter globale: "; counter
+output:
+  1 2 3
+  counter globale: 100
+
+### CALL
+syntax: CALL Nome[(argomento, ...)]
+
+Chiama una `sub`. È come scrivere il nome della `sub` con i suoi argomenti; è accettato per compatibilità con altri BASIC.
+
+example:
+  sub Hello(who)
+    print "Ciao, "; who
+  end sub
+  call Hello("mondo")
+  Hello "di nuovo"
+output:
+  Ciao, mondo
+  Ciao, di nuovo
+
+== Array
+
+### DIM (array)
+syntax: DIM nome[ultimo] [AS tipo]
+syntax: DIM nome[ultimo1, ultimo2 [, ultimo3 [, ultimo4]]] [AS tipo]
+syntax: DIM nome(ultimo) [AS tipo]
+
+Crea un array: una variabile che contiene molti valori, ognuno con il suo indice. L'indice si scrive tra parentesi quadre o tra parentesi tonde, come preferisci: `a[3]` e `a(3)` sono lo stesso elemento, e `dim a[10]` è uguale a `dim a(10)`. Questo manuale usa le parentesi quadre, che non si possono confondere con la chiamata di una funzione (qui vanno scritte, non significano "facoltativo").
+
+Gli indici partono da 0, e il numero in `dim` è l'**ultimo** indice: `dim a[10]` ha 11 elementi, da `a[0]` ad `a[10]`. Un array può avere fino a 4 dimensioni: `dim grid[9, 9]` è una tabella di 10 x 10 elementi, `grid[riga, colonna]`.
+
+Gli elementi partono da 0 (o da stringhe vuote con `as string`). Senza un tipo un elemento può contenere qualsiasi valore, anche di tipi diversi nello stesso array. Con uno dei tipi numerici l'array occupa meno memoria: 1 byte per elemento con `uint8`, 2 con `int16`, 4 con `integer` e `float`, invece di 8. Usare un indice fuori dai limiti ferma il programma con "Index out of range".
+
+Assegnare un array a un'altra variabile non lo copia: entrambi i nomi si riferiscono allo stesso array. Gli array sono passati per riferimento alle `sub` e alle `function`.
+
+example:
+  dim squares[5]
+  for i = 0 to 5 : squares[i] = i * i : next
+  print squares[3], len(squares)
+  dim board[2, 2] as string
+  board[1, 1] = "X"
+  print "[" & board[0, 0] & "] [" & board(1, 1) & "]"
+  copy = squares
+  copy[0] = 99
+  print squares[0]
+output:
+  9             6
+  [] [X]
+  99
+see: [indice], REDIM, INT8
+
+### [indice]
+syntax: array[indice]    array[indice1, indice2]    array(indice)
+syntax: stringa[indice]
+syntax: array[indice][indice2]
+
+Un elemento di un array o un carattere di una stringa. Gli indici partono da 0: il primo è `a[0]`, l'ultimo `a[len(a) - 1]`. L'elemento si può leggere in ogni espressione e cambiare con un assegnamento, `swap`, `read` e `input`.
+
+Con una stringa, `s[i]` è il suo carattere numero i, partendo da 0 come negli array (le funzioni `mid` e `instr` invece contano da 1). Si può anche cambiare: `s[0] = "J"` sostituisce il primo carattere; il nuovo valore è una stringa di un carattere o un codice da 1 a 255.
+
+Le parentesi possono seguirsi: `names[2][0]` è il primo carattere della stringa `names[2]`, `table[1][3]` è uguale a `table[1, 3]`, oppure l'elemento 3 dell'array contenuto in `table[1]`. Possono seguire qualsiasi valore, anche il risultato di una funzione: `split(line, ",")[1]`.
+
+example:
+  word = "basic"
+  word[0] = "B"
+  print word, word[4], len(word)
+  names = ["Anna", "Bruno"]
+  foreach n in names : print n[0]; "."; : next
+  print
+  print split("10,20,30")[1]
+output:
+  Basic         c             5
+  A.B.
+  20
+see: DIM (array), MID, FOREACH
+
+### [ ]
+syntax: nome = [valore, valore, ...]
+
+Un array letterale: un elenco di valori tra parentesi quadre crea un array a una dimensione con quegli elementi. I valori possono essere espressioni e di qualsiasi tipo, anche altri array. `[]` è un array vuoto.
+
+example:
+  primes = [2, 3, 5, 7]
+  mixed = ["uno", 2, 3.5, 2 * 2]
+  print len(primes), primes[3], mixed[0], mixed[3]
+  shape = [[0, 1, 0], [1, 1, 1]]
+  print shape[1][2], len(shape)
+output:
+  4             7             uno           4
+  1             2
+
+### REDIM
+syntax: REDIM nome[ultimo [, ultimo...]]
+
+Cambia la dimensione di un array esistente (anche il numero di dimensioni). I vecchi elementi vanno persi: il nuovo array parte con ogni elemento a 0 (o vuoto, per un array di stringhe); il tipo resta lo stesso. Usalo quando la dimensione si conosce solo mentre il programma gira, per esempio dopo aver contato le righe di un file.
+
+example:
+  dim v[2]
+  v[0] = 5
+  redim v[9]
+  print len(v), v[0]
+output:
+  10            0
+
+== Strutture
+
+### TYPE, END TYPE
+syntax: TYPE Nome
+syntax:   DIM campo [AS tipo] [, campo [AS tipo]...]
+syntax:   DIM campo[ultimo] [AS tipo]
+syntax: END TYPE
+syntax: DIM variabile AS Nome
+syntax: DIM array[ultimo] AS Nome
+syntax: variabile.campo
+
+Definisce una struttura: un nuovo tipo che raggruppa più valori, i campi, sotto un solo nome. Ogni campo ha il suo nome e, se vuoi, il suo tipo. Una variabile dichiarata `as` il nome della struttura contiene tutti i campi, letti e assegnati con un punto: `p.name`, `p.age = 31`. I campi partono da 0 o vuoti.
+
+La definizione si scrive fuori da `sub` e `function`, ovunque nel programma. Il nome della struttura si usa solo dopo `as`, quindi una variabile può avere lo stesso nome: `dim Person as Person`. Un campo può essere un array (la sua dimensione è un numero o una costante) o un'altra struttura, definita prima o dopo: `wall.start.x`, `team.players[2].name`.
+
+Le strutture si comportano come un solo valore:
+
+- un assegnamento copia tutti i campi: dopo `b = a`, cambiare `b` non cambia `a`;
+- sono passate a `sub` e `function` per riferimento, quindi una procedura può cambiare i campi della variabile del chiamante; una `function` può restituirne una (`function Make() as Person`);
+- `=` e `<>` confrontano tutti i campi;
+- `print` mostra i nomi e i valori dei campi, `typename` dà il nome della struttura.
+
+Con un array di strutture, `foreach` dà gli elementi stessi e non una copia: assegnare un campo cambia l'array.
+
+example:
+  type Person
+    dim name as string
+    dim age as integer
+  end type
+  dim p as Person
+  p.name = "Anna"
+  p.age = 31
+  print p.name; " ha "; p.age; " anni"
+  print "{p.name}, fra un anno: {p.age + 1}"
+  dim team[2] as Person
+  team[0] = p                     # una copia di tutti i campi
+  team[1].name = "Bruno"
+  team[1].age = 25
+  foreach m in team : m.age += 1 : next
+  print team[0].age, team[1].age, p.age
+  print team[1]
+output:
+  Anna ha 31 anni
+  Anna, fra un anno: 32
+  32            26            31
+  {name: "Bruno", age: 26}
+see: DIM, FOREACH, TYPENAME

@@ -1,0 +1,234 @@
+<section class="chapter">
+<h1>Hardware: pin, sensori e dispositivi seriali</h1>
+
+<p class="lead">L'ESP32 è un microcontrollore: i suoi pin accendono e spengono LED e relè, leggono pulsanti,
+misurano tensioni, comandano servomotori e dialogano con sensori e moduli. FabBASIC ha comandi per tutto
+questo.</p>
+
+<div class="warn"><p>Controlla i pin della tua scheda prima di collegare qualsiasi cosa. Sulla TTGO VGA32 la maggior
+parte dei pin è usata dall'uscita VGA, dalle porte PS/2, dall'uscita audio e dalla scheda SD; le schede con
+connettori liberi (per esempio le schede ESP32-S3 con display) ne hanno di più. I pin dell'ESP32 lavorano a 3.3 V:
+non collegare mai direttamente segnali a 5 V. I programmi di questo capitolo mettono i numeri dei pin in costanti in
+cima: cambiali per la tua scheda.</p></div>
+
+<h2>Uscite digitali: un LED</h2>
+
+<p><code>pinmode pin, "OUTPUT"</code> rende un pin un'uscita; <code>pinwrite pin, valore</code> lo porta alto (1,
+3.3 V) o basso (0). Un LED con una resistenza da 220-470 ohm tra il pin e GND lampeggia con:</p>
+
+<pre class="bas prog">
+' lampeggio
+const LED = 2
+pinmode LED, "OUTPUT"
+do
+  pinwrite LED, 1
+  delay 500
+  pinwrite LED, 0
+  delay 500
+loop until inkey = "ESC"
+</pre>
+
+<p>Quando il programma finisce, i pin che ha configurato vengono ripristinati: il LED si spegne.</p>
+
+<h2>Ingressi digitali: un pulsante</h2>
+
+<p><code>pinmode pin, "INPUT_PULLUP"</code> rende il pin un ingresso con una resistenza interna verso 3.3 V: un
+pulsante tra il pin e GND legge 1 quando è rilasciato e 0 quando è premuto. <code>pinread(pin)</code> lo legge.</p>
+
+<pre class="bas prog">
+' contatore di pressioni
+const BUTTON = 0                       ' il pulsante BOOT di molte schede
+pinmode BUTTON, "INPUT_PULLUP"
+count = 0
+cls
+print "Premi il pulsante, ESC esce"
+last = 1
+do
+  b = pinread(BUTTON)
+  if b = 0 and last = 1 then           ' premuto adesso
+    count += 1
+    locate 3, 1
+    print "Premuto {count} volte"
+    delay 30                           ' ignora i rimbalzi del contatto
+  end if
+  last = b
+loop until inkey = "ESC"
+</pre>
+
+<h2>Ingressi analogici: misurare tensioni</h2>
+
+<p><code>adcread(pin)</code> legge la tensione di un pin analogico come numero da 0 a 4095;
+<code>adcvoltage(pin)</code> la dà in millivolt (da 0 a circa 3100). Funzionano solo i pin dell'ADC1: da GPIO 32 a 39
+sull'ESP32, da GPIO 1 a 10 sull'ESP32-S3. Un potenziometro tra 3.3 V e GND con il piedino centrale sull'ADC è la
+prova classica; un sensore di luce (una fotoresistenza con una resistenza) funziona allo stesso modo.</p>
+
+<pre class="bas prog">
+' voltmetro con grafico
+const INPUT_PIN = 36
+cls
+w = width : h = height
+x = 0
+do
+  mv = adcvoltage(INPUT_PIN)
+  y = h - 1 - mv * (h - 40) / 3300
+  line x, 30, x, h - 1, black              ' cancella la vecchia colonna
+  pset x, y, brightgreen
+  fillrect 0, 0, 200, 24, blue
+  text 4, 6, "{mv} mV", brightwhite
+  x = (x + 1) mod w
+  delay 20
+loop until inkey = "ESC"
+</pre>
+
+<h2>PWM: luminosità e servomotori</h2>
+
+<p>Il PWM (modulazione di larghezza d'impulso) accende e spegne un pin molto velocemente: la percentuale di tempo in
+cui è acceso (il <b>duty</b>) regola la luminosità di un LED o la velocità di un motore. <code>pwm pin, frequenza,
+duty</code> lo avvia (duty in percentuale, anche con decimali), <code>pwmstop pin</code> lo ferma.</p>
+
+<pre class="bas prog">
+' LED che sfuma
+const LED = 2
+do
+  for d = 0 to 100 step 2
+    pwm LED, 1000, d
+    delay 10
+  next
+  for d = 100 to 0 step -2
+    pwm LED, 1000, d
+    delay 10
+  next
+loop until inkey = "ESC"
+</pre>
+
+<p>Un servomotore da modellismo vuole 50 impulsi al secondo, lunghi da 1 a 2 millisecondi: a 50 Hz (20 ms) è un duty
+dal 5% al 10%. Questa <code>sub</code> gira un servo a un angolo da 0 a 180 gradi:</p>
+
+<pre class="bas prog">
+' servo
+const SERVO = 4
+sub ServoAngle(angle)
+  pwm SERVO, 50, 5 + clamp(angle, 0, 180) * 5 / 180
+end sub
+
+for a = 0 to 180 step 30
+  ServoAngle a
+  delay 500
+next
+</pre>
+
+<p>Possono essere attivi fino a 7 pin PWM, con un massimo di 3 frequenze diverse.</p>
+
+<h2>I2C: sensori e moduli</h2>
+
+<p>L'I2C collega molti dispositivi a due fili, SDA (dati) e SCL (clock), ognuno con il suo indirizzo: sensori di
+temperatura, pressione e luce, orologi in tempo reale, display, espansori di porte. <code>i2cbegin sda, scl</code>
+avvia il bus; <code>i2cscan</code> restituisce l'array degli indirizzi che rispondono, la prima cosa da provare con
+un dispositivo nuovo:</p>
+
+<pre class="bas prog">
+' scanner I2C
+const SDA = 21, SCL = 22
+i2cbegin SDA, SCL
+found = i2cscan
+if len(found) = 0 then print "Nessun dispositivo"
+foreach a in found
+  print "Dispositivo all'indirizzo &H"; hex(a, 2)
+next
+k = getkey
+</pre>
+
+<p>La maggior parte dei dispositivi si legge scrivendo il numero di un registro e leggendo dei byte:
+<code>i2cwriteread(indirizzo, registro, n)</code> fa entrambe le cose e restituisce un array di n byte. Un modulo
+orologio DS3231 (indirizzo &amp;H68) tiene secondi, minuti e ore nei registri 0, 1 e 2, come numeri BCD:</p>
+
+<pre class="bas prog">
+' orologio DS3231
+const SDA = 21, SCL = 22, RTC = &h68
+function FromBCD(b)
+  return (b \ 16) * 10 + (b and 15)
+end function
+
+i2cbegin SDA, SCL
+if not i2cprobe(RTC) then error "DS3231 non trovato"
+cls
+font 7
+do
+  t = i2cwriteread(RTC, 0, 3)
+  s = right("0" & FromBCD(t[2]), 2) & ":" & right("0" & FromBCD(t[1]), 2) & ":" & _
+      right("0" & FromBCD(t[0]), 2)
+  fillrect 20, 20, 300, 60, black
+  text 20, 20, s, brightyellow
+  delay 200
+loop until inkey = "ESC"
+</pre>
+
+<p><code>i2cwrite indirizzo, dati</code> scrive byte (un array, una stringa o un numero) e <code>i2cread(indirizzo,
+n)</code> li legge. Consulta il datasheet del dispositivo per conoscere i suoi registri.</p>
+
+<h2>SPI</h2>
+
+<p>L'SPI è più veloce dell'I2C e usa quattro fili: clock, MOSI (dati verso il dispositivo), MISO (dati dal
+dispositivo) e un chip select per ogni dispositivo. <code>spibegin clk, mosi, miso, cs</code> lo avvia (frequenza e
+modo facoltativi), <code>spitransfer(dati)</code> invia byte e restituisce i byte ricevuti nello stesso tempo:</p>
+
+<pre class="bas prog">
+' legge l'ID di un chip di memoria flash SPI (comando &H9F)
+const CLK = 18, MOSI = 23, MISO = 19, CS = 5
+spibegin CLK, MOSI, MISO, CS, 1000000
+r = spitransfer([&h9F, 0, 0, 0])
+print "Produttore &H"; hex(r[1], 2); ", dispositivo &H"; hex(r[2], 2); hex(r[3], 2)
+spiend
+</pre>
+
+<h2>Porte seriali: GPS e altri moduli</h2>
+
+<p>Molti moduli comunicano attraverso una porta seriale (UART): ricevitori GPS, moduli Bluetooth e LoRa, altri
+microcontrollori. <code>uartbegin porta, baud, tx, rx</code> apre la porta 1 o 2 (la porta 0 è la console della
+scheda) sui pin indicati; <code>uartprint</code> invia una riga, <code>uartreadline(porta, attesa)</code> aspetta una
+riga e la restituisce (<code>""</code> quando il tempo scade), <code>uartread</code> restituisce ciò che è arrivato,
+<code>uartavailable</code> quanti byte sono in attesa.</p>
+
+<p>Un modulo GPS invia righe di testo (frasi NMEA) ogni secondo. La riga <code>$GPRMC</code> (o
+<code>$GNRMC</code>) contiene ora, posizione e velocità, separate da virgole:</p>
+
+<pre class="bas prog">
+' lettore GPS
+const GPS_RX = 16                      ' qui va il pin TX del GPS
+uartbegin 1, 9600, -1, GPS_RX          ' -1: nessun pin di trasmissione
+cls
+print "In attesa del GPS... ESC esce"
+do
+  nmea = uartreadline(1, 2000)
+  if mid(nmea, 4, 3) = "RMC" then
+    f = split(nmea, ",")
+    locate 3, 1
+    if f[2] = "A" then
+      print "Ora (UTC):   "; left(f[1], 2); ":"; mid(f[1], 3, 2); ":"; mid(f[1], 5, 2)
+      print "Latitudine:  "; f[3]; " "; f[4]
+      print "Longitudine: "; f[5]; " "; f[6]
+      print "Velocita':   "; round(val(f[7]) * 1.852, 1); " km/h   "
+    else
+      print "Posizione non ancora disponibile"
+    end if
+  end if
+loop until inkey = "ESC"
+uartend 1
+</pre>
+
+<p>L'esempio incluso "Serial Terminal" (F4) è un piccolo terminale: ciò che scrivi viene inviato, ciò che arriva
+viene mostrato. Collega TX con RX con un filo e mostrerà le sue stesse righe.</p>
+
+<h2>Informazioni sulla scheda</h2>
+
+<p>Un ultimo gruppo di funzioni racconta la scheda stessa: memoria, chip, tempo dall'avvio.</p>
+
+<pre class="bas prog">
+print chipmodel; " rev "; chiprevision; ", "; cpucores; " core a "; cpufreq; " MHz"
+print "Memoria libera: {freemem \ 1024} KB, interna {freemem("INTERNAL") \ 1024} KB"
+print "Blocco maggiore: {maxalloc \ 1024} KB"
+print "Acceso da {uptime} s, ultimo reset: {resetreason}"
+print "MAC "; macaddress; ", ESP-IDF "; idfversion
+</pre>
+
+</section>

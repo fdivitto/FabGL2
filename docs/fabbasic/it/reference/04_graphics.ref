@@ -1,0 +1,517 @@
+= Colori e grafica
+
+Lo schermo è una griglia di pixel: `width` x `height` (640 x 480 sulle schede con PSRAM, 400 x 300 sulle altre, 480 x 320 sui piccoli display TFT). Il punto 0, 0 è l'angolo in alto a sinistra; x cresce verso destra e y cresce verso il **basso**. Le coordinate fuori dallo schermo sono ammesse: le parti fuori dallo schermo semplicemente non vengono disegnate.
+
+Linee e contorni vengono disegnati con il colore della **penna** (pen), le forme piene con il colore del **pennello** (brush). Ogni comando di disegno accetta un ultimo argomento facoltativo, il colore, che vale solo per quel comando.
+
+== Colori
+
+### Colori, BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, GRAY, BRIGHTRED, BRIGHTGREEN, BRIGHTYELLOW, BRIGHTBLUE, BRIGHTMAGENTA, BRIGHTCYAN, BRIGHTWHITE
+syntax: BLACK -> 0     RED -> 1    ...    BRIGHTWHITE -> 15
+
+Lo schermo mostra 16 colori contemporaneamente. Ogni colore ha un numero e una funzione che lo restituisce:
+
+| Numero | Funzione | Numero | Funzione |
+| 0 | `black` (nero) | 8 | `gray` (grigio) |
+| 1 | `red` (rosso) | 9 | `brightred` |
+| 2 | `green` (verde) | 10 | `brightgreen` |
+| 3 | `yellow` (giallo) | 11 | `brightyellow` |
+| 4 | `blue` (blu) | 12 | `brightblue` |
+| 5 | `magenta` | 13 | `brightmagenta` |
+| 6 | `cyan` (azzurro) | 14 | `brightcyan` |
+| 7 | `white` (bianco) | 15 | `brightwhite` |
+
+Ogni comando che riceve un colore (`color`, `pen`, `brush`, l'ultimo argomento dei comandi di disegno) accetta il numero, la funzione o un valore `rgb`. I numeri non sono quelli di altri BASIC (in QBASIC 1 è il blu): usa i nomi, che rendono anche il programma più facile da leggere. `white` è un grigio chiaro; il bianco puro è `brightwhite`. I colori "bright" sono le versioni brillanti.
+
+example:
+  print red, brightwhite
+  for c = 0 to 15
+    fillrect c * 40, 0, c * 40 + 38, 40, c
+  next
+  color brightcyan
+  locate 5, 1
+  print "I 16 colori"
+see: RGB, PALETTE, COLOR
+
+### RGB
+syntax: RGB(rosso, verde, blu) -> colore
+
+Restituisce un colore descritto dalle sue componenti rossa, verde e blu, ognuna da 0 (niente) a 255 (piena): `rgb(255, 128, 0)` è arancione. Lo schermo mostra il più vicino dei suoi 16 colori; per mostrare davvero un colore nuovo, cambia uno dei 16 con `palette`.
+
+Il valore restituito si può usare ovunque serva un colore, ed è diverso dai numeri 0..15.
+
+example:
+  orange = rgb(255, 128, 0)
+  fillcircle 100, 100, 50, orange
+  for i = 0 to 7
+    fillrect i * 40, 200, i * 40 + 38, 240, rgb(i * 36, 0, 255 - i * 36)
+  next
+see: PALETTE, Colori
+
+### PALETTE
+syntax: PALETTE indice, rosso, verde, blu
+
+Cambia il colore numero `indice` (0..15) nel colore con le componenti date (0..255). Tutto ciò che è già disegnato con quel numero cambia subito, il che permette trucchi come il ciclo dei colori (acqua, fuoco, luci lampeggianti) senza ridisegnare. I 16 colori normali tornano alla successiva esecuzione di un programma.
+
+Le componenti vengono arrotondate ai livelli che il display può mostrare (sulle schede VGA: 0, 85, 170, 255 per ogni componente).
+
+example:
+  for i = 1 to 15
+    fillcircle 320, 240, 240 - i * 15, i
+  next
+  t = 0
+  do
+    t += 1
+    for i = 1 to 15
+      level = (i * 17 + t * 8) mod 256
+      palette i, level, 0, 255 - level
+    next
+    waitvsync
+  loop until inkey = "ESC"
+see: RGB, Colori
+
+### PEN
+syntax: PEN colore
+
+Imposta il colore della penna: il colore di punti, linee, contorni (`rect`, `circle`, `ellipse`, `polygon`) e testi disegnati con `text`, quando sono disegnati senza un proprio argomento colore.
+
+example:
+  pen brightyellow
+  rect 10, 10, 200, 100
+  line 10, 10, 200, 100
+  line 10, 100, 200, 10, brightred   ' questa e' rossa, la penna resta gialla
+  circle 105, 55, 40
+see: BRUSH, PENWIDTH
+
+### BRUSH
+syntax: BRUSH colore
+
+Imposta il colore del pennello: il colore delle forme piene (`fillrect`, `fillcircle`, `fillellipse`, `fillpolygon`) disegnate senza un proprio argomento colore, e dell'area scoperta da `scroll`.
+
+example:
+  brush blue
+  fillrect 0, 0, 300, 200
+  brush brightyellow
+  fillcircle 150, 100, 60
+see: PEN
+
+### PENWIDTH
+syntax: PENWIDTH pixel
+
+Imposta lo spessore di linee e contorni, in pixel (almeno 1, il valore iniziale).
+
+example:
+  for w = 1 to 8
+    penwidth w
+    line 20, w * 30, 400, w * 30, brightgreen
+  next
+  penwidth 1
+see: PEN, LINE
+
+### WIDTH, HEIGHT
+syntax: WIDTH -> pixel
+syntax: HEIGHT -> pixel
+
+Restituiscono la dimensione dello schermo in pixel. Il centro dello schermo è `width \ 2, height \ 2`. Usale al posto di numeri fissi, così il programma si adatta a ogni scheda.
+
+example:
+  cx = width \ 2 : cy = height \ 2
+  line 0, cy, width - 1, cy, gray
+  line cx, 0, cx, height - 1, gray
+  circle cx, cy, min(cx, cy) - 10, brightwhite
+  print "Schermo: {width} x {height}"
+see: COLUMNS, ROWS
+
+== Disegnare
+
+### PSET
+syntax: PSET x, y [, colore]
+
+Disegna un singolo punto (pixel) con il colore della penna, o con il colore dato.
+
+example:
+  randomize
+  for i = 1 to 2000
+    pset rnd(width), rnd(height), rnd(16)
+  next
+  for x = 0 to width - 1
+    pset x, height \ 2 - 100 * sin(x / 40), brightyellow
+  next
+see: POINT, LINE
+
+### POINT
+syntax: POINT(x, y) -> colore
+
+Restituisce il colore di un pixel dello schermo: un numero 0..15 quando il pixel ha uno dei 16 colori normali, altrimenti un valore `rgb` (dopo che `palette` ha cambiato i colori). I giochi la usano per vedere se un posto è libero o è un muro: `if point(x, y) = blue then ...`.
+
+example:
+  fillrect 100, 100, 200, 200, blue
+  print point(150, 150) = blue, point(10, 10) = black
+  ' una palla che cade e si ferma sulla scatola blu
+  y = 0
+  while point(150, y + 6) <> blue
+    fillcircle 150, y, 5, black
+    y += 1
+    fillcircle 150, y, 5, brightred
+    waitvsync
+  wend
+see: PSET
+
+### LINE
+syntax: LINE x1, y1, x2, y2 [, colore]
+
+Disegna una linea retta dal punto x1, y1 al punto x2, y2, con il colore (e lo spessore) della penna o con il colore dato. La posizione attuale per `lineto` si sposta in x2, y2.
+
+example:
+  for i = 0 to 20
+    line 0, i * 20, i * 30, 400, brightcyan
+  next
+  line 0, 0, width - 1, height - 1, brightred
+see: MOVETO, LINETO, PENWIDTH
+
+### MOVETO, LINETO
+syntax: MOVETO x, y
+syntax: LINETO x, y [, colore]
+
+`moveto` imposta la posizione attuale della penna senza disegnare. `lineto` disegna una linea dalla posizione attuale a x, y, e fa di x, y la nuova posizione attuale. Una sequenza di `lineto` disegna un percorso continuo, come una penna che non si stacca mai dal foglio: grafici, diagrammi, stelle.
+
+example:
+  ' una stella a cinque punte
+  cx = 200 : cy = 200 : r = 150
+  moveto cx, cy - r
+  for i = 1 to 5
+    a = i * 4 * pi / 5 - pi / 2
+    lineto cx + r * cos(a), cy + r * sin(a), brightyellow
+  next
+  ' un grafico di valori
+  v = [3, 7, 4, 9, 6, 8]
+  moveto 400, 400 - v[0] * 30
+  for i = 1 to ubound(v)
+    lineto 400 + i * 40, 400 - v[i] * 30, brightgreen
+  next
+see: LINE, POLYGON
+
+### RECT, FILLRECT
+syntax: RECT x1, y1, x2, y2 [, colore]
+syntax: FILLRECT x1, y1, x2, y2 [, colore]
+
+`rect` disegna il contorno di un rettangolo con la penna; `fillrect` disegna un rettangolo pieno con il pennello. x1, y1 e x2, y2 sono due angoli opposti, entrambi inclusi: `fillrect 0, 0, 9, 9` è un quadrato di 10 x 10 pixel.
+
+`fillrect` con il colore di sfondo è anche il modo più veloce per cancellare una parte dello schermo.
+
+example:
+  fillrect 50, 50, 300, 200, blue
+  rect 50, 50, 300, 200, brightwhite
+  fillrect 60, 60, 120, 80, brightgreen
+  ' un grafico a barre
+  values = [5, 9, 3, 7]
+  for i = 0 to 3
+    fillrect 350 + i * 60, 300 - values[i] * 25, 390 + i * 60, 300, i + 9
+  next
+see: PEN, BRUSH
+
+### CIRCLE, FILLCIRCLE
+syntax: CIRCLE x, y, raggio [, colore]
+syntax: FILLCIRCLE x, y, raggio [, colore]
+
+`circle` disegna con la penna il contorno di un cerchio con centro x, y e il raggio dato; `fillcircle` lo disegna pieno con il pennello.
+
+example:
+  for r = 10 to 200 step 10
+    circle 320, 240, r, r \ 10
+  next
+  fillcircle 320, 240, 30, brightyellow
+  ' gli occhi di una faccina
+  fillcircle 308, 232, 4, black
+  fillcircle 332, 232, 4, black
+see: ELLIPSE
+
+### ELLIPSE, FILLELLIPSE
+syntax: ELLIPSE x, y, larghezza, altezza [, colore]
+syntax: FILLELLIPSE x, y, larghezza, altezza [, colore]
+
+`ellipse` disegna il contorno di un'ellisse con centro x, y, la larghezza e l'altezza date (la dimensione intera, non il raggio); `fillellipse` la disegna piena. Con larghezza uguale all'altezza è un cerchio.
+
+example:
+  fillellipse 320, 240, 400, 150, blue
+  ellipse 320, 240, 400, 150, brightcyan
+  for w = 20 to 380 step 40
+    ellipse 320, 240, w, 150, cyan
+  next
+see: CIRCLE
+
+### POLYGON, FILLPOLYGON
+syntax: POLYGON xs, ys [, colore]
+syntax: FILLPOLYGON xs, ys [, colore]
+
+Disegnano una forma chiusa che passa per i punti le cui coordinate x sono nell'array `xs` e le coordinate y nell'array `ys` (il primo punto è xs(0), ys(0), e così via). `polygon` disegna il contorno con la penna, unendo l'ultimo punto al primo; `fillpolygon` lo riempie con il pennello. Con meno di 2 punti non viene disegnato nulla; quando gli array hanno lunghezze diverse gli elementi in più vengono ignorati.
+
+example:
+  ' un triangolo e una casa
+  fillpolygon [100, 200, 150], [200, 200, 100], brightred
+  xs = [300, 400, 400, 350, 300]
+  ys = [300, 300, 200, 150, 200]
+  fillpolygon xs, ys, yellow
+  polygon xs, ys, brightwhite
+  ' un esagono regolare
+  dim hx[5], hy[5]
+  for i = 0 to 5
+    hx[i] = 520 + 80 * cos(i * pi / 3)
+    hy[i] = 240 + 80 * sin(i * pi / 3)
+  next
+  polygon hx, hy, brightgreen
+see: LINETO
+
+### SCROLL
+syntax: SCROLL dx, dy
+
+Sposta tutto il contenuto dello schermo di dx pixel in orizzontale e dy in verticale (i valori negativi spostano a sinistra e in alto). La parte scoperta viene riempita con il colore del pennello. È la base dei giochi a scorrimento e dei grafici che si muovono: disegna la nuova colonna sul bordo, poi fai scorrere.
+
+example:
+  brush black
+  y = height \ 2
+  do
+    scroll -2, 0
+    y = clamp(y + rnd(9) - 4, 50, height - 50)
+    line width - 2, y, width - 1, y, brightgreen
+    waitvsync
+  loop until inkey = "ESC"
+see: BRUSH
+
+### WAITVSYNC
+syntax: WAITVSYNC
+
+Aspetta che tutti i comandi di disegno dati finora siano eseguiti e che il monitor inizi un nuovo fotogramma (60 volte al secondo), e aggiorna gli sprite. Mettila una volta nel ciclo principale di animazioni e giochi: la velocità diventa la stessa su ogni scheda (60 giri al secondo), e disegnare subito dopo riduce lo sfarfallio. CTRL+C ferma il programma mentre aspetta.
+
+example:
+  x = 0
+  do
+    fillcircle x, 240, 20, black
+    x = (x + 3) mod width
+    fillcircle x, 240, 20, brightred
+    waitvsync
+  loop until inkey = "ESC"
+see: DELAY, SPRITE
+
+== Testo sullo schermo
+
+### FONT
+syntax: FONT numero
+
+Sceglie il font usato da `text` (e misurato da `textwidth` e `textheight`). La console (`print`) mantiene il suo font. I numeri fuori dall'intervallo vengono limitati a 0..7:
+
+| Numero | Font |
+| 0 | 4 x 6, minuscolo |
+| 1 | 6 x 8 |
+| 2 | 8 x 8 |
+| 3 | 8 x 14 |
+| 4 | 8 x 16 (il font iniziale) |
+| 5 | 10 x 20 |
+| 6 | proporzionale, alto 16 pixel |
+| 7 | proporzionale, alto 24 pixel |
+
+Nei font proporzionali ogni carattere ha la sua larghezza (una "i" è più stretta di una "m"), come nei libri: usa `textwidth` per misurare i testi.
+
+example:
+  y = 10
+  for f = 0 to 7
+    font f
+    text 10, y, "Font {f}: la volpe veloce salta", brightwhite
+    y += textheight + 6
+  next
+see: TEXT, TEXTWIDTH
+
+### TEXT
+syntax: TEXT x, y, testo [, colore]
+
+Disegna un testo (o un numero) alla posizione in pixel x, y (l'angolo in alto a sinistra del primo carattere), con il font scelto da `font` e il colore della penna o il colore dato. Lo sfondo è trasparente: il testo viene disegnato sopra ciò che c'è già. A differenza di `print`, `text` mette il testo in qualsiasi pixel e non sposta il cursore della console.
+
+example:
+  fillrect 0, 0, width - 1, 60, blue
+  font 7
+  title = "Il mio gioco"
+  text (width - textwidth(title)) \ 2, 18, title, brightyellow
+  font 4
+  score = 1250
+  text 10, 80, "Punti: {score}", brightwhite
+  text 10, 100, score * 2, brightgreen
+see: CTEXT, FONT, TEXTWIDTH, PRINT
+
+### CTEXT
+syntax: CTEXT y, testo [, colore]
+
+Come `text`, ma il testo è centrato orizzontalmente sullo schermo: si indica solo la riga y (la parte alta dei caratteri). La larghezza viene misurata con il font scelto da `font`, quindi il testo resta centrato con qualsiasi font e su qualsiasi dimensione di schermo. I numeri vengono scritti come fa `text`.
+
+È il modo semplice per scrivere titoli e messaggi al centro dello schermo, senza calcolare la x con `textwidth`.
+
+example:
+  font 7
+  ctext 40, "Partita finita", brightred
+  font 4
+  ctext 90, "Punti: {1250}"
+  ctext height \ 2, "Premi un tasto", brightyellow
+see: TEXT, TEXTWIDTH, FONT
+
+### TEXTWIDTH, TEXTHEIGHT
+syntax: TEXTWIDTH(testo) -> pixel
+syntax: TEXTHEIGHT -> pixel
+
+`textwidth` restituisce la larghezza in pixel di un testo scritto con il font attuale; `textheight` restituisce l'altezza del font. Servono a centrare i testi (`x = (width - textwidth(s)) \ 2`; `ctext` lo fa per tutta la larghezza dello schermo), allinearli a destra e disegnarci intorno dei riquadri.
+
+example:
+  font 6
+  msg = "Centrato in un riquadro"
+  w = textwidth(msg) : h = textheight
+  x = (width - w) \ 2 : y = (height - h) \ 2
+  fillrect x - 10, y - 6, x + w + 10, y + h + 6, blue
+  rect x - 10, y - 6, x + w + 10, y + h + 6, brightwhite
+  text x, y, msg, brightwhite
+see: TEXT, FONT
+
+== Bitmap e sprite
+
+Una bitmap è una piccola immagine definita nel programma con una stringa, un carattere per pixel. Le bitmap si disegnano sullo schermo con `drawbitmap`, oppure diventano sprite: immagini che si muovono sopra lo schermo senza cancellare ciò che c'è sotto. Si possono definire fino a 64 bitmap (0..63) e 32 sprite (0..31).
+
+### BITMAP
+syntax: BITMAP numero, larghezza, altezza, pixel
+
+Definisce la bitmap `numero` (0..63) della dimensione data (fino a 320 x 240) da una stringa con un carattere per pixel, riga dopo riga dall'alto: le cifre `0`..`9` e le lettere `A`..`F` (o `a`..`f`) sono i colori 0..15 (A = 10 ... F = 15), e un punto `.` o uno spazio è un pixel trasparente. La stringa deve avere almeno larghezza x altezza caratteri, altrimenti il programma si ferma con "Bitmap data needs n characters".
+
+Scrivere la stringa su più righe, una riga di pixel per riga, rende l'immagine visibile nel programma. Una bitmap si può definire di nuovo con altri pixel, a meno che non sia usata da uno sprite.
+
+example:
+  heart = "..CC.CC.." & _
+          ".CCCCCCC." & _
+          ".CCCCCCC." & _
+          "..CCCCC.." & _
+          "...CCC..." & _
+          "....C...."
+  bitmap 0, 9, 6, heart
+  for i = 0 to 9
+    drawbitmap 0, 20 + i * 14, 20
+  next
+see: DRAWBITMAP, SPRITE
+
+### DRAWBITMAP
+syntax: DRAWBITMAP numero, x, y
+
+Disegna la bitmap `numero` con il suo angolo in alto a sinistra in x, y. I pixel trasparenti lasciano lo schermo com'è. La bitmap diventa parte dello schermo, come ogni disegno: per spostarla, cancellala e disegnala di nuovo, oppure usa uno sprite.
+
+example:
+  bitmap 1, 4, 4, "F..F" & ".FF." & ".FF." & "F..F"
+  fillrect 0, 0, 200, 200, blue
+  for y = 0 to 9
+    for x = 0 to 9
+      drawbitmap 1, x * 20 + 8, y * 20 + 8
+    next
+  next
+see: BITMAP
+
+### SPRITE
+syntax: SPRITE numero, bitmap [, bitmap...]
+
+Definisce lo sprite `numero` (0..31) con una o più bitmap, i suoi fotogrammi, e lo mostra (in 0, 0 finché non viene spostato con `spritepos`). Uno sprite galleggia sopra lo schermo: spostarlo ripristina ciò che c'era sotto, quindi non serve cancellare e ridisegnare. Più fotogrammi lo animano: `spriteframe` sceglie il fotogramma mostrato.
+
+Gli sprite vengono mostrati nell'ordine del loro numero: i numeri più alti stanno davanti. Le modifiche agli sprite compaiono al successivo `waitvsync` (o `inkey`, `delay`...).
+
+example:
+  bitmap 0, 8, 8, "..AAAA.." & ".AAAAAA." & "AA0AA0AA" & "AAAAAAAA" & "AAAAAAAA" & "AA0000AA" & ".AAAAAA." & "..AAAA.."
+  bitmap 1, 8, 8, "..AAAA.." & ".AAAAAA." & "AA0AA0AA" & "AAAAAAAA" & "AA0000AA" & "AAA00AAA" & ".AAAAAA." & "..AAAA.."
+  sprite 0, 0, 1
+  for i = 1 to 100
+    line rnd(width), rnd(height), rnd(width), rnd(height), rnd(15) + 1
+  next
+  x = 0
+  do
+    x = (x + 2) mod width
+    spritepos 0, x, 200
+    if x mod 16 = 0 then spriteframe 0, -1
+    waitvsync
+  loop until inkey = "ESC"
+see: BITMAP, SPRITEPOS, SPRITEFRAME, SPRITEHIT
+
+### SPRITEPOS
+syntax: SPRITEPOS numero, x, y
+
+Sposta uno sprite: il suo angolo in alto a sinistra va in x, y. Le posizioni in parte o del tutto fuori dallo schermo sono ammesse (uno sprite può entrare da un bordo).
+
+example:
+  bitmap 0, 6, 6, "EEEEEE" & "E....E" & "E.EE.E" & "E.EE.E" & "E....E" & "EEEEEE"
+  sprite 0, 0
+  x = 100 : y = 100 : dx = 3 : dy = 2
+  do
+    x += dx : y += dy
+    if x < 0 or x > width - 6 then dx = -dx
+    if y < 0 or y > height - 6 then dy = -dy
+    spritepos 0, x, y
+    waitvsync
+  loop until inkey = "ESC"
+see: SPRITE, SPRITEX
+
+### SPRITESHOW
+syntax: SPRITESHOW numero, visibile
+
+Mostra (`true`) o nasconde (`false`) uno sprite. Uno sprite nascosto mantiene posizione e fotogrammi, e non collide mai (`spritehit` è falso). Usalo per oggetti che appaiono e scompaiono: colpi, bonus, esplosioni.
+
+example:
+  bitmap 0, 4, 4, "BBBB" & "BBBB" & "BBBB" & "BBBB"
+  sprite 0, 0
+  spritepos 0, 300, 200
+  for i = 1 to 10
+    spriteshow 0, i mod 2
+    delay 300
+  next
+see: SPRITE, SPRITEHIT
+
+### SPRITEFRAME
+syntax: SPRITEFRAME numero, fotogramma
+
+Sceglie il fotogramma (la bitmap) mostrato da uno sprite: 0 è la prima bitmap data a `sprite`, 1 la seconda e così via (i numeri oltre l'ultima ricominciano dalla prima). Un fotogramma negativo passa al fotogramma successivo, e dopo l'ultimo torna al primo: chiamare regolarmente `spriteframe n, -1` anima uno sprite.
+
+example:
+  bitmap 0, 5, 5, "..9.." & "..9.." & "99999" & "..9.." & "..9.."
+  bitmap 1, 5, 5, "9...9" & ".9.9." & "..9.." & ".9.9." & "9...9"
+  sprite 0, 0, 1
+  spritepos 0, 300, 200
+  for i = 1 to 20
+    spriteframe 0, -1
+    delay 150
+  next
+  spriteframe 0, 0
+see: SPRITE
+
+### SPRITEX, SPRITEY
+syntax: SPRITEX(numero) -> x
+syntax: SPRITEY(numero) -> y
+
+Restituiscono la posizione di uno sprite (il suo angolo in alto a sinistra), come impostata da `spritepos`. Evitano di tenere la posizione in variabili separate.
+
+example:
+  bitmap 0, 4, 4, "DDDD" & "DDDD" & "DDDD" & "DDDD"
+  sprite 0, 0
+  spritepos 0, 10, 100
+  while spritex(0) < width - 4
+    spritepos 0, spritex(0) + 4, spritey(0)
+    waitvsync
+  wend
+see: SPRITEPOS
+
+### SPRITEHIT
+syntax: SPRITEHIT(numero1, numero2) -> TRUE o FALSE
+
+Restituisce `true` quando due sprite si toccano: i loro rettangoli si sovrappongono ed entrambi sono visibili. È il test di collisione dei giochi: un colpo e un nemico, il giocatore e una moneta. Il test usa i rettangoli delle bitmap, pixel trasparenti compresi: disegna sprite che riempiano bene il loro rettangolo.
+
+example:
+  bitmap 0, 8, 8, string(64, "C")
+  bitmap 1, 8, 8, string(64, "A")
+  sprite 0, 0 : sprite 1, 1
+  spritepos 1, 400, 200
+  x = 0
+  do
+    x += 2
+    spritepos 0, x, 202
+    waitvsync
+  loop until spritehit(0, 1)
+  spriteshow 1, false
+  print "Colpito a x = "; x
+see: SPRITE, SPRITESHOW

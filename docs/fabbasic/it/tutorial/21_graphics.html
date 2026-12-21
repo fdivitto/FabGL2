@@ -1,0 +1,185 @@
+<section class="chapter">
+<h1>Grafica</h1>
+
+<p class="lead">Lo schermo è una griglia di pixel: 640 x 480 sulle schede con PSRAM, 400 x 300 senza, la dimensione
+del display sulle schede ESP32-S3. FabBASIC disegna pixel, linee, rettangoli, cerchi, ellissi, poligoni e testi, in
+16 colori.</p>
+
+<h2>Coordinate e colori</h2>
+
+<p>Il punto (0, 0) è l'angolo in alto a sinistra; x cresce verso destra, y cresce verso il basso.
+<code>width</code> e <code>height</code> danno la dimensione dello schermo, quindi il pixel in basso a destra è
+(<code>width - 1</code>, <code>height - 1</code>). Scrivi i tuoi programmi usandoli e funzioneranno su ogni
+schermo.</p>
+
+<p>I colori sono i numeri da 0 a 15, oppure i loro nomi:</p>
+
+<table class="compact">
+<tbody>
+<tr><td>0 <code>black</code></td><td>4 <code>blue</code></td><td>8 <code>gray</code></td><td>12 <code>brightblue</code></td></tr>
+<tr><td>1 <code>red</code></td><td>5 <code>magenta</code></td><td>9 <code>brightred</code></td><td>13 <code>brightmagenta</code></td></tr>
+<tr><td>2 <code>green</code></td><td>6 <code>cyan</code></td><td>10 <code>brightgreen</code></td><td>14 <code>brightcyan</code></td></tr>
+<tr><td>3 <code>yellow</code></td><td>7 <code>white</code></td><td>11 <code>brightyellow</code></td><td>15 <code>brightwhite</code></td></tr>
+</tbody>
+</table>
+
+<p><code>rgb(r, g, b)</code> descrive un colore con le sue componenti di rosso, verde e blu (0..255): lo schermo
+mostra il più vicino dei suoi 16 colori. <code>palette i, r, g, b</code> cambia il colore numero i stesso, per
+esempio per avere 16 sfumature di blu.</p>
+
+<h2>Forme</h2>
+
+<p>Ogni comando di disegno accetta un colore facoltativo come ultimo argomento. Senza, linee e contorni usano il
+colore della penna (<code>pen</code>) e le forme piene il colore del pennello (<code>brush</code>).
+<code>penwidth</code> imposta lo spessore delle linee.</p>
+
+<pre class="bas prog">
+' forme
+cls
+w = width : h = height
+pset 10, 10, brightwhite                       ' un pixel
+line 0, h - 1, w - 1, 0, gray                  ' una linea
+rect 20, 20, 120, 80, brightred                ' contorno di un rettangolo
+fillrect 140, 20, 240, 80, red                 ' rettangolo pieno
+circle 60, 140, 40, brightgreen                ' cerchio: centro e raggio
+fillcircle 180, 140, 40, green
+ellipse 60, 230, 100, 50, brightcyan           ' ellisse: centro, larghezza, altezza
+fillellipse 180, 230, 100, 50, cyan
+xs = [300, 360, 340, 260, 240]                 ' poligono: array delle x e delle y
+ys = [ 20,  60, 130, 130,  60]
+fillpolygon xs, ys, blue
+polygon xs, ys, brightyellow
+penwidth 5
+line 260, 180, 360, 260, brightmagenta
+penwidth 1
+k = getkey
+</pre>
+<figure class="shot w60"><img src="docs/fabbasic/images/shapes.png"><figcaption>Il programma delle forme</figcaption></figure>
+
+
+<p><code>getkey</code> alla fine aspetta un tasto, così il disegno resta sullo schermo. <code>point(x, y)</code>
+legge il colore di un pixel, <code>moveto</code> e <code>lineto</code> disegnano una linea da un punto
+all'altro.</p>
+
+<h2>Testi e caratteri</h2>
+
+<p><code>text x, y, s, colore</code> disegna una stringa (o un numero) in qualsiasi punto, con il carattere scelto
+da <code>font</code>: 0 è un minuscolo 4x6, da 1 a 5 sono caratteri a larghezza fissa da 6x8 a 10x20, 6 e 7 sono
+caratteri proporzionali di 16 e 24 pixel. <code>textwidth(s)</code> e <code>textheight</code> misurano il testo,
+per esempio per centrarlo.</p>
+
+<pre class="bas prog">
+' caratteri
+cls
+y = 10
+for f = 0 to 7
+  font f
+  text 10, y, "Font {f}: FabBASIC 123", 9 + f mod 7
+  y += textheight + 6
+next
+font 7
+s = "Centrato"
+text (width - textwidth(s)) \ 2, height - 40, s, brightwhite
+k = getkey
+</pre>
+<figure class="shot w60"><img src="docs/fabbasic/images/fonts.png"><figcaption>Gli otto caratteri</figcaption></figure>
+
+
+<p><code>font</code> cambia solo il carattere di <code>text</code>: la console (<code>print</code>) mantiene il suo
+carattere, così righe e colonne restano le stesse.</p>
+
+<h2>Un grafico a barre</h2>
+
+<p>La grafica è un buon modo per mostrare dei numeri. Questo programma disegna la pioggia mensile di una città,
+letta da <code>data</code>:</p>
+
+<pre class="bas prog">
+' grafico a barre
+data "Gen", 58, "Feb", 52, "Mar", 68, "Apr", 82, "Mag", 95, "Giu", 67
+data "Lug", 48, "Ago", 72, "Set", 89, "Ott", 102, "Nov", 98, "Dic", 66
+const MONTHS = 12, TOP = 110
+cls
+w = width : h = height
+x0 = 40 : y0 = h - 30
+barW = (w - x0 - 20) \ MONTHS
+font 6
+text x0, 8, "Pioggia (mm)", brightwhite
+font 1
+line x0, y0, w - 10, y0, gray
+for v = 0 to TOP step 20
+  y = y0 - v * (y0 - 40) / TOP
+  line x0 - 4, y, x0, y, gray
+  text 4, y - 4, v, gray
+next
+for m = 0 to MONTHS - 1
+  read name, mm
+  x = x0 + m * barW + 4
+  y = y0 - mm * (y0 - 40) / TOP
+  fillrect x, y, x + barW - 8, y0 - 1, IIF(mm >= 90, brightcyan, blue)
+  text x, y0 + 6, name, white
+next
+k = getkey
+
+function IIF(cond, a, b)
+  if cond then return a else return b
+end function
+</pre>
+<figure class="shot w60"><img src="docs/fabbasic/images/barchart.png"><figcaption>Il grafico a barre (dalla versione inglese del programma)</figcaption></figure>
+
+
+<p><code>IIF</code> è una piccola <code>function</code> nostra: restituisce il secondo o il terzo argomento a
+seconda del primo. Funzioni come questa rendono corto il codice di disegno.</p>
+
+<h2>Animazione</h2>
+
+<p>Animare significa disegnare, aspettare un momento, cancellare e disegnare di nuovo in una nuova posizione.
+<code>waitvsync</code> aspetta la fine del fotogramma corrente del monitor (60 al secondo): disegnare subito dopo
+evita lo sfarfallio e dà all'animazione una velocità costante.</p>
+
+<pre class="bas prog">
+' palla che rimbalza
+cls
+x = 100 : y = 80
+dx = 3 : dy = 2
+r = 12
+do
+  fillcircle x, y, r, black              ' cancella
+  x += dx
+  y += dy
+  if x < r or x > width - r then dx = -dx
+  if y < r or y > height - r then dy = -dy
+  fillcircle x, y, r, brightyellow       ' disegna
+  waitvsync
+loop until inkey = "ESC"
+</pre>
+
+<p>Cancellare funziona bene su uno sfondo uniforme. Per muovere immagini sopra uno sfondo disegnato usa gli sprite
+(capitolo "Sprite e un gioco completo"): ripristinano da soli ciò che sta sotto di loro. <code>scroll dx, dy</code>
+sposta tutto il contenuto dello schermo, per gli sfondi che scorrono.</p>
+
+<h2>Arte generativa</h2>
+
+<p>Poche righe di trigonometria danno disegni sorprendenti. Questo disegna una "rosa", la curva
+r = cos(k * angolo), con linee di colore variabile:</p>
+
+<pre class="bas prog">
+' rosa
+cls
+cx = width / 2 : cy = height / 2
+size = min(cx, cy) - 10
+k = 5 / 3
+moveto cx + size, cy
+for i = 1 to 1080
+  a = i * pi / 180
+  r = size * cos(k * a)
+  lineto cx + r * cos(a), cy + r * sin(a), 9 + (i \ 60) mod 7
+next
+k = getkey
+</pre>
+<figure class="shot w60"><img src="docs/fabbasic/images/rose.png"><figcaption>Una rosa con k = 5/3</figcaption></figure>
+
+
+<div class="tip"><p>Cambia <code>k</code>: 4 dà otto petali, 2/7 un fiore fitto. Prova anche <code>palette</code>
+per creare i tuoi 16 colori.</p></div>
+
+</section>

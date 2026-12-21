@@ -40,7 +40,8 @@ console (with the line number, counted from the first line of `Program`); a key 
   and the password) and `runtime.setWiFiManager(&wifi)`.
 
 The language, its commands and many examples are in the
-[FabBASIC Manual](../../../docs/fabbasic/FabBASIC_Manual.pdf) (PDF).
+[FabBASIC Manual](../../../docs/fabbasic/FabBASIC_Manual.pdf) (PDF; in Italian:
+[Manuale FabBASIC](../../../docs/fabbasic/FabBASIC_Manuale.pdf)).
 
 ## What it demonstrates
 

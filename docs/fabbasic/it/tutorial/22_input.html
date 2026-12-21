@@ -1,0 +1,160 @@
+<section class="chapter">
+<h1>Tastiera e mouse</h1>
+
+<p class="lead">I programmi interattivi leggono i tasti e il mouse mentre girano, senza fermarsi come
+<code>input</code>. FabBASIC offre tre modi per leggere la tastiera e quattro funzioni per il mouse.</p>
+
+<h2>INKEY, GETKEY e KEYDOWN</h2>
+
+<ul>
+<li><code>inkey</code> restituisce l'ultimo tasto premuto, oppure una stringa vuota se non ce n'è nessuno. Non
+aspetta mai: è la funzione per i cicli dei giochi;</li>
+<li><code>getkey</code> aspetta un tasto e lo restituisce;</li>
+<li><code>keydown(nome)</code> è <code>true</code> finché un tasto è tenuto premuto. È il modo per muovere qualcosa in
+modo fluido e per leggere più tasti contemporaneamente.</li>
+</ul>
+
+<p>Lettere, cifre e simboli vengono restituiti così come sono (<code>"a"</code>, <code>"A"</code>,
+<code>"?"</code>); gli altri tasti hanno un nome: <code>UP DOWN LEFT RIGHT ENTER ESC SPACE TAB BACKSPACE DEL INS
+HOME END PGUP PGDN F1</code> ... <code>F12</code>. <code>keydown</code> conosce anche <code>SHIFT</code>,
+<code>CTRL</code> e <code>ALT</code>.</p>
+
+<pre class="bas prog">
+' quale tasto?
+cls
+print "Premi dei tasti, ESC per uscire"
+do
+  k = getkey
+  print "[{k}] ";
+loop until k = "ESC"
+</pre>
+
+<h2>Muoversi con le frecce</h2>
+
+<p>Con <code>keydown</code> un'astronave si muove finché una freccia è premuta, anche in diagonale, e SHIFT la
+rende più veloce:</p>
+
+<pre class="bas prog">
+' astronave
+cls
+x = width \ 2 : y = height \ 2
+text 4, 4, "Frecce per muovere, SHIFT accelera, ESC esce", gray
+do
+  fillcircle x, y, 8, black
+  speed = IIF(keydown("SHIFT"), 6, 2)
+  if keydown("LEFT") then x -= speed
+  if keydown("RIGHT") then x += speed
+  if keydown("UP") then y -= speed
+  if keydown("DOWN") then y += speed
+  x = clamp(x, 8, width - 9)
+  y = clamp(y, 20, height - 9)
+  fillcircle x, y, 8, brightcyan
+  waitvsync
+loop until keydown("ESC")
+
+function IIF(cond, a, b)
+  if cond then return a else return b
+end function
+</pre>
+
+<h2>Un menu</h2>
+
+<p><code>inkey</code> e <code>select case</code> creano un menu che risponde ai singoli tasti:</p>
+
+<pre class="bas prog">
+' menu
+do
+  cls
+  color brightyellow
+  print "MENU PRINCIPALE"
+  color white
+  print "1 - Disegna cerchi"
+  print "2 - Disegna quadrati"
+  print "ESC - Esci"
+  k = getkey
+  select case k
+    case "1"
+      cls
+      for i = 1 to 50 : circle rnd(width), rnd(height), 5 + rnd(40), rnd(16) : next
+      k = getkey
+    case "2"
+      cls
+      for i = 1 to 50
+        x = rnd(width) : y = rnd(height) : s = 5 + rnd(40)
+        rect x, y, x + s, y + s, rnd(16)
+      next
+      k = getkey
+  end select
+loop until k = "ESC"
+</pre>
+
+<h2>Il mouse</h2>
+
+<p><code>mouse true</code> mostra il puntatore del mouse. <code>mousex</code> e <code>mousey</code> danno la sua
+posizione, <code>mouseb</code> i suoi pulsanti: 1 sinistro, 2 destro, 4 centrale, sommati quando ne sono premuti
+più di uno. Controlla un pulsante con <code>and</code>: <code>if mouseb and 1 then</code>.</p>
+
+<p>Questo programma è una piccola lavagna: il pulsante sinistro disegna, il destro cancella, i tasti da 1 a 9
+cambiano il colore.</p>
+
+<pre class="bas prog">
+' lavagna
+cls
+mouse true
+c = brightyellow
+text 4, 4, "Sinistro: disegna  Destro: cancella  1-9: colore  ESC: esce", gray
+lastX = -1
+do
+  b = mouseb
+  x = mousex : y = mousey
+  if b and 1 then
+    if lastX >= 0 then line lastX, lastY, x, y, c
+    lastX = x : lastY = y
+  else
+    lastX = -1
+  end if
+  if b and 2 then
+    cls
+    text 4, 4, "Sinistro: disegna  Destro: cancella  1-9: colore  ESC: esce", gray
+  end if
+  k = inkey
+  if k >= "1" and k <= "9" and len(k) = 1 then c = val(k) + 6
+  delay 5
+loop until k = "ESC"
+</pre>
+
+<p>L'esempio incluso "Paint" (F4) ne è una versione più completa, con una barra dei colori e linee spesse.</p>
+
+<h2>Pulsanti sullo schermo</h2>
+
+<p>Un pulsante è un rettangolo più un controllo della posizione del mouse. Con poche <code>sub</code> e
+<code>function</code> un programma ottiene una piccola interfaccia utente:</p>
+
+<pre class="bas prog">
+' pulsanti
+sub DrawButton(x, y, label, c)
+  fillrect x, y, x + 119, y + 39, c
+  rect x, y, x + 119, y + 39, brightwhite
+  font 6
+  text x + (120 - textwidth(label)) \ 2, y + 12, label, brightwhite
+end sub
+
+function Inside(x, y, bx, by)
+  return x >= bx and x < bx + 120 and y >= by and y < by + 40
+end function
+
+cls
+mouse true
+DrawButton 40, 40, "Beep", blue
+DrawButton 180, 40, "Esci", red
+do
+  if mouseb and 1 then
+    if Inside(mousex, mousey, 40, 40) then beep
+    if Inside(mousex, mousey, 180, 40) then exit do
+    do : delay 10 : loop while mouseb and 1     ' aspetta il rilascio
+  end if
+  delay 10
+loop
+</pre>
+
+</section>
