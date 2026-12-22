@@ -491,12 +491,11 @@ static void selectMachine()
     wifi.disconnect();
     if (ok)
       break;
-    // back to the launcher, without the countdown
+    // back to the launcher
 #if FABGL_HAS_VGA
     ibox.end();
     beginUI(UI_WIDTH, UI_HEIGHT, UI_COLORS);
 #endif
-    launcher.setAutoRun(0);
   }
 
   findROM(conf, romFile);

@@ -1,0 +1,6 @@
+# The VGA scanline function of the Apple II screen runs in the video interrupt, also while the flash cache is disabled
+# (NVS writes): it must be in IRAM. The library leaves it in flash (the other emulators don't need it)
+[mapping:a2video]
+archive: libfabgl.a
+entries:
+  graphicsadapter:_ZN5fabgl15GraphicsAdapter20drawScanline_AppleIIEPvPhi (noflash)

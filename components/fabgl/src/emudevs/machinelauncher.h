@@ -576,8 +576,8 @@ struct DiskImageFormat {
  * @brief Start screen of an emulator: chooses a machine configuration
  *
  * The launcher shows the configurations on the left (icon, description, state), the details of the selected one on
- * the right, the commands below (Run, Edit, New, Remove, Files and the ones added with addCommand()). The selected
- * configuration starts by itself after a few seconds unless a key is pressed or the mouse is moved. Edit and New open
+ * the right, the commands below (Run, Edit, New, Remove, Files and the ones added with addCommand()). With
+ * setAutoRun() the selected configuration starts by itself, unless a key is pressed or the mouse is moved. Edit and New open
  * the configuration editor, built from the fields of MachineConf. run() returns when a configuration is started.
  *
  * The InputBox must be started (InputBox::begin()) with a palette prepared by the theme
@@ -626,7 +626,7 @@ public:
   /**
    * @brief Seconds before the selected configuration starts by itself (only the first time the launcher is shown)
    *
-   * @param seconds Seconds, 0 = never (default 6)
+   * @param seconds Seconds, 0 = never (default)
    */
   void setAutoRun(int seconds)               { m_autoRun = seconds; }
 

@@ -1,0 +1,6 @@
+#title: Honey Run
+#author: Kenneth Ban
+#year: 2026
+#license: MIT
+#kind: Game, hi-res
+#desc: You are a bee: fly across the meadow, gather nectar from the flowers and carry it home before the sun goes down. Title: 1 2 3 skill, K keyboard, J joystick. Arrows fly left and right, A and Z up and down, Space hovers, S sound.

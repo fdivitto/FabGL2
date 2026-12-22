@@ -297,7 +297,8 @@ The @ref app_FabBASIC IDE lets the user choose variant and accent in its Options
 fabgl::MachineLauncher and fabgl::MachineConf (`emudevs/machinelauncher.h`, not included by `fabgl.h`) are the start
 screen of an emulator: the machine configurations on the left (icon, description, state), the details of the
 selected one on the right, the commands below (Run, Edit, New, Remove, Files, plus the ones added with
-MachineLauncher::addCommand()). The selected machine starts by itself after a few seconds unless a key is pressed.
+MachineLauncher::addCommand()). MachineLauncher::setAutoRun()
+optionally starts the selected machine after some seconds, unless a key is pressed.
 Edit and New open a configuration editor built from the field descriptions, with an optional "Create Disk Image"
 button (FAT12 floppies, blank images).
 

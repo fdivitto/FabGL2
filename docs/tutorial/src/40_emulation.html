@@ -93,6 +93,8 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <tr><td><code>i8080</code></td><td>Intel 8080</td><td>Altair8800</td></tr>
 <tr><td><code>Z80</code></td><td>Zilog Z80</td><td>Altair8800, MultitaskingCPM, ZXSpectrum, MSX</td></tr>
 <tr><td><code>MOS6502</code></td><td>MOS 6502</td><td>VIC20</td></tr>
+<tr><td><code>MOS65C02</code></td><td>MOS 6502 and 65C02 with every bus cycle, for hardware that depends on the exact time of an access</td><td>AppleII</td></tr>
+<tr><td><code>DiskII</code></td><td>Apple Disk II controller with two drives (dsk, do, po, 2mg, nib, woz images), emulated at the level of the bits on the surface</td><td>AppleII</td></tr>
 <tr><td><code>i8086</code></td><td>Intel 8086/8088</td><td>PCEmulator</td></tr>
 <tr><td><code>i80286</code></td><td>Intel 80286 (real and protected mode, A20 gate)</td><td>PCEmulator (CPU option)</td></tr>
 <tr><td><code>MC68000</code></td><td>Motorola 68000</td><td>MacEmulator</td></tr>
@@ -105,7 +107,7 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <tr><td><code>CHIP8</code>, <code>CHIP8Sound</code></td><td>CHIP-8, SUPER-CHIP 1.1 and XO-CHIP interpreter (with the quirks of the different interpreters), XO-CHIP audio patterns</td><td>CHIP8</td></tr>
 <tr><td><code>AY38910</code></td><td>General Instrument AY-3-8910/8912 sound chip (three tone channels, noise, envelope)</td><td>ZXSpectrum, MSX</td></tr>
 <tr><td><code>TMS9918</code></td><td>Texas Instruments TMS9918A video display processor (MSX1, ColecoVision, SG-1000): 16 KB video RAM, text, graphics and multicolor modes, 32 sprites</td><td>MSX</td></tr>
-<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum, CHIP-8 and TMS9918 video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8, MSX</td></tr>
+<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum, CHIP-8, TMS9918 and Apple II video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8, MSX, AppleII</td></tr>
 </tbody>
 </table>
 

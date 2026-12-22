@@ -98,8 +98,8 @@ Each one has a page with its purpose, how to use it and its source code (@ref gu
 <div class="fabgl-features">
 <div class="fabgl-feature">
 <b>@ref apps_emulators "Emulators"</b><br>
-IBM PC/XT with DOS and Windows 3.x, Macintosh, Commodore VIC-20, ZX Spectrum, Altair 8800, multitasking CP/M, CHIP-8.<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M" &middot; @ref app_CHIP8 "CHIP-8"
+IBM PC/XT with DOS and Windows 3.x, Macintosh, Apple II, Commodore VIC-20, ZX Spectrum, Altair 8800, multitasking CP/M, CHIP-8.<br>
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M" &middot; @ref app_CHIP8 "CHIP-8"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_games "Games"</b><br>
@@ -179,7 +179,7 @@ sound, files, web server, MQTT and language models (LLM), a code editor control 
 <b>Emulation</b><br>
 Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, MC146818 RTC...).<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair"
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>
@@ -258,7 +258,7 @@ everything on board; otherwise the circuits are simple:
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
 | Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI |
-| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::i8086, fabgl::i80286, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
+| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
 | System | fabgl::FileBrowser, fabgl::Preferences, fabgl::PresetBank, fabgl::SerialPort, fabgl::UARTStream, fabgl::I2C, fabgl::DS3231, fabgl::MCP23S17 |
 | Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |
 

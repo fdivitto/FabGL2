@@ -13,7 +13,7 @@ images run on the Freenove ESP32-S3 Display boards (FNK0104S, FNK0115Q).
 
 | Category | Folder | Apps |
 |---|---|---|
-| @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_CHIP8 "CHIP8", @ref app_MacEmulator "MacEmulator", @ref app_MSX "MSX", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20", @ref app_ZXSpectrum "ZXSpectrum" |
+| @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_AppleII "AppleII", @ref app_CHIP8 "CHIP8", @ref app_MacEmulator "MacEmulator", @ref app_MSX "MSX", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20", @ref app_ZXSpectrum "ZXSpectrum" |
 | @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_Freedoom "Freedoom", @ref app_SpaceInvaders "SpaceInvaders" |
 | @ref apps_music "Music" | `apps/Music` | @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
@@ -101,6 +101,7 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 | App | Description |
 |---|---|
 | @subpage app_Altair8800 "Altair8800" | Altair 8800 emulator (i8080/Z80) running CP/M 1.4, 2.2, 3, Altair BASIC and DOS from the included disk images |
+| @subpage app_AppleII "AppleII" | Apple II Plus, IIe and IIe Enhanced emulator (6502/65C02, Disk II, 80 columns, up to 1 MB) with a free ROM and 12 free programs included; disk images (dsk, po, woz...) from the SD card or the Internet, your own ROMs |
 | @subpage app_CHIP8 "CHIP8" | CHIP-8, SUPER-CHIP and XO-CHIP emulator with the 104 public domain programs of the Chip8 Community Archive included, grouped by kind (games, stories, music, demos, tools); BLE gamepad |
 | @subpage app_MacEmulator "MacEmulator" | Apple Macintosh 128K/512K/Plus emulator (68000, floppy and hard disk images with disk swap, sound, mouse) running the original System software up to 6.0.8 (requires PSRAM, SD card and a Macintosh ROM image) |
 | @subpage app_MSX "MSX" | MSX1 emulator (Z80, TMS9918A video, AY-3-8910 sound) with the free C-BIOS and 7 free games included; cartridge images (plain and MegaROM) from the SD card, optional MSX-BASIC BIOS and cassettes |

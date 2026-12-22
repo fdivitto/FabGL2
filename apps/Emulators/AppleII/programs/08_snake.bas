@@ -1,0 +1,40 @@
+#title: Snake
+#kind: Game, lo-res
+#desc: Eat the apples without hitting the walls or yourself. Arrow keys (or I J K M) turn the snake, ESC ends the game.
+10 REM SNAKE - BY FABRIZIO DI VITTORIO - FABGL2
+20 DIM X(400),Y(400) : HI = 0 : POKE 8,0
+30 GR : HOME : COLOR= 5 : HLIN 0,39 AT 0 : HLIN 0,39 AT 39 : VLIN 0,39 AT 0 : VLIN 0,39 AT 39
+40 VTAB 24 : PRINT "BY FABRIZIO DI VITTORIO - FABGL2";
+50 VTAB 23 : HTAB 1 : PRINT "ARROWS OR I J K M TURN, ESC ENDS" : VTAB 1
+55 I = RND ( - PEEK (78) - 256 * PEEK (79))
+60 S = 0 : L = 6 : H = 0 : T = 0 : X = 12 : Y = 20 : DX = 1 : DY = 0 : G = 0
+70 GOSUB 500 : GOSUB 400
+80 REM MAIN LOOP
+90 K = PEEK ( - 16384) : IF K < 128 THEN 170
+100 POKE - 16368,0
+110 IF (K = 136 OR K = 202) AND DX = 0 THEN DX = - 1 : DY = 0
+120 IF (K = 149 OR K = 203) AND DX = 0 THEN DX = 1 : DY = 0
+130 IF (K = 139 OR K = 201) AND DY = 0 THEN DX = 0 : DY = - 1
+140 IF (K = 138 OR K = 205) AND DY = 0 THEN DX = 0 : DY = 1
+150 IF K = 155 THEN TEXT : HOME : END
+170 X = X + DX : Y = Y + DY
+180 C = SCRN( X,Y) : IF C < > 0 AND C < > 1 THEN 300
+190 COLOR= 12 : PLOT X,Y
+200 X(H) = X : Y(H) = Y : H = H + 1 : IF H > 400 THEN H = 0
+210 IF C = 1 THEN S = S + 1 : G = G + 4 : POKE 6,60 : POKE 7,6 : CALL 768 : GOSUB 500 : GOSUB 400
+220 IF L > 0 THEN L = L - 1 : GOTO 90
+230 IF G > 0 THEN G = G - 1 : GOTO 90
+240 COLOR= 0 : PLOT X(T),Y(T) : T = T + 1 : IF T > 400 THEN T = 0
+250 GOTO 90
+300 REM CRASH
+310 FOR I = 80 TO 240 STEP 16 : POKE 6,I : POKE 7,8 : CALL 768 : NEXT
+320 IF S > HI THEN HI = S
+330 VTAB 21 : HTAB 1 : PRINT "APPLES ";S;"   BEST ";HI;"   PLAY AGAIN (Y/N)? ";
+340 GET A$ : IF A$ = "N" OR A$ = "n" OR A$ = CHR$ (27) THEN TEXT : HOME : END
+350 IF A$ < > "Y" AND A$ < > "y" THEN 340
+360 GOTO 30
+400 REM A NEW APPLE
+410 AX = INT ( RND (1) * 38) + 1 : AY = INT ( RND (1) * 38) + 1
+420 IF SCRN( AX,AY) < > 0 THEN 410
+430 COLOR= 1 : PLOT AX,AY : RETURN
+500 VTAB 21 : HTAB 1 : PRINT "APPLES ";S;"   BEST ";HI : VTAB 1 : RETURN

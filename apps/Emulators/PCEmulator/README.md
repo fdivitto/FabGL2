@@ -32,8 +32,8 @@ It runs MS-DOS, FreeDOS, CP/M-86, Linux ELKS, Windows 3.0, Windows 3.1 (VGA), GE
    type the password. The time is taken from an NTP server (`pool.ntp.org`), then the WiFi is turned off
    (set `RESTART_AFTER_TIME_SET` to 1 in `main/PCEmulator.cpp` to restart the board instead, as older versions did).
    Without WiFi the date is set to 14 August 1984.
-3. The **launcher** appears. Choose a machine and press **Run** (if you do nothing, the last used machine starts
-   after 6 seconds).
+3. The **launcher** appears. Choose a machine and press **Run** (the last used machine is already
+   selected).
 4. If the disk images of the machine are not on the SD card yet, they are downloaded from www.fabglib.org (a
    progress bar shows the progress; big images take some minutes, dropped connections are resumed
    automatically). An image is downloaded as `<name>.part` and renamed only when complete: a download that
@@ -72,8 +72,7 @@ images: **Ready** (all on the SD card), **Download needed**, **Download incomple
 boot drive, CPU and, for each drive, the image, where it is (size on the SD card, or downloaded at start) and the hard disk
 geometry.
 
-The selected machine starts by itself after 6 seconds when the board is switched on: a key or the mouse stops the
-countdown.
+When the board is switched on the last used machine is already selected: press Enter to start it.
 
 | Button | Key | Action |
 |---|---|---|

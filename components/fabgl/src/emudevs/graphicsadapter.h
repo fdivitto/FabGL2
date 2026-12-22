@@ -105,6 +105,33 @@ public:
     // video buffer): 240 lines (24 of border, 192, 24 of border) of 320 pixels (32 of border, 256, 32 of border), each
     // pixel doubled horizontally and vertically (640x480)
     TMS9918,
+
+    // Apple II, all the video modes: 192 lines of 640 dots at 14.318 MHz, the signal sent to the monitor (setAppleIIVideo()).
+    // The colors are not in the picture: they are decoded from the position of the dots, like a NTSC monitor does.
+    // Monitor: setAppleIIMonitor(). VGA: 640x480, lines doubled. TFT: 576x384 (dots 32..607)
+    AppleII,
+  };
+
+
+  /** \ingroup Enumerations
+   * @brief Monitor connected to the Apple II emulation
+   */
+  enum class AppleIIMonitor : uint8_t {
+    Color,    /**< NTSC composite color monitor: white details have colored edges */
+    RGB,      /**< Sharp color monitor: white text and lines have no colored edges */
+    White,    /**< Monochrome, white */
+    Green,    /**< Monochrome, green phosphors */
+    Amber,    /**< Monochrome, amber phosphors */
+  };
+
+
+  /** \ingroup Enumerations
+   * @brief Look of the screen of the Apple II emulation
+   */
+  enum class AppleIIScreen : uint8_t {
+    Clean,      /**< Only the picture */
+    ScanLines,  /**< The second line of each pair is darker, like the lines of a cathode ray tube */
+    Vintage,    /**< Scan lines and the curved frame of an old monitor around the picture */
   };
 
 
@@ -204,6 +231,37 @@ public:
   static constexpr int TMS9918Lines = 240;
 
 
+  // Apple II (Emulation::AppleII)
+
+  /**
+   * @brief Sets the video signal shown by the Apple II emulation
+   *
+   * @param lines 192 lines of 20 words (640 dots, the first one is the least significant bit). The color of a dot depends
+   *              on its position modulo 4 (0 = start of a violet pixel of the hi-res mode)
+   * @param flags For each line: bit 0 = no color burst (text mode), bit 1 = line of text
+   */
+  void setAppleIIVideo(uint32_t const * lines, uint8_t const * flags)  { m_A2Lines = lines; m_A2Flags = flags; }
+
+  /** @brief Sets the monitor of the Apple II emulation */
+  void setAppleIIMonitor(AppleIIMonitor monitor);
+
+  /** @brief Gets the monitor of the Apple II emulation */
+  AppleIIMonitor AppleIIMonitorType() const                { return m_A2Monitor; }
+
+  /**
+   * @brief Sets the look of the screen of the Apple II emulation
+   *
+   * On TFT displays smaller than the picture (reduced picture) the scan lines are not drawn, and the picture is a bit
+   * smaller with AppleIIScreen::Vintage, to make room for the frame.
+   *
+   * @param screen Look of the screen (default AppleIIScreen::Clean)
+   */
+  void setAppleIIScreen(AppleIIScreen screen);
+
+  /** @brief Gets the look of the screen of the Apple II emulation */
+  AppleIIScreen AppleIIScreenType() const                  { return m_A2Screen; }
+
+
   // VGA (Emulation::PC_VGA)
 
   /**
@@ -264,6 +322,7 @@ private:
   static void drawScanline_ZX_Spectrum(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_CHIP8(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_TMS9918(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_AppleII(void * arg, uint8_t * dest, int scanLine);
 
   // VGA
   uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
@@ -275,6 +334,9 @@ private:
   void VGAUpdateTextColors();
   void VGARenderLine(uint8_t * dest, int y);
   uint8_t VGARawColor(int dacIndex);
+
+  // Apple II
+  void setupAppleIIFrame();
 
 
 #if FABGL_HAS_VGA
@@ -403,6 +465,15 @@ private:
 
   // TMS9918
   TMS9918 * volatile  m_TMS;
+
+  // Apple II
+  uint32_t const * volatile m_A2Lines;
+  uint8_t const * volatile  m_A2Flags;
+  AppleIIMonitor      m_A2Monitor;
+  volatile AppleIIScreen m_A2Screen;
+  bool                m_A2ScanLines;  // false when the lines are not shown 1:1 (reduced on a small TFT)
+  uint16_t * volatile m_A2Frame;      // frame of the monitor: for each of the first 240 rows, half width of the hole of the frame and of the glass
+  uint32_t            m_A2FrameRaw[4][2]; // raw pixels of the frame (top, bottom, sides, inner edge), for even and odd rows
 
 };
 

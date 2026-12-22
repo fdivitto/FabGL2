@@ -52,8 +52,8 @@ The only exception is the disk driver with a 128 KB ROM (see Disks below).
 
 1. Insert an SD card and flash the app. To use your own files, copy the ROM and a bootable disk image into the root
    folder of the SD card.
-2. The **launcher** appears with the machine configurations. Choose one and press **Run** (if you do nothing, the
-   last used machine starts after 6 seconds). The details panel shows the model, the RAM, the ROM that will be used
+2. The **launcher** appears with the machine configurations. Choose one and press **Run** (the last used
+   machine is already selected). The details panel shows the model, the RAM, the ROM that will be used
    and the state of the disk images (found with their size, missing, not valid, to download).
 3. The first time, "Macintosh Plus - System 3.2" downloads its ROM and disk (the WiFi network is asked if not
    configured yet), then the board restarts and the machine boots.

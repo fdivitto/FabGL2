@@ -793,7 +793,6 @@ extern "C" void app_main()
   launcher.onLoadItem = describeProgram;
   launcher.setListTitle("Programs");
   launcher.setGroupTag("group");
-  launcher.setAutoRun(0);
   launcher.addCommand("Keys", VirtualKey::VK_F4, "F4", [&]() { showKeys(); });
   launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  F4 keys");
   launcher.setStatusText(SDCardMounted ? "SD card: mounted" : "SD card: none");

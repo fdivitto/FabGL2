@@ -45,7 +45,7 @@ namespace fabgl {
 
 
 
-static constexpr int MAXTAGLENGTH   = 6;
+static constexpr int MAXTAGLENGTH   = 15;
 static constexpr int MAXVALUELENGTH = 256;
 
 
@@ -1421,7 +1421,7 @@ public:
 
     constexpr int hh      = 24;          // controls height
     constexpr int oy      = 4;           // label offset
-    constexpr int dy      = hh + 8;      // rows distance
+    int           dy      = hh + 8;      // rows distance
     constexpr int hintH   = 18;          // hint below a row
     constexpr int bw      = 28;          // browse buttons width
     constexpr int nw      = 40;          // number edits width
@@ -1438,15 +1438,17 @@ public:
       }
 
     // height of the rows
-    int rowsH = 0, labelW = 0;
+    int rowsH = 0, rows = 0, labelW = 0;
     for (int i = 0; i < m_controlsCount; ++i) {
       auto f = m_controls[i].field;
       if (i == 0 || !f->sameRow) {
         rowsH += dy;
+        ++rows;
         labelW = imax(labelW, canvas()->textExtent(font, f->label));
       }
     }
     // hints: one line below each row that has at least one
+    const int noHintsH = rowsH;
     for (int i = 0; i < m_controlsCount; ) {
       int e = rowEnd(i);
       for (int j = i; j < e; ++j)
@@ -1473,7 +1475,17 @@ public:
 
     // size from the content, below the header (over it on short displays)
     const int decorationH = m_frame->size().height - m_frame->clientSize().height;
-    const int frameH      = imin(H - 8, decorationH + 10 + rowsH + 4 + footerH);
+    const int extraH      = decorationH + 10 + 4 + footerH;
+    // short displays: without hints, then with closer rows
+    const bool showHints  = extraH + rowsH <= H - 8;
+    if (!showHints) {
+      rowsH = noHintsH;
+      while (extraH + rowsH > H - 8 && dy > hh + 2) {
+        --dy;
+        rowsH -= rows;
+      }
+    }
+    const int frameH      = imin(H - 8, extraH + rowsH);
     const int frameY      = imax(0, imin(uiDarkTheme::HeaderHeight, H - frameH - 4));
     reshapeWindow(m_frame, Rect(8, frameY, W - 9, frameY + frameH - 1));
 
@@ -1502,7 +1514,7 @@ public:
           ++flexCount;
         if (j > i)
           fixedW += 12 + (f->label[0] ? canvas()->textExtent(font, f->label) + 8 : 0);
-        hasHint |= f->hint != nullptr;
+        hasHint |= showHints && f->hint != nullptr;
       }
       const int flexW = flexCount ? imax(40, (right - ex - fixedW) / flexCount) : 0;
 
@@ -1761,7 +1773,7 @@ MachineLauncher::MachineLauncher(InputBox * inputBox, uiDarkTheme * theme, Machi
     m_title(title),
     m_subtitle(subtitle),
     m_selected(0),
-    m_autoRun(6),
+    m_autoRun(0),
     m_listWidth(270),
     m_listTitle("Machines"),
     m_groupTag(nullptr),

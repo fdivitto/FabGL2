@@ -140,6 +140,13 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // Emulation::TMS9918 (256x192 + border, 320x240 doubled to 640x480)
     { false,    nullptr,  0,  0, 2,             drawScanline_TMS9918,  VGA_640x480_60Hz, 640, 480, 640, 480 },
 
+    // Emulation::AppleII (640x192, lines doubled. VGA: 640x480 with a border, TFT: without the sides)
+#if FABGL_HAS_VGA
+    { false,    nullptr,  0,  0, 2,             drawScanline_AppleII,  VGA_640x480_60Hz, 640, 480, 640, 480 },
+#else
+    { false,    nullptr,  0,  0, 2,             drawScanline_AppleII,  VGA_640x480_60Hz, 576, 384, 576, 384 },
+#endif
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1, 720, 540 },
@@ -180,6 +187,17 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // TFT: the lines drawn (HGC: 720x348, the modeline size) and the size of the picture on a monitor
     int width  = info->viewportWidth  > 0 ? info->viewportWidth  : 720;
     int height = info->viewportHeight > 0 ? info->viewportHeight : 348;
+    if (emulation == Emulation::AppleII) {
+      // the frame of the monitor needs the border around the picture
+      if (m_A2Screen == AppleIIScreen::Vintage) {
+        width  = 640;
+        height = 480;
+      }
+      auto display  = m_VGADCtrl.display();
+      m_A2ScanLines = display && display->getViewPortWidth() >= width && display->getViewPortHeight() >= height;
+      m_VGADCtrl.setResolution(width, height);
+      return;
+    }
     m_VGADCtrl.setResolution(width, height, info->displayWidth, info->displayHeight);
     if (emulation == Emulation::PC_VGA)
       VGAUpdateDisplay();   // active area of the current mode
@@ -231,7 +249,14 @@ GraphicsAdapter::GraphicsAdapter()
     m_C8Scale(5),
     m_C8OffX(0),
     m_C8OffY(80),
-    m_TMS(nullptr)
+    m_TMS(nullptr),
+    m_A2Lines(nullptr),
+    m_A2Flags(nullptr),
+    m_A2Monitor(AppleIIMonitor::Color),
+    m_A2Screen(AppleIIScreen::Clean),
+    m_A2ScanLines(true),
+    m_A2Frame(nullptr),
+    m_A2FrameRaw()
 {
   m_font.data = nullptr;
   #if FABGL_HAS_VGA
@@ -302,6 +327,8 @@ void GraphicsAdapter::freeLUT()
   if (m_rawLUT)
     heap_caps_free(m_rawLUT);
   m_rawLUT = nullptr;
+  heap_caps_free(m_A2Frame);
+  m_A2Frame = nullptr;
 }
 
 
@@ -411,6 +438,58 @@ void GraphicsAdapter::setupLUT()
       break;
     }
 
+    case Emulation::AppleII:
+    {
+      // 2048 x 4 pixels: four dots (bits 4..7 of the index) with the previous four and the next three.
+      // 16 x 4 pixels: four dots without colors. The dots are at positions 0..3 modulo 4
+      static const uint8_t Colors64[16][3] = {
+        { 0, 0, 0 }, { 2, 0, 1 }, { 0, 0, 2 }, { 2, 0, 3 }, { 0, 1, 0 }, { 1, 1, 1 }, { 0, 1, 3 }, { 1, 2, 3 },
+        { 1, 1, 0 }, { 3, 1, 0 }, { 2, 2, 2 }, { 3, 2, 2 }, { 0, 2, 0 }, { 3, 3, 0 }, { 1, 3, 2 }, { 3, 3, 3 },
+      };
+      if (!m_rawLUT)
+        m_rawLUT = (uint8_t*) heap_caps_malloc(2048 * 4 + 16 * 4, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      auto monitor = m_A2Monitor;
+      // with the scan lines the green is lighter: the dark lines are pure green
+      auto green   = m_A2Screen == AppleIIScreen::Clean ? RGB222(0, 3, 0) : RGB222(1, 3, 1);
+      auto light   = monitor == AppleIIMonitor::Green ? green : monitor == AppleIIMonitor::Amber ? RGB222(3, 2, 0) : RGB222(3, 3, 3);
+      uint8_t rawOn  = m_VGADCtrl.createRawPixel(light);
+      uint8_t rawOff = m_VGADCtrl.createRawPixel(RGB222(0, 0, 0));
+      uint8_t raw[16];
+      for (int i = 0; i < 16; ++i)
+        raw[i] = m_VGADCtrl.createRawPixel(RGB222(Colors64[i][0], Colors64[i][1], Colors64[i][2]));
+      for (int i = 0; i < 2048; ++i)
+        for (int j = 0; j < 4; ++j) {
+          int  p   = j + 4;
+          bool dot = (i >> p) & 1;
+          uint8_t value = dot ? rawOn : rawOff;
+          if (monitor == AppleIIMonitor::Color || monitor == AppleIIMonitor::RGB) {
+            // the color comes from the last four dots: here two on the right and one on the left, to keep it centered
+            int c = 0;
+            for (int k = p - 1; k < p + 3; ++k)
+              if (i & (1 << k))
+                c |= 1 << (k & 3);
+            value = raw[c];
+            if (monitor == AppleIIMonitor::RGB) {
+              // four equal dots or more: white or black, whatever is around
+              int run = 1;
+              for (int k = p - 1; k >= 0 && ((i >> k) & 1) == dot; --k)
+                ++run;
+              for (int k = p + 1; k < 11 && ((i >> k) & 1) == dot; ++k)
+                ++run;
+              if (run >= 4)
+                value = dot ? rawOn : rawOff;
+            }
+          }
+          m_rawLUT[i * 4 + (j ^ 2)] = value;
+        }
+      for (int i = 0; i < 16; ++i)
+        for (int j = 0; j < 4; ++j)
+          m_rawLUT[2048 * 4 + i * 4 + (j ^ 2)] = (i >> j) & 1 ? rawOn : rawOff;
+      if (m_A2Screen == AppleIIScreen::Vintage)
+        setupAppleIIFrame();
+      break;
+    }
+
     case Emulation::CHIP8:
       // the four colors and the border color as raw pixels
       if (!m_rawLUT)
@@ -459,6 +538,85 @@ void GraphicsAdapter::setCHIP8Border(RGB888 color)
   m_C8Colors[4] = color;
   if (m_emulation == Emulation::CHIP8 && m_rawLUT)
     m_rawLUT[4] = m_VGADCtrl.createRawPixel(RGB222(color));
+}
+
+
+void GraphicsAdapter::setAppleIIMonitor(AppleIIMonitor monitor)
+{
+  m_A2Monitor = monitor;
+  if (m_emulation == Emulation::AppleII && m_rawLUT)
+    setupLUT();
+}
+
+
+void GraphicsAdapter::setAppleIIScreen(AppleIIScreen screen)
+{
+  if (screen == m_A2Screen)
+    return;
+  bool active = m_emulation == Emulation::AppleII && m_rawLUT;
+  #if !FABGL_HAS_VGA
+  // the size of the lines changes
+  bool videoWasEnabled = active && enableVideo(false);
+  #endif
+  m_A2Screen = screen;
+  if (active)
+    setupLUT();
+  #if !FABGL_HAS_VGA
+  if (videoWasEnabled)
+    enableVideo(true);
+  #endif
+}
+
+
+// Frame of the monitor, in a picture of 640x480: the edges are curved outwards, the corners are round. The picture of
+// the Apple II (560x384) is always inside the glass.
+void GraphicsAdapter::setupAppleIIFrame()
+{
+  // four colors for each part (two for the even rows, two for the odd ones), to get the shades between the 64 available
+  static const uint8_t Colors64[4][2][2][3] = {
+    { { { 2, 2, 1 }, { 2, 2, 2 } }, { { 2, 2, 2 }, { 2, 2, 1 } } },    // top
+    { { { 3, 3, 2 }, { 2, 2, 2 } }, { { 2, 2, 2 }, { 3, 3, 2 } } },    // bottom
+    { { { 2, 2, 1 }, { 2, 2, 2 } }, { { 2, 2, 2 }, { 2, 2, 2 } } },    // sides
+    { { { 1, 1, 0 }, { 1, 1, 1 } }, { { 1, 1, 1 }, { 1, 1, 1 } } },    // inner edge
+  };
+  for (int i = 0; i < 4; ++i)
+    for (int odd = 0; odd < 2; ++odd) {
+      auto     c = Colors64[i][odd];
+      uint32_t a = m_VGADCtrl.createRawPixel(RGB222(c[0][0], c[0][1], c[0][2]));
+      uint32_t b = m_VGADCtrl.createRawPixel(RGB222(c[1][0], c[1][1], c[1][2]));
+      m_A2FrameRaw[i][odd] = (a | (b << 8)) * 0x00010001;
+    }
+
+  if (m_A2Frame)
+    return;
+  auto frame = (uint16_t *) heap_caps_malloc(240 * 2 * sizeof(uint16_t), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+  if (!frame)
+    return;   // only the scan lines
+  constexpr float CURVE = 12;
+  for (int part = 0; part < 2; ++part) {
+    // half sizes in the middle of the sides, and radius of the corners
+    float halfW  = part == 0 ? 308 : 303;
+    float halfH  = part == 0 ? 228 : 223;
+    float radius = part == 0 ? 44 : 40;
+    for (int row = 0; row < 240; ++row) {
+      float y  = 239.5f - row;
+      float px = CURVE * (y / 240) * (y / 240);
+      int   w  = 320;
+      for (; w > 0; --w) {
+        float x  = w - 0.5f;
+        float dx = x + px - (halfW - radius);
+        float dy = y + CURVE * (x / 320) * (x / 320) - (halfH - radius);
+        if (dx < 0)
+          dx = 0;
+        if (dy < 0)
+          dy = 0;
+        if (dx * dx + dy * dy <= radius * radius)
+          break;
+      }
+      frame[row * 2 + part] = w;
+    }
+  }
+  m_A2Frame = frame;
 }
 
 
@@ -971,6 +1129,143 @@ void GraphicsAdapter::drawScanline_TMS9918(void * arg, uint8_t * dest, int scanL
   }
   // second output line: the same
   memcpy(dest32 + LINE_WORDS, dest32, LINE_WORDS * 4);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Apple II: 192 lines of 640 dots, each line shown twice. Four dots at a time are converted to raw pixels: a word of
+// the signal gives eight output words.
+// Not IRAM_ATTR (see drawScanline_ZX_Spectrum): the app maps it to IRAM with a linker fragment
+void GraphicsAdapter::drawScanline_AppleII(void * arg, uint8_t * dest, int scanLine)
+{
+  auto ga     = (GraphicsAdapter*) arg;
+  auto screen = ga->m_A2Screen;
+#if FABGL_HAS_VGA
+  constexpr int FIRST_WORD = 0;
+  constexpr int WORDS      = 20;
+  constexpr int TOP        = 48;
+#else
+  const bool full       = screen == AppleIIScreen::Vintage;
+  const int  FIRST_WORD = full ? 0 : 1;
+  const int  WORDS      = full ? 20 : 18;
+  const int  TOP        = full ? 48 : 0;
+#endif
+  const int LINE_WORDS = WORDS * 32 / 4;   // 32 bit words of an output line
+
+  auto colors = (uint32_t const *) ga->m_rawLUT;
+  auto mono   = colors + 2048;
+  auto dest32 = (uint32_t*) dest;
+  auto src    = ga->m_A2Lines;
+  int  line   = (scanLine - TOP) >> 1;
+  auto frame  = screen == AppleIIScreen::Vintage ? ga->m_A2Frame : nullptr;
+
+  // frame of the monitor: fills the pixels x0..x1-1 of a line (pixel x at byte x ^ 2)
+  auto fill = [](uint32_t * row, int x0, int x1, uint32_t value) __attribute__((always_inline)) {
+    auto bytes = (uint8_t *) row;
+    for (; x0 < x1 && (x0 & 3); ++x0)
+      bytes[x0 ^ 2] = value >> ((x0 & 1) * 8);
+    auto words = row + (x0 >> 2);
+    for (int n = (x1 - x0) >> 2; n > 0; --n) {
+      *words++ = value;
+      x0 += 4;
+    }
+    for (; x0 < x1; ++x0)
+      bytes[x0 ^ 2] = value >> ((x0 & 1) * 8);
+  };
+
+  if (frame && (line < 0 || line >= 192)) {
+    // above and below the picture
+    for (int i = 0; i < 2; ++i) {
+      int  y    = scanLine + i;
+      auto row  = dest32 + i * LINE_WORDS;
+      int  edge = y < 240 ? y : 479 - y;     // the sides meet the top and the bottom along the diagonals
+      auto w    = frame + edge * 2;
+      auto raw  = ga->m_A2FrameRaw;
+      int  odd  = y & 1;
+      int  hole  = 320 - w[0];
+      int  glass = 320 - w[1];
+      int  side  = edge < hole ? edge : hole;
+      auto face  = raw[y < 240 ? 0 : 1][odd];
+      // every pixel is written once: this is the longest call of the interrupt
+      fill(row, 0, side, raw[2][odd]);
+      fill(row, side, hole, face);
+      fill(row, hole, glass, raw[3][odd]);
+      fill(row, glass, 640 - glass, mono[0]);
+      fill(row, 640 - glass, 640 - hole, raw[3][odd]);
+      fill(row, 640 - hole, 640 - side, face);
+      fill(row, 640 - side, 640, raw[2][odd]);
+    }
+    return;
+  }
+
+  if (line < 0 || line >= 192 || !src) {
+    uint32_t black = mono[0];
+    for (int i = 0; i < LINE_WORDS * 2; ++i)
+      dest32[i] = black;
+    return;
+  }
+
+  int flags = ga->m_A2Flags[line];
+  if (ga->m_A2Monitor == AppleIIMonitor::Color)
+    flags &= 1;
+  src += line * 20 + FIRST_WORD;
+  auto d = dest32;
+
+  if (flags || ga->m_A2Monitor >= AppleIIMonitor::White) {
+    for (int i = 0; i < WORDS; ++i) {
+      uint32_t w = *src++;
+      d[0] = mono[w & 15];
+      d[1] = mono[(w >> 4) & 15];
+      d[2] = mono[(w >> 8) & 15];
+      d[3] = mono[(w >> 12) & 15];
+      d[4] = mono[(w >> 16) & 15];
+      d[5] = mono[(w >> 20) & 15];
+      d[6] = mono[(w >> 24) & 15];
+      d[7] = mono[w >> 28];
+      d += 8;
+    }
+  } else {
+    uint32_t w = *src++, prev = 0;     // nothing is drawn in the first and in the last 32 dots
+    for (int i = 0; i < WORDS; ++i) {
+      uint32_t next = i < WORDS - 1 ? *src++ : 0;
+      d[0] = colors[((w << 4) | prev) & 0x7ff];
+      d[1] = colors[w & 0x7ff];
+      d[2] = colors[(w >> 4) & 0x7ff];
+      d[3] = colors[(w >> 8) & 0x7ff];
+      d[4] = colors[(w >> 12) & 0x7ff];
+      d[5] = colors[(w >> 16) & 0x7ff];
+      d[6] = colors[(w >> 20) & 0x7ff];
+      d[7] = colors[((w >> 24) | (next << 8)) & 0x7ff];
+      prev = w >> 28;
+      w    = next;
+      d += 8;
+    }
+  }
+
+  // second output line: the same, or darker (each color component not zero is decreased by one level)
+  if (screen != AppleIIScreen::Clean && ga->m_A2ScanLines) {
+    auto second = dest32 + LINE_WORDS;
+    for (int i = 0; i < LINE_WORDS; ++i) {
+      uint32_t p = dest32[i];
+      second[i] = p - ((p | (p >> 1)) & 0x15151515);
+    }
+  } else
+    memcpy(dest32 + LINE_WORDS, dest32, LINE_WORDS * 4);
+
+  if (frame) {
+    // the sides of the frame
+    for (int i = 0; i < 2; ++i) {
+      int  y   = scanLine + i;
+      auto row = dest32 + i * LINE_WORDS;
+      auto w   = frame + (y < 240 ? y : 479 - y) * 2;
+      auto raw = ga->m_A2FrameRaw;
+      int  odd = y & 1;
+      fill(row, 0, 320 - w[0], raw[2][odd]);
+      fill(row, 320 - w[0], 320 - w[1], raw[3][odd]);
+      fill(row, 320 + w[1], 320 + w[0], raw[3][odd]);
+      fill(row, 320 + w[0], 640, raw[2][odd]);
+    }
+  }
 }
 
 
