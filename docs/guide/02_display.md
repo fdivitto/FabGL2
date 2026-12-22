@@ -176,6 +176,46 @@ Notes:
   (slower drawing), nor to the emulators, which already use the PSRAM themselves.
 
 
+# Changing mode at run time {#display_modes}
+
+fabgl::DisplayModes switches a running fabgl::Display16Controller to other resolutions and numbers of colors, and back.
+The `screen` command of FabBASIC uses it (see @ref basic_runtime):
+
+```cpp
+fabgl::Display16Controller DisplayController;   // begin() and setResolution() (or beginDisplay16()) already called
+
+fabgl::DisplayModes modes(&DisplayController);
+
+for (int i = 0; i < modes.count(); ++i)
+  printf("%d x %d, %d colors\n", modes.get(i).width, modes.get(i).height, modes.get(i).colors);
+
+if (modes.set(1024, 768, 2)) {                  // at least 2 colors
+  fabgl::Canvas canvas(modes.display());        // the controller of the new mode
+  canvas.setPenColor(modes.drawingColor(1));    // color of the palette entry 1
+  canvas.drawLine(0, 0, canvas.getWidth() - 1, canvas.getHeight() - 1);
+  canvas.waitCompletion();
+}
+modes.restore();                                // starting mode, DisplayController is in use again
+```
+
+| VGA resolution | Colors |
+|---|---|
+| 320x240, 400x300, 512x384, 640x480 | 16, 8, 4, 2 |
+| 800x600, 1024x768 | 4, 2 |
+| 1280x720, 1280x768 (50 Hz) | 2 |
+
+- On VGA the modes with fewer than 16 colors use a temporary fabgl::VGA2Controller, fabgl::VGA4Controller or
+  fabgl::VGA8Controller on the same GPIOs: always draw on display(), and create the canvas again after every change.
+  Stop the drawing, remove the sprites and the mouse cursor before changing mode.
+- The frame buffer goes in internal RAM when at least 60 KB (see fabgl::DisplayModes::setInternalReserve()) remain free, otherwise in PSRAM (the height is then a
+  multiple of 32 lines). Without PSRAM the frame buffers over 128 KB are not listed. set() returns false, with the starting mode
+  back, when the memory is not enough.
+- The number of colors is limited by the load of the video interrupt with the frame buffer in PSRAM (see @ref display_psram).
+- On a TFT the same controller is used, with the sizes that fit the panel.
+- For a GUI: fabgl::uiDarkTheme::setupPalette() accepts a DisplayModes object with 16, 4 or 2 colors. Close the
+  application (fabgl::uiApp::quit()), change the mode and run it again on display(). A monitor may not show a mode: ask
+  for a confirmation and go back when it doesn't arrive, like the Options of @ref app_FabBASIC.
+
 # Palettes {#display_palette}
 
 Palette-based controllers (VGA2/4/8/16 and CVBS16) map each pixel to a palette entry. Drawing with an RGB888

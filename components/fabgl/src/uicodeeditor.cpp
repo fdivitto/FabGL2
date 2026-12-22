@@ -1650,8 +1650,10 @@ void uiCodeEditor::paintEditor()
       for (; c < l.length && x <= area.X2; ++c) {
         int w = charWidth(l.text[c]);
         bool s = lineSel && (line > l1 || c >= c1) && (line < l2 || c < c2);
-        setBrush(s ? m_codeEditorStyle.selectionColor : rowBack);
-        setPen(m_codeEditorStyle.colors[hl ? (m_classes[c] & (uiCodeEditorColors - 1)) : 0]);
+        RGB888 const & back = s ? m_codeEditorStyle.selectionColor : rowBack;
+        RGB888 const & fore = m_codeEditorStyle.colors[hl ? (m_classes[c] & (uiCodeEditorColors - 1)) : 0];
+        setBrush(back);
+        setPen(fore == back ? m_codeEditorStyle.backgroundColor : fore);   // the same color (few colors): inverted
         drawChar(x, y, (uint8_t) l.text[c]);
         x += w;
       }

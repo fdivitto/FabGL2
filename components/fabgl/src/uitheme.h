@@ -40,6 +40,9 @@
 namespace fabgl {
 
 
+class DisplayModes;
+
+
 class InputBox;
 
 
@@ -236,8 +239,10 @@ public:
    * Call it after setResolution() and before the application creates its windows (styles store the colors).
    * With 16 colors every theme color has its slot. With 4 colors (VGA4Controller) the theme uses black, gray, the
    * accent and white: dim text is white, the accent shades and the status colors (red, amber, green) are the accent.
+   * With 2 colors (VGA2Controller) it uses the background and the text color of the variant.
    *
-   * @param displayController A 16 color (VGA16Controller, CVBS16Controller) or 4 color (VGA4Controller) paletted display
+   * @param displayController A 16 color (VGA16Controller, CVBS16Controller), 4 color (VGA4Controller) or 2 color
+   *   (VGA2Controller) paletted display
    */
   template <typename DisplayController>
   void setupPalette(DisplayController * displayController) {
@@ -245,6 +250,15 @@ public:
     for (int i = 0; i < colors; ++i)
       displayController->setPaletteItem(i, paletteColor(i));
   }
+
+  /**
+   * @brief Reprograms the palette of the current mode of a DisplayModes object (16, 4 or 2 colors)
+   *
+   * Call it after every change of the mode.
+   *
+   * @param modes The screen modes
+   */
+  void setupPalette(DisplayModes * modes);
 
   /**
    * @brief Applies the theme to an application
@@ -323,6 +337,7 @@ protected:
   void setComboBox(uiCustomComboBox * comboBox);
 
   int preparePalette(int colors);
+  int inkSlot(uiThemeInk value);
   RGB888 paletteColor(int slot);
 
 

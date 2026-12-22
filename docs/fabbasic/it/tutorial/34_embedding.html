@@ -50,6 +50,7 @@ extern "C" void app_main()
 
   runtime.setDisplay(&DisplayController);
   runtime.setPaletteDisplay(&DisplayController);
+  runtime.setModesDisplay(&DisplayController);     // comando SCREEN
   runtime.setKeyboard(PS2Controller.keyboard());
   runtime.setMouse(PS2Controller.mouse());
   runtime.setSoundGenerator(&soundGenerator);

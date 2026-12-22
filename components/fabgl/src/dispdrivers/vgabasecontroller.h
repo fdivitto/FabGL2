@@ -197,6 +197,15 @@ public:
    */
   void begin();
 
+  /**
+   * @brief Initializer that uses the GPIOs already configured by another controller
+   *
+   * Only one of the two can have a resolution at a time: call end() on the other one before setResolution().
+   *
+   * @param other A controller already initialized with begin()
+   */
+  void begin(VGABaseController const & other);
+
   virtual void end();
 
   static bool convertModelineToTimings(char const * modeline, VGATimings * timings);

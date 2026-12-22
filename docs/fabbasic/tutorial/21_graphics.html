@@ -3,7 +3,7 @@
 
 <p class="lead">The screen is a grid of pixels: 640 x 480 on boards with PSRAM, 400 x 300 without, the size of the
 display on the ESP32-S3 boards. FabBASIC draws pixels, lines, rectangles, circles, ellipses, polygons and text, in
-16 colors.</p>
+16 colors, or with more pixels and fewer colors.</p>
 
 <h2>Coordinates and colors</h2>
 
@@ -83,8 +83,48 @@ k = getkey
 <figure class="shot w60"><img src="docs/fabbasic/images/fonts.png"><figcaption>The eight fonts</figcaption></figure>
 
 
+<p>There are more fonts, chosen by name, with the height in pixels: <code>font "sans", 48</code>,
+<code>font "serif", 32</code>, <code>font "lcd", 28</code>... Any height can be asked: the big ones are made by enlarging a
+smaller font. <code>fontnames</code> gives the list of the names.</p>
+
 <p><code>font</code> changes only the font of <code>text</code>: the console (<code>print</code>) keeps its own
-font, so that rows and columns stay the same.</p>
+font, so that rows and columns stay the same. To change that one use <code>consolefont "vga", 8</code>: it clears the
+screen, and smaller characters give more rows and columns.</p>
+
+<h2>More pixels, fewer colors</h2>
+
+<p><code>screen width, height, colors</code> changes the resolution. The memory for the picture is limited, so more
+pixels mean fewer colors: 640 x 480 with 16 colors, 1024 x 768 with 4, 1280 x 768 with 2 (black and white). On the
+TFT displays the modes are the sizes that fit the panel. <code>screenmodes</code> gives the list of your board, and
+the "Screen Modes" example (F4) shows them all.</p>
+
+<pre class="bas prog">
+' interference in black and white
+screen 1024, 768, 2
+cls
+cx = width \ 2 : cy = height \ 2
+for r = 6 to 560 step 6
+  circle cx - 60, cy, r
+  circle cx + 60, cy, r
+next
+s = "{width} x {height}"
+font "sans", 96
+h = textheight
+w = textwidth(s)
+fillrect cx - w \ 2 - 16, cy - h \ 2 - 8, cx + w \ 2 + 16, cy + h \ 2 + 8, black
+rect cx - w \ 2 - 16, cy - h \ 2 - 8, cx + w \ 2 + 16, cy + h \ 2 + 8, white
+ctext cy - h \ 2, s, white
+k = getkey
+</pre>
+<figure class="shot w60"><img src="docs/fabbasic/images/screenmode.png"><figcaption>1024 x 768 pixels in black and white</figcaption></figure>
+
+
+<p>The programs written for 16 colors work in every mode: each color is shown with the nearest one available, and
+<code>palette</code> changes them. <code>screen</code> alone goes back to the starting mode; it also comes back when the
+program ends.</p>
+
+<div class="tip"><p>The monitor takes a moment to follow a change of resolution, and it may not accept all of
+them. If the screen stays black, press CTRL+C, then a key, to go back to the editor.</p></div>
 
 <h2>A bar chart</h2>
 

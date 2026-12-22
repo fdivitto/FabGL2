@@ -136,6 +136,19 @@ public:
   void setFrameBufferCaps(uint32_t caps)                { m_frameBufferCaps = caps; }
 
   /**
+   * @brief Returns the value set with setFrameBufferCaps()
+   */
+  uint32_t frameBufferCaps()                            { return m_frameBufferCaps; }
+
+  /**
+   * @brief Makes the drawing colors select the most similar entries of the current palette
+   *
+   * setPaletteItem() changes only what an entry shows: the drawing colors are still mapped to the entries of the default
+   * palette. Call this after setting a new palette to map them to it.
+   */
+  void updateColorMapping()                             { updateRGB2PaletteLUT(); }
+
+  /**
    * @brief Returns true when the frame buffer has been allocated in PSRAM
    */
   bool isFrameBufferInPSRAM()                           { return m_frameBufferExternal; }

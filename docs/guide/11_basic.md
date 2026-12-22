@@ -7,7 +7,7 @@ virtual machine. It has three uses:
 
 - a complete programming environment on the board: the @ref app_FabBASIC app is an IDE with a code
   editor with syntax coloring, an Immediate pane for direct commands, the examples, a help with topics, options
-  (themes, fonts, keyboard layout, WiFi) and the commands for graphics, sprites, sound, files and network;
+  (themes, screen resolution, fonts, keyboard layout, WiFi) and the commands for graphics, sprites, sound, files and network;
 - a program run at power on, without the editor: the @ref app_FabBASICRunner app compiles a program stored in the
   firmware as a string (a snake game) and runs it; its comments show how to load it from the SD card and how to give
   it the SD card and WiFi;
@@ -122,7 +122,9 @@ fabgl::BasicRuntime adds to the language the commands of the library (colors are
 | Area | Commands and functions |
 |---|---|
 | Console | `cls`, `locate row, col`, `color fg [, bg]`, `csrlin`, `pos`, `rows`, `columns`, `inkey` (key name or ""), `getkey` (waits), `keydown(name)` |
-| Graphics | `pen`, `brush`, `penwidth`, `pset`, `point(x, y)`, `line`, `moveto`, `lineto`, `rect`, `fillrect`, `circle`, `fillcircle`, `ellipse`, `fillellipse`, `polygon xs, ys`, `fillpolygon`, `font n`, `text x, y, s`, `textwidth(s)`, `textheight`, `scroll dx, dy`, `width`, `height`, `palette i, r, g, b`, `waitvsync` |
+| Graphics | `pen`, `brush`, `penwidth`, `pset`, `point(x, y)`, `line`, `moveto`, `lineto`, `rect`, `fillrect`, `circle`, `fillcircle`, `ellipse`, `fillellipse`, `polygon xs, ys`, `fillpolygon`, `text x, y, s`, `textwidth(s)`, `textheight`, `scroll dx, dy`, `width`, `height`, `palette i, r, g, b`, `waitvsync` |
+| Screen modes | `screen w, h [, colors]` (no arguments: starting mode), `screencolors`, `screenmodes` (array of `"1024x768x4"`...) |
+| Fonts | `font n or name [, size]` (font of `text`, enlarged when needed), `consolefont name [, size]`, `fontnames`, `fontsizes(name)` |
 | Bitmaps and sprites | `bitmap n, w, h, data` (one character per pixel: `.` transparent, `0`..`9` `A`..`F` colors), `drawbitmap n, x, y`, `sprite n, bmp [, bmp...]` (frames), `spritepos n, x, y`, `spriteshow n, on`, `spriteframe n, f`, `spritex(n)`, `spritey(n)`, `spritehit(a, b)` |
 | Sound | `sound freq, ms [, volume [, wave]]`, `play mml` (notes, octaves, lengths, tempo, rests), `beep`, `silence` |
 | Mouse and time | `mouse on`, `mousex`, `mousey`, `mouseb`, `delay ms` |
@@ -156,6 +158,7 @@ extern "C" void app_main()
 
   runtime.setDisplay(&DisplayController);
   runtime.setPaletteDisplay(&DisplayController);   // PALETTE command, default palette at start
+  runtime.setModesDisplay(&DisplayController);     // SCREEN command
   runtime.setKeyboard(PS2Controller.keyboard());
   runtime.setMouse(PS2Controller.mouse());
   runtime.setSoundGenerator(&soundGenerator);
@@ -168,7 +171,7 @@ extern "C" void app_main()
 ```
 
 run() calls begin() (default palette, clear screen, console font), runs the program and calls end() (closes the
-files, stops the sounds, removes the sprites). To show something after the end of the program (like the IDE does
+files, stops the sounds, removes the sprites, goes back to the screen mode found by `begin()`). To show something after the end of the program (like the IDE does
 with "Press a key") call them yourself: `begin()`, `basic().restart()`, `basic().run()`, ..., `end()`.
 To use the network commands pass a fabgl::WiFiManager with setWiFiManager() (include `network/downloader.h`).
 

@@ -251,7 +251,8 @@ accent color (fabgl::uiThemeAccent: orange, cyan, violet, green). It is made for
 colors of the message box icons in their slots. The colors are on the grid of the VGA output (2 bits per channel:
 0, 85, 170, 255). Without setupPalette() the palette keeps its colors and the theme colors are approximated by the
 display (@ref app_HardwareTest keeps the 16 standard colors for its color test). On 4 color displays
-(VGA4Controller) setupPalette() uses black, gray, the accent and white. Every control gets the theme by type, so an existing application
+(VGA4Controller) setupPalette() uses black, gray, the accent and white, on 2 color displays (VGA2Controller) the background and the text
+color. Every control gets the theme by type, so an existing application
 changes look with two calls:
 
 ```cpp

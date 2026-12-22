@@ -35,6 +35,7 @@ static const char HelpText[] = R"FABBASIC(' FabBASIC reference
 ' CTRL+N: new program, CTRL+O: open (.bas files only)
 ' CTRL+S: save, F2: save as (adds .bas)
 ' F4: examples, F9: options, F1: this help
+' CTRL+F9: default screen resolution (see Options)
 ' CTRL+F: find, F3: find next, CTRL+G: go to line
 ' F6: switch between the editor and the Immediate pane
 '
@@ -61,7 +62,16 @@ circle 100, 100, 50, red
 ' Tools, Options (F9): color theme (light, dark, blue) and accent,
 ' editor font and size, line numbers, indentation, cursor shape,
 ' Immediate pane, keyboard layout and WiFi network. They are saved
-' for the next start. Defaults + OK puts back the default values,
+' for the next start.
+' Size of the font: height in points and size of a character. If the
+' monitor shows squashed characters choose a tall one (8x16, 6x12,
+' 9x18), if they are too narrow a wide one (8x8, 8x13).
+' Screen: resolution of the IDE (bigger ones have 4 or 2 colors). The
+' new one is only tried: press OK within 15 seconds to keep it, else
+' the default one comes back. CTRL+F9 goes back to the default one at
+' any time. Programs start with the resolution and the colors of the
+' IDE: they can choose others with the screen command.
+' Defaults + OK puts back the default values, the default resolution,
 ' the height of the Immediate pane and the Hello World program.
 
 ' ---- Program structure ---------------------------------------------------
@@ -223,7 +233,7 @@ k = 5 : Double k : print k   ' 10
 ' 7 \ 2 -> 3, 7 mod 2 -> 1, "a" & 1 -> "a1".
 
 ' ---- Console -------------------------------------------------------------
-' The console writes text on the screen with the current font.
+' The console writes text on the screen, with its own font.
 print [e] [; e] [, e]        ' ";" joins, "," goes to the next zone
 ' A ";" or "," at the end doesn't go to a new line.
 input ["prompt";] var [, var...]
@@ -236,6 +246,8 @@ csrlin                       ' -> cursor row (1..)
 pos                          ' -> cursor column (1..)
 rows                         ' -> number of text rows
 columns                      ' -> number of text columns
+consolefont name [, size]    ' font of the console, clears the screen
+                             ' (fixed width fonts, see Text and fonts)
 
 ' ---- Keyboard ------------------------------------------------------------
 inkey                        ' -> pressed key or "" (no wait)
@@ -256,6 +268,24 @@ if keydown("LEFT") then x -= 1
 '   brightcyan (14) brightwhite (15)
 rgb(r, g, b)                 ' -> color, components 0..255
 palette i, r, g, b           ' changes the color number i (0..15)
+
+' ---- Screen modes --------------------------------------------------------
+screen w, h [, colors]       ' changes the resolution, clears the screen
+                             ' (without colors: the most available)
+screen                       ' back to the starting mode
+screencolors                 ' -> colors of the mode: 2, 4, 8 or 16
+screenmodes                  ' -> array of modes, like "1024x768x4"
+' VGA: 320x240, 400x300, 512x384, 640x480 (2 to 16 colors),
+'   800x600, 1024x768 (2 or 4), 1280x720, 1280x768 (2).
+' TFT displays: the sizes that fit the panel.
+' The big modes need PSRAM and a monitor that supports them; the
+' height can be a few lines less: use width and height.
+' With fewer colors each color is shown with the nearest one:
+'   2 colors: 0 black, 1 white     4: also red (1) and green (2)
+'   8 colors: 0 black, 1 red, 2 green, 3 yellow, 4 blue,
+'             5 magenta, 6 cyan, 7 white
+' Changing the mode removes the sprites (not the bitmaps). The
+' starting mode is back when the program ends.
 
 ' ---- Graphics ------------------------------------------------------------
 ' The color argument is optional: without it lines use the pen
@@ -286,6 +316,14 @@ waitvsync                    ' waits the end of the frame
 font n                       ' font of text (not of the console)
 ' 0 = 4x6, 1 = 6x8, 2 = 8x8, 3 = 8x14, 4 = 8x16, 5 = 10x20,
 ' 6 = proportional 16, 7 = proportional 24
+font name [, size]           ' font by name, size = height in pixels
+font n, size                 ' the font n enlarged
+' Names: sans (proportional), fixed, vga, sansfixed, serif, courier,
+'   slant, computer, lcd, block, broadway, gothic, wiggly
+' Big sizes enlarge the font 2, 3, 4... times: textheight gives
+' the real height.
+fontnames                    ' -> array with the names of the fonts
+fontsizes(name)              ' -> array of the sizes not enlarged
 text x, y, s [, c]           ' draws s (or a number) at x, y
 ctext y, s [, c]             ' draws s centered on the screen width
 textwidth(s)                 ' -> width of s in pixels

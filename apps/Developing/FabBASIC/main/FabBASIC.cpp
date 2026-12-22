@@ -63,6 +63,7 @@ using fabgl::imin;
 using fabgl::imax;
 using fabgl::FontInfo;
 using fabgl::uiWindow;
+using fabgl::DisplayMode;
 
 
 Preferences                preferences;
@@ -70,6 +71,7 @@ fabgl::WiFiManager         wifi(&preferences);   // WiFi credentials in the app 
 
 // 16 colors: VGA (ESP32) or TFT (ESP32-S3)
 fabgl::Display16Controller DisplayController;
+fabgl::DisplayModes        screenModes(&DisplayController);   // resolution of the IDE (Options) and of the programs
 fabgl::PS2Controller       PS2Controller;
 fabgl::SoundGenerator      soundGenerator;
 
@@ -82,18 +84,57 @@ fabgl::BasicRuntime        runtime;
 // settings (Options dialog), saved in the preferences
 
 
+// internal RAM left free by the frame buffer, else it goes to PSRAM: the IDE keeps more for WiFi and HTTPS, the modes set
+// by a program are faster in internal RAM
+static constexpr int IDEReserve     = 160 * 1024;
+static constexpr int ProgramReserve = 60 * 1024;
+
 static char const * const ThemeNames[]  = { "Light", "Dark", "Blue" };
 static char const * const AccentNames[] = { "Orange", "Cyan", "Violet", "Green" };
-static char const * const FontNames[]   = { "Sans (proportional)", "Mono", "Classic (VGA)" };
-static char const * const SizeNames[]   = { "Small", "Medium", "Large" };
 static char const * const CaretNames[]  = { "Vertical line", "Underscore", "Block" };
 
-// editor fonts: [font][size]
-static FontInfo const * const EditorFonts[3][3] = {
-  { &fabgl::FONT_std_12, &fabgl::FONT_std_14, &fabgl::FONT_std_16 },
-  { &fabgl::FONT_6x13,   &fabgl::FONT_8x13,   &fabgl::FONT_9x15   },
-  { &fabgl::FONT_8x8,    &fabgl::FONT_8x14,   &fabgl::FONT_8x16   },
+// Editor fonts, each size from the smallest. The proportions change with the size (4x6 is narrow, 8x8 is square, 9x18 is
+// tall): on a monitor that stretches the picture the best one for the eye is not the same
+static constexpr int MaxFontSizes = 14;
+
+struct EditorFont {
+  char const *     name;
+  char const *     id;                      // in the preferences, followed by the size: "mono 8x13"
+  FontInfo const * sizes[MaxFontSizes];     // nullptr = end
+
+  int count() const {
+    int n = 0;
+    while (n < MaxFontSizes && sizes[n])
+      ++n;
+    return n;
+  }
+
+  // size with the most similar height
+  int nearest(int height) const {
+    int r = 0;
+    for (int i = 1, n = count(); i < n; ++i)
+      if (abs(sizes[i]->height - height) < abs(sizes[r]->height - height))
+        r = i;
+    return r;
+  }
 };
+
+static const EditorFont EditorFonts[] = {
+  { "Sans (proportional)", "sans",     { &fabgl::FONT_std_12, &fabgl::FONT_std_14, &fabgl::FONT_std_15, &fabgl::FONT_std_16,
+                                         &fabgl::FONT_std_17, &fabgl::FONT_std_18, &fabgl::FONT_std_22, &fabgl::FONT_std_24 } },
+  { "Mono",                "mono",     { &fabgl::FONT_5x7,  &fabgl::FONT_5x8,  &fabgl::FONT_6x9,  &fabgl::FONT_6x10, &fabgl::FONT_6x12,
+                                         &fabgl::FONT_6x13, &fabgl::FONT_7x13, &fabgl::FONT_8x13, &fabgl::FONT_7x14, &fabgl::FONT_9x15,
+                                         &fabgl::FONT_9x18, &fabgl::FONT_10x20 } },
+  { "Classic (VGA)",       "vga",      { &fabgl::FONT_4x6,  &fabgl::FONT_6x8,  &fabgl::FONT_8x8,  &fabgl::FONT_8x9,  &fabgl::FONT_8x14,
+                                         &fabgl::FONT_8x16, &fabgl::FONT_8x19 } },
+  { "Sans (fixed)",        "sansfix",  { &fabgl::FONT_SANSERIF_8x14, &fabgl::FONT_SANSERIF_8x16 } },
+  { "Serif",               "serif",    { &fabgl::FONT_BIGSERIF_8x14, &fabgl::FONT_BIGSERIF_8x16 } },
+  { "Courier",             "courier",  { &fabgl::FONT_COURIER_8x14 } },
+  { "Computer",            "computer", { &fabgl::FONT_COMPUTER_8x14 } },
+  { "LCD",                 "lcd",      { &fabgl::FONT_LCD_8x14 } },
+};
+
+static constexpr int EditorFontsCount = sizeof(EditorFonts) / sizeof(EditorFonts[0]);
 
 static const fabgl::uiThemeVariant ThemeVariants[] = { fabgl::uiThemeVariant::Light, fabgl::uiThemeVariant::Dark, fabgl::uiThemeVariant::Blue };
 
@@ -101,8 +142,8 @@ static const fabgl::uiThemeVariant ThemeVariants[] = { fabgl::uiThemeVariant::Li
 struct Settings {
   int  colors      = 0;      // ThemeNames
   int  accent      = 1;      // AccentNames
-  int  font        = 2;      // FontNames (2 = Classic VGA)
-  int  size        = 0;      // SizeNames
+  int  font        = 2;      // EditorFonts (2 = Classic VGA)
+  int  size        = 2;      // EditorFont::sizes (2 = 8x8)
   bool lineNumbers = false;
   bool autoIndent  = true;
   int  indent      = 2;      // spaces
@@ -113,8 +154,7 @@ struct Settings {
   void load() {
     colors      = fabgl::iclamp(preferences.getInt("theme", colors), 0, 2);
     accent      = fabgl::iclamp(preferences.getInt("accent", accent), 0, 3);
-    font        = fabgl::iclamp(preferences.getInt("font", font), 0, 2);
-    size        = fabgl::iclamp(preferences.getInt("fsize", size), 0, 2);
+    loadFont();
     lineNumbers = preferences.getBool("linenum", lineNumbers);
     autoIndent  = preferences.getBool("autoind", autoIndent);
     indent      = preferences.getInt("indent", indent) == 4 ? 4 : 2;
@@ -126,8 +166,9 @@ struct Settings {
   void save() {
     preferences.putInt("theme", colors);
     preferences.putInt("accent", accent);
-    preferences.putInt("font", font);
-    preferences.putInt("fsize", size);
+    char s[24];
+    snprintf(s, sizeof(s), "%s %dx%d", EditorFonts[font].id, editorFont()->width, editorFont()->height);
+    preferences.putString("edfont", s);
     preferences.putBool("linenum", lineNumbers);
     preferences.putBool("autoind", autoIndent);
     preferences.putInt("indent", indent);
@@ -136,7 +177,50 @@ struct Settings {
     preferences.putInt("caret", caret);
   }
 
-  FontInfo const * editorFont() { return EditorFonts[font][size]; }
+  // the name and the size are saved, so new fonts don't change the saved one
+  void loadFont() {
+    char s[24] = "", id[12] = "";
+    int w = 0, h = 0;
+    preferences.getString("edfont", s, sizeof(s));
+    if (!s[0]) {
+      // previous versions: "font" and "fsize" (small, medium, large)
+      static char const * const old[3][3] = { { "sans 0x12",  "sans 0x14",  "sans 0x16"  },
+                                              { "mono 6x13",  "mono 8x13",  "mono 9x15"  },
+                                              { "vga 8x8",    "vga 8x14",   "vga 8x16"   } };
+      snprintf(s, sizeof(s), "%s", old[fabgl::iclamp(preferences.getInt("font", 2), 0, 2)][fabgl::iclamp(preferences.getInt("fsize", 0), 0, 2)]);
+    }
+    if (sscanf(s, "%11s %dx%d", id, &w, &h) != 3)
+      return;
+    for (int f = 0; f < EditorFontsCount; ++f)
+      if (strcmp(EditorFonts[f].id, id) == 0)
+        for (int i = 0, n = EditorFonts[f].count(); i < n; ++i)
+          if (EditorFonts[f].sizes[i]->width == w && EditorFonts[f].sizes[i]->height == h) {
+            font = f;
+            size = i;
+          }
+  }
+
+  // resolution of the IDE, saved only when confirmed. Width 0 = the default one of the board
+  static DisplayMode loadScreen() {
+    char s[24] = "";
+    preferences.getString("screen", s, sizeof(s));
+    int w = 0, h = 0, c = 0;
+    if (sscanf(s, "%dx%dx%d", &w, &h, &c) != 3)
+      w = h = c = 0;
+    return { (int16_t) w, (int16_t) h, (int16_t) c };
+  }
+
+  static void saveScreen(DisplayMode const & mode) {
+    if (mode.width == 0) {
+      preferences.remove("screen");
+      return;
+    }
+    char s[24];
+    snprintf(s, sizeof(s), "%dx%dx%d", mode.width, mode.height, mode.colors);
+    preferences.putString("screen", s);
+  }
+
+  FontInfo const * editorFont() { return EditorFonts[font].sizes[size]; }
 
   void applyTheme() {
     theme.setVariant(ThemeVariants[colors]);
@@ -159,6 +243,8 @@ class IDEApp : public uiApp {
 
   static constexpr int HistorySize    = 16;
   static constexpr int ImmediateLines = 200;   // lines kept in the Immediate output
+  static constexpr int TrialSeconds   = 15;    // time to confirm a new resolution
+  static constexpr int MaxScreens     = 16;    // resolutions in the Options
 
   uiFrame *      m_frame;
   uiCodeEditor * m_editor;
@@ -184,12 +270,31 @@ class IDEApp : public uiApp {
 
   static constexpr int OutputSize = 2048;
 
+  // resolution. To change it the application is closed and started again on the new display: applyScreen()
+  DisplayMode    m_screen     = { 0, 0, 0 };   // current one, width 0 = default
+  DisplayMode    m_prevScreen = { 0, 0, 0 };   // before the trial
+  DisplayMode    m_nextScreen = { 0, 0, 0 };   // to set when the application has been closed
+  bool           m_trial       = false;        // the new resolution must be confirmed
+  char const *   m_screenError = nullptr;      // message to show at start
+  uiTimerHandle  m_startTimer  = nullptr;
+
+  // what is kept through a change of the resolution (m_fileName, m_history and m_findText too)
+  struct {
+    bool   valid = false;
+    char * text  = nullptr;
+    char * output = nullptr;   // Immediate pane
+    bool   modified = false;
+    int    line = 0, column = 0;
+  } m_session;
+
   void init() {
     theme.apply(this);
-    m_findText[0]  = 0;
     m_programDirty = true;
-    m_historyCount = 0;
-    m_historyPos   = 0;
+    if (!m_session.valid) {
+      m_findText[0]  = 0;
+      m_historyCount = 0;
+      m_historyPos   = 0;
+    }
     m_output       = nullptr;
     m_outputLength = 0;
     m_lastFlush    = 0;
@@ -248,14 +353,196 @@ class IDEApp : public uiApp {
     // last saved or opened file, otherwise the first example (Hello World)
     char last[160] = "";
     preferences.getString("file", last, sizeof(last));
-    if (!last[0] || !loadFile(last))
+    if (m_session.valid)
+      restoreSession();
+    else if (!last[0] || !loadFile(last))
       loadDefaultProgram();
     setMessage("F5 run, F1 help, F4 examples, F9 options", false);
 
     // the frame gets a copy of the keys typed in the editor (shortcuts) only when it is the active window
     setActiveWindow(m_frame);
     setFocusedWindow(m_editor);
+
+    // dialogs only after init()
+    if (m_trial || m_screenError) {
+      onTimer = [&](uiTimerHandle timer) {
+        if (timer == m_startTimer) {
+          killTimer(m_startTimer);
+          m_startTimer = nullptr;
+          if (m_screenError) {
+            auto text = m_screenError;
+            m_screenError = nullptr;
+            messageBox("Screen resolution", text, "OK", nullptr, nullptr, uiMessageBoxIcon::Error);
+            setFocusedWindow(m_editor);
+          } else
+            confirmScreen();
+        }
+      };
+      m_startTimer = setTimer(this, 100);
+    }
   }
+
+  ////////////////////////////////////////////////////////////////////////////////////
+  // resolution of the IDE
+
+  // Resolutions for the IDE, the first one is the default (width 0). For each size the theme uses 16 colors, else 4,
+  // else 2
+  int collectScreens(DisplayMode * screens) {
+    screens[0] = { 0, 0, 0 };
+    int count = 1;
+    int const baseW = screenModes.startWidth(), baseH = screenModes.startHeight();
+    int lastW = 0, lastH = 0;
+    for (int i = 0, n = screenModes.count(); i < n && count < MaxScreens; ++i) {
+      auto mode = screenModes.get(i);   // from the most colors
+      if (mode.width < 400 || mode.height < 300 || mode.colors == 8 || (mode.width == lastW && mode.height == lastH) ||
+          (mode.width == baseW && mode.height == baseH))
+        continue;
+      lastW = mode.width;
+      lastH = mode.height;
+      screens[count++] = mode;
+    }
+    return count;
+  }
+
+  static void screenName(DisplayMode const & mode, char * text, int size) {
+    if (mode.width == 0)
+      snprintf(text, size, "Default (%dx%d)", screenModes.startWidth(), screenModes.startHeight());
+    else
+      snprintf(text, size, "%dx%d, %d colors", mode.width, mode.height, mode.colors);
+  }
+
+  // closes the application, applyScreen() changes the resolution and app_main() starts it again
+  bool changeScreen(DisplayMode mode, bool trial) {
+    if (!saveSession()) {
+      messageBox("FabBASIC", "Not enough memory", "OK", nullptr, nullptr, uiMessageBoxIcon::Error);
+      return false;
+    }
+    m_prevScreen = m_screen;
+    m_nextScreen = mode;
+    m_trial      = trial;
+    quit(0);
+    return true;
+  }
+
+  // CTRL+F9: also without seeing the screen (another monitor)
+  void resetScreen() {
+    if (m_screen.width) {
+      settings.saveScreen({ 0, 0, 0 });
+      changeScreen({ 0, 0, 0 }, false);
+    }
+  }
+
+  // The new resolution is kept only when confirmed: if the monitor doesn't show it the default one comes back
+  void confirmScreen() {
+    m_trial = false;
+    int const w = 300, h = 160;
+    auto frame = new uiFrame(rootWindow(), "Screen resolution", UIWINDOW_PARENTCENTER, Size(w, h), false, fabgl::uiThemeStyle::Dialog);
+    frame->frameProps().resizeable        = false;
+    frame->frameProps().hasMaximizeButton = false;
+    frame->frameProps().hasMinimizeButton = false;
+    frame->frameProps().hasCloseButton    = false;
+    Point cp = frame->clientPos();
+    Size  cs = frame->clientSize();
+    char name[40];
+    screenName(m_screen, name, sizeof(name));
+    new uiStaticLabel(frame, name, Point(cp.X + 12, cp.Y + 8), true, fabgl::uiThemeStyle::LabelTitle);
+    new uiStaticLabel(frame, "Keep this resolution?", Point(cp.X + 12, cp.Y + 34));
+    auto label = new uiLabel(frame, "", Point(cp.X + 12, cp.Y + 56), Size(cs.width - 24, 18));
+
+    constexpr int BW = 80, BH = 24;
+    int panelH = BH + 12;
+    auto panel = new uiPanel(frame, Point(cp.X, cp.Y + cs.height - panelH), Size(cs.width, panelH), true, fabgl::uiThemeStyle::DialogFooter);
+    auto okButton = new uiButton(panel, "OK", Point(cs.width - 2 * BW - 16, 6), Size(BW, BH), uiButtonKind::Button, true, fabgl::uiThemeStyle::ButtonAccent);
+    okButton->onClick = [&]() { frame->exitModal(1); };
+    auto cancelButton = new uiButton(panel, "Cancel", Point(cs.width - BW - 8, 6), Size(BW, BH));
+    cancelButton->onClick = [&]() { frame->exitModal(2); };
+    frame->onKeyUp = [&](uiKeyEventInfo const & key) {
+      if (key.VK == fabgl::VK_ESCAPE)
+        frame->exitModal(2);
+    };
+    frame->onShow = [&]() { setFocusedWindow(okButton); };
+
+    int64_t const end = esp_timer_get_time() + TrialSeconds * 1000000LL;
+    int shown = -1;
+    auto update = [&]() {
+      int const left = imax(0, (int) ((end - esp_timer_get_time() + 999999) / 1000000));
+      if (left != shown) {
+        shown = left;
+        label->setTextFmt("Back to the default one in %d second%s", left, left == 1 ? "" : "s");
+        label->update();
+      }
+      return left;
+    };
+    update();
+    bool expired = false;
+    frame->onTimer = [&](uiTimerHandle) {
+      if (update() == 0 && !expired) {
+        expired = true;
+        frame->exitModal(3);
+      }
+    };
+    auto timer = setTimer(frame, 200);
+    int r = showModalWindow(frame);
+    killTimer(timer);
+    destroyWindow(frame);
+    setFocusedWindow(m_editor);
+
+    if (r == 1) {
+      settings.saveScreen(m_screen);
+      setMessage("Resolution saved (CTRL+F9 goes back to the default one)", false);
+    } else if (r == 2)
+      changeScreen(m_prevScreen, false);
+    else {
+      settings.saveScreen({ 0, 0, 0 });
+      changeScreen({ 0, 0, 0 }, false);
+    }
+  }
+
+  bool saveSession() {
+    char * text = m_editor->getText();
+    if (!text)
+      return false;
+    m_session.text     = text;
+    m_session.output   = m_immOut->getText();
+    m_session.modified = m_editor->modified();
+    m_session.line     = m_editor->cursorLine();
+    m_session.column   = m_editor->cursorColumn();
+    m_session.valid    = true;
+    return true;
+  }
+
+  void restoreSession() {
+    m_editor->setText(m_session.text);
+    m_editor->setModified(m_session.modified);
+    m_editor->setCursor(m_session.line, m_session.column);
+    if (m_session.output)
+      m_immOut->appendText(m_session.output, ImmediateLines);
+    free(m_session.text);
+    free(m_session.output);
+    m_session.text = m_session.output = nullptr;
+    m_session.valid = false;
+    updateTitle();
+    updateStatus();
+  }
+
+public:
+
+  // sets the resolution asked by changeScreen(), or at the start the saved one. The application must not be running
+  void applyScreen() {
+    m_screen = m_nextScreen;
+    if (m_screen.width == 0)
+      screenModes.restore();
+    else if (!screenModes.set(m_screen.width, m_screen.height, m_screen.colors)) {
+      m_screen      = { 0, 0, 0 };
+      m_trial       = false;
+      m_screenError = "Not enough memory for this resolution";
+    }
+    theme.setupPalette(&screenModes);
+  }
+
+  void setStartScreen(DisplayMode const & mode) { m_nextScreen = mode; }
+
+private:
 
   ////////////////////////////////////////////////////////////////////////////////////
   // menu bar
@@ -460,6 +747,10 @@ class IDEApp : public uiApp {
     if (focusedWindow() == m_immIn)
       immediateKey(key);
     int letter = (key.VK >= fabgl::VK_a && key.VK <= fabgl::VK_z) ? 'a' + key.VK - fabgl::VK_a : ((key.VK >= fabgl::VK_A && key.VK <= fabgl::VK_Z) ? 'a' + key.VK - fabgl::VK_A : 0);
+    if (key.CTRL && key.VK == fabgl::VK_F9) {
+      resetScreen();
+      return;
+    }
     if (key.CTRL) {
       switch (letter) {
         case 'r': runProgram();   return;
@@ -821,6 +1112,20 @@ class IDEApp : public uiApp {
   ////////////////////////////////////////////////////////////////////////////////////
   // options
 
+  // fills the list of the sizes: height in points and, for the fixed width fonts, the size of a character
+  static void fillSizes(uiComboBox * combo, EditorFont const & font, int selected) {
+    combo->items().clear();
+    for (int i = 0, n = font.count(); i < n; ++i) {
+      auto f = font.sizes[i];
+      if (f->width)
+        combo->items().appendFmt("%d pt (%dx%d)", f->height, f->width, f->height);
+      else
+        combo->items().appendFmt("%d pt", f->height);
+    }
+    combo->setListHeight(imin(font.count(), 6) * 20 + 4);
+    combo->selectItem(selected);
+  }
+
   void showOptions() {
     auto prevFocus = focusedWindow();
     Size ss = rootWindow()->size();
@@ -828,7 +1133,8 @@ class IDEApp : public uiApp {
     constexpr int RH = 24;   // row height
     int titleH = small ? 20 : 22;
     int w = imin(460, ss.width - 16);
-    int h = imin(3 * titleH + 6 * RH + 24 + 36 + 28, ss.height - 12);   // sections, rows, gaps, buttons, frame
+    int previewH = small ? 0 : 32;   // sample of the editor font
+    int h = imin(3 * titleH + 6 * RH + previewH + 24 + 36 + 28, ss.height - 12);   // sections, rows, gaps, buttons, frame
     auto frame = new uiFrame(rootWindow(), "Options", UIWINDOW_PARENTCENTER, Size(w, h), false, fabgl::uiThemeStyle::Dialog);
     frame->frameProps().resizeable        = false;
     frame->frameProps().hasMaximizeButton = false;
@@ -862,20 +1168,65 @@ class IDEApp : public uiApp {
     title("Appearance");
     auto themeCombo  = combo(x0, "Theme", ThemeNames, 3, settings.colors, comboW);
     auto accentCombo = combo(x0 + half, "Accent", AccentNames, 4, settings.accent, comboW);
+    y += RH;
+    DisplayMode screens[MaxScreens];
+    char        screenNames[MaxScreens][32];
+    char const * screenItems[MaxScreens];
+    int const screensCount = collectScreens(screens);
+    int screenIndex = 0;
+    for (int i = 0; i < screensCount; ++i) {
+      screenName(screens[i], screenNames[i], sizeof(screenNames[i]));
+      screenItems[i] = screenNames[i];
+      if (screens[i] == m_screen)
+        screenIndex = i;
+    }
+    auto screenCombo = combo(x0, "Screen", screenItems, screensCount, screenIndex, comboW);
+    auto immediate   = check(x0 + half, "Immediate pane", settings.immediate);
     y += RH + 4;
 
     title("Editor");
-    auto fontCombo = combo(x0, "Font", FontNames, 3, settings.font, comboW);
-    auto sizeCombo = combo(x0 + half, "Size", SizeNames, 3, settings.size, comboW);
+    char const * fontNames[EditorFontsCount];
+    for (int i = 0; i < EditorFontsCount; ++i)
+      fontNames[i] = EditorFonts[i].name;
+    auto fontCombo = combo(x0, "Font", fontNames, EditorFontsCount, settings.font, comboW);
+    auto sizeCombo = combo(x0 + half, "Size", nullptr, 0, -1, comboW);
+    fillSizes(sizeCombo, EditorFonts[settings.font], settings.size);
     y += RH;
+    uiLabel * preview = nullptr;
+    if (previewH) {
+      new uiStaticLabel(frame, "Preview", Point(x0, y + 8));
+      preview = new uiLabel(frame, "", Point(x0 + labelW, y + 2), Size(cs.width - 20 - labelW - 8, 26));
+      y += previewH;
+    }
+    int fontIndex = settings.font;   // font of the list of the sizes
+    auto selectedFont = [&]() {
+      return EditorFonts[fontIndex].sizes[fabgl::iclamp(sizeCombo->selectedItem(), 0, EditorFonts[fontIndex].count() - 1)];
+    };
+    auto showPreview = [&]() {
+      if (preview) {
+        preview->labelStyle().textFont = selectedFont();
+        preview->setText("for i = 1 to 20 : print \"Hello\"");
+      }
+    };
+    showPreview();
+    fontCombo->onChange = [&]() {
+      int const f = fontCombo->selectedItem();
+      if (f >= 0 && f != fontIndex) {
+        // keeps a similar size
+        int const height = selectedFont()->height;
+        fontIndex = f;
+        fillSizes(sizeCombo, EditorFonts[f], EditorFonts[f].nearest(height));
+        sizeCombo->repaint();
+        showPreview();
+      }
+    };
+    sizeCombo->onChange = [&]() { showPreview(); };
     auto lineNumbers = check(x0, "Line numbers", settings.lineNumbers);
     auto autoIndent  = check(x0 + half, "Automatic indentation", settings.autoIndent);
     y += RH;
     static char const * const IndentNames[] = { "2 spaces", "4 spaces" };
     auto indentCombo = combo(x0, "Indent", IndentNames, 2, settings.indent == 4 ? 1 : 0, comboW);
-    auto immediate   = check(x0 + half, "Immediate pane", settings.immediate);
-    y += RH;
-    auto caretCombo  = combo(x0, "Cursor", CaretNames, 3, settings.caret, comboW);
+    auto caretCombo  = combo(x0 + half, "Cursor", CaretNames, 3, settings.caret, comboW);
     y += RH + 4;
 
     title("Keyboard and network");
@@ -906,16 +1257,19 @@ class IDEApp : public uiApp {
       themeCombo->selectItem(d.colors);
       accentCombo->selectItem(d.accent);
       fontCombo->selectItem(d.font);
-      sizeCombo->selectItem(d.size);
+      fontIndex = d.font;
+      fillSizes(sizeCombo, EditorFonts[d.font], d.size);
+      showPreview();
       lineNumbers->setChecked(d.lineNumbers);
       autoIndent->setChecked(d.autoIndent);
       indentCombo->selectItem(d.indent == 4 ? 1 : 0);
       immediate->setChecked(d.immediate);
       caretCombo->selectItem(d.caret);
       layoutCombo->selectItem(d.layout);
+      screenCombo->selectItem(0);
       for (uiWindow * c : { (uiWindow *) themeCombo, (uiWindow *) accentCombo, (uiWindow *) fontCombo, (uiWindow *) sizeCombo,
                             (uiWindow *) lineNumbers, (uiWindow *) autoIndent, (uiWindow *) indentCombo, (uiWindow *) immediate,
-                            (uiWindow *) caretCombo, (uiWindow *) layoutCombo })
+                            (uiWindow *) caretCombo, (uiWindow *) layoutCombo, (uiWindow *) screenCombo })
         c->repaint();
       resetAll = true;
     };
@@ -926,10 +1280,12 @@ class IDEApp : public uiApp {
     frame->onShow = [&]() { setFocusedWindow(okButton); };
 
     int r = showModalWindow(frame);
+    DisplayMode newScreen = m_screen;
     if (r == 1) {
+      newScreen            = screens[imax(0, screenCombo->selectedItem())];
       settings.colors      = imax(0, themeCombo->selectedItem());
       settings.accent      = imax(0, accentCombo->selectedItem());
-      settings.font        = imax(0, fontCombo->selectedItem());
+      settings.font        = fontIndex;
       settings.size        = imax(0, sizeCombo->selectedItem());
       settings.lineNumbers = lineNumbers->checked();
       settings.autoIndent  = autoIndent->checked();
@@ -947,7 +1303,7 @@ class IDEApp : public uiApp {
       settings.save();
       settings.applyKeyboard();
       settings.applyTheme();
-      theme.setupPalette(&DisplayController);
+      theme.setupPalette(&screenModes);
       applySettings();
       // Cancel in the "Save it?" question keeps the current program
       if (resetAll && confirmDiscard()) {
@@ -955,6 +1311,14 @@ class IDEApp : public uiApp {
         loadDefaultProgram();
       }
       setMessage("Options saved", false);
+      if (!(newScreen == m_screen)) {
+        // the default resolution is known to work, the others must be confirmed
+        bool const trial = newScreen.width != 0;
+        if (!trial)
+          settings.saveScreen(newScreen);
+        if (changeScreen(newScreen, trial))
+          return;
+      }
     }
     restoreFocus(prevFocus);
   }
@@ -966,12 +1330,14 @@ class IDEApp : public uiApp {
   void cornerMessage(char const * text, RGB888 const & color) {
     auto cv = runtime.canvas();
     auto font = &fabgl::FONT_std_14;
+    // few colors (screen command): black text on white, the colors could become the same
+    bool const plain = runtime.screenColors() < 16;
     int w = cv->textExtent(font, text) + 8;
     int h = font->height + 6;
     int x = cv->getWidth() - w - 2, y = cv->getHeight() - h - 2;
-    cv->setBrushColor(color);
+    cv->setBrushColor(plain ? RGB888(255, 255, 255) : color);
     cv->fillRectangle(x, y, x + w - 1, y + h - 1);
-    cv->setPenColor(RGB888(255, 255, 255));
+    cv->setPenColor(plain ? RGB888(0, 0, 0) : RGB888(255, 255, 255));
     cv->setGlyphOptions(GlyphOptions().FillBackground(false));
     cv->drawText(font, x + 4, y + 3, text);
   }
@@ -984,7 +1350,9 @@ class IDEApp : public uiApp {
     // the program takes the screen, the keyboard and the mouse
     showCaret(nullptr);
     enableKeyboardAndMouseEvents(false);
-
+    // it starts with the resolution and the colors of the IDE: the monitor synchronizes again only if the program
+    // changes them
+    screenModes.setInternalReserve(ProgramReserve);
     runtime.begin();
     if (restart)
       basic.restart();
@@ -1004,11 +1372,20 @@ class IDEApp : public uiApp {
       cornerMessage(r == BasicResult::Error ? "Error - press a key" : "Press a key", r == BasicResult::Error ? RGB888(170, 0, 0) : RGB888(0, 0, 170));
       runtime.waitKey();
     }
+    screenModes.setInternalReserve(IDEReserve);
     runtime.end();
 
-    // back to the IDE
-    theme.setupPalette(&DisplayController);
+    // back to the IDE, in its resolution (the display may be another object)
+    bool const screenLost = m_screen.width && !(screenModes.current() == m_screen);
+    setDisplayController(screenModes.display());
+    theme.setupPalette(&screenModes);
     enableKeyboardAndMouseEvents(true);
+    if (screenLost) {
+      // not enough memory: the IDE starts again with the default resolution
+      m_screenError = "Not enough memory for this resolution";
+      changeScreen({ 0, 0, 0 }, false);
+      return r;
+    }
     rootWindow()->repaint();
     showCaret(prevFocus);
     return r;
@@ -1311,11 +1688,13 @@ void setup()
   #endif
   printf("FabBASIC: screen %dx%d, internal RAM free %u (largest %u)\n", DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(),
          heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
-  theme.setupPalette(&DisplayController);
+  screenModes.setInternalReserve(IDEReserve);
+  app.setStartScreen(settings.loadScreen());
 
   // the interpreter: display, input devices, sound, network
   runtime.setDisplay(&DisplayController);
   runtime.setPaletteDisplay(&DisplayController);
+  runtime.setDisplayModes(&screenModes);     // screen command
   runtime.setKeyboard(PS2Controller.keyboard());
   runtime.setMouse(PS2Controller.mouse());
   runtime.setSoundGenerator(&soundGenerator);
@@ -1327,6 +1706,8 @@ void setup()
 extern "C" void app_main()
 {
   setup();
-  while (true)
-    app.run(&DisplayController);
+  while (true) {
+    app.applyScreen();    // the application ends only to change the resolution
+    app.run(screenModes.display());
+  }
 }

@@ -51,6 +51,7 @@ tasto:</p>
 <tr><td>CTRL+G</td><td>Va a una riga</td></tr>
 <tr><td>F6</td><td>Passa dall'editor al pannello Immediate e viceversa</td></tr>
 <tr><td>F9</td><td>Opzioni</td></tr>
+<tr><td>CTRL+F9</td><td>Torna alla risoluzione predefinita dello schermo</td></tr>
 <tr><td>F1</td><td>Aiuto: il riferimento rapido</td></tr>
 </tbody>
 </table>
@@ -127,6 +128,22 @@ forma del cursore, il pannello Immediate, la disposizione della tastiera e la re
 <code>wifi</code>. Le impostazioni vengono salvate per l'avvio successivo. <b>Defaults</b>, confermato con OK,
 rimette i valori originali, l'altezza originale del pannello Immediate e il programma Hello World; la rete WiFi e i
 tuoi file restano.</p>
+
+<p><b>Font</b> e <b>Size</b> scelgono i caratteri dell'editor, e <b>Preview</b> li mostra. La dimensione è l'altezza in
+punti, seguita dalla larghezza e dall'altezza di un carattere: 8x8 è quadrato, 8x16 è alto il doppio della larghezza.
+Molti monitor, soprattutto quelli piccoli e larghi, allargano l'immagine: se i caratteri sembrano schiacciati scegline uno
+alto (8x16 o 8x19 di Classic; 6x12, 9x18 o 10x20 di Mono), se sembrano troppo stretti scegline uno largo (8x8, 8x13).</p>
+
+<p><b>Screen</b> sceglie la risoluzione dell'IDE: quelle più grandi mostrano più testo ma hanno solo 4 o 2 colori. Non
+tutti i monitor accettano tutte le risoluzioni, quindi dopo OK quella nuova viene solo provata. Se vedi lo schermo, vedi
+anche una finestra con un conto alla rovescia di 15 secondi: premi <b>OK</b> per tenere la risoluzione, oppure
+<b>Cancel</b> per tornare a quella precedente. Se non fai nulla, perché il monitor resta nero, la risoluzione
+predefinita torna da sola. Il programma resta nell'editor. Se in seguito colleghi un monitor che non mostra la
+risoluzione salvata, premi <b>CTRL+F9</b>.</p>
+
+<p>I programmi partono con la risoluzione e i colori dell'IDE, così il monitor non deve risincronizzarsi a ogni
+esecuzione. Un programma che ha bisogno di una certa risoluzione o di 16 colori li chiede con <code>screen</code>, per
+esempio <code>screen 640, 480, 16</code>; gli altri si adattano con <code>width</code> e <code>height</code>.</p>
 
 <div class="note"><p>Imposta per prima la disposizione della tastiera: con quella sbagliata alcuni simboli
 (virgolette, parentesi, due punti) sono su tasti inattesi.</p></div>

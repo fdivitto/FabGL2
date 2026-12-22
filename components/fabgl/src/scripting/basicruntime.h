@@ -41,6 +41,7 @@
 #include "fabutils.h"
 #include "displaycontroller.h"
 #include "canvas.h"
+#include "dispdrivers/display16.h"
 
 
 namespace fabgl {
@@ -53,6 +54,7 @@ class WiFiManager;
 class WebServer;
 class MQTTClient;
 class LLMClient;
+class DisplayModes;
 struct BasicHardware;
 struct BasicRuntimeNatives;
 
@@ -72,6 +74,7 @@ struct BasicRuntimeNatives;
  *     fabgl::BasicRuntime runtime;
  *     runtime.setDisplay(&DisplayController);
  *     runtime.setPaletteDisplay(&DisplayController);
+ *     runtime.setModesDisplay(&DisplayController);
  *     runtime.setKeyboard(PS2Controller.keyboard());
  *     if (runtime.compile("for i = 1 to 10\n  circle 320, 240, i * 20, i\nnext\n"))
  *       runtime.run();
@@ -96,10 +99,10 @@ public:
   /** @brief Sets the display (required) */
   void setDisplay(BitmappedDisplayController * display);
 
-  /** @brief The display */
+  /** @brief The display (while the program uses another screen mode it may not be the one of setDisplay()) */
   BitmappedDisplayController * display()       { return m_display; }
 
-  /** @brief The canvas used by the program */
+  /** @brief The canvas used by the program. It is another object after a change of the screen mode: don't keep it */
   Canvas * canvas()                            { return m_canvas; }
 
   /**
@@ -130,6 +133,31 @@ public:
     m_paletteSize = display->colorsCount();
   }
 
+  #if FABGL_HAS_VGA || FABGL_HAS_TFT
+  /**
+   * @brief Enables the screen command: the program can change the resolution and the number of colors
+   *
+   * end() goes back to the starting mode. The display loses its content then: draw it again. See fabgl::DisplayModes.
+   *
+   * @param display The display given to setDisplay()
+   */
+  void setModesDisplay(Display16Controller * display);
+
+  /**
+   * @brief Like setModesDisplay(), with a DisplayModes object shared with the application
+   *
+   * The program starts with the mode in use at begin(), whatever it is, and end() goes back to it: the monitor
+   * has to synchronize again only if the program changes the mode. If the mode has been changed by the program,
+   * DisplayModes::display() may be another object after end().
+   *
+   * @param modes The screen modes. It must live as long as this object, or until the next call
+   */
+  void setDisplayModes(DisplayModes * modes);
+  #endif
+
+  /** @brief Number of colors of the current screen mode (screencolors) */
+  int screenColors();
+
   /**
    * @brief Sets the folder of the relative file paths (default "/SD")
    *
@@ -141,7 +169,7 @@ public:
   char const * currentDirectory()              { return m_curDir; }
 
   /**
-   * @brief Sets the console font (default: 9x15 on screens of at least 400 lines, else 8x13)
+   * @brief Sets the console font (default: 9x15 on screens of at least 400 lines, 6x10 below 280 lines, else 8x13)
    *
    * @param font A fixed width font, nullptr = default
    */
@@ -271,6 +299,15 @@ private:
 
   void registerNatives();
 
+  // screen
+  void setupScreen();
+  void removeSprites();
+  void setMousePointer(bool value);
+  bool changeMode(int width, int height, int colors);
+  void setupConsole(FontInfo const * font);
+  void drawText(int x, int y, char const * text, RGB888 const & color);
+  void drawScaledGlyph(int x, int y, int width, uint8_t const * data);
+
   // console
   void consoleNewLine();
   void consolePutChar(char c);
@@ -301,6 +338,11 @@ private:
   WebServer *                  m_web;           // created by webstart, deleted by end()
   MQTTClient *                 m_mqtt;          // created by mqttconnect, deleted by end()
   LLMClient *                  m_llm;           // created by the llm commands, deleted by end()
+  DisplayModes *               m_modes;         // nullptr: the screen mode can't be changed
+  bool                         m_ownModes;      // m_modes created by setModesDisplay()
+  int                          m_startWidth;    // screen mode at begin()
+  int                          m_startHeight;
+  int                          m_startColors;
   BasicHardware *              m_hw;            // GPIO/PWM/I2C/SPI state, released by end()
   int                          m_paletteSize;
   int                          m_outputCodePage;
@@ -320,6 +362,7 @@ private:
   RGB888                       m_penColor;
   RGB888                       m_brushColor;
   FontInfo const *             m_textFont;
+  int                          m_textScale;     // text is drawn m_textScale times larger
 
   // canvas state cache
   RGB888                       m_canvasPen;

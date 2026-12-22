@@ -348,6 +348,7 @@ extern "C" void app_main()
   // the interpreter: display, input devices, sound
   runtime.setDisplay(&DisplayController);
   runtime.setPaletteDisplay(&DisplayController);
+  runtime.setModesDisplay(&DisplayController);     // screen command
   runtime.setKeyboard(PS2Controller.keyboard());
   runtime.setMouse(PS2Controller.mouse());
   runtime.setSoundGenerator(&soundGenerator);

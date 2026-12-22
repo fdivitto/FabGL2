@@ -125,6 +125,14 @@ void VGABaseController::begin()
 }
 
 
+// the GPIOs stay connected to the I2S1 outputs
+void VGABaseController::begin(VGABaseController const & other)
+{
+  init();
+  m_bitsPerChannel = other.m_bitsPerChannel;
+}
+
+
 void VGABaseController::end()
 {
   if (m_DMABuffers) {

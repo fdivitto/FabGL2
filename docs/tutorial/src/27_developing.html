@@ -42,7 +42,7 @@ Tools, Help: <kbd>ALT</kbd> + the underlined letter opens a menu).</p>
 <p>Below the editor the Immediate pane runs a statement as soon as you press <kbd>Enter</kbd>: <code>print 2 ^ 10</code>
 answers in the pane, <code>circle 100, 100, 50</code> takes the screen like a program. It can call the <code>sub</code>s and
 <code>function</code>s of the program in the editor. The Options (<kbd>F9</kbd>) choose the color theme (light, dark, blue) and
-accent, the editor font (proportional or fixed, three sizes), line numbers, the cursor shape, the keyboard layout and
+accent, the screen resolution of the IDE, the editor font (8 fonts, proportional or fixed, from 6 to 24 points), line numbers, the cursor shape, the keyboard layout and
 the WiFi network.</p>
 
 <p>Everything is in the library: the interpreter (<code>FabBasic</code>), its commands (<code>BasicRuntime</code>) and
@@ -74,6 +74,7 @@ static char const * Program = R"BASIC(' Snaker - by Fabrizio Di Vittorio - FabGL
 
 runtime.setDisplay(&DisplayController);
 runtime.setPaletteDisplay(&DisplayController);
+runtime.setModesDisplay(&DisplayController);
 runtime.setKeyboard(PS2Controller.keyboard());
 runtime.setSoundGenerator(&soundGenerator);
 bool const compiled = runtime.compile(Program);

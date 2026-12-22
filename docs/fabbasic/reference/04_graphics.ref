@@ -1,6 +1,6 @@
 = Colors and graphics
 
-The screen is a grid of pixels: `width` x `height` (640 x 480 on the boards with PSRAM, 400 x 300 on the others, 480 x 320 on small TFT displays). The point 0, 0 is the top left corner; x grows to the right and y grows **down**. Coordinates out of the screen are allowed: the parts out of the screen are simply not drawn.
+The screen is a grid of pixels: `width` x `height` (640 x 480 on the boards with PSRAM, 400 x 300 on the others, 480 x 320 on small TFT displays; `screen` changes it). The point 0, 0 is the top left corner; x grows to the right and y grows **down**. Coordinates out of the screen are allowed: the parts out of the screen are simply not drawn.
 
 Lines and outlines are drawn with the **pen** color, filled shapes with the **brush** color. Every drawing command accepts an optional last color argument, which is used for that command only.
 
@@ -9,7 +9,7 @@ Lines and outlines are drawn with the **pen** color, filled shapes with the **br
 ### Colors, BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, GRAY, BRIGHTRED, BRIGHTGREEN, BRIGHTYELLOW, BRIGHTBLUE, BRIGHTMAGENTA, BRIGHTCYAN, BRIGHTWHITE
 syntax: BLACK -> 0     RED -> 1    ...    BRIGHTWHITE -> 15
 
-The screen shows 16 colors at the same time. Each color has a number and a function that returns it:
+The screen shows 16 colors at the same time (fewer in some modes of `screen`). Each color has a number and a function that returns it:
 
 | Number | Function | Number | Function |
 | 0 | `black` | 8 | `gray` |
@@ -51,7 +51,7 @@ see: PALETTE, Colors
 ### PALETTE
 syntax: PALETTE index, red, green, blue
 
-Changes the color number `index` (0..15) to the color with the given components (0..255). Everything already drawn with that number changes at once, which allows tricks like color cycling (water, fire, blinking lights) without drawing again. The 16 standard colors are back at the next run of a program.
+Changes the color number `index` (0..15) to the color with the given components (0..255). Everything already drawn with that number changes at once, which allows tricks like color cycling (water, fire, blinking lights) without drawing again. In a mode with fewer colors (see `screen`) `index` goes from 0 to `screencolors - 1` and the others do nothing. The 16 standard colors are back at the next run of a program.
 
 The components are rounded to the levels the display can show (on VGA boards: 0, 85, 170, 255 for each component).
 
@@ -120,7 +120,93 @@ example:
   line cx, 0, cx, height - 1, gray
   circle cx, cy, min(cx, cy) - 10, brightwhite
   print "Screen: {width} x {height}"
-see: COLUMNS, ROWS
+see: COLUMNS, ROWS, SCREEN
+
+== Screen modes
+
+### SCREEN
+syntax: SCREEN width, height [, colors]
+syntax: SCREEN
+
+Changes the resolution of the screen: more pixels with fewer colors, down to 1280 x 768 in black and white, or big pixels with all the colors. `colors` is the number of colors needed: the mode with at least that many is chosen; without it, the one with the most colors. Alone, `screen` goes back to the mode the program started with, which also happens by itself when the program ends.
+
+The modes of the boards with a VGA output:
+
+| Resolution | Colors |
+| 320 x 240 | 16, 8, 4, 2 |
+| 400 x 300 | 16, 8, 4, 2 |
+| 512 x 384 | 16, 8, 4, 2 |
+| 640 x 480 | 16, 8, 4, 2 |
+| 800 x 600 | 4, 2 |
+| 1024 x 768 | 4, 2 |
+| 1280 x 720 | 2 |
+| 1280 x 768 (50 Hz) | 2 |
+
+On the boards with a TFT display the modes are the sizes that fit the panel, shown in its center. `screenmodes` gives the list of the board in use. A mode that isn't in the list stops the program with "Screen mode ... not available"; the biggest modes need PSRAM, and "Not enough memory for this screen mode" means that the free memory is not enough. On some boards the height is rounded down to a multiple of 32 (800 x 576 instead of 800 x 600): always use `width` and `height`.
+
+A program started from the IDE begins with the resolution and the colors chosen in its Options. A program that needs others should ask for them in its first lines: if that mode is already in use the monitor doesn't have to synchronize again.
+
+The new mode starts with a clear screen and the default colors, palette and fonts. Sprites are removed (bitmaps stay: call `sprite` again), the mouse pointer stays on if it was. The monitor needs a moment to show the new mode, and it must support the resolution: change mode at the start of the program, not during a game.
+
+With fewer than 16 colors every command still accepts the colors 0..15 and `rgb`, and shows the nearest color of the mode:
+
+| Mode | Colors shown |
+| 2 colors | 0 black, 1 white (every color except black) |
+| 4 colors | 0 black, 1 red, 2 green, 3 white |
+| 8 colors | 0 black, 1 red, 2 green, 3 yellow, 4 blue, 5 magenta, 6 cyan, 7 white |
+
+`palette` changes them: a screen with 2 colors can be amber on black, or black on white.
+
+example:
+  screen 1024, 768, 2
+  palette 1, 255, 170, 0        ' amber
+  for i = 0 to 60
+    line 0, i * height \ 60, width * i \ 60, height - 1
+  next
+  font "sans", 72
+  ctext 40, "{width} x {height}"
+  getkey
+  screen                        ' back to the starting mode
+  print "{width} x {height}, {screencolors} colors"
+see: SCREENMODES, SCREENCOLORS, WIDTH, PALETTE
+
+### SCREENCOLORS
+syntax: SCREENCOLORS -> number
+
+Returns how many colors the current mode shows: 16, 8, 4 or 2. A program can use it to choose its colors, for example a pattern of lines instead of a color when there are only two.
+
+example:
+  screen 640, 480, 4
+  bar = width \ screencolors
+  for c = 0 to screencolors - 1
+    fillrect c * bar, 0, (c + 1) * bar - 1, 200, c
+  next
+  locate 20, 1
+  print screencolors; " colors"
+see: SCREEN, PALETTE
+
+### SCREENMODES
+syntax: SCREENMODES -> array
+
+Returns the screen modes of the board as an array of strings "WIDTHxHEIGHTxCOLORS", from the smallest resolution: "320x240x16", "320x240x8"... Split a string with `split` to use it with `screen`.
+
+The modes in the list are the ones the board can produce; the monitor may not support all of them.
+
+example:
+  ' the biggest mode with at least 4 colors
+  best = ""
+  most = 0
+  foreach mode in screenmodes
+    print mode
+    m = split(mode, "x")
+    pixels = val(m[0]) * val(m[1])
+    if val(m[2]) >= 4 and pixels > most then
+      most = pixels
+      best = mode
+    end if
+  next
+  print "Biggest with 4 colors: "; best
+see: SCREEN, SPLIT
 
 == Drawing
 
@@ -142,7 +228,7 @@ see: POINT, LINE
 ### POINT
 syntax: POINT(x, y) -> color
 
-Returns the color of a pixel of the screen: a number 0..15 when the pixel has one of the 16 standard colors, otherwise an `rgb` value (after `palette` changed the colors). Games use it to see if a place is free or a wall: `if point(x, y) = blue then ...`.
+Returns the color of a pixel of the screen: a number 0..15 when the pixel has one of the 16 standard colors, otherwise an `rgb` value (after `palette` changed the colors). In a mode with fewer than 16 colors it is always the number of the color of the mode (0..`screencolors - 1`). Games use it to see if a place is free or a wall: `if point(x, y) = blue then ...`.
 
 example:
   fillrect 100, 100, 200, 200, blue
@@ -296,21 +382,35 @@ see: DELAY, SPRITE
 == Text on the screen
 
 ### FONT
-syntax: FONT number
+syntax: FONT number [, size]
+syntax: FONT name [, size]
 
-Chooses the font used by `text` (and measured by `textwidth` and `textheight`). The console (`print`) keeps its own font. Numbers out of the range are limited to 0..7:
+Chooses the font used by `text` and `ctext` (and measured by `textwidth` and `textheight`). The console (`print`) keeps its own font, changed by `consolefont`. The font can be a number (numbers out of the range are limited to 0..7):
 
 | Number | Font |
 | 0 | 4 x 6, tiny |
 | 1 | 6 x 8 |
 | 2 | 8 x 8 |
 | 3 | 8 x 14 |
-| 4 | 8 x 16 (the starting font) |
+| 4 | 8 x 16 |
 | 5 | 10 x 20 |
 | 6 | proportional, 16 pixels high |
 | 7 | proportional, 24 pixels high |
 
-In proportional fonts each character has its own width (an "i" is narrower than an "m"), as in books: use `textwidth` to measure texts.
+or a name:
+
+| Name | Font | Sizes not enlarged |
+| `"sans"` | proportional, like the menus of the IDE | 12, 14, 15, 16, 17, 18, 22, 24 |
+| `"fixed"` | thin, fixed width | 7, 8, 9, 10, 12, 13, 14, 15, 18, 20 |
+| `"vga"` | the characters of the PC | 6, 8, 9, 14, 16, 19 |
+| `"sansfixed"` | without serifs, fixed width | 14, 16 |
+| `"serif"` | with serifs | 14, 16 |
+| `"courier"`, `"slant"`, `"computer"`, `"lcd"`, `"block"`, `"broadway"` | decorative | 14 |
+| `"gothic"`, `"wiggly"` | decorative | 16 |
+
+`size` is the height wanted, in pixels (16 for a name without it). Any size can be asked: when no font of that name is so high, one is enlarged by a whole number (2, 3, 4... times), so the real height is the nearest possible one: read it with `textheight`. `font "sans", 72` is a 24 pixels font enlarged 3 times. A number with a size enlarges that font.
+
+In proportional fonts each character has its own width (an "i" is narrower than an "m"), as in books: use `textwidth` to measure texts. An unknown name stops the program with "Unknown font". The font at the start of a program is the one of the console.
 
 example:
   y = 10
@@ -319,7 +419,46 @@ example:
     text 10, y, "Font {f}: The quick brown fox", brightwhite
     y += textheight + 6
   next
-see: TEXT, TEXTWIDTH
+  foreach size in [16, 32, 64]
+    font "serif", size
+    text 10, y, "serif {size}", brightcyan
+    y += textheight + 4
+  next
+see: TEXT, TEXTWIDTH, FONTNAMES, CONSOLEFONT
+
+### FONTNAMES, FONTSIZES
+syntax: FONTNAMES -> array
+syntax: FONTSIZES(name) -> array
+
+`fontnames` returns the names of the fonts for `font` and `consolefont`. `fontsizes` returns the heights of a font that are drawn without enlarging it, from the smallest: these are the sharpest ones.
+
+example:
+  y = 4
+  foreach name in fontnames
+    sizes = fontsizes(name)
+    font name, sizes[0]
+    text 10, y, "{name}: {join(sizes, ", ")}", brightwhite
+    y += textheight + 6
+  next
+see: FONT, CONSOLEFONT
+
+### CONSOLEFONT
+syntax: CONSOLEFONT name [, size]
+
+Changes the font of the console (`print`, `input`), clears the screen and puts the cursor at the top left corner. The number of `rows` and `columns` changes with the size of the characters: a small font shows much more text, above all with a high resolution (see `screen`).
+
+The names are the ones of `font`, except `"sans"`: the console is a grid, so it needs a font with fixed width ("The console needs a fixed width font"). The console font is never enlarged: the available height nearest to `size` (16 without it) is used. `screen` and the next run of a program bring back the starting font.
+
+example:
+  consolefont "vga", 8
+  print "Small characters: {rows} rows x {columns} columns"
+  for i = 1 to 40
+    print i, i * i, sqr(i)
+  next
+  getkey
+  consolefont "fixed", 20
+  print "Big characters: {rows} rows x {columns} columns"
+see: FONT, SCREEN, ROWS, COLUMNS
 
 ### TEXT
 syntax: TEXT x, y, text [, color]

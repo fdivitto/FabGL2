@@ -44,11 +44,12 @@ File...) or with `F10`; arrows,
 | `F2` | Save as (file dialog on the SD card, `.bas` added when the name has no extension) |
 | `CTRL+O` | Open a program from the SD card (only `.bas` files are listed and opened) |
 | `CTRL+N` | New program |
-| `F4` | Examples: open one of the 18 included programs |
+| `F4` | Examples: open one of the 19 included programs |
 | `CTRL+F`, `F3` | Find, find next |
 | `CTRL+G` | Go to line |
 | `F6` | Switch between the editor and the Immediate pane |
 | `F9` | Options (see below) |
+| `CTRL+F9` | Back to the default screen resolution |
 | `F1` | Help: a quick reference of the language and of every function and statement, with parameters and results (`ESC` closes it) |
 
 The editor: arrows, `Home`/`End`, `PgUp`/`PgDn`, `CTRL`+arrows (words), `SHIFT` to select, `CTRL+A` select all,
@@ -77,12 +78,21 @@ example uses it.
 `F9` (or Tools, Options) opens the settings, saved for the next start:
 
 - Theme: Light (default), Dark or Blue, and the accent color (orange, cyan, violet, green)
-- Editor font: Sans (proportional), Mono or Classic (VGA, default), in three sizes; line numbers on/off (off by default), automatic
-  indentation, indent size (2 or 4 spaces), cursor shape (vertical line, underscore or block), Immediate pane on/off
+- Screen: resolution of the IDE. On VGA: the default one, 400x300, 512x384 (16 colors), 800x600, 1024x768 (4 colors),
+  1280x720 and 1280x768 (2 colors), less without PSRAM; on a display the sizes that fit the panel. The new resolution is
+  only tried: a window with a 15 second countdown asks to confirm it. OK keeps and saves it, Cancel goes back to the
+  previous one; without an answer (the monitor doesn't show it) the default one comes back. `CTRL+F9` goes back to
+  the default one at any time. Programs start with the resolution and the colors of the IDE, so the monitor doesn't
+  have to synchronize again, unless they choose others with the `screen` command
+- Editor font and size, with a preview: Sans (proportional, 12 to 24 points), Mono (7 to 20), Classic (VGA, 6 to 19,
+  default 8x8), Sans (fixed), Serif, Courier, Computer, LCD (14 or 16). The size is the height in points (pixels), followed
+  by the size of a character: if the monitor makes the characters look squashed choose a tall one (8x16, 8x19, 6x12,
+  9x18, 10x20), if they look too narrow a wide one (8x8, 8x9, 8x13)
+- Line numbers on/off (off by default), automatic indentation, indent size (2 or 4 spaces), cursor shape (vertical line, underscore or block), Immediate pane on/off
 - Keyboard layout (US, UK, German, Italian, Spanish, French, Belgian, Norwegian, Japanese)
 - WiFi: scan the networks and enter the password (used by the `wifi` command)
 
-The Defaults button puts the default values back in the dialog. OK applies them, and also resets the height of the
+The Defaults button puts the default values back in the dialog. OK applies them (default resolution included), and also resets the height of the
 Immediate pane and loads the Hello World program, now and at the next start (a changed program can be saved first). The
 WiFi credentials and the files on the SD card are kept.
 
@@ -136,6 +146,7 @@ reasoning of the models that think before answering, `/quit` ends.
 | Hardware I/O | `adcvoltage`, `pwm`, `pinmode`, `pinread`, `i2cscan`: voltage graph, LED fading, button, I2C devices (set the pins at the top) |
 | Serial Terminal | `uartbegin`, `uartread`, `uartprint`: a small terminal on a UART (set the pins at the top; TX wired to RX echoes the lines) |
 | LLM Chat | `llmserver`, `llmsystem`, `llmset`, `llmsend`, `llmreceive`, `llmthinking`, `llmerror`: a chat with a language model on Ollama or any server with the OpenAI API (set the address at the top) |
+| Screen Modes | `screen`, `screenmodes`, `screencolors`, `font` with name and size, `fontnames`: a list of the resolutions with a test card for each one |
 
 They live in `examples/*.bas`: `tools/make_examples.py` writes them into `main/examples.h` (run it after changing
 them). Opening an example and saving it writes it to the SD card.
@@ -148,6 +159,8 @@ Besides the language (see the User Guide or the `F1` reference):
 - Graphics: `pset`, `line`, `rect`, `fillrect`, `circle`, `fillcircle`, `ellipse`, `fillellipse`, `polygon`,
   `fillpolygon`, `text`, `font`, `pen`, `brush`, `penwidth`, `scroll`, `palette`, `point()`, `width`, `height`,
   `waitvsync`; 16 colors (`black`... `brightwhite`, or 0..15) and `rgb(r, g, b)`
+- Screen modes: `screen width, height [, colors]`, `screencolors`, `screenmodes` (see below)
+- Fonts: `font name [, size]` (13 fonts, enlarged to any size), `consolefont`, `fontnames`, `fontsizes()`
 - Sprites: `bitmap`, `drawbitmap`, `sprite`, `spritepos`, `spriteshow`, `spriteframe`, `spritehit()`
 - Sound: `sound`, `play`, `beep`, `silence`
 - Mouse: `mouse`, `mousex`, `mousey`, `mouseb`
@@ -164,6 +177,23 @@ Besides the language (see the User Guide or the `F1` reference):
   `mqttdisconnect` (`fabgl::MQTTClient`)
 - Language models (Ollama, llama.cpp, OpenAI...): `llmserver`, `llmask()`, or `llmsend` + `llmreceive()` + `llmtext` to
   show the answer while it arrives; `llmsystem`, `llmset`, `llmmodels`, `llmclear`... (`fabgl::LLMClient`)
+
+### Screen modes
+
+A program starts with the resolution and the colors of the IDE (see the Options) and changes them with `screen width, height [, colors]`: more pixels with
+fewer colors, down to black and white. The starting mode is back when the program ends.
+
+| Resolution (VGA) | Colors |
+|---|---|
+| 320x240, 400x300, 512x384, 640x480 | 16, 8, 4 or 2 |
+| 800x600, 1024x768 | 4 or 2 |
+| 1280x720, 1280x768 (50 Hz) | 2 |
+
+- The frame buffer goes in internal RAM when enough remains free, otherwise in PSRAM. Without PSRAM the modes over
+  128 KB are not available, and the others need enough free memory (WiFi takes a lot of it). In PSRAM the height is a multiple of 32 lines
+  (for example 800x576): programs should use `width` and `height`.
+- The monitor must support the resolution, and takes a moment to show the new mode.
+- On the TFT displays the modes are the sizes that fit the panel (up to 480x320 or 800x480), centered.
 
 ## What it demonstrates
 

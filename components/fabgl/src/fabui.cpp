@@ -1600,6 +1600,16 @@ uiMessageBoxResult uiApp::fileDialog(char const * title, char * inOutDirectory, 
 }
 
 
+void uiApp::setDisplayController(BitmappedDisplayController * displayController)
+{
+  delete m_canvas;
+  m_displayController = displayController;
+  m_displayColors     = displayController->colorsCount();
+  m_canvas            = new Canvas(m_displayController);
+  m_displayController->enableBackgroundPrimitiveTimeout(false);
+}
+
+
 void uiApp::enableKeyboardAndMouseEvents(bool value)
 {
   if (value) {

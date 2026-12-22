@@ -52,6 +52,7 @@
 #include "basicruntime.h"
 #include "fabfonts.h"
 #include "codepages.h"
+#include "dispdrivers/displaymodes.h"
 #include "devdrivers/keyboard.h"
 #include "devdrivers/mouse.h"
 #include "devdrivers/soundgen.h"
@@ -287,6 +288,11 @@ BasicRuntime::BasicRuntime()
     m_web(nullptr),
     m_mqtt(nullptr),
     m_llm(nullptr),
+    m_modes(nullptr),
+    m_ownModes(false),
+    m_startWidth(0),
+    m_startHeight(0),
+    m_startColors(0),
     m_hw(nullptr),
     m_paletteSize(0),
     m_outputCodePage(1252),
@@ -298,6 +304,7 @@ BasicRuntime::BasicRuntime()
     m_row(0),
     m_col(0),
     m_textFont(&FONT_8x16),
+    m_textScale(1),
     m_canvasFill(-1),
     m_canvasPenValid(false),
     m_canvasBrushValid(false),
@@ -324,6 +331,10 @@ BasicRuntime::~BasicRuntime()
     b = nullptr;
   }
   delete m_canvas;
+  #if FABGL_HAS_VGA || FABGL_HAS_TFT
+  if (m_ownModes)
+    delete m_modes;
+  #endif
 }
 
 
@@ -332,6 +343,60 @@ void BasicRuntime::setDisplay(BitmappedDisplayController * display)
   m_display = display;
   delete m_canvas;
   m_canvas = display ? new Canvas(display) : nullptr;
+}
+
+
+#if FABGL_HAS_VGA || FABGL_HAS_TFT
+void BasicRuntime::setModesDisplay(Display16Controller * display)
+{
+  setDisplayModes(display ? new DisplayModes(display) : nullptr);
+  m_ownModes = display != nullptr;
+}
+
+
+void BasicRuntime::setDisplayModes(DisplayModes * modes)
+{
+  if (m_ownModes)
+    delete m_modes;
+  m_modes    = modes;
+  m_ownModes = false;
+}
+#endif
+
+
+int BasicRuntime::screenColors()
+{
+  #if FABGL_HAS_VGA || FABGL_HAS_TFT
+  if (m_modes)
+    return m_modes->colors();
+  #endif
+  return m_display ? m_display->colorsCount() : 0;
+}
+
+
+// changes the screen mode (width = 0: goes back to the one found by begin()) and starts with a clear screen.
+// The mode must exist. False = not enough memory (the starting mode is back)
+bool BasicRuntime::changeMode(int width, int height, int colors)
+{
+  #if FABGL_HAS_VGA || FABGL_HAS_TFT
+  if (!m_modes || !m_screenOn)
+    return false;
+  bool const mouseOn = m_mouseOn;
+  setMousePointer(false);
+  removeSprites();
+  m_canvas->waitCompletion(false);
+  bool ok = true;
+  if (width == 0)
+    ok = m_modes->set(m_startWidth, m_startHeight, m_startColors);
+  else
+    ok = m_modes->set(width, height, colors);
+  setDisplay(m_modes->display());
+  setupScreen();
+  setMousePointer(mouseOn);
+  return ok;
+  #else
+  return false;
+  #endif
 }
 
 
@@ -368,31 +433,90 @@ void BasicRuntime::begin(bool screen, bool keepFolder)
   if (!keepFolder || !m_curDir[0])
     snprintf(m_curDir, sizeof(m_curDir), "%s", m_basePath);
   m_httpStatus = 0;
-  m_screenOn = screen && m_canvas;
-  if (m_screenOn)
-    m_consoleFont = m_userConsoleFont ? m_userConsoleFont : (m_canvas->getHeight() >= 400 ? &FONT_9x15 : &FONT_8x13);
-  m_codePage = m_screenOn ? m_consoleFont->codepage : m_outputCodePage;
-  if (m_keyboard) {
-    m_keyboard->setCodePage(CodePages::get(m_codePage));    // accented letters of input, inkey, getkey
-    m_keyboard->emptyVirtualKeyQueue();
+  #if FABGL_HAS_VGA || FABGL_HAS_TFT
+  if (m_modes) {
+    // the application may have changed the mode
+    if (m_modes->display() != m_display || !m_canvas)
+      setDisplay(m_modes->display());
+    auto const mode = m_modes->current();
+    m_startWidth  = mode.width;
+    m_startHeight = mode.height;
+    m_startColors = mode.colors;
   }
-  if (!m_screenOn)
-    return;
+  #endif
+  m_screenOn = screen && m_canvas;
+  if (!m_screenOn) {
+    m_codePage = m_outputCodePage;
+    if (m_keyboard)
+      m_keyboard->setCodePage(CodePages::get(m_codePage));
+  } else
+    setupScreen();
+  if (m_keyboard)
+    m_keyboard->emptyVirtualKeyQueue();
+}
+
+
+// clear screen, default colors, palette and fonts
+void BasicRuntime::setupScreen()
+{
   resetDefaultPalette();
   m_canvas->reset();
   invalidateCanvasState();
-  int h = m_canvas->getHeight();
-  m_cols = imax(1, m_canvas->getWidth() / m_consoleFont->width);
-  m_rows = imax(1, h / m_consoleFont->height);
-  m_fg = RGB888(Color::BrightWhite);
-  m_bg = RGB888(Color::Black);
-  m_penColor   = RGB888(Color::BrightWhite);
-  m_brushColor = RGB888(Color::Black);
-  m_textFont   = m_consoleFont;
+  m_fg = m_penColor   = color(15);
+  m_bg = m_brushColor = color(0);
   m_canvas->setPenWidth(1);
-  m_canvas->setScrollingRegion(0, 0, m_canvas->getWidth() - 1, h - 1);
-  consoleClear();
+  m_canvas->setScrollingRegion(0, 0, m_canvas->getWidth() - 1, m_canvas->getHeight() - 1);
+  int const h = m_canvas->getHeight();
+  setupConsole(m_userConsoleFont ? m_userConsoleFont : (h >= 400 ? &FONT_9x15 : (h >= 280 ? &FONT_8x13 : &FONT_6x10)));
+  m_textFont  = m_consoleFont;
+  m_textScale = 1;
   m_lastYield = esp_timer_get_time();
+}
+
+
+// sets the font of the console and clears the screen
+void BasicRuntime::setupConsole(FontInfo const * font)
+{
+  m_consoleFont = font;
+  m_codePage    = font->codepage;
+  if (m_keyboard)
+    m_keyboard->setCodePage(CodePages::get(m_codePage));    // accented letters of input, inkey, getkey
+  m_cols = imax(1, m_canvas->getWidth()  / font->width);
+  m_rows = imax(1, m_canvas->getHeight() / font->height);
+  consoleClear();
+}
+
+
+void BasicRuntime::removeSprites()
+{
+  if (m_spritesCount) {
+    m_display->removeSprites();
+    for (auto & s : m_sprites) {
+      s.clearBitmaps();
+      s.visible = false;
+      s.savedBackgroundWidth = s.savedBackgroundHeight = 0;
+    }
+    m_spritesCount = 0;
+  }
+  m_spritesDirty = false;
+}
+
+
+void BasicRuntime::setMousePointer(bool value)
+{
+  if (value == m_mouseOn)
+    return;
+  m_mouseOn = value;
+  if (value) {
+    if (m_mouse && m_mouse->isMouseAvailable()) {
+      m_mouse->setupAbsolutePositioner(m_canvas->getWidth(), m_canvas->getHeight(), false, m_display);
+      m_display->setMouseCursor(CursorName::CursorPointerSimpleReduced);
+    }
+  } else {
+    if (m_mouse)
+      m_mouse->terminateAbsolutePositioner();
+    m_display->setMouseCursor(nullptr);
+  }
 }
 
 
@@ -410,21 +534,8 @@ void BasicRuntime::end()
   if (m_sound)
     m_sound->clear();
   if (m_display) {
-    if (m_spritesCount) {
-      m_display->removeSprites();
-      for (auto & s : m_sprites) {
-        s.clearBitmaps();
-        s.visible = false;
-      }
-      m_spritesCount = 0;
-    }
-    m_spritesDirty = false;
-    if (m_mouseOn) {
-      if (m_mouse)
-        m_mouse->terminateAbsolutePositioner();
-      m_display->setMouseCursor(nullptr);
-      m_mouseOn = false;
-    }
+    removeSprites();
+    setMousePointer(false);
   }
   for (auto & b : m_bitmaps) {
     delete b;
@@ -433,6 +544,13 @@ void BasicRuntime::end()
   if (m_canvas && m_screenOn) {
     m_screenOn = false;
     m_canvas->waitCompletion(false);
+    #if FABGL_HAS_VGA || FABGL_HAS_TFT
+    if (m_modes) {
+      // does nothing if the program has not changed it
+      m_modes->set(m_startWidth, m_startHeight, m_startColors);
+      setDisplay(m_modes->display());
+    }
+    #endif
     resetDefaultPalette();
     m_canvas->reset();
     invalidateCanvasState();
@@ -442,6 +560,12 @@ void BasicRuntime::end()
 
 void BasicRuntime::resetDefaultPalette()
 {
+  #if FABGL_HAS_VGA || FABGL_HAS_TFT
+  if (m_modes && m_modes->changed()) {
+    m_modes->resetPalette();
+    return;
+  }
+  #endif
   if (onSetPalette)
     for (int i = 0; i < imin(16, m_paletteSize); ++i)
       onSetPalette(i, RGB888((Color) i));
@@ -451,6 +575,13 @@ void BasicRuntime::resetDefaultPalette()
 RGB888 BasicRuntime::color(BasicValue const & value)
 {
   int v = value.toInt();
+  #if FABGL_HAS_VGA || FABGL_HAS_TFT
+  if (m_modes && m_modes->colors() < 16) {
+    // few colors: the most similar entry of the palette
+    return m_modes->drawingColor(v & RGBFlag ? m_modes->nearestIndex(RGB888((v >> 16) & 255, (v >> 8) & 255, v & 255))
+                                             : m_modes->nearestIndex(v));
+  }
+  #endif
   if (v & RGBFlag)
     return RGB888((v >> 16) & 255, (v >> 8) & 255, v & 255);
   return RGB888((Color) (v & 15));
@@ -638,6 +769,157 @@ bool BasicRuntime::readLine(char * buffer, int size)
         }
         break;
     }
+  }
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// fonts
+
+
+static constexpr int MaxTextScale = 32;
+
+
+struct FontFamily {
+  char const *     name;
+  FontInfo const * fonts[13];   // from the smallest, nullptr = end
+
+  int count() const {
+    int n = 0;
+    while (n < 13 && fonts[n])
+      ++n;
+    return n;
+  }
+
+  // The font for a height in pixels. scale != nullptr: small fonts can be enlarged by a whole number, better if small
+  FontInfo const * best(int height, int * scale) const {
+    FontInfo const * bestFont = fonts[0];
+    int bestScale = 1, bestCost = -1;
+    for (int i = 0, n = count(); i < n; ++i)
+      for (int k = 1; k <= (scale ? MaxTextScale : 1); ++k) {
+        int const cost = abs(height - fonts[i]->height * k) + 3 * k;
+        if (bestCost < 0 || cost < bestCost) {
+          bestFont  = fonts[i];
+          bestScale = k;
+          bestCost  = cost;
+        }
+      }
+    if (scale)
+      *scale = bestScale;
+    return bestFont;
+  }
+};
+
+
+static const FontFamily FontFamilies[] = {
+  { "sans",      { &FONT_std_12, &FONT_std_14, &FONT_std_15, &FONT_std_16, &FONT_std_17, &FONT_std_18, &FONT_std_22, &FONT_std_24 } },
+  { "fixed",     { &FONT_5x7, &FONT_5x8, &FONT_6x9, &FONT_6x10, &FONT_6x12, &FONT_8x13, &FONT_7x14, &FONT_9x15, &FONT_9x18, &FONT_10x20 } },
+  { "vga",       { &FONT_4x6, &FONT_8x8, &FONT_8x9, &FONT_8x14, &FONT_8x16, &FONT_8x19 } },
+  { "sansfixed", { &FONT_SANSERIF_8x14, &FONT_SANSERIF_8x16 } },
+  { "serif",     { &FONT_BIGSERIF_8x14, &FONT_BIGSERIF_8x16 } },
+  { "courier",   { &FONT_COURIER_8x14 } },
+  { "slant",     { &FONT_SLANT_8x14 } },
+  { "computer",  { &FONT_COMPUTER_8x14 } },
+  { "lcd",       { &FONT_LCD_8x14 } },
+  { "block",     { &FONT_BLOCK_8x14 } },
+  { "broadway",  { &FONT_BROADWAY_8x14 } },
+  { "gothic",    { &FONT_OLDENGL_8x16 } },
+  { "wiggly",    { &FONT_WIGGLY_8x16 } },
+};
+
+
+static FontFamily const * findFontFamily(char const * name)
+{
+  for (auto const & f : FontFamilies)
+    if (strcasecmp(f.name, name) == 0)
+      return &f;
+  return nullptr;
+}
+
+
+// text with the font of the FONT command, transparent background
+void BasicRuntime::drawText(int x, int y, char const * text, RGB888 const & color)
+{
+  if (m_textScale == 1) {
+    setPen(color);
+    setFillBackground(false);
+    m_canvas->drawText(m_textFont, x, y, text);
+    return;
+  }
+  setBrush(color);
+  for (; *text; ++text) {
+    uint8_t const * data;
+    int width = m_textFont->width;
+    if (m_textFont->chptr) {
+      data  = m_textFont->data + m_textFont->chptr[(uint8_t) *text];
+      width = *data++;
+    } else
+      data = m_textFont->data + (uint8_t) *text * m_textFont->height * ((width + 7) / 8);
+    if (x + width * m_textScale > 0 && x < m_canvas->getWidth())
+      drawScaledGlyph(x, y, width, data);
+    x += width * m_textScale;
+  }
+}
+
+
+// Character enlarged m_textScale times, drawn with rectangles of the brush color (no memory for the bitmap). The
+// steps of the diagonals are smoothed: small triangles fill the corners of two pixels that touch only by a vertex.
+void BasicRuntime::drawScaledGlyph(int x, int y, int width, uint8_t const * data)
+{
+  constexpr int MaxWidth = 32;
+  struct Run { int16_t x1, x2; };
+  Run runs[2][MaxWidth * 2];
+  int counts[2] = { 0, 0 };
+  int cur = 0, startY = 0;
+  int const scale  = m_textScale;
+  int const corner = scale / 2;
+  int const height = m_textFont->height;
+  int const stride = (width + 7) / 8;
+  width = imin(width, MaxWidth);
+
+  auto pixel = [&](int px, int py) -> bool {
+    return px >= 0 && px < width && py >= 0 && py < height && (data[py * stride + (px >> 3)] & (0x80 >> (px & 7)));
+  };
+
+  for (int row = 0; row <= height * scale; ++row) {
+    // the horizontal runs of this row (none after the last one)
+    int const next = cur ^ 1;
+    Run * r = runs[next];
+    int n = 0;
+    auto add = [&](int x1, int x2) {
+      if (x1 > x2)
+        return;
+      if (n > 0 && r[n - 1].x2 + 1 == x1)
+        r[n - 1].x2 = x2;
+      else if (n < MaxWidth * 2)
+        r[n++] = { (int16_t) x1, (int16_t) x2 };
+    };
+    if (row < height * scale) {
+      int const py = row / scale, sub = row % scale;
+      int const top = corner - sub, bottom = corner - (scale - 1 - sub);   // lengths of the corners, <= 0 none
+      for (int px = 0; px < width; ++px) {
+        int const x1 = px * scale, x2 = x1 + scale - 1;
+        if (pixel(px, py)) {
+          add(x1, x2);
+          continue;
+        }
+        int const side = top > 0 ? py - 1 : py + 1;
+        int const len  = imax(top, bottom);
+        if (len <= 0 || !pixel(px, side))
+          continue;
+        if (pixel(px - 1, py) && !pixel(px - 1, side))
+          add(x1, x1 + len - 1);
+        if (pixel(px + 1, py) && !pixel(px + 1, side))
+          add(x2 - len + 1, x2);
+      }
+    }
+    if (row > 0 && row < height * scale && n == counts[cur] && memcmp(r, runs[cur], n * sizeof(Run)) == 0)
+      continue;   // like the previous rows: same rectangles, one row taller
+    for (int i = 0; i < counts[cur]; ++i)
+      m_canvas->fillRectangle(x + runs[cur][i].x1, y + startY, x + runs[cur][i].x2, y + row - 1);
+    cur = next;
+    counts[cur] = n;
+    startY = row;
   }
 }
 
@@ -891,8 +1173,80 @@ struct BasicRuntimeNatives {
       basic->setError("Palette index must be 0..15");
       return false;
     }
+    RGB888 const c(iclamp(I(a[1]), 0, 255), iclamp(I(a[2]), 0, 255), iclamp(I(a[3]), 0, 255));
+    #if FABGL_HAS_VGA || FABGL_HAS_TFT
+    if (RT->m_modes && RT->m_modes->changed()) {
+      RT->m_modes->setPaletteItem(i, c);
+      return true;
+    }
+    #endif
     if (RT->onSetPalette && i < RT->m_paletteSize)
-      RT->onSetPalette(i, RGB888(iclamp(I(a[1]), 0, 255), iclamp(I(a[2]), 0, 255), iclamp(I(a[3]), 0, 255)));
+      RT->onSetPalette(i, c);
+    return true;
+  }
+
+  // screen modes
+
+  // SCREEN [width, height [, colors]]: without arguments the starting mode
+  NATIVE(SCREEN)
+  {
+    NEED_CANVAS();
+    NEED_NUMBERS(argc);
+    if (argc == 1) {
+      basic->setError("SCREEN needs the width and the height");
+      return false;
+    }
+    int w = argc ? I(a[0]) : 0, h = argc ? I(a[1]) : 0, c = argc > 2 ? I(a[2]) : 0;
+    if (argc && (w < 1 || h < 1 || c < 0 || !hasMode(RT, w, h, c))) {
+      if (c)
+        basic->setError("Screen mode %d x %d with %d colors not available", w, h, c);
+      else
+        basic->setError("Screen mode %d x %d not available", w, h);
+      return false;
+    }
+    if (!RT->changeMode(w, h, c) && argc) {
+      basic->setError("Not enough memory for this screen mode");
+      return false;
+    }
+    return true;
+  }
+
+  static bool hasMode(BasicRuntime * rt, int w, int h, int colors)
+  {
+    #if FABGL_HAS_VGA || FABGL_HAS_TFT
+    for (int i = 0, n = rt->m_modes ? rt->m_modes->count() : 0; i < n; ++i) {
+      auto const mode = rt->m_modes->get(i);
+      if (mode.width == w && mode.height == h && mode.colors >= colors)
+        return true;
+    }
+    #endif
+    return false;
+  }
+
+  NATIVE(SCREENCOLORS) { r = RT->screenColors(); return true; }
+
+  // SCREENMODES: array of strings "WIDTHxHEIGHTxCOLORS"
+  NATIVE(SCREENMODES)
+  {
+    #if FABGL_HAS_VGA || FABGL_HAS_TFT
+    int n = RT->m_modes ? RT->m_modes->count() : 0;
+    #else
+    int n = 0;
+    #endif
+    int size = imax(1, n);
+    r = BasicValue::newArray(1, &size, true);
+    char s[24];
+    if (n == 0) {
+      snprintf(s, sizeof(s), "%dx%dx%d", RT->m_canvas ? RT->m_canvas->getWidth() : 0, RT->m_canvas ? RT->m_canvas->getHeight() : 0, RT->screenColors());
+      r.setItem(0, BasicValue(s));
+    }
+    #if FABGL_HAS_VGA || FABGL_HAS_TFT
+    for (int i = 0; i < n; ++i) {
+      auto const mode = RT->m_modes->get(i);
+      snprintf(s, sizeof(s), "%dx%dx%d", mode.width, mode.height, mode.colors);
+      r.setItem(i, BasicValue(s));
+    }
+    #endif
     return true;
   }
 
@@ -930,12 +1284,22 @@ struct BasicRuntimeNatives {
     NEED_NUMBERS(2);
     RT->m_canvas->waitCompletion(false);
     RGB888 c = RT->m_canvas->getPixel(I(a[0]), I(a[1]));
+    #if FABGL_HAS_VGA || FABGL_HAS_TFT
+    if (RT->m_modes && RT->m_modes->colors() < 16) {
+      // few colors: always the number of the palette entry
+      r = imax(0, RT->m_modes->indexOf(c));
+      return true;
+    }
+    #endif
     // the 16 standard colors give their index, the others an RGB() value
-    for (int i = 0; i < 16; ++i)
-      if (RGB888((Color) i) == c) {
+    // (VGA keeps the two high bits of each component)
+    for (int i = 0; i < 16; ++i) {
+      RGB888 const s((Color) i);
+      if (s == c || RGB888((s.R >> 6) * 85, (s.G >> 6) * 85, (s.B >> 6) * 85) == c) {
         r = i;
         return true;
       }
+    }
     r = RGBFlag | (c.R << 16) | (c.G << 8) | c.B;
     return true;
   }
@@ -1061,10 +1425,75 @@ struct BasicRuntimeNatives {
     return fonts[iclamp(i, 0, (int) (sizeof(fonts) / sizeof(fonts[0])) - 1)];
   }
 
+  // FONT number [, size], FONT name [, size]: size = height in pixels, sizes over the ones of the font enlarge it
   NATIVE(FONT)
   {
-    NEED_NUMBER(0);
-    RT->m_textFont = fontByIndex(I(a[0]));
+    if (argc > 1) {
+      NEED_NUMBER(1);
+      if (I(a[1]) < 1) {
+        basic->setError("Invalid font size");
+        return false;
+      }
+    }
+    if (a[0].isString()) {
+      auto family = findFontFamily(a[0].str());
+      if (!family) {
+        basic->setError("Unknown font \"%s\"", a[0].str());
+        return false;
+      }
+      RT->m_textFont = family->best(argc > 1 ? I(a[1]) : 16, &RT->m_textScale);
+    } else {
+      NEED_NUMBER(0);
+      RT->m_textFont  = fontByIndex(I(a[0]));
+      int const h     = RT->m_textFont->height;
+      RT->m_textScale = argc > 1 ? iclamp((I(a[1]) + h / 2) / h, 1, MaxTextScale) : 1;
+    }
+    return true;
+  }
+
+  // CONSOLEFONT name [, size]: font of the console (print, input), clears the screen
+  NATIVE(CONSOLEFONT)
+  {
+    NEED_CANVAS();
+    NEED_STRING(0);
+    if (argc > 1)
+      NEED_NUMBER(1);
+    auto family = findFontFamily(a[0].str());
+    if (!family) {
+      basic->setError("Unknown font \"%s\"", a[0].str());
+      return false;
+    }
+    if (family->fonts[0]->chptr) {
+      basic->setError("The console needs a fixed width font");
+      return false;
+    }
+    RT->setupConsole(family->best(argc > 1 ? I(a[1]) : 16, nullptr));
+    return true;
+  }
+
+  // FONTNAMES: array with the names of the fonts
+  NATIVE(FONTNAMES)
+  {
+    int n = sizeof(FontFamilies) / sizeof(FontFamilies[0]);
+    r = BasicValue::newArray(1, &n, true);
+    for (int i = 0; i < n; ++i)
+      r.setItem(i, BasicValue(FontFamilies[i].name));
+    return true;
+  }
+
+  // FONTSIZES(name): array with the heights drawn without enlarging
+  NATIVE(FONTSIZES)
+  {
+    NEED_STRING(0);
+    auto family = findFontFamily(a[0].str());
+    if (!family) {
+      basic->setError("Unknown font \"%s\"", a[0].str());
+      return false;
+    }
+    int n = family->count();
+    r = BasicValue::newArray(1, &n);
+    for (int i = 0; i < n; ++i)
+      r.setItem(i, (int) family->fonts[i]->height);
     return true;
   }
 
@@ -1081,9 +1510,7 @@ struct BasicRuntimeNatives {
       a[2].format(buf, sizeof(buf));
       s = buf;
     }
-    penArg(RT, a, argc, 3);
-    RT->setFillBackground(false);
-    RT->m_canvas->drawText(RT->m_textFont, I(a[0]), I(a[1]), s);
+    RT->drawText(I(a[0]), I(a[1]), s, argc > 3 ? RT->color(a[3]) : RT->m_penColor);
     return true;
   }
 
@@ -1100,10 +1527,8 @@ struct BasicRuntimeNatives {
       a[1].format(buf, sizeof(buf));
       s = buf;
     }
-    penArg(RT, a, argc, 2);
-    RT->setFillBackground(false);
-    int x = (RT->m_canvas->getWidth() - RT->m_canvas->textExtent(RT->m_textFont, s)) / 2;
-    RT->m_canvas->drawText(RT->m_textFont, x, I(a[0]), s);
+    int x = (RT->m_canvas->getWidth() - RT->m_canvas->textExtent(RT->m_textFont, s) * RT->m_textScale) / 2;
+    RT->drawText(x, I(a[0]), s, argc > 2 ? RT->color(a[2]) : RT->m_penColor);
     return true;
   }
 
@@ -1111,13 +1536,13 @@ struct BasicRuntimeNatives {
   {
     NEED_CANVAS();
     NEED_STRING(0);
-    r = RT->m_canvas->textExtent(RT->m_textFont, a[0].str());
+    r = RT->m_canvas->textExtent(RT->m_textFont, a[0].str()) * RT->m_textScale;
     return true;
   }
 
   NATIVE(TEXTHEIGHT)
   {
-    r = RT->m_textFont->height;
+    r = RT->m_textFont->height * RT->m_textScale;
     return true;
   }
 
@@ -1209,7 +1634,7 @@ struct BasicRuntimeNatives {
       if (idx < 0)
         data[i] = 0;
       else {
-        RGB888 rgb((Color) idx);
+        RGB888 rgb = RT->color(BasicValue(idx));
         data[i] = (3 << 6) | ((rgb.B >> 6) << 4) | ((rgb.G >> 6) << 2) | (rgb.R >> 6);   // RGBA2222
       }
     }
@@ -1469,19 +1894,7 @@ struct BasicRuntimeNatives {
   {
     NEED_CANVAS();
     NEED_NUMBER(0);
-    bool on = I(a[0]) != 0;
-    if (on != RT->m_mouseOn) {
-      RT->m_mouseOn = on;
-      if (RT->m_mouse && RT->m_mouse->isMouseAvailable()) {
-        if (on) {
-          RT->m_mouse->setupAbsolutePositioner(RT->m_canvas->getWidth(), RT->m_canvas->getHeight(), false, RT->m_display);
-          RT->m_display->setMouseCursor(CursorName::CursorPointerSimpleReduced);
-        } else {
-          RT->m_mouse->terminateAbsolutePositioner();
-          RT->m_display->setMouseCursor(nullptr);
-        }
-      }
-    }
+    RT->setMousePointer(I(a[0]) != 0);
     return true;
   }
 
@@ -3419,6 +3832,10 @@ void BasicRuntime::registerNatives()
     { "BRIGHTWHITE",   N::BRIGHTWHITE,   0, 0, BasicFunction },
     { "RGB",           N::RGB,           3, 3, BasicFunction },
     { "PALETTE",       N::PALETTE,       4, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    // screen modes
+    { "SCREEN",        N::SCREEN,        0, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "SCREENCOLORS",  N::SCREENCOLORS,  0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
+    { "SCREENMODES",   N::SCREENMODES,   0, 0, BasicFunction | BasicUsesScreen | BasicUsesGraphics },
     // graphics
     { "PEN",           N::PEN,           1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "BRUSH",         N::BRUSH,         1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
@@ -3438,7 +3855,10 @@ void BasicRuntime::registerNatives()
     { "FILLELLIPSE",   N::FILLELLIPSE,   4, 5, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "POLYGON",       N::POLYGON,       2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "FILLPOLYGON",   N::FILLPOLYGON,   2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
-    { "FONT",          N::FONT,          1, 1, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "FONT",          N::FONT,          1, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "CONSOLEFONT",   N::CONSOLEFONT,   1, 2, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
+    { "FONTNAMES",     N::FONTNAMES,     0, 0, BasicFunction },
+    { "FONTSIZES",     N::FONTSIZES,     1, 1, BasicFunction },
     { "TEXT",          N::TEXT,          3, 4, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "CTEXT",         N::CTEXT,         2, 3, BasicStatement | BasicUsesScreen | BasicUsesGraphics },
     { "TEXTWIDTH",     N::TEXTWIDTH,     1, 1, BasicFunction | BasicUsesScreen | BasicUsesGraphics },

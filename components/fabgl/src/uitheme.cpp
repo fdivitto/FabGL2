@@ -28,6 +28,7 @@
 #include "inputbox.h"
 #include "uicodeeditor.h"
 #include "uimenubar.h"
+#include "dispdrivers/displaymodes.h"
 
 
 namespace fabgl {
@@ -166,21 +167,80 @@ static const uint8_t Ink4Slot[16] = {
 static const RGB888 Default4Palette[4] = { RGB888(0, 0, 0), RGB888(0, 0, 255), RGB888(0, 255, 0), RGB888(255, 255, 255) };
 
 
+// default palette of VGA2Controller
+static const RGB888 Default2Palette[2] = { RGB888(0, 0, 0), RGB888(255, 255, 255) };
+
+
+// palette slot of a theme color
+int uiDarkTheme::inkSlot(uiThemeInk value)
+{
+  switch (m_paletteSize) {
+    case 2:
+      // 0 = window, 1 = text. White is the color of the texts over the accent
+      switch (value) {
+        case uiThemeInk::Window:
+        case uiThemeInk::Card:
+        case uiThemeInk::Black:
+        case uiThemeInk::White:
+        case uiThemeInk::Hover:
+        case uiThemeInk::Bloom1:
+        case uiThemeInk::Bloom2:
+          return 0;
+        default:
+          return 1;
+      }
+    case 4:
+      if (m_variant == uiThemeVariant::Light) {
+        // slot 0 is white and slot 3 is black
+        switch (value) {
+          case uiThemeInk::White:   return 0;
+          case uiThemeInk::Black:   return 3;
+          case uiThemeInk::Desktop: return 2;
+          default:                  break;
+        }
+      }
+      // Blue: the accents are bright, the text over them has the color of the window
+      if (m_variant == uiThemeVariant::Blue && value == uiThemeInk::White)
+        return 0;
+      return Ink4Slot[(int) value];
+    default:
+      return (int) value;
+  }
+}
+
+
 // prepares the colors returned by ink() for a palette of "colors" entries, returns the number of slots to program
 int uiDarkTheme::preparePalette(int colors)
 {
-  m_paletteSize = colors >= 16 ? 16 : 4;
-  for (int i = 0; i < 16; ++i)
-    m_ink[i] = m_paletteSize == 16 ? RGB888((Color) i) : Default4Palette[Ink4Slot[i]];
+  m_paletteSize = colors >= 16 ? 16 : (colors >= 4 ? 4 : 2);
+  for (int i = 0; i < 16; ++i) {
+    int const slot = inkSlot((uiThemeInk) i);
+    m_ink[i] = m_paletteSize == 16 ? RGB888((Color) slot) : (m_paletteSize == 4 ? Default4Palette[slot] : Default2Palette[slot]);
+  }
   m_paletted = true;
   return m_paletteSize;
 }
+
+
+#if FABGL_HAS_VGA || FABGL_HAS_TFT
+void uiDarkTheme::setupPalette(DisplayModes * modes)
+{
+  int const colors = preparePalette(modes->colors());
+  for (int i = 0; i < colors; ++i)
+    modes->setPaletteItem(i, paletteColor(i));
+  // the drawing colors of DisplayModes are not the default ones of the controllers
+  for (int i = 0; i < 16; ++i)
+    m_ink[i] = modes->drawingColor(inkSlot((uiThemeInk) i));
+}
+#endif
 
 
 RGB888 uiDarkTheme::paletteColor(int slot)
 {
   if (m_paletteSize == 16)
     return color((uiThemeInk) slot);
+  if (m_paletteSize == 2)
+    return color(slot ? uiThemeInk::Text : uiThemeInk::Window);
   switch (slot) {
     case 1:  return color(uiThemeInk::Border);
     case 2:  return color(uiThemeInk::Accent);
@@ -337,7 +397,8 @@ void uiDarkTheme::setListBox(uiCustomListBox * listBox)
   auto & s = listBox->listBoxStyle();
   s.backgroundColor                = background;
   s.focusedBackgroundColor         = background;
-  s.selectedBackgroundColor        = ink(uiThemeInk::Hover);
+  // few colors: the text may have the color of the window, readable only over the accent
+  s.selectedBackgroundColor        = ink(inkSlot(uiThemeInk::White) == inkSlot(uiThemeInk::Window) ? uiThemeInk::Accent : uiThemeInk::Hover);
   s.focusedSelectedBackgroundColor = ink(uiThemeInk::Accent);
   s.itemHeight                     = 20;
   s.textFont                       = normalFont();

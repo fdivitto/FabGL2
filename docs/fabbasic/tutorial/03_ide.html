@@ -49,6 +49,7 @@ a key" brings you back to the editor. <b>CTRL+C</b> stops a running program at a
 <tr><td>CTRL+G</td><td>Go to a line</td></tr>
 <tr><td>F6</td><td>Switch between the editor and the Immediate pane</td></tr>
 <tr><td>F9</td><td>Options</td></tr>
+<tr><td>CTRL+F9</td><td>Back to the default screen resolution</td></tr>
 <tr><td>F1</td><td>Help: the quick reference</td></tr>
 </tbody>
 </table>
@@ -123,6 +124,21 @@ size, line numbers, automatic indentation, the indentation size, the cursor shap
 layout and the WiFi network used by the <code>wifi</code> command. The settings are saved for the next start.
 <b>Defaults</b>, confirmed with OK, puts back the original values, the original height of the Immediate pane and the
 Hello World program; the WiFi network and your files are kept.</p>
+
+<p><b>Font</b> and <b>Size</b> choose the characters of the editor, and <b>Preview</b> shows them. The size is the height in
+points, followed by the width and the height of a character: 8x8 is square, 8x16 is twice as tall as it is wide. Many
+monitors, above all the small wide ones, stretch the picture: if the characters look squashed choose a tall one (8x16 or
+8x19 of Classic; 6x12, 9x18 or 10x20 of Mono), if they look too narrow choose a wide one (8x8, 8x13).</p>
+
+<p><b>Screen</b> chooses the resolution of the IDE: the bigger ones show more text but have only 4 or 2 colors. Not
+every monitor accepts every resolution, so after OK the new one is only tried. If you see the screen, you also see a
+window that counts down 15 seconds: press <b>OK</b> to keep the resolution, or <b>Cancel</b> to go back to the previous
+one. If you do nothing, because the monitor stays black, the default resolution comes back by itself. Your program
+stays in the editor. If you later connect a monitor that doesn't show the saved resolution, press <b>CTRL+F9</b>.</p>
+
+<p>Programs start with the resolution and the colors of the IDE, so the monitor doesn't have to synchronize again at
+every run. A program that needs a certain resolution or 16 colors asks for them with <code>screen</code>, for example
+<code>screen 640, 480, 16</code>; the others adapt with <code>width</code> and <code>height</code>.</p>
 
 <div class="note"><p>Set the keyboard layout first: with the wrong layout some symbols (quotes, brackets, colons) are
 on unexpected keys.</p></div>

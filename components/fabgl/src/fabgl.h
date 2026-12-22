@@ -130,6 +130,7 @@
 #include "devdrivers/gt911.h"
 #endif
 #include "dispdrivers/display16.h"
+#include "dispdrivers/displaymodes.h"
 #if FABGL_HAS_TFT
 #include "dispdrivers/monoframeview.h"
 #endif

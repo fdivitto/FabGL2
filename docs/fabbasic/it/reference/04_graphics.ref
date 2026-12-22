@@ -1,6 +1,6 @@
 = Colori e grafica
 
-Lo schermo è una griglia di pixel: `width` x `height` (640 x 480 sulle schede con PSRAM, 400 x 300 sulle altre, 480 x 320 sui piccoli display TFT). Il punto 0, 0 è l'angolo in alto a sinistra; x cresce verso destra e y cresce verso il **basso**. Le coordinate fuori dallo schermo sono ammesse: le parti fuori dallo schermo semplicemente non vengono disegnate.
+Lo schermo è una griglia di pixel: `width` x `height` (640 x 480 sulle schede con PSRAM, 400 x 300 sulle altre, 480 x 320 sui piccoli display TFT; `screen` la cambia). Il punto 0, 0 è l'angolo in alto a sinistra; x cresce verso destra e y cresce verso il **basso**. Le coordinate fuori dallo schermo sono ammesse: le parti fuori dallo schermo semplicemente non vengono disegnate.
 
 Linee e contorni vengono disegnati con il colore della **penna** (pen), le forme piene con il colore del **pennello** (brush). Ogni comando di disegno accetta un ultimo argomento facoltativo, il colore, che vale solo per quel comando.
 
@@ -9,7 +9,7 @@ Linee e contorni vengono disegnati con il colore della **penna** (pen), le forme
 ### Colori, BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, GRAY, BRIGHTRED, BRIGHTGREEN, BRIGHTYELLOW, BRIGHTBLUE, BRIGHTMAGENTA, BRIGHTCYAN, BRIGHTWHITE
 syntax: BLACK -> 0     RED -> 1    ...    BRIGHTWHITE -> 15
 
-Lo schermo mostra 16 colori contemporaneamente. Ogni colore ha un numero e una funzione che lo restituisce:
+Lo schermo mostra 16 colori contemporaneamente (meno in alcuni modi di `screen`). Ogni colore ha un numero e una funzione che lo restituisce:
 
 | Numero | Funzione | Numero | Funzione |
 | 0 | `black` (nero) | 8 | `gray` (grigio) |
@@ -51,7 +51,7 @@ see: PALETTE, Colori
 ### PALETTE
 syntax: PALETTE indice, rosso, verde, blu
 
-Cambia il colore numero `indice` (0..15) nel colore con le componenti date (0..255). Tutto ciò che è già disegnato con quel numero cambia subito, il che permette trucchi come il ciclo dei colori (acqua, fuoco, luci lampeggianti) senza ridisegnare. I 16 colori normali tornano alla successiva esecuzione di un programma.
+Cambia il colore numero `indice` (0..15) nel colore con le componenti date (0..255). Tutto ciò che è già disegnato con quel numero cambia subito, il che permette trucchi come il ciclo dei colori (acqua, fuoco, luci lampeggianti) senza ridisegnare. In un modo con meno colori (vedi `screen`) `indice` va da 0 a `screencolors - 1` e gli altri non fanno niente. I 16 colori normali tornano alla successiva esecuzione di un programma.
 
 Le componenti vengono arrotondate ai livelli che il display può mostrare (sulle schede VGA: 0, 85, 170, 255 per ogni componente).
 
@@ -120,7 +120,93 @@ example:
   line cx, 0, cx, height - 1, gray
   circle cx, cy, min(cx, cy) - 10, brightwhite
   print "Schermo: {width} x {height}"
-see: COLUMNS, ROWS
+see: COLUMNS, ROWS, SCREEN
+
+== Modi dello schermo
+
+### SCREEN
+syntax: SCREEN larghezza, altezza [, colori]
+syntax: SCREEN
+
+Cambia la risoluzione dello schermo: più pixel con meno colori, fino a 1280 x 768 in bianco e nero, oppure pixel grandi con tutti i colori. `colori` è il numero di colori che servono: viene scelto il modo che ne ha almeno tanti; senza, quello con più colori. Da solo, `screen` torna al modo con cui il programma è partito, cosa che accade anche da sé quando il programma finisce.
+
+I modi delle schede con uscita VGA:
+
+| Risoluzione | Colori |
+| 320 x 240 | 16, 8, 4, 2 |
+| 400 x 300 | 16, 8, 4, 2 |
+| 512 x 384 | 16, 8, 4, 2 |
+| 640 x 480 | 16, 8, 4, 2 |
+| 800 x 600 | 4, 2 |
+| 1024 x 768 | 4, 2 |
+| 1280 x 720 | 2 |
+| 1280 x 768 (50 Hz) | 2 |
+
+Sulle schede con un display TFT i modi sono le dimensioni che entrano nel pannello, mostrate al suo centro. `screenmodes` dà l'elenco della scheda in uso. Un modo che non è nell'elenco ferma il programma con "Screen mode ... not available"; i modi più grandi richiedono la PSRAM, e "Not enough memory for this screen mode" significa che la memoria libera non basta. Su alcune schede l'altezza viene arrotondata per difetto a un multiplo di 32 (800 x 576 invece di 800 x 600): usa sempre `width` e `height`.
+
+Un programma avviato dall'IDE comincia con la risoluzione e i colori scelti nelle sue opzioni. Un programma che ne vuole altri li chieda nelle prime righe: se quel modo è già in uso, il monitor non deve risincronizzarsi.
+
+Il nuovo modo parte con lo schermo pulito e con i colori, la palette e i font iniziali. Gli sprite vengono tolti (le bitmap restano: richiama `sprite`), il puntatore del mouse resta acceso se lo era. Il monitor ha bisogno di un momento per mostrare il nuovo modo, e deve supportare la risoluzione: cambia modo all'inizio del programma, non durante un gioco.
+
+Con meno di 16 colori ogni comando accetta ancora i colori 0..15 e `rgb`, e mostra il colore più vicino del modo:
+
+| Modo | Colori mostrati |
+| 2 colori | 0 nero, 1 bianco (ogni colore tranne il nero) |
+| 4 colori | 0 nero, 1 rosso, 2 verde, 3 bianco |
+| 8 colori | 0 nero, 1 rosso, 2 verde, 3 giallo, 4 blu, 5 magenta, 6 azzurro, 7 bianco |
+
+`palette` li cambia: uno schermo a 2 colori può essere ambra su nero, o nero su bianco.
+
+example:
+  screen 1024, 768, 2
+  palette 1, 255, 170, 0        ' ambra
+  for i = 0 to 60
+    line 0, i * height \ 60, width * i \ 60, height - 1
+  next
+  font "sans", 72
+  ctext 40, "{width} x {height}"
+  getkey
+  screen                        ' torna al modo iniziale
+  print "{width} x {height}, {screencolors} colori"
+see: SCREENMODES, SCREENCOLORS, WIDTH, PALETTE
+
+### SCREENCOLORS
+syntax: SCREENCOLORS -> numero
+
+Restituisce quanti colori mostra il modo attuale: 16, 8, 4 o 2. Un programma può usarla per scegliere i suoi colori, per esempio un motivo di linee al posto di un colore quando ce ne sono solo due.
+
+example:
+  screen 640, 480, 4
+  bar = width \ screencolors
+  for c = 0 to screencolors - 1
+    fillrect c * bar, 0, (c + 1) * bar - 1, 200, c
+  next
+  locate 20, 1
+  print screencolors; " colori"
+see: SCREEN, PALETTE
+
+### SCREENMODES
+syntax: SCREENMODES -> array
+
+Restituisce i modi dello schermo della scheda come array di stringhe "LARGHEZZAxALTEZZAxCOLORI", dalla risoluzione più piccola: "320x240x16", "320x240x8"... Dividi una stringa con `split` per usarla con `screen`.
+
+I modi dell'elenco sono quelli che la scheda può produrre; il monitor potrebbe non supportarli tutti.
+
+example:
+  ' il modo piu' grande con almeno 4 colori
+  best = ""
+  most = 0
+  foreach mode in screenmodes
+    print mode
+    m = split(mode, "x")
+    pixels = val(m[0]) * val(m[1])
+    if val(m[2]) >= 4 and pixels > most then
+      most = pixels
+      best = mode
+    end if
+  next
+  print "Il piu' grande con 4 colori: "; best
+see: SCREEN, SPLIT
 
 == Disegnare
 
@@ -142,7 +228,7 @@ see: POINT, LINE
 ### POINT
 syntax: POINT(x, y) -> colore
 
-Restituisce il colore di un pixel dello schermo: un numero 0..15 quando il pixel ha uno dei 16 colori normali, altrimenti un valore `rgb` (dopo che `palette` ha cambiato i colori). I giochi la usano per vedere se un posto è libero o è un muro: `if point(x, y) = blue then ...`.
+Restituisce il colore di un pixel dello schermo: un numero 0..15 quando il pixel ha uno dei 16 colori normali, altrimenti un valore `rgb` (dopo che `palette` ha cambiato i colori). In un modo con meno di 16 colori è sempre il numero del colore del modo (0..`screencolors - 1`). I giochi la usano per vedere se un posto è libero o è un muro: `if point(x, y) = blue then ...`.
 
 example:
   fillrect 100, 100, 200, 200, blue
@@ -296,21 +382,35 @@ see: DELAY, SPRITE
 == Testo sullo schermo
 
 ### FONT
-syntax: FONT numero
+syntax: FONT numero [, altezza]
+syntax: FONT nome [, altezza]
 
-Sceglie il font usato da `text` (e misurato da `textwidth` e `textheight`). La console (`print`) mantiene il suo font. I numeri fuori dall'intervallo vengono limitati a 0..7:
+Sceglie il font usato da `text` e `ctext` (e misurato da `textwidth` e `textheight`). La console (`print`) mantiene il suo font, che si cambia con `consolefont`. Il font può essere un numero (i numeri fuori dall'intervallo vengono limitati a 0..7):
 
 | Numero | Font |
 | 0 | 4 x 6, minuscolo |
 | 1 | 6 x 8 |
 | 2 | 8 x 8 |
 | 3 | 8 x 14 |
-| 4 | 8 x 16 (il font iniziale) |
+| 4 | 8 x 16 |
 | 5 | 10 x 20 |
 | 6 | proporzionale, alto 16 pixel |
 | 7 | proporzionale, alto 24 pixel |
 
-Nei font proporzionali ogni carattere ha la sua larghezza (una "i" è più stretta di una "m"), come nei libri: usa `textwidth` per misurare i testi.
+oppure un nome:
+
+| Nome | Font | Altezze senza ingrandimento |
+| `"sans"` | proporzionale, come i menu dell'IDE | 12, 14, 15, 16, 17, 18, 22, 24 |
+| `"fixed"` | sottile, a larghezza fissa | 7, 8, 9, 10, 12, 13, 14, 15, 18, 20 |
+| `"vga"` | i caratteri del PC | 6, 8, 9, 14, 16, 19 |
+| `"sansfixed"` | senza grazie, a larghezza fissa | 14, 16 |
+| `"serif"` | con le grazie | 14, 16 |
+| `"courier"`, `"slant"`, `"computer"`, `"lcd"`, `"block"`, `"broadway"` | decorativi | 14 |
+| `"gothic"`, `"wiggly"` | decorativi | 16 |
+
+`altezza` è l'altezza desiderata, in pixel (16 per un nome senza altezza). Si può chiedere qualsiasi altezza: quando nessun font con quel nome è così alto, uno viene ingrandito di un numero intero di volte (2, 3, 4...), quindi l'altezza reale è la più vicina possibile: leggila con `textheight`. `font "sans", 72` è un font di 24 pixel ingrandito 3 volte. Un numero con un'altezza ingrandisce quel font.
+
+Nei font proporzionali ogni carattere ha la sua larghezza (una "i" è più stretta di una "m"), come nei libri: usa `textwidth` per misurare i testi. Un nome sconosciuto ferma il programma con "Unknown font". Il font all'inizio di un programma è quello della console.
 
 example:
   y = 10
@@ -319,7 +419,46 @@ example:
     text 10, y, "Font {f}: la volpe veloce salta", brightwhite
     y += textheight + 6
   next
-see: TEXT, TEXTWIDTH
+  foreach size in [16, 32, 64]
+    font "serif", size
+    text 10, y, "serif {size}", brightcyan
+    y += textheight + 4
+  next
+see: TEXT, TEXTWIDTH, FONTNAMES, CONSOLEFONT
+
+### FONTNAMES, FONTSIZES
+syntax: FONTNAMES -> array
+syntax: FONTSIZES(nome) -> array
+
+`fontnames` restituisce i nomi dei font per `font` e `consolefont`. `fontsizes` restituisce le altezze di un font che vengono disegnate senza ingrandirlo, dalla più piccola: sono quelle più nitide.
+
+example:
+  y = 4
+  foreach name in fontnames
+    sizes = fontsizes(name)
+    font name, sizes[0]
+    text 10, y, "{name}: {join(sizes, ", ")}", brightwhite
+    y += textheight + 6
+  next
+see: FONT, CONSOLEFONT
+
+### CONSOLEFONT
+syntax: CONSOLEFONT nome [, altezza]
+
+Cambia il font della console (`print`, `input`), pulisce lo schermo e mette il cursore nell'angolo in alto a sinistra. Il numero di righe (`rows`) e di colonne (`columns`) cambia con la dimensione dei caratteri: un font piccolo mostra molto più testo, soprattutto con una risoluzione alta (vedi `screen`).
+
+I nomi sono quelli di `font`, tranne `"sans"`: la console è una griglia, quindi le serve un font a larghezza fissa ("The console needs a fixed width font"). Il font della console non viene mai ingrandito: si usa l'altezza disponibile più vicina ad `altezza` (16 se manca). `screen` e la successiva esecuzione di un programma riportano il font iniziale.
+
+example:
+  consolefont "vga", 8
+  print "Caratteri piccoli: {rows} righe x {columns} colonne"
+  for i = 1 to 40
+    print i, i * i, sqr(i)
+  next
+  getkey
+  consolefont "fixed", 20
+  print "Caratteri grandi: {rows} righe x {columns} colonne"
+see: FONT, SCREEN, ROWS, COLUMNS
 
 ### TEXT
 syntax: TEXT x, y, testo [, colore]

@@ -645,6 +645,7 @@ void emu_ps2Input(emulink::InputEvent const & ev)
 
 // test helper: types ASCII text (US layout). "\n" = Enter, "\e" = Esc, "\t" = Tab, "\b" = Backspace,
 // "~X" = a special key: ~U ~D ~L ~R arrows, ~1..~9 F1..F9, ~0 F10, ~- F11, ~= F12, ~~ = '~'
+// ~Kc = key c (unshifted) with CTRL held, or a function key with c = 1..9 0 - =
 // ~Ac = c (unshifted key) with left ALT held, ~Gc = c with right ALT (AltGr), ~Hc = c with SHIFT + right ALT, ~W = wait 1 s, ~Mdx,dy; = mouse movement (right/down positive), ~Bn; = mouse buttons (bit 0 left, 1 right)
 void emu_ps2TypeKeys(char const * keys)
 {
@@ -677,6 +678,17 @@ void emu_ps2TypeKeys(char const * keys)
         press(sc[q - sk], false);
       else if (*p == '~')
         press(0x0E, true);
+      else if (*p == 'K' && p[1]) {
+        ++p;
+        auto f = strchr(sk + 4, *p);
+        auto q = strchr(row, *p);
+        if (f || q) {
+          emu_ps2Input({ emulink::InputType::KeyDown, 0, 0x14 });
+          press(f ? sc[f - sk] : codes[q - row], false);
+          emu_ps2Input({ emulink::InputType::KeyUp, 0, 0x14 });
+          std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+      }
       else if (*p == 'A' && p[1]) {
         ++p;
         if (auto q = strchr(row, *p)) {

@@ -5816,6 +5816,18 @@ public:
   void enableKeyboardAndMouseEvents(bool value);
 
   /**
+   * @brief Moves the running application to another display
+   *
+   * For example the object returned by DisplayModes::display() after a temporary change of the screen mode. Disable the
+   * keyboard and mouse events before the change (see enableKeyboardAndMouseEvents()), then call this method, enable
+   * them again and repaint the root window. The new display should have the same size and number of colors: windows and
+   * styles are not changed.
+   *
+   * @param displayController The new display
+   */
+  void setDisplayController(BitmappedDisplayController * displayController);
+
+  /**
    * @brief Displays a modal dialog box with an icon, a message and up to three buttons
    *
    * @param title The dialog box title. If nullptr, the message box has no title bar
