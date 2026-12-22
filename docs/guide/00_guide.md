@@ -19,3 +19,6 @@ built from scratch) read the <a href="FabGL2_Tutorial.pdf">FabGL2 Tutorial</a> (
 - @subpage guide_basic "Scripting with FabBASIC"
 - @subpage guide_tips "Memory, performance and troubleshooting"
 - @subpage guide_apps "Apps"
+
+Questions? Ask in the [Facebook group](https://www.facebook.com/groups/1140890122094049); report bugs in the
+[GitHub issues](https://github.com/fdivitto/FabGL2/issues).

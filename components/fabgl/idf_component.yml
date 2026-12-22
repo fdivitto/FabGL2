@@ -6,6 +6,7 @@ repository_info:
   path: "components/fabgl"
 documentation: "https://www.fabglib.org"
 issues: "https://github.com/fdivitto/FabGL2/issues"
+discussion: "https://www.facebook.com/groups/1140890122094049"
 license: "GPL-3.0-or-later"
 targets:
   - esp32

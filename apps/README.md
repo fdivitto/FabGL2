@@ -58,6 +58,8 @@ idf.py create-project-from-example "fdivitto/fabgl:SpaceInvaders"
 `tools/clean_apps.sh` removes the build output. See [Building the apps](../README.md#building-the-apps) in the main
 README, and the [documentation](https://www.fabglib.org) for a page about each app with its source code.
 
+Questions, or something to show? Join the [Facebook group](https://www.facebook.com/groups/1140890122094049).
+
 ## Default pins
 
 All the apps use the pins of the TTGO VGA32 board: VGA red 22/21, green 19/18, blue 5/4, HSync 23, VSync 15; PS/2

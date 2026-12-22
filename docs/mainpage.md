@@ -16,6 +16,7 @@ FabGL2 is a native <b>ESP-IDF</b> component (ESP-IDF 6.1 or newer), with no Ardu
 <a href="flasher/index.html">Web Flasher</a>
 @ref guide_apps "Apps"
 <a href="https://github.com/fdivitto/FabGL2">GitHub</a>
+<a href="https://www.facebook.com/groups/1140890122094049">Facebook group</a>
 </div>
 </div>
 
@@ -262,6 +263,12 @@ everything on board; otherwise the circuits are simple:
 | Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |
 
 The "Topics" section groups all the classes by subsystem.
+
+
+# Community {#main_community}
+
+Questions, news and projects made with FabGL2: join the [Facebook group](https://www.facebook.com/groups/1140890122094049).
+Bugs and feature requests: [GitHub issues](https://github.com/fdivitto/FabGL2/issues).
 
 
 # License {#main_license}
