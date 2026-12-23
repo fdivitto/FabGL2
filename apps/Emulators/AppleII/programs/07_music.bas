@@ -2,6 +2,8 @@
 #kind: Sound
 #desc: Three classical tunes on the one bit speaker, with a colored note for each key of the piano. Keys 1, 2, 3 choose the tune, ESC ends.
 10 REM MUSIC BOX - BY FABRIZIO DI VITTORIO - FABGL2
+15 REM VAL READS THE BYTE AFTER THE STRING: NOT THE KEYBOARD AT 49152
+16 HIMEM: 48896 : POKE 48896,0
 20 GR : HOME : POKE 8,0
 30 DIM P(36),C(11),W(11)
 40 FOR I = 0 TO 11 : READ C(I) : NEXT : FOR I = 0 TO 11 : READ W(I) : NEXT

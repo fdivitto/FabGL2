@@ -53,6 +53,7 @@ FIRE    = $27
 JOY0    = $28
 STEPS   = $29
 N       = $2A
+M       = $2B                   ; meteor of the collisions (shot changes T1)
 
         .org $4000
 
@@ -492,7 +493,7 @@ explode:
 
 collisions:
         ldx #METEORS-1
-@m:     stx T1
+@m:     stx M
         lda mstate,x
         cmp #1
         bne @next
@@ -533,9 +534,9 @@ collisions:
         jmp @next
 @hit:   tya                     ; both disappear
         pha
-        stx T1
+        stx M
         jsr meteor
-        ldx T1
+        ldx M
         jsr explode
         pla
         tax
@@ -545,8 +546,8 @@ collisions:
         lda #14
         sta NOISE
         jsr points
-        ldx T1
-@next:  ldx T1
+        ldx M
+@next:  ldx M
         dex
         bpl @m
         rts

@@ -2,6 +2,8 @@
 #kind: Game, lo-res
 #desc: Bring down the wall with three balls. The paddle follows the joystick, or the left and right arrows. Space serves the ball, ESC ends.
 10 REM BRICK WALL - BY FABRIZIO DI VITTORIO - FABGL2
+15 REM VAL READS THE BYTE AFTER THE STRING: NOT THE KEYBOARD AT 49152
+16 HIMEM: 48896 : POKE 48896,0
 20 HI = 0 : POKE 8,0
 30 GR : HOME : S = 0 : B = 3 : P = 17 : PM = 0 : J = PDL (0)
 40 VTAB 24 : PRINT "BY FABRIZIO DI VITTORIO - FABGL2";
