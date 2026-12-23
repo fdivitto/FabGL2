@@ -56,6 +56,17 @@ Machine::Machine()
     m_ram(nullptr),
     m_ramSize(0),
     m_ramProvided(0),
+    m_time(0),
+    m_CPUStart(0),
+    m_frameStart(0),
+    m_ORA(0), m_ORB(0), m_DDRA(0), m_DDRB(0),
+    m_ACR(0),
+    m_T1Output(true),
+    m_volume(0),
+    m_soundEnabled(false),
+    m_soundRead(SOUND_SAMPLES),
+    m_soundPos(CYCLES_PER_FRAME),
+    m_soundAcc(0),
     m_soundContext(nullptr),
     m_soundCallback(nullptr),
     m_interruptSwitch(false)
@@ -132,6 +143,8 @@ void Machine::updateRAMSize()
 
 void Machine::reset()
 {
+  m_soundPos   = CYCLES_PER_FRAME;    // no sound until the next frame
+  m_soundRead  = SOUND_SAMPLES;
   m_time       = 0;
   m_CPUStart   = m_CPU.cycles();
   m_frameStart = 0;
@@ -215,6 +228,8 @@ uint64_t Machine::nextEvent()
     n = m_nextSecond;
   if (m_T1Next < n)
     n = m_T1Next;
+  if (m_soundRead < SOUND_SAMPLES && m_frameStart + m_soundRead * CYCLES_PER_LINE < n)
+    n = m_frameStart + m_soundRead * CYCLES_PER_LINE;
   if (m_T2Next < n)
     n = m_T2Next;
   uint64_t k = m_keyboard.nextEvent();
@@ -229,6 +244,10 @@ uint64_t Machine::nextEvent()
 void Machine::runFrame()
 {
   uint64_t frameEnd = m_frameStart + CYCLES_PER_FRAME;
+  m_soundPos  = 0;
+  m_soundAcc  = 0;
+  m_soundRead = 0;
+  readSoundBuffer();
   while (m_time < frameEnd) {
     uint64_t next = nextEvent();
     if (next > frameEnd)
@@ -244,7 +263,9 @@ void Machine::runFrame()
     m_CPUStart = m_CPU.cycles();
     processEvents();
   }
-  captureSound();
+  updateSound(frameEnd);
+  if (m_soundCallback)
+    m_soundCallback(m_soundContext, (int8_t const *) m_soundBuf, SOUND_SAMPLES);
   m_frameStart = frameEnd;
 }
 
@@ -252,6 +273,9 @@ void Machine::runFrame()
 void Machine::processEvents()
 {
   uint64_t t = m_time;
+
+  if (m_soundRead < SOUND_SAMPLES && t >= m_frameStart + m_soundRead * CYCLES_PER_LINE)
+    readSoundBuffer();
 
   if (t >= m_nextVBL) {
     m_nextVBL += CYCLES_PER_FRAME;
@@ -268,10 +292,14 @@ void Machine::processEvents()
     VIASetIFR(IFR_T1);
     if (m_ACR & 0x40) {
       uint64_t period = ((uint64_t) m_T1Latch + 2) * 10;
-      while (m_T1Next <= t)
+      while (m_T1Next <= t) {
+        setT1Output(!m_T1Output, m_T1Next);
         m_T1Next += period;
-    } else
+      }
+    } else {
+      setT1Output(true, m_T1Next);
       m_T1Next = NEVER;
+    }
   }
 
   if (t >= m_T2Next) {
@@ -374,6 +402,8 @@ void Machine::writeIO(uint32_t address, uint8_t value)
 
 void Machine::VIAReset()
 {
+  updateSound(now());
+  m_T1Output = true;
   m_ORA = m_ORB = 0;
   m_DDRA = m_DDRB = 0;
   m_ACR = m_PCR = 0;
@@ -428,9 +458,14 @@ void Machine::VIAPortsChanged()
   bool overlay = pa & 0x10;
   m_mainScreen   = pa & 0x40;
   m_mainSound    = pa & 0x08;
-  m_volume       = pa & 7;
   m_IWM.setHeadSelect(pa & 0x20);
-  m_soundEnabled = !(pb & 0x80);
+  uint8_t volume    = pa & 7;
+  bool soundEnabled = !(pb & 0x80);
+  if (volume != m_volume || soundEnabled != m_soundEnabled) {
+    updateSound(now());
+    m_volume       = volume;
+    m_soundEnabled = soundEnabled;
+  }
 
   if (overlay != m_overlay) {
     m_overlay = overlay;
@@ -544,6 +579,7 @@ void Machine::VIAWrite(int reg, uint8_t value)
       m_T1Latch = (m_T1Latch & 0x00ff) | (value << 8);
       m_IFR &= ~IFR_T1;
       m_T1Base = now();
+      setT1Output(false, m_T1Base);
       VIAUpdateTimer1Event();
       break;
     case 0x7:
@@ -572,6 +608,8 @@ void Machine::VIAWrite(int reg, uint8_t value)
       // switches to input mode and then reads SR to clear it)
       if (((value >> 2) & 7) == 3 && ((m_ACR >> 2) & 7) != 3)
         m_keyboard.inputMode(now());
+      if ((value ^ m_ACR) & 0x80)
+        updateSound(now());
       m_ACR = value;
       break;
     case 0xc:
@@ -692,16 +730,64 @@ void Machine::SCSIWrite(int reg, uint8_t value)
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// sound: one byte (the upper byte of each word) of the sound buffer for each scan line
+// sound
+//
+// For each scan line the hardware reads one word of the sound buffer (word N at line N of the frame): its upper byte is
+// the sample. The Sound Driver of the ROM rewrites the buffer behind the beam: from the vertical blanking it writes the
+// words 70..369, then 0..69 of the next frame just after they were played (word 69 at line 72). So the buffer must be
+// read along the frame, a few lines at a time.
+//
+// PB7 of the VIA switches the sound on and off. It can be driven by timer 1 (ACR bit 7), which toggles it at every
+// timeout: this is the square wave generator, the buffer has a constant value (the amplitude).
 
 
-void Machine::captureSound()
+// reads the next SOUND_LINES words, called at the first of their scan lines
+void Machine::readSoundBuffer()
 {
   int base = m_ramSize - (m_mainSound ? 0x300 : 0x5f00);
-  for (int i = 0; i < SOUND_SAMPLES; ++i)
-    m_soundBuf[i] = m_ram[base + i * 2];
-  if (m_soundCallback)
-    m_soundCallback(m_soundContext, m_soundBuf, SOUND_SAMPLES, m_volume, m_soundEnabled);
+  for (int i = 0; i < SOUND_LINES; ++i, ++m_soundRead)
+    m_soundBuf[m_soundRead] = m_ram[base + m_soundRead * 2];
+}
+
+
+// PB7 output of timer 1
+void Machine::setT1Output(bool value, uint64_t time)
+{
+  if (value != m_T1Output) {
+    if (m_ACR & 0x80)
+      updateSound(time);
+    m_T1Output = value;
+  }
+}
+
+
+// generates the sound up to the specified time, with the current volume and state of PB7: to call before they change.
+// The samples (signed) replace the values of the sound buffer in m_soundBuf
+void Machine::updateSound(uint64_t time)
+{
+  if (time <= m_frameStart)
+    return;
+  int end = time - m_frameStart < CYCLES_PER_FRAME ? (int)(time - m_frameStart) : CYCLES_PER_FRAME;
+  bool square = m_ACR & 0x80;
+  int  level  = (square ? !m_T1Output : m_soundEnabled) ? m_volume : 0;
+  while (m_soundPos < end) {
+    int line    = m_soundPos / CYCLES_PER_LINE;
+    int lineEnd = (line + 1) * CYCLES_PER_LINE;
+    int pos     = lineEnd < end ? lineEnd : end;
+    m_soundAcc += (pos - m_soundPos) * level;
+    m_soundPos  = pos;
+    if (pos == lineEnd) {
+      while (line >= m_soundRead)
+        readSoundBuffer();
+      int value = m_soundBuf[line];
+      if (square)
+        value = value * m_soundAcc / (CYCLES_PER_LINE * 7) - value * m_volume / 14;   // centered around zero
+      else
+        value = (value - 128) * m_soundAcc / (CYCLES_PER_LINE * 7);
+      m_soundBuf[line] = (uint8_t)(int8_t)(value > 127 ? 127 : value);
+      m_soundAcc = 0;
+    }
+  }
 }
 
 

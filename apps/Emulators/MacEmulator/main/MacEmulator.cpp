@@ -182,17 +182,11 @@ private:
 static MacSoundGenerator soundGen;
 
 
-static void soundCallback(void * context, uint8_t const * samples, int count, int volume, bool enabled)
+static void soundCallback(void * context, int8_t const * samples, int count)
 {
-  int8_t buf[mac::SOUND_SAMPLES];
-  if (enabled && volume > 0) {
-    for (int i = 0; i < count; ++i)
-      buf[i] = (int8_t) (((int) samples[i] - 128) * volume / 7);
-  } else
-    memset(buf, 0, count);
   // avoid an increasing latency when the emulation is faster than real time
   if (soundGen.queued() < MacSoundGenerator::RINGSIZE / 2)
-    soundGen.push(buf, count);
+    soundGen.push(samples, count);
 }
 
 

@@ -19,7 +19,7 @@ The only exception is the disk driver with a 128 KB ROM (see Disks below).
 | RTC | seconds counter, 20 or 256 bytes of parameter RAM, write protect |
 | Keyboard | Macintosh Plus keyboard protocol (Inquiry, Instant, Model, Test), keypad and arrow keys |
 | NCR 5380 | present for the Plus ROM, without SCSI devices |
-| Video and sound | main/alternate screen and sound buffers, 22255 Hz sound with volume |
+| Video and sound | main/alternate screen and sound buffers, 22255 Hz sound with volume, square wave generator (VIA timer 1) |
 
 ## Screenshots
 

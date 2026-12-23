@@ -54,13 +54,15 @@ constexpr int      LINES_PER_FRAME    = 370;
 constexpr int      VISIBLE_LINES      = 342;
 constexpr int      CYCLES_PER_FRAME   = CYCLES_PER_LINE * LINES_PER_FRAME;    // 130240 = 60.15 Hz
 constexpr int      SOUND_SAMPLES      = LINES_PER_FRAME;    // one sample per line: 22255 Hz
+constexpr int      SOUND_LINES        = 10;                 // lines read from the sound buffer at a time (divides SOUND_SAMPLES)
 constexpr int      DRIVES             = fabgl::MacIWM::DRIVES;
 constexpr int      TRACKBUFSIZE       = fabgl::MacIWM::TRACKBUFSIZE;
 constexpr int      WRITEBUFSIZE       = fabgl::MacIWM::WRITEBUFSIZE;
 constexpr int      READBUFSIZE        = fabgl::MacIWM::READBUFSIZE;
 
 
-typedef void (*SoundCallback)(void * context, uint8_t const * samples, int count, int volume, bool enabled);
+// one frame of sound: signed samples, volume applied
+typedef void (*SoundCallback)(void * context, int8_t const * samples, int count);
 typedef fabgl::MacDiskEjectCallback DiskEjectCallback;
 // allocates the disk buffers (2 * TRACKBUFSIZE per drive, WRITEBUFSIZE, READBUFSIZE). The memory is never freed
 typedef fabgl::MacAllocCallback AllocCallback;
@@ -192,7 +194,9 @@ private:
   void mouseStep();
 
   // sound
-  void captureSound();
+  void readSoundBuffer();
+  void updateSound(uint64_t time);
+  void setT1Output(bool value, uint64_t time);
 
 
   fabgl::MC68000   m_CPU;
@@ -216,6 +220,7 @@ private:
   uint8_t          m_T2LatchLo;
   uint64_t         m_T1Base;        // time when the counter was loaded with the latch
   uint64_t         m_T1Next;        // next T1 interrupt (~0 = none)
+  bool             m_T1Output;      // PB7 driven by timer 1 (ACR bit 7)
   uint64_t         m_T2Base;
   uint16_t         m_T2Start;
   uint64_t         m_T2Next;
@@ -245,7 +250,10 @@ private:
   // SCSI
   uint8_t          m_SCSIODR, m_SCSIICR, m_SCSIMR, m_SCSITCR;
 
-  uint8_t          m_soundBuf[SOUND_SAMPLES];
+  uint8_t          m_soundBuf[SOUND_SAMPLES];   // values of the sound buffer, then the samples (int8_t)
+  int              m_soundRead;     // words read from the sound buffer in this frame
+  int              m_soundPos;      // cycles of this frame already converted to samples
+  int              m_soundAcc;      // volume * cycles with the sound on, in the current line
   void *           m_soundContext;
   SoundCallback    m_soundCallback;
 
