@@ -267,7 +267,10 @@ void exe_telnet()
       if (cmd == 0xFD && opt == 0x1F) {
         // DO WINDOWSIZE
         client.write("\xFF\xFB\x1F", 3); // IAC WILL WINDOWSIZE
-        client.write("\xFF\xFA\x1F" "\x00\x50\x00\x19" "\xFF\xF0", 9);  // IAC SB WINDOWSIZE 0 80 0 25 IAC SE
+        uint8_t columns = Terminal.getColumns();
+        uint8_t rows    = Terminal.getRows();
+        uint8_t size[9] = { 0xFF, 0xFA, 0x1F, 0, columns, 0, rows, 0xFF, 0xF0 };  // IAC SB WINDOWSIZE 0 columns 0 rows IAC SE
+        client.write(size, sizeof(size));
       } else if (cmd == 0xFD && opt == 0x18) {
         // DO TERMINALTYPE
         client.write("\xFF\xFB\x18", 3); // IAC WILL TERMINALTYPE

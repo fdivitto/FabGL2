@@ -66,7 +66,7 @@ The resistor network turns the color bits into analog levels.</p>
   <li><b>Palette-based controllers</b> (VGA2, VGA4, VGA8, VGA16) pack 1-4 bits per pixel. An interrupt handler
     converts the next lines from the packed format to the DMA format through the palette, just before the
     beam reaches them. Memory drops to 40-150 KB at 640x480, at the cost of some CPU time.</li>
-  <li><b>VGATextController</b> stores characters and attributes (80x25) and renders the lines from a font in the
+  <li><b>VGATextController</b> stores characters and attributes (80x34) and renders the lines from a font in the
     interrupt handler: very little memory, text only.</li>
   <li><b>VGADirectController</b> has no frame buffer: your callback writes each line just before it is sent.</li>
   <li><b>CVBS16Controller</b> drives the DAC with I2S to produce the analog PAL or NTSC composite signal.</li>

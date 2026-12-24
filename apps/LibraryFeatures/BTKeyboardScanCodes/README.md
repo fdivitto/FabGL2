@@ -6,7 +6,7 @@ Diagnostic tool that shows the **raw scancodes** of a **Bluetooth LE keyboard**,
 The application code is the same as with a PS/2 keyboard: Bluetooth input is enabled in `sdkconfig.defaults`
 (`CONFIG_FABGL_BLUETOOTH_INPUT` and the NimBLE settings), and `fabgl::PS2Controller` turns the PS/2 port into a
 virtual port fed by the keyboard emulator, which converts the HID reports of the Bluetooth keyboard into PS/2
-scancode set 2. Every key event is printed in hexadecimal, one per line, on the VGA screen (80x25 text mode) and
+scancode set 2. Every key event is printed in hexadecimal, one per line, on the VGA screen (80x34 text mode) and
 on the serial console. A Bluetooth LE gamepad can be connected too: its state is printed when it changes.
 
 ## What it demonstrates

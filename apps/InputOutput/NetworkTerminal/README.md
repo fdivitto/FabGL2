@@ -1,7 +1,7 @@
 # NetworkTerminal
 
 A **WiFi network terminal** with a small command shell: scan and connect to WiFi networks, ping hosts and open
-**telnet** sessions to remote computers, BBSes and servers. It runs in the VGA text mode (80x25, 16 colors).
+**telnet** sessions to remote computers, BBSes and servers. It runs in the VGA text mode (80x34, 16 colors).
 
 At startup it runs `info`, `keyb us` and `scan` automatically, then shows the `>` prompt.
 
@@ -29,7 +29,7 @@ The command line supports editing with the arrow keys, `Home`, `End`, `Backspace
 (`fabgl::LineEditor`).
 
 During a telnet session every key is sent to the remote host. The session ends (and the prompt comes back) when the
-remote host closes the connection. The terminal reports itself as `wsvt25` with a 80x25 window size.
+remote host closes the connection. The terminal reports itself as `wsvt25` with a 80x34 window size.
 
 ## What it demonstrates
 

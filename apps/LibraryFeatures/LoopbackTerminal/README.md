@@ -3,7 +3,7 @@
 A **VT/ANSI terminal connected to itself**: whatever you type on the PS/2 keyboard is sent back to the terminal,
 so you can try the terminal escape sequences without any host computer.
 
-At startup the screen (VGA text mode, 80x25) shows the screen and terminal size, the keyboard status and the
+At startup the screen (VGA text mode, 80x34) shows the screen and terminal size, the keyboard status and the
 free memory.
 
 ## Screenshots

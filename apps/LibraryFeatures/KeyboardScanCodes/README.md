@@ -3,7 +3,7 @@
 Diagnostic tool that shows the **raw scancodes** sent by a PS/2 keyboard.
 
 Every byte received from the keyboard is printed in hexadecimal, one key event per line (prefix bytes `E0` and
-`F0` are kept on the same line as the code they belong to). The output goes both to the VGA screen (80x25 text
+`F0` are kept on the same line as the code they belong to). The output goes both to the VGA screen (80x34 text
 mode) and to the serial console.
 
 ## What it demonstrates

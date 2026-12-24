@@ -17,7 +17,7 @@ later by changing one line. Start from this guide:</p>
 <tr><td>Many colors at low resolution: games, emulators (320x200, 400x300, 512x384)</td><td><code>fabgl::VGAController</code> (64 colors, no CPU for the signal)</td></tr>
 <tr><td>A high resolution user interface or terminal (640x480 and more)</td><td><code>fabgl::VGA16Controller</code></td></tr>
 <tr><td>A high resolution interface with little memory (WiFi, HTTPS, Bluetooth)</td><td><code>fabgl::VGA4Controller</code> or <code>fabgl::VGA2Controller</code></td></tr>
-<tr><td>Text only, maximum free memory</td><td><code>fabgl::VGATextController</code> (80x25, with <code>Terminal</code>)</td></tr>
+<tr><td>Text only, maximum free memory</td><td><code>fabgl::VGATextController</code> (80x34, with <code>Terminal</code>)</td></tr>
 <tr><td>Effects computed line by line, no frame buffer</td><td><code>fabgl::VGADirectController</code></td></tr>
 <tr><td>A TV with composite input</td><td><code>fabgl::CVBS16Controller</code></td></tr>
 </tbody>
@@ -137,7 +137,7 @@ while (true) {
 
 <h2>Text mode</h2>
 
-<p><code>VGATextController</code> generates an 80x25 text screen (640x480, 16 colors) from a character map, with
+<p><code>VGATextController</code> generates an 80x34 text screen (640x480, 16 colors) from a character map, with
 less than 50 KB of memory in total. It does not support <code>Canvas</code>; it is used with <code>Terminal</code>:</p>
 
 <pre class="cpp">
