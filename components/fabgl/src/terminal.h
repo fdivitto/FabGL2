@@ -622,6 +622,9 @@
  *       Terminal.write("\e_GBRUSH0;255;0$");              // brush = green
  *       Terminal.write("\e_GFILLPATH5;5;12;18;6;16$");    // fill path
  *
+ * When there are several terminals, only the active one draws: graphics commands of the others are ignored, while
+ * their sprites are kept updated and shown when the terminal is activated.
+ *
  * <br> <b> Set the number of sprites to allocate </b>
  *
  *     Sequence:
@@ -1495,10 +1498,20 @@ private:
 
   void freeSprites();
 
+  static void setActiveTerminal(Terminal * terminal);
+
+  void showSprites();
+
+  void releaseSprites();
+
   uint32_t makeGlyphItem(uint8_t c, GlyphOptions * glyphOptions, Color * newForegroundColor);
   
   // indicates which is the active terminal when there are multiple instances of Terminal
   static Terminal *  s_activeTerminal;
+
+  // the terminal whose sprites are used by the display controller (nullptr = none), protected by s_spritesMutex
+  static Terminal *         s_spritesTerminal;
+  static SemaphoreHandle_t  s_spritesMutex;
 
 
   BaseDisplayController * m_displayController;

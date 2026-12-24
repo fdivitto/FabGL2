@@ -162,6 +162,10 @@ const char * CTRLCHAR_TO_STR[] = {"NUL", "SOH", "STX", "ETX", "EOT", "ENQ", "ACK
 
 Terminal * Terminal::s_activeTerminal = nullptr;
 
+Terminal * Terminal::s_spritesTerminal = nullptr;
+
+SemaphoreHandle_t Terminal::s_spritesMutex = nullptr;
+
 
 int Terminal::inputQueueSize = FABGLIB_DEFAULT_TERMINAL_INPUT_QUEUE_SIZE;
 
@@ -188,6 +192,8 @@ Terminal::~Terminal()
   // end() called?
   if (m_mutex)
     end();
+  else if (isActive())
+    s_activeTerminal = nullptr;
 
   if (m_soundGenerator)
     delete m_soundGenerator;
@@ -204,7 +210,7 @@ void Terminal::activate(TerminalTransition transition)
     if (s_activeTerminal && transition != TerminalTransition::None) {
       if (m_bitmappedDisplayController) {
         // bitmapped controller, use Canvas to perform the animation
-        s_activeTerminal = nullptr;
+        setActiveTerminal(nullptr);
         switch (transition) {
           case TerminalTransition::LeftToRight:
             for (int x = 0; x < m_columns; ++x) {
@@ -265,9 +271,12 @@ void Terminal::activate(TerminalTransition transition)
       }
     }
 
-    s_activeTerminal = this;
+    setActiveTerminal(this);
     vTaskResume(m_keyboardReaderTaskHandle);
     syncDisplayController();
+    showSprites();
+    if (m_bitmappedDisplayController && m_spritesCount > 0)
+      static_cast<BitmappedDisplayController*>(m_displayController)->refreshSprites();
   }
   xSemaphoreGive(m_mutex);
 }
@@ -276,10 +285,46 @@ void Terminal::activate(TerminalTransition transition)
 void Terminal::deactivate()
 {
   xSemaphoreTake(m_mutex, portMAX_DELAY);
-  if (s_activeTerminal == this) {
-    s_activeTerminal = nullptr;
-  }
+  if (s_activeTerminal == this)
+    setActiveTerminal(nullptr);
   xSemaphoreGive(m_mutex);
+}
+
+
+// changes the active terminal, the sprites of the previous one leave the screen
+void Terminal::setActiveTerminal(Terminal * terminal)
+{
+  xSemaphoreTake(s_spritesMutex, portMAX_DELAY);
+  if (s_spritesTerminal && s_spritesTerminal != terminal)
+    s_spritesTerminal->releaseSprites();
+  s_activeTerminal = terminal;
+  xSemaphoreGive(s_spritesMutex);
+}
+
+
+// gives the sprites of this terminal to the display controller (only when the terminal is active)
+void Terminal::showSprites()
+{
+  xSemaphoreTake(s_spritesMutex, portMAX_DELAY);
+  if (m_bitmappedDisplayController && isActive() && m_spritesCount > 0) {
+    static_cast<BitmappedDisplayController*>(m_displayController)->setSprites(m_sprites, m_spritesCount);
+    s_spritesTerminal = this;
+  }
+  xSemaphoreGive(s_spritesMutex);
+}
+
+
+// takes the sprites of this terminal back from the display controller
+// s_spritesMutex must be already taken
+void Terminal::releaseSprites()
+{
+  if (s_spritesTerminal == this) {
+    static_cast<BitmappedDisplayController*>(m_displayController)->removeSprites();
+    // the saved backgrounds are no longer valid
+    for (int i = 0; i < m_spritesCount; ++i)
+      m_sprites[i].savedBackgroundWidth = m_sprites[i].savedBackgroundHeight = 0;
+    s_spritesTerminal = nullptr;
+  }
 }
 
 
@@ -292,6 +337,13 @@ void Terminal::syncDisplayController()
     m_canvas->setGlyphOptions(m_glyphOptions);
     m_canvas->setBrushColor(m_emuState.backgroundColor);
     m_canvas->setPenColor(m_emuState.foregroundColor);
+    // clear the pixels not covered by the characters (graphics of the previous terminal)
+    int textWidth  = m_columns * m_font.width;
+    int textHeight = m_rows * m_font.height;
+    if (textHeight < m_canvas->getHeight())
+      m_canvas->fillRectangle(0, textHeight, m_canvas->getWidth() - 1, m_canvas->getHeight() - 1);
+    if (textWidth < m_canvas->getWidth())
+      m_canvas->fillRectangle(textWidth, 0, m_canvas->getWidth() - 1, m_canvas->getHeight() - 1);
   } else {
     // restore textual display controller state
     auto txtCtrl = static_cast<TextualDisplayController*>(m_displayController);
@@ -359,6 +411,9 @@ bool Terminal::begin(BaseDisplayController * displayController, int maxColumns, 
 
   m_mutex = xSemaphoreCreateMutex();
 
+  if (!s_spritesMutex)
+    s_spritesMutex = xSemaphoreCreateMutex();
+
   set132ColumnMode(false);
 
   // blink support
@@ -405,7 +460,11 @@ void Terminal::end()
   while (uxQueueMessagesWaiting(m_inputQueue) > 0)
     taskYIELD();
   
+  // s_spritesMutex: do not delete the task while it owns the mutex
+  xSemaphoreTake(s_spritesMutex, portMAX_DELAY);
   vTaskDelete(m_charsConsumerTaskHandle);
+  releaseSprites();
+  xSemaphoreGive(s_spritesMutex);
   
   vTaskDelay(10 / portTICK_PERIOD_MS);
 
@@ -3349,7 +3408,8 @@ void Terminal::consumeFabGLSeq()
     //   none
     case FABGLEXTX_CLEAR:
       extGetByteParam(); // FABGLEXT_ENDCODE
-      syncDisplayController();
+      if (isActive())
+        syncDisplayController();  // otherwise done by activate()
       erase(1, 1, m_columns, m_rows, ASCII_SPC, false, false);
       break;
 
@@ -3899,13 +3959,16 @@ void Terminal::consumeFabGLGraphicsSeq()
   char cmd[FABGLEXT_MAXSUBCMDLEN];
   extGetCmdParam(cmd);
 
+  // the parameters are always consumed, but only the active terminal can change the screen
+  auto canDraw = [&]() { return m_canvas && isActive(); };
+
   if (strcmp(cmd, FABGLEXT_GCLEAR) == 0) {
 
     // Graphics clear (fill entire screen with canvas brush) and reset scrolling region
     // Seq:
     //    FABGLEXT_GCLEAR FABGLEXT_ENDCODE
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas) {
+    if (canDraw()) {
       m_canvas->reset();
       m_canvas->clear();
     }
@@ -3925,7 +3988,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int b = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->setBrushColor(r, g, b);
 
   } else if (strcmp(cmd, FABGLEXT_GSETPENCOLOR) == 0) {
@@ -3943,7 +4006,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int b = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->setPenColor(r, g, b);
 
   } else if (strcmp(cmd, FABGLEXT_GSETPIXEL) == 0) {
@@ -3958,7 +4021,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int y = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->setPixel(x, y);
 
   } else if (strcmp(cmd, FABGLEXT_GSCROLL) == 0) {
@@ -3973,7 +4036,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int oy = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->scroll(ox, oy);
 
   } else if (strcmp(cmd, FABGLEXT_GPENWIDTH) == 0) {
@@ -3985,7 +4048,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     //    WIDTH (text) : number
     int w = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->setPenWidth(w);
 
   } else if (strcmp(cmd, FABGLEXT_GLINE) == 0) {
@@ -4006,7 +4069,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int y2 = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->drawLine(x1, y1, x2, y2);
 
   } else if (strcmp(cmd, FABGLEXT_GRECT) == 0) {
@@ -4027,7 +4090,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int y2 = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->drawRectangle(x1, y1, x2, y2);
 
   } else if (strcmp(cmd, FABGLEXT_GFILLRECT) == 0) {
@@ -4048,7 +4111,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int y2 = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->fillRectangle(x1, y1, x2, y2);
 
   } else if (strcmp(cmd, FABGLEXT_GELLIPSE) == 0) {
@@ -4069,7 +4132,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int h = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->drawEllipse(x, y, w, h);
 
   } else if (strcmp(cmd, FABGLEXT_GFILLELLIPSE) == 0) {
@@ -4090,7 +4153,7 @@ void Terminal::consumeFabGLGraphicsSeq()
     extGetByteParam();  // ';'
     int h = extGetIntParam();
     extGetByteParam();  // FABGLEXT_ENDCODE
-    if (m_canvas)
+    if (canDraw())
       m_canvas->fillEllipse(x, y, w, h);
 
   } else if (strcmp(cmd, FABGLEXT_GPATH) == 0) {
@@ -4114,7 +4177,7 @@ void Terminal::consumeFabGLGraphicsSeq()
       if (extGetByteParam() == FABGLEXT_ENDCODE)
         break;
     }
-    if (m_canvas)
+    if (canDraw())
       m_canvas->drawPath(pts, count);
 
   } else if (strcmp(cmd, FABGLEXT_GFILLPATH) == 0) {
@@ -4138,7 +4201,7 @@ void Terminal::consumeFabGLGraphicsSeq()
       if (extGetByteParam() == FABGLEXT_ENDCODE)
         break;
     }
-    if (m_canvas)
+    if (canDraw())
       m_canvas->fillPath(pts, count);
 
   } else if (strcmp(cmd, FABGLEXT_GSPRITECOUNT) == 0) {
@@ -4151,7 +4214,9 @@ void Terminal::consumeFabGLGraphicsSeq()
     int count = extGetIntParam();
     extGetByteParam();
     if (m_bitmappedDisplayController) {
-      static_cast<BitmappedDisplayController*>(m_displayController)->setSprites<Sprite>(nullptr, 0);
+      xSemaphoreTake(s_spritesMutex, portMAX_DELAY);
+      releaseSprites();
+      xSemaphoreGive(s_spritesMutex);
       freeSprites();
       if (count > 0) {
         m_spritesCount = count;
@@ -4217,8 +4282,12 @@ void Terminal::consumeFabGLGraphicsSeq()
     }
     if (m_bitmappedDisplayController && sprite < m_spritesCount) {
       auto bitmap = new Bitmap(width, height, data, format, RGB888(r, g, b), false);
+      // not drawn until showSprites() has allocated the buffer for its background
+      bool visible = m_sprites[sprite].visible;
+      m_sprites[sprite].visible = false;
       m_sprites[sprite].addBitmap(bitmap);
-      static_cast<BitmappedDisplayController*>(m_displayController)->setSprites(m_sprites, m_spritesCount);
+      showSprites();
+      m_sprites[sprite].visible = visible;
     } else {
       // error
       free(data);
@@ -4250,7 +4319,8 @@ void Terminal::consumeFabGLGraphicsSeq()
       m_sprites[sprite].setFrame(frame);
       m_sprites[sprite].x = posx;
       m_sprites[sprite].y = posy;
-      static_cast<BitmappedDisplayController*>(m_displayController)->refreshSprites();
+      if (isActive())
+        static_cast<BitmappedDisplayController*>(m_displayController)->refreshSprites();
     }
 
   } else {

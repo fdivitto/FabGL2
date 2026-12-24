@@ -600,6 +600,10 @@ void BitmappedDisplayController::setSprites(Sprite * sprites, int count, int spr
 {
   processPrimitives();
   primitivesExecutionWait();
+
+  // other tasks may still add primitives: the drawing must not see a partially updated list
+  suspendBackgroundPrimitiveExecution();
+
   m_sprites      = sprites;
   m_spriteSize   = spriteSize;
   m_spritesCount = count;
@@ -616,6 +620,8 @@ void BitmappedDisplayController::setSprites(Sprite * sprites, int count, int spr
         sprite->savedBackground = (uint8_t*) realloc(sprite->savedBackground, reqBackBufferSize);
     }
   }
+
+  resumeBackgroundPrimitiveExecution();
 }
 
 
