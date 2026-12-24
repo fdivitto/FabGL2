@@ -1,8 +1,8 @@
 # VIC20
 
 Emulator of the **Commodore VIC-20** home computer: MOS 6502 CPU, VIC 6561 video and sound chip (PAL), two VIA
-6522, memory expansions up to 35 KB, cartridges, joystick and an emulated disk drive. It includes 22 programs (games
-and demos) and can download many more from the Internet.
+6522, memory expansions up to 35 KB, cartridges, joystick and an emulated disk drive. It includes 17 programs
+and can download many more from the Internet.
 
 ## Screenshots
 
@@ -68,9 +68,8 @@ Cartridges made of several ROM files: give all the parts the same name with a di
 
 You can also copy `.PRG` and `.CRT` files to the `VIC20Store` directory of the SD card from a PC.
 
-Included programs: Arukanoido, Astro Panic, Blue Star, Dragonwing, Frogger07, Froggie, Kikstart, Kweepout,
-Nibbler, Omega Fury, Pooyan, Popeye, Pulse, Quikman, Spikes, Splatform, Tank Battalion, Tammerfors, Tetris+, and
-the demos Bah Bah, Birthday, Digit.
+Included programs: Arukanoido, Astro Panic, Blue Star, Dragonwing, Frogger07, Kweepout, Nibbler,
+Omega Fury, Pooyan, Popeye, Pulse, Quikman, Spikes, Splatform, Tammerfors, Tank Battalion, Tetris+.
 
 ## Emulated disk drive
 
