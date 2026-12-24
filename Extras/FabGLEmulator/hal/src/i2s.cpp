@@ -8,6 +8,7 @@
 //                              is wired like the TTGO VGA32 board (R 22/21, G 19/18, B 5/4, HSync 23, VSync 15),
 //                              finds the lines and the frames from the sync pulses and shows the visible area;
 //   I2S0 (DAC, 16 bit)      -> speaker: the high byte of every sample is the 8 bit DAC value, resampled to 48 kHz.
+//                              The direct (oneshot) output of the DAC is mixed with it.
 //
 // The library code (display controllers, sound generator) runs unchanged: it writes the registers and serves the
 // interrupts as on the ESP32.
@@ -361,6 +362,106 @@ static void videoDeviceThread()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // DAC + speaker (I2S0)
 
+
+// Direct output (oneshot driver): a program of the emulated computer writes the DAC and waits with software delays (SAY.COM
+// of MultitaskingCPM). The Mac is far faster than an ESP32, so the time between two writes comes from the cycles of the
+// emulated Z80, and the writer is suspended when it is ahead of the speaker.
+struct DirectOutput {
+
+  static constexpr int    SIZE     = 16384;    // samples (power of 2)
+  static constexpr double CPU_RATE = 3579545;  // Z80 cycles per second: SAY.COM gives about 6200 samples per second,
+                                               // close to the SAM speech synthesizer on a 1 MHz 6502 (estimate)
+  static constexpr double LEAD     = 0.02;     // seconds between the first write and its sound
+  static constexpr double MAXAHEAD = 0.06;     // seconds of sound written in advance
+  static constexpr double MAXGAP   = 1.0;      // a longer pause (in Z80 time) starts a new sound
+
+  // writer
+  std::mutex            mutex;
+  uint64_t              cycles  = 0;
+  double                time    = -1;          // time of the last write (seconds of Clock)
+  float                 level   = 0;
+  double                acc     = 0;           // current output sample
+  double                accTime = 0;
+
+  // output samples
+  float                 ring[SIZE];
+  std::atomic<uint32_t> head { 0 };
+  std::atomic<uint32_t> tail { 0 };
+
+  // reader
+  float                 last = 0;
+  int                   tailCount = 0;         // samples to play after the last one (the DC blocker goes back to 0)
+
+  bool active() { return head.load() != tail.load() || tailCount > 0; }
+
+  float next()
+  {
+    uint32_t t = tail.load();
+    if (head.load() != t) {
+      last = ring[t & (SIZE - 1)];
+      tail.store(t + 1);
+      tailCount = emulink::AUDIO_RATE / 5;
+    } else if (tailCount > 0)
+      --tailCount;
+    return last;
+  }
+
+  static double now() { return std::chrono::duration<double>(Clock::now().time_since_epoch()).count(); }
+
+  // adds "seconds" of the current level
+  void hold(double seconds)
+  {
+    double const period = 1.0 / emulink::AUDIO_RATE;
+    while (seconds > 0) {
+      double d = std::min(seconds, period - accTime);
+      acc     += level * d;
+      accTime += d;
+      seconds -= d;
+      if (accTime >= period * 0.999999) {
+        uint32_t h = head.load();
+        if (h - tail.load() < (uint32_t) SIZE) {
+          ring[h & (SIZE - 1)] = (float) (acc / accTime);
+          head.store(h + 1);
+        }
+        acc = accTime = 0;
+      }
+    }
+  }
+
+  void write(uint8_t value)
+  {
+    double ahead;
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      double current = now();
+      double elapsed = emu_cpuCycles > cycles ? (emu_cpuCycles - cycles) / CPU_RATE : MAXGAP;
+      if (time < 0 || elapsed >= MAXGAP || time + elapsed < current) {
+        // new sound
+        time = current + LEAD;
+        acc = accTime = 0;
+      } else {
+        hold(elapsed);
+        time += elapsed;
+      }
+      cycles = emu_cpuCycles;
+      level  = ((int) value - 128) / 128.0f;
+      ahead  = time - current;
+    }
+    if (ahead > MAXAHEAD)
+      std::this_thread::sleep_for(std::chrono::duration<double>(ahead - MAXAHEAD));
+  }
+};
+
+static DirectOutput s_direct;
+
+__thread uint64_t emu_cpuCycles = 0;
+
+void emu_dacWrite(uint8_t value)
+{
+  s_direct.write(value);
+}
+
+
 struct Speaker {
   // resampler
   double   pos      = 0;      // position of the next output sample, in input samples (relative to prev)
@@ -373,6 +474,7 @@ struct Speaker {
   void push(float v)
   {
     auto link = emu_link();
+    v += s_direct.next();
     // DC blocker
     float y = v - dcX + 0.9995f * dcY;
     dcX = v;
@@ -386,7 +488,51 @@ struct Speaker {
       link->audioWrite.store(w + 1);
     }
   }
+
+  // plays only the direct output, for the time elapsed since the previous call
+  void playDirect()
+  {
+    auto now = Clock::now();
+    double elapsed = std::min(std::chrono::duration<double>(now - lastDirect).count(), 0.02);
+    lastDirect = now;
+    bool active = s_direct.active();
+    if (active || directPlaying)
+      emu_setStatus(emulink::STATUS_SOUND, active);
+    directPlaying = active;
+    if (!active) {
+      directSamples = 0;
+      return;
+    }
+    // keeps the ring around 50 ms
+    auto link = emu_link();
+    uint32_t fill = link->audioWrite.load() - link->audioRead.load();
+    double adj = std::clamp((2400.0 - (double) fill) / 2400.0 * 0.01, -0.01, 0.01);
+    for (directSamples += elapsed * emulink::AUDIO_RATE * (1.0 + adj); directSamples >= 1.0; directSamples -= 1.0)
+      push(0);
+  }
+
+  Clock::time_point lastDirect;
+  double            directSamples = 0;
+  bool              directPlaying = false;
 };
+
+
+// the speaker is used by the I2S0 thread while the DMA is running, otherwise by the thread of the direct output
+static Speaker    s_speaker;
+static std::mutex s_speakerMutex;
+
+
+static void directOutputThread()
+{
+  pthread_setname_np("emu DAC (direct)");
+  while (true) {
+    {
+      std::lock_guard<std::mutex> lock(s_speakerMutex);
+      s_speaker.playDirect();
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
+}
 
 
 static void audioDeviceThread()
@@ -394,10 +540,11 @@ static void audioDeviceThread()
   pthread_setname_np("emu I2S0 (DAC)");
   auto & dev = s_dev[0];
   auto link = emu_link();
-  Speaker spk;
+  Speaker & spk = s_speaker;
 
   while (true) {
     lldesc_t * desc = waitStart(dev);
+    std::lock_guard<std::mutex> lock(s_speakerMutex);
     int generation = emu_i2sModuleGeneration(0);
     dev.runningGeneration = generation;
     double rate = clockRate(dev.regs);
@@ -413,6 +560,7 @@ static void audioDeviceThread()
 
       if (!dev.regs->conf.tx_start) {
         emu_setStatus(emulink::STATUS_SOUND, false);
+        spk.playDirect();
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
         startTime = Clock::now() - std::chrono::nanoseconds((int64_t)(sampleCount * 1e9 / rate));
         continue;
@@ -475,6 +623,7 @@ void emu_i2sInit()
 {
   std::thread(videoDeviceThread).detach();
   std::thread(audioDeviceThread).detach();
+  std::thread(directOutputThread).detach();
 }
 
 

@@ -38,6 +38,7 @@ bool   emu_i2sModuleEnabled(int i2s);                  // clock enabled and not 
 int    emu_i2sModuleGeneration(int i2s);               // incremented at every reset / disable
 
 // peripherals
+void emu_dacWrite(uint8_t value);                      // i2s.cpp: direct (oneshot) output of the DAC
 void emu_i2sInit();                                    // i2s.cpp: starts the I2S0/I2S1 devices
 void emu_i2sModuleChanged(int i2s);                    // i2s.cpp: called when the module is disabled/reset (stops DMA synchronously)
 void emu_ps2Init();                                    // ps2.cpp

@@ -76,7 +76,7 @@ with the FabGL library and a host implementation of the parts of ESP-IDF that Fa
   emulated interrupts; a new task with a higher priority runs before its creator continues, like on the ESP32.
 - **I2S + DMA**: the library builds its DMA descriptor chains as on the ESP32; a device thread walks them at the
   pixel clock programmed in the I2S/APLL registers. I2S1 (VGA) goes to the monitor, which decodes the sync signals
-  through the GPIO matrix (TTGO VGA32 wiring) and shows the visible area; I2S0 (DAC) goes to the speaker. The
+  through the GPIO matrix (TTGO VGA32 wiring) and shows the visible area; I2S0 (DAC) goes to the speaker, mixed with the values written directly to the DAC. The
   `out_eof` interrupts run the handlers of the library, so direct scanline drawing and frame timing behave like on
   the board.
 - **PS/2**: the `PS2Controller` (a ULP program on the ESP32) is replaced by emulated keyboard and mouse devices that

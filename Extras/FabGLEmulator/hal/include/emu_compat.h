@@ -20,6 +20,12 @@ char * ultoa(unsigned long value, char * str, int base);
 }
 #endif
 
+// CPU cycles executed by the emulated Z80 of the current thread (added by Z80::step()): gives the timing of the
+// programs that write the DAC directly with software delays (see i2s.cpp)
+#ifdef __cplusplus
+extern __thread uint64_t emu_cpuCycles;
+#endif
+
 // newlib + the ESP-IDF headers include <algorithm> transitively (std::min/std::max used without it)
 #ifdef __cplusplus
 #include <algorithm>

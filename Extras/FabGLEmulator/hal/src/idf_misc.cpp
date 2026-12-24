@@ -454,7 +454,7 @@ extern "C" esp_err_t esp_task_wdt_reset(void)                                   
 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-// DAC (the DMA output is decoded by the I2S0 device in i2s.cpp), ADC, sigma-delta, ULP
+// DAC (the DMA output is decoded by the I2S0 device in i2s.cpp, that plays also the oneshot output), ADC, sigma-delta, ULP
 
 extern "C" void dac_ll_pad_set_data_source(dac_channel_t chan, dac_data_source_t source) { }
 extern "C" void dac_ll_dma_clk_inv(bool inv) { }
@@ -463,9 +463,15 @@ extern "C" void dac_ll_pad_power_down(dac_channel_t chan) { }
 extern "C" void dac_ll_sync_by_adc(bool enable) { }
 extern "C" void dac_ll_update_output_value(dac_channel_t chan, uint8_t value) { }
 
-extern "C" esp_err_t dac_oneshot_new_channel(const dac_oneshot_config_t * cfg, dac_oneshot_handle_t * ret_handle)  { *ret_handle = (dac_oneshot_handle_t) 1; return ESP_OK; }
+extern "C" esp_err_t dac_oneshot_new_channel(const dac_oneshot_config_t * cfg, dac_oneshot_handle_t * ret_handle)  { *ret_handle = (dac_oneshot_handle_t) (uintptr_t) (cfg->chan_id + 1); return ESP_OK; }
 extern "C" esp_err_t dac_oneshot_del_channel(dac_oneshot_handle_t handle)                                        { return ESP_OK; }
-extern "C" esp_err_t dac_oneshot_output_voltage(dac_oneshot_handle_t handle, uint8_t digi_value)                 { return ESP_OK; }
+
+extern "C" esp_err_t dac_oneshot_output_voltage(dac_oneshot_handle_t handle, uint8_t digi_value)
+{
+  if (handle == (dac_oneshot_handle_t) (uintptr_t) (DAC_CHAN_0 + 1))  // GPIO 25 = speaker
+    emu_dacWrite(digi_value);
+  return ESP_OK;
+}
 
 extern "C" esp_err_t adc_oneshot_io_to_channel(int io_num, adc_unit_t * unit_id, adc_channel_t * channel)
 {

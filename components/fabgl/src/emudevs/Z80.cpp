@@ -1918,7 +1918,13 @@ int Z80::step()
   Z80_FETCH_BYTE(pc, opcode);
   state.pc = pc + 1;
 
+  #ifdef FABGL_EMULATED
+  int cycles = intemulate(opcode, elapsed_cycles);
+  emu_cpuCycles += cycles;
+  return cycles;
+  #else
   return intemulate(opcode, elapsed_cycles);
+  #endif
 }
 
 
