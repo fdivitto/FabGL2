@@ -4381,7 +4381,8 @@ Rect uiScrollableControl::clientRect(uiOrigin origin)
 
 uiCustomListBox::uiCustomListBox(uiWindow * parent, const Point & pos, const Size & size, bool visible, uint32_t styleClassID)
   : uiScrollableControl(parent, pos, size, visible, 0),
-    m_firstVisibleItem(0)
+    m_firstVisibleItem(0),
+    m_mouseDownOnItem(false)
 {
   objectType().uiCustomListBox = true;
 
@@ -4446,6 +4447,11 @@ void uiCustomListBox::processEvent(uiEvent * event)
 
     case UIEVT_CLICK:
       onClick();
+      if (m_mouseDownOnItem) {
+        int idx = getItemAtMousePos(event->params.mouse.status.X, event->params.mouse.status.Y);
+        if (idx >= 0)
+          onItemClick(idx);
+      }
       break;
 
     case UIEVT_DBLCLICK:
@@ -4648,6 +4654,7 @@ int uiCustomListBox::getItemAtMousePos(int mouseX, int mouseY)
 void uiCustomListBox::mouseDownSelect(int mouseX, int mouseY)
 {
   int idx = getItemAtMousePos(mouseX, mouseY);
+  m_mouseDownOnItem = idx >= 0;
   if (idx >= 0) {
     if (app()->keyboard()->isVKDown(VK_LCTRL) || app()->keyboard()->isVKDown(VK_RCTRL)) {
       // CTRL is down
@@ -4929,6 +4936,11 @@ void uiCustomComboBox::processEvent(uiEvent * event)
       listbox()->onChange = [&]() {
         updateEditControl();
         onChange();
+      };
+      listbox()->onItemClick = [&](int index) {
+        // item chosen with the mouse (uiSplitButton has already closed the list)
+        if (isListBoxOpen())
+          closeListBox();
       };
       listbox()->onKeyType = [&](uiKeyEventInfo const & key) {
         if (key.VK == VK_TAB || key.VK == VK_RETURN) {

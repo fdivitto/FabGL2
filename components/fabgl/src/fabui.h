@@ -2275,6 +2275,14 @@ public:
   Delegate<> onClick;
 
   /**
+   * @brief Item click event delegate
+   *
+   * This delegate is called when the mouse button is pressed and released on the items (not on the scroll bars or on
+   * the empty area). The parameter is the index of the item where the button has been released.
+   */
+  Delegate<int> onItemClick;
+
+  /**
    * @brief Mouse double click event delegate
    *
    * This delegate is called when the mouse button is double pressed and released on the same position.
@@ -2316,6 +2324,7 @@ private:
   uiListBoxStyle m_listBoxStyle;
   uiListBoxProps m_listBoxProps;
   int            m_firstVisibleItem;     // the item on the top
+  bool           m_mouseDownOnItem;      // the last mouse button down was on an item
 };
 
 
