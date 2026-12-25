@@ -925,8 +925,10 @@ bool SoundGenerator::i2s_init()
   chanConfig.dma_desc_num  = 4;
   chanConfig.dma_frame_num = 256;
   chanConfig.auto_clear    = true;     // silence when the task doesn't write (not playing)
-  if (i2s_new_channel(&chanConfig, &m_i2sChan, nullptr) != ESP_OK) {
-    m_i2sChan = nullptr;
+  bool input = m_useInput && cfg.DIN >= 0;
+  if (i2s_new_channel(&chanConfig, &m_i2sChan, input ? &m_i2sInChan : nullptr) != ESP_OK) {
+    m_i2sChan   = nullptr;
+    m_i2sInChan = nullptr;
     return false;
   }
 
@@ -938,12 +940,19 @@ bool SoundGenerator::i2s_init()
   stdConfig.gpio_cfg.bclk = (gpio_num_t) cfg.BCLK;
   stdConfig.gpio_cfg.ws   = (gpio_num_t) cfg.WS;
   stdConfig.gpio_cfg.dout = (gpio_num_t) cfg.DOUT;
-  stdConfig.gpio_cfg.din  = GPIO_NUM_NC;
-  if (i2s_channel_init_std_mode(m_i2sChan, &stdConfig) != ESP_OK || i2s_channel_enable(m_i2sChan) != ESP_OK) {
+  stdConfig.gpio_cfg.din  = input ? (gpio_num_t) cfg.DIN : GPIO_NUM_NC;
+  if (i2s_channel_init_std_mode(m_i2sChan, &stdConfig) != ESP_OK ||
+      (input && i2s_channel_init_std_mode(m_i2sInChan, &stdConfig) != ESP_OK) ||
+      i2s_channel_enable(m_i2sChan) != ESP_OK) {
     i2s_del_channel(m_i2sChan);
     m_i2sChan = nullptr;
+    if (m_i2sInChan)
+      i2s_del_channel(m_i2sInChan);
+    m_i2sInChan = nullptr;
     return false;
   }
+  if (input)
+    i2s_channel_enable(m_i2sInChan);
 
   // codec (needs MCLK running)
   if (cfg.codec == SoundCodec::ES8311) {
@@ -985,6 +994,11 @@ void SoundGenerator::i2s_end()
     i2s_del_channel(m_i2sChan);
     m_i2sChan = nullptr;
   }
+  if (m_i2sInChan) {
+    i2s_channel_disable(m_i2sInChan);
+    i2s_del_channel(m_i2sInChan);
+    m_i2sInChan = nullptr;
+  }
   if (s_I2SConfig.ampEnable >= 0)
     gpio_set_level((gpio_num_t) s_I2SConfig.ampEnable, s_I2SConfig.ampActiveHigh ? 0 : 1);
   if (m_codec) {
@@ -993,6 +1007,16 @@ void SoundGenerator::i2s_end()
     m_codec = nullptr;
   }
   m_i2c = nullptr;    // shared bus, not owned
+}
+
+
+bool SoundGenerator::openInput()
+{
+  if (!m_initDone) {
+    m_useInput = true;
+    init();
+  }
+  return m_i2sInChan != nullptr;
 }
 
 

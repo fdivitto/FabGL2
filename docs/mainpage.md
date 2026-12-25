@@ -36,6 +36,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_DrumMachine "FabGL Drum"</b><br>Drum machine with 16 instruments, 32 step sequencer, song mode and 8 kits
 </div>
 <div class="fabgl-shot">
+@image html chordfinder_1.webp
+<b>@ref app_ChordFinder "ChordFinder"</b><br>Recognizes the chords played on a piano with the microphone and writes the chord chart (ESP32-S3)
+</div>
+<div class="fabgl-shot">
 @image html pcemulator_4.webp
 <b>@ref app_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
 </div>
@@ -108,8 +112,8 @@ Arcade and retro games with sprites, collision detection, sampled sounds and sca
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_music "Music"</b><br>
-A polyphonic synthesizer with Bluetooth MIDI, a drum machine, songs and retro sound effects.<br>
-@ref app_Synth "Synth" &middot; @ref app_DrumMachine "Drum machine" &middot; @ref app_Songs "Songs" &middot; @ref app_SoundChipSimulator "Sound effects"
+A polyphonic synthesizer with Bluetooth MIDI, a drum machine, chord recognition, songs and retro sound effects.<br>
+@ref app_Synth "Synth" &middot; @ref app_DrumMachine "Drum machine" &middot; @ref app_ChordFinder "Chord finder" &middot; @ref app_Songs "Songs" &middot; @ref app_SoundChipSimulator "Sound effects"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_inputoutput "Input/Output"</b><br>
@@ -257,7 +261,7 @@ everything on board; otherwise the circuits are simple:
 | Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse, fabgl::GameController |
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
-| Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI |
+| Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI, fabgl::Microphone, fabgl::ChordRecognizer |
 | Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
 | System | fabgl::FileBrowser, fabgl::Preferences, fabgl::PresetBank, fabgl::SerialPort, fabgl::UARTStream, fabgl::I2C, fabgl::DS3231, fabgl::MCP23S17 |
 | Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |

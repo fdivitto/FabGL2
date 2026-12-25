@@ -15,7 +15,7 @@ images run on the Freenove ESP32-S3 Display boards (FNK0104S, FNK0115Q).
 |---|---|---|
 | @ref apps_emulators "Emulators" | `apps/Emulators` | @ref app_Altair8800 "Altair8800", @ref app_AppleII "AppleII", @ref app_CHIP8 "CHIP8", @ref app_MacEmulator "MacEmulator", @ref app_MSX "MSX", @ref app_MultitaskingCPM "MultitaskingCPM", @ref app_PCEmulator "PCEmulator", @ref app_VIC20 "VIC20", @ref app_ZXSpectrum "ZXSpectrum" |
 | @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_Freedoom "Freedoom", @ref app_SpaceInvaders "SpaceInvaders" |
-| @ref apps_music "Music" | `apps/Music` | @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_Synth "Synth" |
+| @ref apps_music "Music" | `apps/Music` | @ref app_ChordFinder "ChordFinder", @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
 | @ref apps_libraryfeatures "Library features" | `apps/LibraryFeatures` | @ref app_Audio "Audio", @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes", @ref app_BTMouseStudio "BTMouseStudio", @ref app_CollisionDetection "CollisionDetection", @ref app_CompositeBaseExample "CompositeBaseExample", @ref app_DirectVGA "DirectVGA", @ref app_DoubleBuffer "DoubleBuffer", @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_HardwareTest "HardwareTest", @ref app_InputBox "InputBox", @ref app_KeyboardScanCodes "KeyboardScanCodes", @ref app_KeyboardVirtualKeys "KeyboardVirtualKeys", @ref app_LoopbackTerminal "LoopbackTerminal", @ref app_ModelineStudio "ModelineStudio", @ref app_MouseOnScreen "MouseOnScreen", @ref app_MouseStudio "MouseStudio", @ref app_SimpleTerminalOut "SimpleTerminalOut", @ref app_SimpleTextTerminalOut "SimpleTextTerminalOut", @ref app_Sprites "Sprites", @ref app_TerminalCharSet "TerminalCharSet", @ref app_TFTTest "TFTTest" |
 | @ref apps_developing "Developing" | `apps/Developing` | @ref app_FabBASIC "FabBASIC", @ref app_FabBASICRunner "FabBASICRunner" |
@@ -60,7 +60,7 @@ The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards wi
 I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
 480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
 both, the board is detected at startup (fabgl::Board) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults:
-@ref app_TFTTest (ESP32-S3 only),
+@ref app_TFTTest and @ref app_ChordFinder (ESP32-S3 only),
 @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator, @ref app_PCEmulator, @ref app_ZXSpectrum, @ref app_MSX, @ref app_CHIP8,
 @ref app_Synth and @ref app_DrumMachine. With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then
 `sdkconfig.defaults.esp32s3`. Select the target in the same command that builds and flashes, inside the app folder:
@@ -123,10 +123,11 @@ Complete games: sprites and collision detection, sampled sounds, joystick and mo
 
 # Music {#apps_music}
 
-Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, songs and retro sound chip effects. Folder `apps/Music`.
+Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, chord recognition, songs and retro sound chip effects. Folder `apps/Music`.
 
 | App | Description |
 |---|---|
+| @subpage app_ChordFinder "ChordFinder" | Real time chord recognition with the microphone: jazz chord symbols, metronome, chord charts exported to PDF, MusicXML and text, touch interface in four languages (ESP32-S3 only) |
 | @subpage app_DrumMachine "DrumMachine" | Sample based drum machine in the LinnDrum / LM Drum style: 16 instruments, faders, 32 step sequencer, song mode, 32 patterns, 8 kits (acoustic, TR-808, TR-909, CR-78, LM-1, LM-2, DMX style), user WAV sounds from SD card |
 | @subpage app_Songs "Songs" | Songs written as text strings, played with a software ADSR sound chip |
 | @subpage app_SoundChipSimulator "SoundChipSimulator" | Catalog of retro sound effects (ADSR envelope + frequency sweep) |

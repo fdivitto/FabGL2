@@ -131,6 +131,66 @@ CoreUsage::quietCore() instead of an interrupt, so the 8 bit quantization of the
 setOversampling() is ignored. `FABGL_HAS_I2S_CODEC` (`fabglconf.h`) tells whether this output is available.
 
 
+# Microphone (ESP32-S3) {#sound_microphone}
+
+fabgl::Microphone reads the sound input as 16 bit mono samples, at the sample rate of the SoundGenerator. Input and
+output work at the same time.
+
+```cpp
+fabgl::SoundGenerator soundGenerator(16000);
+fabgl::Microphone     microphone;
+
+if (microphone.begin(&soundGenerator)) {        // before the first play()
+  int16_t samples[256];
+  int count = microphone.read(samples, 256);    // waits for the samples
+}
+```
+
+The default fabgl::MicrophoneConfig is the one of the board detected by fabgl::Board:
+
+- Freenove FNK0104S: built-in microphone, connected to the ES8311 codec
+- Freenove FNK0115Q: the board has **no microphone**. MicrophoneConfig::FreenoveFNK0115External() gives the pins for an
+  external I2S microphone, shared with the SD card slot (not tested yet)
+- other boards: a configuration with `MicrophoneType::I2S` and the pins of an I2S microphone (INMP441 and similar)
+- FabGL Emulator: the microphone of the Mac, or the audio file named by `FABGL_EMU_MIC`
+
+On the classic ESP32 begin() returns false.
+
+
+# Chord recognition {#sound_chords}
+
+fabgl::ChordRecognizer tells which chord a piano, or another polyphonic instrument, is playing: 36 qualities on the 12
+roots, with inversions. It has no hardware dependency: give it the samples with write(), from the microphone or from a
+file.
+
+```cpp
+fabgl::ChordRecognizer recognizer;
+recognizer.begin(16000);                        // about 220 KB, in PSRAM
+
+while (true) {
+  int count = microphone.read(samples, 256);
+  if (recognizer.write(samples, count) && recognizer.chord().valid()) {
+    char name[32];
+    fabgl::ChordRecognizer::format(recognizer.chord(), name, sizeof(name));    // "Bbm7(b5)"
+    printf("%s  %d%%\n", name, recognizer.confidence());
+  }
+}
+```
+
+For music with many instruments, drums and voices call `recognizer.setSource(fabgl::ChordSource::Song)`: it recognizes only
+the 8 most common qualities, without inversions, and answers more slowly (up to about a second), but the melody and the
+drums don't disturb it. In this mode chordStart() is the estimated time of the change, that can precede the
+previous chord reported, when that one was wrong.
+
+setUseKey() makes the tonality of the last chords decide when two chords are almost equally likely (`Am7` or `A7(#9)`). A foreign chord heard
+clearly is still recognized and the key follows the modulations. Call resetKey() when another piece begins. It is off by default.
+
+noteOn() tells the single notes, chordStart() when the chord was attacked (or changed, when it is played legato), tuning() how far the instrument is from 440 Hz.
+format() writes the names also in Italian (`SIbm7(b5)`). simplify() reduces a chord to a major, minor or diminished
+triad or a dominant seventh (Dm9 -> Dm, G13 -> G7, Bm7(b5) -> Bdim). On ESP32-S3 it takes about 20% of a core: call it from its own
+task. The @ref app_ChordFinder app uses both classes.
+
+
 # Polyphonic synthesizer {#sound_synth}
 
 fabgl::PolySynth plays notes with a pool of voices (8 by default). Each voice (fabgl::SynthVoice) is an oscillator

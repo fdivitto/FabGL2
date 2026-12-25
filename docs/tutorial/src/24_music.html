@@ -4,7 +4,8 @@
 <p class="lead">Two complete instruments show what the sound engine and the GUI can do together: an 8-voice
 polyphonic synthesizer and a drum machine in the style of the early eighties. Both are played from the PS/2 keyboard
 and the mouse, store their sounds in flash and run their audio engine inside the sound interrupt, so the timing never
-depends on what the user interface is doing. With Songs and SoundChipSimulator they are in <code>apps/Music</code>.</p>
+depends on what the user interface is doing. With ChordFinder, that listens instead of
+playing, Songs and SoundChipSimulator they are in <code>apps/Music</code>.</p>
 
 <h2>FabGL Synth</h2>
 
@@ -96,6 +97,34 @@ recording, the pads are written into the pattern at the nearest step.</p>
     <code>uiStepGrid</code>; dialogs with a file browser.</li>
   <li>Large constant data in flash (3 MB of samples) with a custom partition table.</li>
 </ul>
+
+<h2>ChordFinder</h2>
+
+<figure class="shot"><img src="apps/Music/ChordFinder/screenshots/chordfinder_1.webp"><figcaption>ChordFinder: the
+chord, its notes, the last chords and the keys heard</figcaption></figure>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Music/ChordFinder</code></dd>
+  <dt>Boards</dt><dd>ESP32-S3 with touch display and microphone (Freenove FNK0104S), or the FabGL Emulator</dd>
+  <dt>Sound</dt><dd>Microphone and ChordRecognizer at 16 kHz, metronome on the speaker</dd>
+  <dt>Input</dt><dd>touch screen only</dd>
+  <dt>Storage</dt><dd>songs in SPIFFS, exports to the SD card</dd>
+</dl>
+
+<p>ChordFinder listens to a piano and shows the chord being played, with jazz chord symbols. With the metronome running it
+also writes the chords in a chart, bar by bar, to be saved and exported as PDF, MusicXML or text. A second mode follows whole songs, with drums and
+voices, recognizing only the most common chords. The note names can be English or Italian, the interface speaks four languages.</p>
+
+<h3>What it teaches</h3>
+
+<ul>
+  <li><code>Microphone</code> and <code>ChordRecognizer</code>: sound input and analysis in a task of their own.</li>
+  <li>Measuring time with the samples: the metronome is a <code>WaveformGenerator</code>, and the attack of a chord is
+    compared with its beats.</li>
+  <li>A touch interface with custom controls, painted in memory and copied to the screen at once.</li>
+</ul>
+
+<p>The Freenove FNK0115Q has no microphone: the README of the app tells how to connect an external one.</p>
 
 <h2>Songs and SoundChipSimulator</h2>
 

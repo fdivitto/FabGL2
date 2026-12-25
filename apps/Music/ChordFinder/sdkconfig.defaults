@@ -1,0 +1,38 @@
+# FabGL2 app - ESP-IDF configuration defaults
+# Boards: Freenove ESP32-S3 Display FNK0104 (native USB) and FNK0115 (CH340 USB-UART on UART0): ESP32-S3R8,
+# 16 MB flash. The board is detected at runtime (fabgl::Board)
+CONFIG_IDF_TARGET="esp32s3"
+
+# Flash / partitions
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Performance
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_FREERTOS_HZ=1000
+
+# Run app_main() on CPU1 with a larger stack (FabGL video tasks are pinned to the core not used by WiFi)
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_ESP_MAIN_TASK_AFFINITY_CPU1=y
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+
+# console on UART0 (FNK0115: CH340), output copied to the USB-Serial/JTAG port (FNK0104: USB-C connector).
+# fabgl::UARTStream port 0 reads from the USB-Serial/JTAG port when a USB host is connected to it
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
+
+# no PS/2 ports on ESP32-S3 (Bluetooth input only): the ULP coprocessor is not needed
+CONFIG_ULP_COPROC_ENABLED=n
+
+# 8 MB octal PSRAM of the ESP32-S3R8
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_USE_MALLOC=y
+
+# SD card: long file names (exported songs)
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=255

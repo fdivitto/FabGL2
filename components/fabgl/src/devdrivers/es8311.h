@@ -47,7 +47,8 @@ namespace fabgl {
 /**
  * @brief Everest Semiconductor ES8311 mono audio codec (I2C control, I2S audio)
  *
- * Only the playback path is configured: I2S slave, 16 bit Philips format, MCLK = 256 x sample rate on the MCLK pin.
+ * I2S slave, 16 bit Philips format, MCLK = 256 x sample rate on the MCLK pin. begin() configures the playback path,
+ * beginInput() adds the microphone (see fabgl::Microphone).
  * SoundGenerator uses it when the I2S output names a codec (see SoundI2SConfig): applications don't need to use this
  * class directly.
  *
@@ -98,6 +99,27 @@ public:
    * @param value True to mute
    */
   void mute(bool value);
+
+  /**
+   * @brief Powers up the analog microphone input (after begin())
+   *
+   * The samples of the microphone are sent on the left channel of the I2S data output of the codec.
+   *
+   * @param gain Microphone gain, 0 to 100 (see setInputGain())
+   */
+  bool beginInput(int gain = 60);
+
+  /**
+   * @brief Powers down the microphone input
+   */
+  void endInput();
+
+  /**
+   * @brief Sets the gain of the microphone input
+   *
+   * @param value 0 (0 dB) to 100 (72 dB): analog amplifier up to 30 dB, then digital gain, in 6 dB steps
+   */
+  void setInputGain(int value);
 
   /** @brief Reads a register (-1 on error) */
   int readReg(int reg);

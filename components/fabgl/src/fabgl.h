@@ -156,6 +156,8 @@
 #include "collisiondetector.h"
 #include "devdrivers/soundgen.h"
 #include "devdrivers/drummachine.h"
+#include "devdrivers/microphone.h"
+#include "devdrivers/chordrecognizer.h"
 #include "preferences.h"
 
 

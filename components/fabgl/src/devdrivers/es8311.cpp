@@ -117,6 +117,38 @@ void ES8311::end()
 }
 
 
+bool ES8311::beginInput(int gain)
+{
+  if (!m_i2c)
+    return false;
+  writeReg(0x17, 0xbf);         // ADC volume 0 dB
+  writeReg(0x15, 0x40);         // soft ramp of the ADC volume
+  writeReg(0x18, 0x00);         // no automatic level control: it would change the level of the fading notes
+  writeReg(0x1b, 0x0a);         // high pass filter (offset)
+  writeReg(0x1c, 0x6a);         // equalizer bypassed, offset removed
+  setInputGain(gain);
+  return writeReg(0x0e, 0x02);  // PGA and ADC modulator on
+}
+
+
+void ES8311::endInput()
+{
+  writeReg(0x17, 0x00);
+  writeReg(0x14, 0x10);
+}
+
+
+void ES8311::setInputGain(int value)
+{
+  value = value < 0 ? 0 : (value > 100 ? 100 : value);
+  int steps   = (value * 12 + 50) / 100;              // 6 dB each
+  int analog  = steps < 5 ? steps : 5;                // PGA: 3 dB steps, 0 to 30 dB
+  int digital = steps - analog;                       // ADC scale: 6 dB steps, 0 to 42 dB. A room microphone needs most of it
+  writeReg(0x14, 0x10 | (analog * 2));                // analog microphone on MIC1
+  writeReg(0x16, 0x20 | digital);
+}
+
+
 void ES8311::setVolume(int value)
 {
   value = value < 0 ? 0 : (value > 100 ? 100 : value);

@@ -85,12 +85,14 @@ add_library(fabgl_hal OBJECT
   hal/src/freertos.cpp
   hal/src/i2s.cpp
   hal/src/idf_misc.cpp
+  hal/src/mic.cpp
   hal/src/net.cpp
   hal/src/nvs.cpp
   hal/src/ps2.cpp
   hal/src/serial.cpp
   hal/src/vfs.cpp)
-target_link_libraries(fabgl_hal PUBLIC emu_settings CURL::libcurl ZLIB::ZLIB)
+target_link_libraries(fabgl_hal PUBLIC emu_settings CURL::libcurl ZLIB::ZLIB
+  "-framework AudioToolbox" "-framework CoreFoundation")
 target_include_directories(fabgl_hal PRIVATE hal/src)
 
 

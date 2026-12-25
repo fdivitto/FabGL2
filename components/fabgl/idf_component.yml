@@ -47,6 +47,7 @@ examples:
   - path: ../../apps/Games/Freedoom
   - path: ../../apps/Games/SpaceInvaders
   # Music
+  - path: ../../apps/Music/ChordFinder
   - path: ../../apps/Music/DrumMachine
   - path: ../../apps/Music/Songs
   - path: ../../apps/Music/SoundChipSimulator

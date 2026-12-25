@@ -15,5 +15,6 @@
   <key>NSHighResolutionCapable</key>       <true/>
   <key>NSPrincipalClass</key>              <string>NSApplication</string>
   <key>LSApplicationCategoryType</key>     <string>public.app-category.developer-tools</string>
+  <key>NSMicrophoneUsageDescription</key>  <string>The emulated board uses the microphone of the Mac (for example the ChordFinder app).</string>
 </dict>
 </plist>

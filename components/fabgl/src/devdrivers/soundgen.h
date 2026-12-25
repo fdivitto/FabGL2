@@ -397,6 +397,7 @@ struct SoundI2SConfig {
   int        BCLK          = -1;    /**< Bit clock GPIO */
   int        WS            = -1;    /**< Word select (LRCK) GPIO */
   int        DOUT          = -1;    /**< Data output GPIO, -1 = no I2S output */
+  int        DIN           = -1;    /**< Data input GPIO (microphone of the codec, see fabgl::Microphone), -1 = none */
   int        ampEnable     = -1;    /**< Amplifier enable GPIO, -1 = none */
   bool       ampActiveHigh = true;  /**< Amplifier enable polarity */
   SoundCodec codec         = SoundCodec::None;  /**< Codec to configure through I2C */
@@ -405,10 +406,10 @@ struct SoundI2SConfig {
   int        codecAddress  = 0x18;  /**< I2C address of the codec */
   int        codecVolume   = 100;   /**< Codec volume, 0..100 (see ES8311::setVolume()) */
 
-  /** @brief Freenove ESP32-S3 Display (FNK0104): ES8311 (MCLK 4, BCLK 5, WS 7, DOUT 8, I2C SDA 16, SCL 15), amplifier enable on GPIO 1 (active low) */
+  /** @brief Freenove ESP32-S3 Display (FNK0104): ES8311 (MCLK 4, BCLK 5, WS 7, DOUT 8, DIN 6, I2C SDA 16, SCL 15), amplifier enable on GPIO 1 (active low) */
   static SoundI2SConfig FreenoveFNK0104() {
     SoundI2SConfig c;
-    c.MCLK = 4; c.BCLK = 5; c.WS = 7; c.DOUT = 8;
+    c.MCLK = 4; c.BCLK = 5; c.WS = 7; c.DOUT = 8; c.DIN = 6;
     c.ampEnable = 1; c.ampActiveHigh = false;
     c.codec = SoundCodec::ES8311; c.I2CSDA = 16; c.I2CSCL = 15;
     return c;
@@ -689,6 +690,21 @@ public:
    * @param value Volume, 0 (mute) to 100 (0 dB)
    */
   void setCodecVolume(int value);
+
+  /**
+   * @brief Starts the I2S output with the microphone input of the codec (used by fabgl::Microphone)
+   *
+   * Input and output share the clocks: call it before the first play().
+   *
+   * @return False when the output has no input pin (SoundI2SConfig::DIN), or it was already started without the input
+   */
+  bool openInput();
+
+  /** @brief I2S input channel (nullptr = not open), see openInput() */
+  i2s_chan_handle_t inputChannel() { return m_i2sInChan; }
+
+  /** @brief Codec (nullptr = none, or not started) */
+  ES8311 * codec() { return m_codec; }
 #endif
 
 
@@ -748,6 +764,8 @@ private:
   static SoundI2SConfig s_I2SConfig;
   static bool           s_I2SConfigSet;   // false = SoundI2SConfig::board() at the first use
   i2s_chan_handle_t   m_i2sChan   = nullptr;
+  i2s_chan_handle_t   m_i2sInChan = nullptr;   // microphone input (openInput())
+  bool                m_useInput  = false;
   TaskHandle_t        m_i2sTask   = nullptr;
   SemaphoreHandle_t   m_mixMutex  = nullptr;   // held while the task mixes a block
   I2C *               m_i2c       = nullptr;

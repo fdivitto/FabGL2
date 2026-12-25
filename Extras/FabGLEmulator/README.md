@@ -104,6 +104,7 @@ FABGL_EMU_SCREENSHOT=/tmp/shot.png FABGL_EMU_EXIT_AFTER=5000 FABGL_EMU_KEYS=$'he
 | `FABGL_EMU_SD` | SD card folder |
 | `FABGL_EMU_DATA` | NVS/SPIFFS folder |
 | `FABGL_EMU_SERIAL` | `shell` (default) or `console` for the serial ports other than UART0 |
+| `FABGL_EMU_MIC` | audio file (WAV, AIFF, M4A...) heard by the microphone instead of the one of the Mac |
 | `FABGL_EMU_WAIT_DEBUGGER` | wait for a debugger to attach before starting |
 
 ### Debugging an app

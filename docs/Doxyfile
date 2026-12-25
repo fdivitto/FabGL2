@@ -805,6 +805,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/Games/ElMuro/README.md \
                          ../apps/Games/Freedoom/README.md \
                          ../apps/Games/SpaceInvaders/README.md \
+                         ../apps/Music/ChordFinder/README.md \
                          ../apps/Music/DrumMachine/README.md \
                          ../apps/Music/Songs/README.md \
                          ../apps/Music/SoundChipSimulator/README.md \
@@ -985,6 +986,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/Games/ElMuro/screenshots \
                          ../apps/Games/Freedoom/screenshots \
                          ../apps/Games/SpaceInvaders/screenshots \
+                         ../apps/Music/ChordFinder/screenshots \
                          ../apps/Music/DrumMachine/screenshots \
                          ../apps/Music/Synth/screenshots \
                          ../apps/InputOutput/AnsiTerminal/screenshots \
