@@ -263,6 +263,9 @@ void Machine::runFrame()
     m_CPUStart = m_CPU.cycles();
     processEvents();
   }
+  // 64 KB ROM: the lower bytes of the sound buffer set the speed of the 400K drives
+  if (!isPlus())
+    m_IWM.setSpeedBuffer(m_ram + m_ramSize - (m_mainSound ? 0x300 : 0x5f00), SOUND_SAMPLES);
   updateSound(frameEnd);
   if (m_soundCallback)
     m_soundCallback(m_soundContext, (int8_t const *) m_soundBuf, SOUND_SAMPLES);

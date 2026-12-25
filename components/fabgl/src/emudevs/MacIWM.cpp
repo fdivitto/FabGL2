@@ -63,6 +63,18 @@ static int zoneRPM(int cylinder)
 }
 
 
+// PWM of the motor speed (400K drives): pulse length of each 6 bit value. The pulse ends when a shift register loaded with
+// the value (v = v >> 1 | (bit 0 ^ bit 1) << 5) reaches 0x20
+static const uint8_t PWMLength[64] = {
+   0,  1, 59,  2, 60, 40, 54,  3, 61, 32, 49, 41, 55, 19, 35,  4,
+  62, 52, 30, 33, 50, 12, 14, 42, 56, 16, 27, 20, 36, 23, 44,  5,
+  63, 58, 39, 53, 31, 48, 18, 34, 51, 29, 11, 13, 15, 26, 22, 43,
+  57, 38, 47, 17, 28, 10, 25, 21, 37, 46,  9, 24, 45,  8,  7,  6,
+};
+
+static constexpr int PWMPERIOD = 42;     // pulse length of a 100% duty cycle
+
+
 static uint8_t rotl8(uint8_t v)
 {
   return (v << 1) | (v >> 7);
@@ -153,6 +165,7 @@ static bool denibblize(uint8_t const * src, uint8_t * data)
 MacIWM::MacIWM()
   : m_headSel(false),
     m_doubleSided(false),
+    m_PWMSpeed(0),
     m_allocContext(nullptr),
     m_allocator(nullptr),
     m_buffersAllocated(false),
@@ -287,6 +300,16 @@ uint8_t MacIWM::access(int reg, bool write, uint8_t value, uint64_t time)
 }
 
 
+// the speed is linear with the duty cycle: 342.5 RPM at 9.4%, 702.5 RPM at 91% (middle of the ranges of the drive)
+void MacIWM::setSpeedBuffer(uint8_t const * buffer, int count)
+{
+  int length = 0;
+  for (int i = 0; i < count; ++i)
+    length += PWMLength[buffer[i * 2 + 1] & 0x3f];
+  m_PWMSpeed = 30103 + (int)((int64_t) 44118 * length / (count * PWMPERIOD));
+}
+
+
 bool MacIWM::driveSense(Drive * d, uint64_t time)
 {
   int reg = (m_lines & 7) | (m_headSel ? 8 : 0);
@@ -313,7 +336,8 @@ bool MacIWM::driveSense(Drive * d, uint64_t time)
       return d->cylinder != 0;
     case 0xb:   // tachometer: 60 pulses per revolution
       if (disk && d->motorOn) {
-        uint64_t halfPeriods = time * 2 * zoneRPM(d->cylinder) / CLOCK;
+        int speed = (doubleSided || !m_PWMSpeed) ? zoneRPM(d->cylinder) * 100 : m_PWMSpeed;
+        uint64_t halfPeriods = time * 2 * speed / ((uint64_t) CLOCK * 100);
         return !(halfPeriods & 1);
       }
       return false;

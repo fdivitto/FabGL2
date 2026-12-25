@@ -92,6 +92,18 @@ public:
   /** @brief Double sided (800K) drives: Macintosh 512Ke/Plus */
   void setDoubleSidedDrives(bool value)          { m_doubleSided = value; }
 
+  /**
+   * @brief Motor speed of the single sided (400K) drives, set by the Macintosh 128K/512K
+   *
+   * The hardware makes a PWM signal from the lower bytes of the sound buffer (one per scan line). The 64 KB ROM measures
+   * the speed (tachometer) at two PWM values to calibrate it, then changes it for each zone of the disk. Call it once per
+   * frame. Without it, and with double sided drives (which regulate their speed), each zone has its nominal speed.
+   *
+   * @param buffer Sound buffer (big endian words)
+   * @param count Number of words
+   */
+  void setSpeedBuffer(uint8_t const * buffer, int count);
+
   /** @brief Head select line (VIA PA5): selects the side and the drive registers 8-15 */
   void setHeadSelect(bool value)                 { m_headSel = value; }
 
@@ -167,6 +179,7 @@ private:
   uint8_t              m_mode;
   bool                 m_headSel;
   bool                 m_doubleSided;
+  int                  m_PWMSpeed;    // speed of the single sided drives (RPM * 100), 0 = nominal speed of the zone
   void *               m_allocContext;
   MacAllocCallback     m_allocator;
   bool                 m_buffersAllocated;
