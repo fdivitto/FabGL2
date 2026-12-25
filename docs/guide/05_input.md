@@ -312,4 +312,4 @@ touchable controls get their fingers from uiApp.
 On the FNK0104S the controller shares I2C bus 0 with the ES8311 codec: both get it from fabgl::I2C::shared(). A touch
 screen has no right button and no wheel: the touchable controls use long presses and double taps instead (see
 @ref app_DrumMachine).
-Apps with touch: @ref app_TFTTest (command `o`), @ref app_Synth, @ref app_DrumMachine, @ref app_ChordFinder.
+Apps with touch: @ref app_TFTTest (command `o`), @ref app_Synth, @ref app_DrumMachine, @ref app_ChordFinder, @ref app_SoundScope.

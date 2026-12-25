@@ -188,7 +188,8 @@ clearly is still recognized and the key follows the modulations. Call resetKey()
 noteOn() tells the single notes, chordStart() when the chord was attacked (or changed, when it is played legato), tuning() how far the instrument is from 440 Hz.
 format() writes the names also in Italian (`SIbm7(b5)`). simplify() reduces a chord to a major, minor or diminished
 triad or a dominant seventh (Dm9 -> Dm, G13 -> G7, Bm7(b5) -> Bdim). On ESP32-S3 it takes about 20% of a core: call it from its own
-task. The @ref app_ChordFinder app uses both classes.
+task. The @ref app_ChordFinder app uses both classes; @ref app_SoundScope is a spectrum analyzer,
+tuner and oscilloscope made with the microphone.
 
 
 # Polyphonic synthesizer {#sound_synth}

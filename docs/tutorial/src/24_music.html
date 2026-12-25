@@ -4,7 +4,7 @@
 <p class="lead">Two complete instruments show what the sound engine and the GUI can do together: an 8-voice
 polyphonic synthesizer and a drum machine in the style of the early eighties. Both are played from the PS/2 keyboard
 and the mouse, store their sounds in flash and run their audio engine inside the sound interrupt, so the timing never
-depends on what the user interface is doing. With ChordFinder, that listens instead of
+depends on what the user interface is doing. With ChordFinder and SoundScope, that listen instead of
 playing, Songs and SoundChipSimulator they are in <code>apps/Music</code>.</p>
 
 <h2>FabGL Synth</h2>
@@ -125,6 +125,32 @@ voices, recognizing only the most common chords. The note names can be English o
 </ul>
 
 <p>The Freenove FNK0115Q has no microphone: the README of the app tells how to connect an external one.</p>
+
+<h2>SoundScope</h2>
+
+<figure class="shot"><img src="apps/Music/SoundScope/screenshots/soundscope_1.webp"><figcaption>SoundScope: the spectrum
+of a sawtooth wave, with its harmonics</figcaption></figure>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Music/SoundScope</code></dd>
+  <dt>Boards</dt><dd>ESP32-S3 with touch display and microphone (Freenove FNK0104S), or the FabGL Emulator</dd>
+  <dt>Sound</dt><dd>Microphone at 48 kHz</dd>
+  <dt>Input</dt><dd>touch screen only</dd>
+  <dt>Storage</dt><dd>options in NVS</dd>
+</dl>
+
+<p>SoundScope shows the sound heard by the microphone: a spectrum analyzer with bars, line, sonogram, cascade and harmonics, a
+tuner for synthesizers, guitar and bass, and a waveform display with oscilloscope, envelope and phase views. The Hold button
+freezes the sound, that can then be examined with all the views.</p>
+
+<h3>What it teaches</h3>
+
+<ul>
+  <li>A task that only reads the microphone, one that analyzes the last samples and one that draws: no sample is lost when the
+    display is slow.</li>
+  <li>A real time FFT: the buffers used by the inner loops are in the internal memory, the large ones in PSRAM.</li>
+  <li>Finding the pitch of a note with the autocorrelation.</li>
+</ul>
 
 <h2>Songs and SoundChipSimulator</h2>
 
