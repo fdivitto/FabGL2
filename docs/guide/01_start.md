@@ -111,9 +111,11 @@ settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.
 @ref app_ZXSpectrum (Spectrum screen enlarged 1.5 times on 480x320, 2 times on 800x480, or 1:1),
 @ref app_MSX (MSX screen reduced on 480x320, 640x480 on 800x480),
 @ref app_CHIP8 (screen enlarged by the largest integer factor),
-@ref app_ChordFinder and @ref app_SoundScope (ESP32-S3 only, microphone: built in the FNK0104S, the FNK0115Q has none), and
+@ref app_ChordFinder and @ref app_SoundScope (ESP32-S3 only, microphone: built in the FNK0104S, the FNK0115Q has none),
+@ref app_FabBASIC (the IDE uses the whole panel), and
 @ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, the VGA layout at 640x480 on the 800x480
 panel; touch screen, see @ref input_touch).
+@ref app_AppleII and @ref app_FabBASICRunner also build for the ESP32-S3, but they aren't tested on these boards yet.
 
 To build for ESP32-S3, run `idf.py set-target esp32s3 build flash` inside the project folder;
 `idf.py set-target esp32 build flash` goes back to the classic ESP32 (see @ref apps_build_s3).

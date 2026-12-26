@@ -62,7 +62,8 @@ I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the F
 both, the board is detected at startup (fabgl::Board) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults:
 @ref app_TFTTest, @ref app_ChordFinder and @ref app_SoundScope (ESP32-S3 only),
 @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator, @ref app_PCEmulator, @ref app_ZXSpectrum, @ref app_MSX, @ref app_CHIP8,
-@ref app_Synth and @ref app_DrumMachine. With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then
+@ref app_Synth, @ref app_DrumMachine and @ref app_FabBASIC. @ref app_AppleII and @ref app_FabBASICRunner also build for the
+ESP32-S3, but they aren't tested on these boards yet. With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then
 `sdkconfig.defaults.esp32s3`. Select the target in the same command that builds and flashes, inside the app folder:
 
 ```
