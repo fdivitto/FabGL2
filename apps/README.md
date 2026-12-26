@@ -1,6 +1,6 @@
 # FabGL2 apps
 
-This folder contains 39 complete ESP-IDF projects built with FabGL2: emulators of retro computers, games, musical
+This folder contains 45 complete ESP-IDF projects built with FabGL2: emulators of retro computers, games, musical
 instruments, terminals and file tools, small programs that show one feature of the library at a time and a BASIC
 programming environment. They run on
 the TTGO VGA32 board (or any ESP32 wired the same way: VGA through resistors, two PS/2 ports, audio on GPIO 25, SD

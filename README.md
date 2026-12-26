@@ -27,11 +27,12 @@ If you find FabGL2 useful, you can support its development through [GitHub Spons
 
 ## Screenshots
 
-All the pictures are taken from the apps included in this repository, running on a TTGO VGA32 board (click a picture to open its app).
+All the pictures are taken from the apps included in this repository, running on a TTGO VGA32 board, on an ESP32-S3 board or in the FabGL Emulator (click a picture to open its app).
 
 | | |
 |:---:|:---:|
 | [![FabGL Synth: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI](apps/Music/Synth/screenshots/synth_2.webp)](apps/Music/Synth)<br>**FabGL Synth**: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI | [![FabGL Drum: drum machine with 32 step sequencer, song mode and 8 kits](apps/Music/DrumMachine/screenshots/drummachine_1.webp)](apps/Music/DrumMachine)<br>**FabGL Drum**: drum machine with 32 step sequencer, song mode and 8 kits |
+| [![ChordFinder: chord recognition with the microphone, with chord charts](apps/Music/ChordFinder/screenshots/chordfinder_1.webp)](apps/Music/ChordFinder)<br>**ChordFinder**: chord recognition with the microphone, with chord charts (ESP32-S3) | [![SoundScope: spectrum analyzer, tuner and waveform display](apps/Music/SoundScope/screenshots/soundscope_1.webp)](apps/Music/SoundScope)<br>**SoundScope**: spectrum analyzer, tuner and waveform display (ESP32-S3) |
 
 | | |
 |:---:|:---:|
@@ -42,11 +43,11 @@ All the pictures are taken from the apps included in this repository, running on
 | [![ZX Spectrum emulator: a game loaded from tape](apps/Emulators/ZXSpectrum/screenshots/zxspectrum_3.webp)](apps/Emulators/ZXSpectrum)<br>ZX Spectrum emulator: a game loaded from tape | [![ZX Spectrum emulator: the 128K start menu](apps/Emulators/ZXSpectrum/screenshots/zxspectrum_1.webp)](apps/Emulators/ZXSpectrum)<br>ZX Spectrum emulator: the 128K start menu |
 | [![MSX emulator: X-Spelunker by Santi Ontañón](apps/Emulators/MSX/screenshots/msx_1.webp)](apps/Emulators/MSX)<br>MSX emulator: X-Spelunker by Santi Ontañón (GPL 3.0) | [![MSX emulator: Edelweiss, a MegaROM](apps/Emulators/MSX/screenshots/msx_3.webp)](apps/Emulators/MSX)<br>MSX emulator: Edelweiss by Manuel Martinez Torres (MIT), a MegaROM |
 | [![Apple II emulator: Meteor Storm](apps/Emulators/AppleII/screenshots/appleii_1.webp)](apps/Emulators/AppleII)<br>Apple II emulator: Meteor Storm, an included game | [![Apple II emulator: 80 columns and MouseText](apps/Emulators/AppleII/screenshots/appleii_4.webp)](apps/Emulators/AppleII)<br>Apple II emulator: 80 columns and MouseText |
-| [![Space Invaders: playing the first level](apps/Games/SpaceInvaders/screenshots/spaceinvaders_2.webp)](apps/Games/SpaceInvaders)<br>Space Invaders: sprites, collision detection and sampled sounds | [![ClassicRacer: two players racing](apps/Games/ClassicRacer/screenshots/classicracer_1.webp)](apps/Games/ClassicRacer)<br>ClassicRacer: a two-player retro racing game |
+| [![CHIP-8 emulator: the program list](apps/Emulators/CHIP8/screenshots/chip8_1.webp)](apps/Emulators/CHIP8)<br>CHIP-8 emulator: 104 included programs, grouped by kind | [![CHIP-8 emulator: Octoma](apps/Emulators/CHIP8/screenshots/chip8_2.webp)](apps/Emulators/CHIP8)<br>CHIP-8 emulator: Octoma (XO-CHIP, 4 colors) |
 | [![Commodore VIC-20 emulator: configuration screen](apps/Emulators/VIC20/screenshots/vic20_1.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: configuration screen | [![Commodore VIC-20 emulator: Popeye](apps/Emulators/VIC20/screenshots/vic20_2.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: Popeye |
 | [![Graphical user interface with the dark theme](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Graphical user interface with the dark theme | [![Standard GUI controls](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Standard GUI controls |
-| [![Multitasking CP/M 3: GORILLA.BAS](apps/Emulators/MultitaskingCPM/screenshots/multitaskingcpm_5.webp)](apps/Emulators/MultitaskingCPM)<br>Multitasking CP/M 3: GORILLA.BAS | [![Altair 8800 emulator running CP/M 2.2](apps/Emulators/Altair8800/screenshots/altair8800_3.webp)](apps/Emulators/Altair8800)<br>Altair 8800 emulator running CP/M 2.2 |
-| [![Serial VT/ANSI terminal: configuration dialog](apps/InputOutput/AnsiTerminal/screenshots/ansiterminal_2.webp)](apps/InputOutput/AnsiTerminal)<br>Serial VT/ANSI terminal: configuration dialog | [![Terminal colors, styles and graphics](apps/LibraryFeatures/SimpleTerminalOut/screenshots/simpleterminalout_2.webp)](apps/LibraryFeatures/SimpleTerminalOut)<br>Terminal colors, styles and graphics |
+| [![FabBASIC: the IDE with menus, code editor and Immediate pane](apps/Developing/FabBASIC/screenshots/fabbasic_1.webp)](apps/Developing/FabBASIC)<br>FabBASIC: the IDE with menus, code editor and Immediate pane | [![FabBASIC: Mandelbrot set](apps/Developing/FabBASIC/screenshots/fabbasic_3.webp)](apps/Developing/FabBASIC)<br>FabBASIC: the Mandelbrot set example |
+| [![Altair 8800 emulator running CP/M 2.2](apps/Emulators/Altair8800/screenshots/altair8800_3.webp)](apps/Emulators/Altair8800)<br>Altair 8800 emulator running CP/M 2.2 | [![Serial VT/ANSI terminal: configuration dialog](apps/InputOutput/AnsiTerminal/screenshots/ansiterminal_2.webp)](apps/InputOutput/AnsiTerminal)<br>Serial VT/ANSI terminal: configuration dialog |
 
 
 ## Features
@@ -63,7 +64,7 @@ All the pictures are taken from the apps included in this repository, running on
 - **Graphical user interface**: overlapping windows, mouse support and a rich set of controls (buttons, text edits, check boxes, combo boxes, list boxes, sliders, progress bars, knobs, toggle switches, level and led bars, graphs, an on-screen piano keyboard, etc.), plus ready-made InputBox dialogs and a dark theme (`uiDarkTheme`)
 - **Terminal**: ANSI/VT100 compatible terminal with VT52, ADM-3A, ADM-31, Hazeltine 1500, Osborne I and Kaypro emulations, plus FabGL-specific sequences for graphics, sound and GPIO
 - **Scripting**: FabBASIC, a structured BASIC without line numbers (`sub`/`function` with local variables, structures, modern loops) with graphics, sprites, sound, files, network commands (web server, MQTT, language models on Ollama or any OpenAI compatible server), usable as the scripting language of an application, plus a code editor control with syntax coloring (`uiCodeEditor`) and an IDE app ([FabBASIC](apps/Developing/FabBASIC), manual: [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf), [in Italian](docs/fabbasic/FabBASIC_Manuale.pdf))
-- **Emulation**: Intel 8080, Zilog Z80, MOS 6502 and 65C02, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, Apple II, VIC-20, IBM PC and Macintosh apps
+- **Emulation**: Intel 8080, Zilog Z80, MOS 6502 and 65C02, Intel 8086/80286 and Motorola 68000 CPU cores and several peripheral chips, used by the Altair 8800, Multitasking CP/M, Apple II, VIC-20, ZX Spectrum, MSX, IBM PC and Macintosh apps, plus a CHIP-8, SUPER-CHIP and XO-CHIP interpreter (CHIP8 app)
 - **Utilities**: serial port, UART stream, I2C, DS3231 real-time clock, MCP23S17 GPIO expander, file browser (SPIFFS and SD card), NVS preferences, WiFi, HTTP, TCP and ICMP helpers, web server, MQTT and LLM clients
 
 Drawing primitives are queued and executed during the vertical retrace, so no flickering is visible (except when double buffering is used or background drawing is explicitly disabled). If the queue cannot be emptied within one retrace, processing continues at the next one.
@@ -215,7 +216,8 @@ classic ESP32 (VGA, PS/2, DAC: TTGO VGA32, Olimex ESP32-SBC-FabGL...), as before
 The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards with a TFT, touch screen,
 I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
 480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
-both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest, ChordFinder and SoundScope (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth and DrumMachine.
+both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest, ChordFinder and SoundScope (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth, DrumMachine and FabBASIC.
+AppleII and FabBASICRunner also build for the ESP32-S3, but they aren't tested on these boards yet.
 With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then `sdkconfig.defaults.esp32s3`.
 Select the target in the same command that builds and flashes, inside the app folder:
 
@@ -280,7 +282,7 @@ Complete games: sprites and collision detection, sampled sounds, joystick and mo
 
 ### [Music](apps/Music)
 
-Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, songs and retro sound chip effects.
+Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, chord recognition, sound analysis, songs and retro sound chip effects.
 
 | App | Description |
 |---|---|

@@ -31,7 +31,9 @@ foreach(app ${EMU_APPS})
     COMMAND ${CMAKE_COMMAND} -E make_directory "${APP_CONTENTS}/MacOS/boards" "${APP_CONTENTS}/Resources/apps/${app}"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:app_${name}>" "${APP_CONTENTS}/MacOS/boards/${name}"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FABGL_ROOT}/apps/${app}/README.md" "${APP_CONTENTS}/Resources/apps/${app}/README.md")
-  if(IS_DIRECTORY "${FABGL_ROOT}/apps/${app}/screenshots")
+  # CONFIGURE_DEPENDS: screenshots added after the first configure are found by the next build
+  file(GLOB app_screenshots CONFIGURE_DEPENDS "${FABGL_ROOT}/apps/${app}/screenshots/*")
+  if(app_screenshots)
     list(APPEND EMU_BUNDLE_COMMANDS
       COMMAND ${CMAKE_COMMAND} -E copy_directory "${FABGL_ROOT}/apps/${app}/screenshots" "${APP_CONTENTS}/Resources/apps/${app}/screenshots")
   endif()

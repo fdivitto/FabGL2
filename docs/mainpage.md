@@ -24,7 +24,7 @@ FabGL2 is a native <b>ESP-IDF</b> component (ESP-IDF 6.1 or newer), with no Ardu
 # Made with FabGL2 {#main_gallery}
 
 Every picture comes from one of the apps included in the repository, captured from a TTGO VGA32 board
-(an ESP32 and a handful of resistors).
+(an ESP32 and a handful of resistors), from an ESP32-S3 board or from the FabGL Emulator.
 
 <div class="fabgl-gallery">
 <div class="fabgl-shot">
@@ -38,6 +38,14 @@ Every picture comes from one of the apps included in the repository, captured fr
 <div class="fabgl-shot">
 @image html chordfinder_1.webp
 <b>@ref app_ChordFinder "ChordFinder"</b><br>Recognizes the chords played on a piano with the microphone and writes the chord chart (ESP32-S3)
+</div>
+<div class="fabgl-shot">
+@image html soundscope_1.webp
+<b>@ref app_SoundScope "SoundScope"</b><br>Spectrum analyzer, tuner for synthesizers, guitar and bass, and waveform display, with the microphone (ESP32-S3)
+</div>
+<div class="fabgl-shot">
+@image html fabbasic_1.webp
+<b>@ref app_FabBASIC "FabBASIC"</b><br>A structured BASIC with its IDE: code editor, Immediate pane, help and examples
 </div>
 <div class="fabgl-shot">
 @image html pcemulator_4.webp
@@ -60,12 +68,12 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_ZXSpectrum "ZX Spectrum emulator"</b><br>Spectrum 48K and 128K with AY sound, tapes (TAP, TZX), snapshots (SNA, Z80) and 19 included demos and games
 </div>
 <div class="fabgl-shot">
-@image html spaceinvaders_2.webp
-<b>@ref app_SpaceInvaders "Space Invaders"</b><br>A complete arcade game with sprites, pixel-precise collision detection and sampled sounds
+@image html appleii_1.webp
+<b>@ref app_AppleII "Apple II emulator"</b><br>Apple II Plus, IIe and IIe Enhanced with a free ROM and 12 included programs, disk images from the SD card or the Internet
 </div>
 <div class="fabgl-shot">
-@image html classicracer_1.webp
-<b>@ref app_ClassicRacer "ClassicRacer"</b><br>A two-player retro racing game with an ADSR "sound chip", by Carles Oriol
+@image html chip8_2.webp
+<b>@ref app_CHIP8 "CHIP-8 emulator"</b><br>CHIP-8, SUPER-CHIP and XO-CHIP with 104 included programs: games, stories, music and demos
 </div>
 <div class="fabgl-shot">
 @image html elmuro_1.webp
@@ -74,10 +82,6 @@ Every picture comes from one of the apps included in the repository, captured fr
 <div class="fabgl-shot">
 @image html graphicaluserinterface_3.webp
 <b>@ref app_GraphicalUserInterface "Graphical user interface"</b><br>Overlapping windows, mouse, dark theme and a rich set of controls
-</div>
-<div class="fabgl-shot">
-@image html multitaskingcpm_5.webp
-<b>@ref app_MultitaskingCPM "Multitasking CP/M 3"</b><br>Up to 12 concurrent Z80 sessions, with WiFi, telnet and ping
 </div>
 <div class="fabgl-shot">
 @image html pcemulator_6.webp
