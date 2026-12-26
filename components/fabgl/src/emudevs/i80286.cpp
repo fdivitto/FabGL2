@@ -226,6 +226,9 @@ struct CPUState {
   bool     halted;
   bool     shutdown;
 
+  // single step (TF = 1): no INT 1 after the current instruction, because it loaded SS or it took an interrupt
+  bool     noTrap;
+
   // set when run() must call the tick callback before the end of the instructions interval: interrupts enabled
   // (a request held by the interrupt controller is delivered at once), CPU halted
   bool     breakRun;
@@ -1742,6 +1745,7 @@ static void realInterrupt(uint8_t num, uint16_t retIP)
   g.ip = newIP;
 
   g.TF = g.IF = 0;
+  g.noTrap = true;
 }
 
 
@@ -1842,6 +1846,7 @@ static void pmInterrupt(uint8_t vec, uint16_t retIP, int err, bool soft, int ext
 
   g.ip = gate.w0;
   g.TF = 0;
+  g.noTrap = true;
   g.NT = 0;
   if (type == SYS_INTGATE)
     g.IF = 0;
@@ -2864,6 +2869,7 @@ fetch:
       loadSeg(op >> 3, v);
       vSP += 2;
       reloop = (op == 0x17);  // POP SS inhibits interrupts until next instruction
+      g.noTrap |= reloop;
       break;
     }
 
@@ -3166,6 +3172,7 @@ fetch:
       Opnd o = decodeRM16<false>(m, pc, ovr);
       loadSeg(sr, rd16(o));
       reloop = (sr == SSi);  // MOV SS inhibits interrupts until next instruction
+      g.noTrap |= reloop;
       break;
     }
 
@@ -3841,11 +3848,14 @@ void i80286::run(Tick tick)
         do {
           PSRAM_WORKAROUND2
           bool trap = g.TF;
+          if (I286_UNLIKELY(trap))
+            g.noTrap = false;
           g.ip0 = g.ip;
           g.sp0 = vSP;
           again = execInstruction();
-          // single step trap after the instruction
-          if (trap) {
+          // single step trap after the instruction, delayed by one instruction after MOV SS and POP SS.
+          // INT n handlers are not traced.
+          if (I286_UNLIKELY(trap) && !g.noTrap) {
             g.ip0 = g.ip;
             g.sp0 = vSP;
             interrupt(EXC_DB, g.ip, -1, false, 1);

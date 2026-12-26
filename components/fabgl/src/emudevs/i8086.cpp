@@ -108,6 +108,10 @@ struct CPUState {
   bool     halted;
   bool     pendingIRQ;
 
+  // single step (TF = 1): no INT 1 after the current instruction, because it loaded SS or it took an interrupt
+  bool     noTrap;
+  bool     tracing;   // the last instruction started with TF = 1
+
   // true on ESP32 before rev.3: PSRAM to PSRAM copies must interleave stores and loads with MEMW (see PSRAM_WORKAROUND2)
   bool     psramBug;
   uint8_t  pendingIRQIndex;
@@ -312,6 +316,7 @@ void i8086::reset()
   memset(g.s, 0, sizeof(g.s));
 
   g.CF = g.AF = g.ZF = g.SF = g.TF = g.IF = g.DF = g.OF = 0;
+  g.tracing = g.noTrap = false;
   g.PFb = 1;  // PF = 0
 
   g.halted = false;
@@ -861,6 +866,7 @@ static I8086_NOINLINE void pcInterrupt(uint8_t num)
     vCS  = newCS;
 
     g.TF = g.IF = 0;
+    g.noTrap = true;
   }
 }
 
@@ -1191,6 +1197,7 @@ fetch:
     case 0x1f:
       g.s[op >> 3] = pop();
       reloop = true;  // inhibit interrupts until next instruction (actually just for POP SS)
+      g.noTrap |= (op == 0x17);
       break;
 
     // SEG ES, SEG CS, SEG SS, SEG DS
@@ -1451,6 +1458,7 @@ fetch:
       Opnd o = decodeRM16(m, pc, ovr);
       g.s[(m >> 3) & 3] = rd16(o);
       reloop = true;  // inhibit interrupts until next instruction
+      g.noTrap |= ((m >> 3) & 3) == SSi;
       break;
     }
 
@@ -2041,6 +2049,25 @@ done:
 }
 
 
+// Single step (TF = 1), called before an instruction: fires INT 1 for the previous instruction, when it started with
+// TF = 1 (so not after the POPF or IRET that sets TF). INT 1 is delayed by one instruction after MOV SS and POP SS, and
+// INT n handlers are not traced.
+// Returns false when the next instruction must be executed before any interrupt.
+static I8086_NOINLINE bool singleStep()
+{
+  bool inhibit = false;
+  if (g.tracing) {
+    if (g.noTrap)
+      inhibit = g.TF;
+    else
+      pcInterrupt(1);
+  }
+  g.tracing = g.TF;
+  g.noTrap  = false;
+  return !inhibit;
+}
+
+
 void i8086::step()
 {
   // Interrupts handling
@@ -2048,11 +2075,12 @@ void i8086::step()
   //    MOV SS, xxx     [opcode 0x8e]
   //    POP SS          [opcode 0x17]
   //    STI             [opcode 0xfb]
-  // They are handled by execInstruction() returning true, so the next instruction is executed in the same step.
+  // They are handled by execInstruction() returning true, so the next instruction is executed in the same step
+  // (in the next one while single stepping).
 
-  // Application has set trap flag, so fire INT 1
-  if (g.TF) {
-    pcInterrupt(1);
+  // Application has set trap flag
+  if (__builtin_expect(g.TF | g.tracing, 0) && !singleStep()) {
+    // no interrupts before this instruction
   }
   // Check for interrupts triggered by system interfaces
   else if (g.IF && g.pendingIRQ) {
@@ -2065,8 +2093,10 @@ void i8086::step()
 
   PSRAM_WORKAROUND2
 
-  while (execInstruction())
-    ;
+  while (execInstruction()) {
+    if (g.tracing)
+      break;
+  }
 }
 
 
