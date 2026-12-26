@@ -107,7 +107,8 @@ struct Chord {
  *   tells the notes from their harmonics
  * - every quality on every root is scored against the notes found, the lowest note decides between chords made of the
  *   same notes (C6 and Am7). With setUseKey() the chords foreign to the tonality of the last ones get a small cost
- * - a chord is reported when it wins consecutive analyses
+ * - a chord is reported when it wins consecutive analyses. The notes of a held chord fade at different speeds and beat: the
+ *   chord changes only when a note becomes louder than it was, or when the sound heard from its start agrees
  *
  * With ChordSource::Song the notes found are not taken one by one, because many of them belong to the melody: each new
  * analysis adds evidence to 8 qualities (major, m, 7, maj7, m7, dim, sus4, m7(b5)) on every root, and changing chord has a
@@ -319,6 +320,9 @@ private:
   void findPartials();
   void findNotes();
   Chord classify(int * confidence);
+  void findLevels();
+  bool noteAdded(int length);
+  Chord classifyMean(int length);
   void updateChord(Chord const & candidate, int confidence, int length);
   void resetSong();
   void followKey();
@@ -367,6 +371,16 @@ private:
   int64_t   m_attack;          // last attack found by detectOnset()
   float     m_change;          // value of the change being followed, 0 = none
   int64_t   m_changePosition;  // where it has been found
+
+  // held chords
+  bool      m_weakOnset;       // m_onset has to be confirmed by noteAdded()...
+  int64_t   m_strongOnset;     // ...otherwise this one is still right
+  float     m_noteLevel[NOTES_COUNT];   // level of the fundamental of each note
+  float     m_notePeak[NOTES_COUNT];    // highest level from the start of the chord, slowly forgotten
+  float     m_mean[NOTES_COUNT];        // mean of m_act from the start of the chord
+  float     m_meanWeight;
+  Chord     m_meanChord;       // chord made by m_mean
+  Chord     m_previous;        // chord before the last attack
 
   // tonality of the last chords: 0..11 major, 12..23 minor
   bool      m_useKey;

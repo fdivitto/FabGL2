@@ -241,6 +241,14 @@ void ChordRecognizer::reset()
   m_attack   = 0;
   m_change   = 0;
   m_changePosition = 0;
+  m_weakOnset      = false;
+  m_strongOnset    = 0;
+  m_meanWeight     = 0;
+  m_meanChord      = Chord();
+  m_previous       = Chord();
+  memset(m_noteLevel, 0, sizeof(m_noteLevel));
+  memset(m_notePeak, 0, sizeof(m_notePeak));
+  memset(m_mean, 0, sizeof(m_mean));
   memset(m_bands, 0, sizeof(m_bands));
   memset(m_lp, 0, sizeof(m_lp));
   memset(m_env, 0, sizeof(m_env));
@@ -313,6 +321,13 @@ static constexpr int   CHANGE_NOTE      = 45;      // first semitone compared
 static constexpr float CHANGE_BESIDE    = 0.2f;    // weight of the semitones beside
 static constexpr float CHANGE_MIN       = 0.12f;   // share of new partials that makes a new chord
 static constexpr int   CHANGE_DELAY     = 2048;    // samples from the start of the notes to the analysis that finds them
+// held chords, found with 1300 chords of 6 seconds (synthesized), checked on other ones
+static constexpr float STRONG_ATTACK    = 3.0f;    // energy ratio of a sure attack: the beats of two strings make up to 3
+static constexpr float NOTE_RISE        = 1.5f;    // how much a note must be louder than before to be a new one...
+static constexpr float NOTE_MIN         = 0.05f;   // ...and its lowest level, over the strongest note
+static constexpr float PEAK_SECONDS     = 1.5f;    // time constant of m_notePeak
+static constexpr float MEAN_SECONDS     = 0.6f;    // time constant of the weights of m_mean: the start of the chord counts more
+static constexpr float HOLD_SECONDS     = 0.7f;    // after this time from the attack the chord is held
 #ifndef TUNE
 static constexpr float KEY_COST = 3.0f, KEY_DOMINANT = 0.75f, KEY_TONIC = 0.3f, KEY_MEMORY = 0.75f, KEY_SHARPNESS = 3.0f;
 static constexpr int KEY_CONFIDENCE = 65;
@@ -445,8 +460,13 @@ void ChordRecognizer::detectOnset(int16_t const * samples, int count)
       memmove(m_env + 1, m_env, 7 * sizeof(float));
       m_env[0] = e;
       int64_t pos = m_position + i;
-      if (recent > before * 2.0f && recent > m_threshold * m_threshold && pos - m_attack > m_sampleRate / 10)
+      if (recent > before * 2.0f && recent > m_threshold * m_threshold && pos - m_attack > m_sampleRate / 10) {
+        bool weak = recent < before * STRONG_ATTACK;
+        if (weak && !m_weakOnset)
+          m_strongOnset = m_onset;
+        m_weakOnset = weak;
         m_onset = m_attack = pos - 2 * BLOCK > 0 ? pos - 2 * BLOCK : 0;
+      }
       m_slowEnergy += (e - m_slowEnergy) * 0.1f;
     }
   }
@@ -494,6 +514,9 @@ void ChordRecognizer::detectChange()
   if (fresh > CHANGE_MIN && fresh > m_change) {
     if (m_change == 0)
       m_changePosition = m_position;
+    if (!m_weakOnset)
+      m_strongOnset = m_onset;
+    m_weakOnset = true;
     m_change = fresh;
     m_onset  = m_position - CHANGE_DELAY;
   }
@@ -853,6 +876,79 @@ Chord ChordRecognizer::classify(int * confidence)
 }
 
 
+// level of the fundamental of each note in the last spectrum
+void ChordRecognizer::findLevels()
+{
+  float bin = 440.0f * exp2f((FIRST_NOTE - 0.4f + m_tuning - 69) / 12.0f) * FFTSIZE / m_sampleRate;
+  for (int n = 0; n < NOTES_COUNT; ++n) {
+    float v = 0;
+    for (int i = (int) lroundf(bin); i <= (int) lroundf(bin * 1.0473f); ++i)     // 0.8 semitones
+      v = fmaxf(v, m_mag[i]);
+    m_noteLevel[n] = v;
+    bin *= 1.0594631f;
+  }
+}
+
+
+// Tells a new note from the beats of the strings already sounding, that look like a weak attack: a note louder than it has
+// been in this chord
+bool ChordRecognizer::noteAdded(int length)
+{
+  float loudest = 0;
+  for (float v : m_noteLevel)
+    loudest = fmaxf(loudest, v);
+  for (int n = 0; n < NOTES_COUNT; ++n) {
+    if (m_noteLevel[n] < loudest * NOTE_MIN)
+      continue;
+    // a short spectrum doesn't separate the low notes: compares also with the ones beside
+    float hz    = 440.0f * exp2f((FIRST_NOTE + n - 69) / 12.0f);
+    int   width = (int) ceilf(12.0f * log2f(1.0f + 2.0f * m_sampleRate / length / hz));
+    float old   = m_notePeak[n];
+    for (int i = n - width; i <= n + width; ++i)
+      if (i >= 0 && i < NOTES_COUNT && i != n)
+        old = fmaxf(old, abs(i - n) == width ? m_notePeak[i] * 0.5f : m_notePeak[i]);
+    if (m_noteLevel[n] > old * NOTE_RISE)
+      return true;
+  }
+  return false;
+}
+
+
+// chord made by the notes heard from the attack: the first ones, when nothing has faded yet, count more
+Chord ChordRecognizer::classifyMean(int length)
+{
+  if (m_lowestNote >= 0) {
+    float w = (float) length / FFTSIZE * expf(-(float) (m_position - m_onset) / m_sampleRate / MEAN_SECONDS);
+    m_meanWeight += w;
+    for (int n = 0; n < NOTES_COUNT; ++n)
+      m_mean[n] += (m_act[n] - m_mean[n]) * w / m_meanWeight;
+  }
+  float loudest = 0;
+  for (float v : m_mean)
+    loudest = fmaxf(loudest, v);
+  if (loudest <= 0)
+    return Chord();
+
+  float chroma[12];
+  memcpy(chroma, m_chroma, sizeof(chroma));
+  int lowest = m_lowestNote;
+  memset(m_chroma, 0, sizeof(m_chroma));
+  m_lowestNote = -1;
+  for (int n = 0; n < NOTES_COUNT; ++n) {
+    float v  = m_mean[n] / loudest;
+    int   pc = (FIRST_NOTE + n) % 12;
+    m_chroma[pc] = fmaxf(m_chroma[pc], v);
+    if (v > BASS_LEVEL && m_lowestNote < 0)
+      m_lowestNote = FIRST_NOTE + n;
+  }
+  int   confidence;
+  Chord r = classify(&confidence);
+  memcpy(m_chroma, chroma, sizeof(chroma));
+  m_lowestNote = lowest;
+  return r;
+}
+
+
 void ChordRecognizer::updateChord(Chord const & candidate, int confidence, int length)
 {
   if (candidate == m_chord) {
@@ -873,14 +969,23 @@ void ChordRecognizer::updateChord(Chord const & candidate, int confidence, int l
     return;
   }
 
-  // the notes of a held chord fade at different speeds: without a new attack, a chord made of some of the notes of the
-  // current one is still the current one
-  if (m_chord.valid() && m_chordStart == m_onset && m_position - m_onset > m_sampleRate) {
+  // the notes of a held chord fade at different speeds, and the overtones of the low ones may last more than the notes:
+  // without a new attack the chord is still the current one
+  if (m_chord.valid() && m_chordStart == m_onset && m_position - m_onset > m_sampleRate * HOLD_SECONDS) {
     auto notesOf = [](Chord const & c) {
-      int n = intervals(c.type) << c.root;
+      int n = c.valid() ? intervals(c.type) << c.root : 0;
       return (n | (n >> 12)) & 0xfff;
     };
-    if ((notesOf(candidate) & ~notesOf(m_chord)) == 0) {
+    int  added = notesOf(candidate) & ~notesOf(m_chord);
+    bool accept;
+    if (candidate.root == m_chord.root && bothThirds(candidate.type) != bothThirds(m_chord.type))
+      accept = bothThirds(m_chord.type);     // Cm -> C7(#9) is an overtone, C7(#9) -> Cm a correction
+    else if (added == 0)
+      accept = m_position - m_onset <= m_sampleRate && candidate == m_meanChord;
+    else
+      // a note added to the previous chord may hide the others for a while
+      accept = candidate == m_meanChord || (added & ~notesOf(m_previous)) == 0;
+    if (!accept) {
       m_candidateCount = 0;
       m_missCount      = 0;
       m_candidate      = Chord();
@@ -1083,10 +1188,6 @@ void ChordRecognizer::analyze()
 
   int64_t since  = m_position - m_onset;
   int     length = since > FFTSIZE ? FFTSIZE : (int) since;
-  if (m_onset != m_keyOnset) {
-    m_keyOnset = m_onset;
-    followKey();
-  }
   // too early after the attack: keep the previous result
   if (length < m_sampleRate / 6)
     return;
@@ -1094,6 +1195,27 @@ void ChordRecognizer::analyze()
   spectrum(length);
   findPartials();
   findNotes();
+  findLevels();
+  if (m_weakOnset) {
+    m_weakOnset = false;
+    if (!noteAdded(length)) {
+      m_onset = m_strongOnset;     // no new note: the chord is still the same
+      return;
+    }
+  }
+  if (m_onset != m_keyOnset) {
+    m_keyOnset = m_onset;
+    followKey();
+    m_previous   = m_chord;
+    m_meanWeight = 0;
+    memset(m_mean, 0, sizeof(m_mean));
+    memset(m_notePeak, 0, sizeof(m_notePeak));
+  }
+  float decay = expf(-(float) HOP / m_sampleRate / PEAK_SECONDS);
+  for (int n = 0; n < NOTES_COUNT; ++n)
+    m_notePeak[n] = fmaxf(m_notePeak[n] * decay, m_noteLevel[n]);
+
+  m_meanChord = classifyMean(length);
   int   confidence;
   Chord c = classify(&confidence);
   updateChord(c, confidence, length);
