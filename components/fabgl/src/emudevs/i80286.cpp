@@ -43,7 +43,8 @@
 //     Instructions that change more state (far transfers, task switches) check everything before committing
 //   - flags computed directly by specialized 8/16 bit ALU functions, lazy parity
 //   - REP MOVS/STOS on plain RAM executed with memmove/memset when semantically equivalent
-//   - no 80287: ESC opcodes are NOPs unless MSW.EM/MSW.TS raise #NM
+//   - ESC opcodes go to i8087 when a coprocessor is installed (see opESC()), else they are NOPs unless MSW.EM/MSW.TS
+//     raise #NM
 
 
 #include <stdio.h>
@@ -52,6 +53,7 @@
 #include <initializer_list>
 
 #include "i80286.h"
+#include "i8087.h"
 
 #if !defined(FABGL_EMULATED) && defined(CONFIG_IDF_TARGET_ESP32)
   #include "esp_chip_info.h"
@@ -2631,6 +2633,53 @@ static I286_NOINLINE void stringOp(uint8_t op, int rep, int ovr)
 
 
 
+// ESC (0xD8..0xDF): 80287 instructions, NOPs without the coprocessor. pc = ModRM byte, returns the next instruction.
+// The operand is checked before the coprocessor executes the instruction, which can't fault later. A segment limit
+// violation is always #GP or #SS (not the "processor extension segment overrun", exception 9)
+static I286_NOINLINE uint8_t const * opESC(uint8_t op, uint8_t const * pc, int ovr)
+{
+  uint8_t m = *pc++;
+  if (m >= 0xc0) {
+    if (i8087::installed()) {
+      bool irq = i8087::interruptRequest();
+      i8087::setPointers(g.s[CSi].sel, g.ip0, 0, 0);
+      i8087::execute(op, m, nullptr);
+      if (op == 0xdf && m == 0xe0)    // FSTSW AX
+        vAX = i8087::statusWord();
+      // unmasked exception: the interrupt request is delivered at once
+      g.breakRun |= i8087::interruptRequest() && !irq;
+    }
+    return pc;
+  }
+
+  int seg;
+  uint16_t off = eaSegOff(m, pc, ovr, seg);
+  if (!i8087::installed())
+    return pc;
+
+  int size = i8087::memOperand(op, m);
+  uint8_t data[94];
+  uint32_t lin = 0;
+  if (size) {
+    Seg const & s = g.s[seg];
+    uint32_t last = (uint32_t)off + (size > 0 ? size : -size) - 1;
+    if (size > 0 ? (off < s.rlo || last > s.rhi) : (off < s.wlo || last > s.whi))
+      segFault(seg);
+    lin = s.base + off;
+    for (int i = 0; i < size; ++i)
+      data[i] = physRd8(lin + i);
+  }
+  bool irq = i8087::interruptRequest();
+  i8087::setPointers(g.s[CSi].sel, g.ip0, g.s[seg].sel, off);
+  if (i8087::execute(op, m, data))
+    for (int i = 0; i < -size; ++i)
+      physWr8(lin + i, data[i]);
+  g.breakRun |= i8087::interruptRequest() && !irq;
+  return pc;
+}
+
+
+
 /////////////////////////////////////////////////////////////////////////////
 // Instructions execution
 
@@ -3421,18 +3470,12 @@ fetch:
       vAL = rdMem8(ovr >= 0 ? ovr : DSi, (uint16_t)(vBX + vAL));
       break;
 
-    // ESC (no 80287)
+    // ESC (80287)
     case 0xd8 ... 0xdf:
-    {
       if (g.msw & (MSW_EM | MSW_TS))
         fault(EXC_NM, -1);
-      uint8_t m = *pc++;
-      if (m < 0xc0) {
-        int seg;
-        eaOffset(m, pc, seg);
-      }
+      pc = opESC(op, pc, ovr);
       break;
-    }
 
     // LOOPNZ, LOOPZ, LOOP
     case 0xe0 ... 0xe2:

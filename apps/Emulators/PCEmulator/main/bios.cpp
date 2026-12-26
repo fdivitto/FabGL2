@@ -54,11 +54,15 @@ void BIOS::init(Machine * machine)
 	// copy bios
   memcpy(m_memory + BIOS_ADDR, biosrom, sizeof(biosrom));
 
-  // VGA: the flag after the "FABGLVGA" marker sends every INT 10h call to VGABIOS
-  if (m_machine->vga()) {
-    auto marker = (uint8_t const *) memmem(biosrom, sizeof(biosrom), "FABGLVGA", 8);
-    if (marker)
+  // The "FABGLVGA" marker is followed by:
+  //   +8 : flag, 1 = every INT 10h call goes to VGABIOS
+  //   +9 : offset of the equipment word (INT 11h), bit 1 = math coprocessor
+  auto marker = (uint8_t const *) memmem(biosrom, sizeof(biosrom), "FABGLVGA", 8);
+  if (marker) {
+    if (m_machine->vga())
       m_memory[BIOS_ADDR + (marker - biosrom) + 8] = 1;
+    if (m_machine->fpu())
+      m_memory[BIOS_SEG * 16 + (marker[9] | (marker[10] << 8))] |= 0x02;
   }
 
   // setup bootstrap code (starting from 0xFFFF0)

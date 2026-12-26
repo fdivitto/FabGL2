@@ -94,6 +94,10 @@ public:
   void setCPU286(bool value)                   { m_cpu286 = value; }
   bool cpu286()                                { return m_cpu286; }
 
+  // math coprocessor: 8087 with the 8086 CPU, 80287 with the 80286 CPU. Before run()
+  void setFPU(bool value)                      { m_fpu = value; }
+  bool fpu()                                   { return m_fpu; }
+
   // video adapter: false = CGA + Hercules, true = VGA (emulated VGA BIOS at C000). Before run()
   void setVGA(bool value)                      { m_vga = value; }
   bool vga()                                   { return m_vga; }
@@ -185,6 +189,7 @@ private:
   static bool mouseInterrupt(void * context);
   static bool resetMachine(void * context);
   static bool sysReq(void * context);
+  static void FPUInterrupt(void * context);
 
   void speakerSetFreq();
   void speakerEnableDisable();
@@ -199,6 +204,9 @@ private:
   bool                     m_cpu286;
   bool                     m_CPUReset;     // CPU only reset (return to real mode)
   uint8_t                  m_port92;       // System Control Port A (bit 1 = fast A20, bit 0 = fast CPU reset)
+
+  // math coprocessor (8087 or 80287)
+  bool                     m_fpu;
 
   GraphicsAdapter          m_graphicsAdapter;
 

@@ -29,6 +29,7 @@
 
 #include "emudevs/i8086.h"
 #include "emudevs/i80286.h"
+#include "emudevs/i8087.h"
 
 
 // Registers access of the emulated CPU (8086 or 80286, selected when the machine starts).

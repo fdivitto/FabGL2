@@ -90,6 +90,7 @@
 
 using fabgl::i8086;
 using fabgl::i80286;
+using fabgl::i8087;
 
 
 bool CPU::is286 = false;
@@ -103,6 +104,7 @@ Machine::Machine() :
     m_cpu286(false),
     m_CPUReset(false),
     m_port92(0),
+    m_fpu(false),
     m_vga(false),
     m_diskFilename(),
     m_diskChanged(),
@@ -197,6 +199,9 @@ void Machine::init()
     i8086::setCallbacks(this, readPort, writePort, writeVideoMemory8, writeVideoMemory16, readVideoMemory8, readVideoMemory16, interrupt);
     i8086::setMemory(s_memory);
   }
+
+  i8087::setInterruptCallback(this, FPUInterrupt);
+  i8087::setModel(!m_fpu ? i8087::Model::None : (m_cpu286 ? i8087::Model::i80287 : i8087::Model::i8087));
 
   m_reset = true;
 }
@@ -377,6 +382,7 @@ void Machine::reset()
     i80286::reset();
   } else
     i8086::reset();
+  i8087::reset();
 
   // set boot drive (0, 1, 0x80, 0x81)
   CPU::setDL((m_bootDrive & 1) | (m_bootDrive > 1 ? 0x80 : 0x00));
@@ -396,6 +402,8 @@ void Machine::setupCMOS()
   rtc.reg(0x18) = extKB >> 8;
   rtc.reg(0x30) = extKB & 0xff;   // extended memory found by POST
   rtc.reg(0x31) = extKB >> 8;
+  // equipment byte, bit 1: math coprocessor
+  rtc.reg(0x14) = (rtc.reg(0x14) & ~0x02) | (m_fpu ? 0x02 : 0x00);
   // checksum of 0x10..0x2d
   uint16_t sum = 0;
   for (int i = 0x10; i <= 0x2d; ++i)
@@ -451,7 +459,8 @@ void Machine::run()
   // the display interrupt)
   int core = m_graphicsAdapter.scanlineView()->taskCore() ^ 1;
   #endif
-  xTaskCreatePinnedToCore(&runTask, "", 4000, this, 5, &m_taskHandle, core);
+  // the deepest calls are the coprocessor instructions (measured with Windows 3.1: 720 bytes free with a 4000 bytes stack)
+  xTaskCreatePinnedToCore(&runTask, "", 5000, this, 5, &m_taskHandle, core);
 }
 
 
@@ -775,6 +784,12 @@ void Machine::writePort(void * context, int address, uint8_t value)
       m->m_i8042.write(1, value);
       break;
 
+    // math coprocessor reset (PC/AT). Port F0h (clears the busy latch) has nothing to do here
+    case 0x00f1:
+      if (m->m_fpu)
+        i8087::reset();
+      break;
+
     // MC146818 RTC & RAM
     case 0x0070:
     case 0x0071:
@@ -1078,6 +1093,15 @@ bool Machine::mouseInterrupt(void * context)
 {
   auto m = (Machine*)context;
   return m->m_PIC8259B.signalInterrupt(4);
+}
+
+
+// unmasked exception of the math coprocessor, 8259B-IR5 (IRQ13, INT 75h). The BIOS calls INT 2 then, so both the PC/AT
+// programs and the PC/XT ones (where the 8087 raises a NMI) find their handler
+void Machine::FPUInterrupt(void * context)
+{
+  auto m = (Machine*)context;
+  m->m_PIC8259B.signalInterrupt(5);
 }
 
 

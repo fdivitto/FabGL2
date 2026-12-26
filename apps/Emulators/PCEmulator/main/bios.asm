@@ -163,6 +163,9 @@ mem_top  db  0xea, 0, 0x01, 0, 0xf0, '01/01/91', 0, MODEL, SUBMODEL
 vga_marker db  'FABGLVGA'
 vga_bios   db  0
 
+; offset of the equipment word: the emulator (BIOS::init) sets its bit 1 when the machine has a math coprocessor
+equip_ptr  dw  equip
+
 
 bios_entry:
 
@@ -6115,6 +6118,19 @@ int70_exit:
 
 
 
+; ************************* INT 75h handler - math coprocessor exception (IRQ13)
+; Calls INT 2, where the PC/XT programs have their handler (the 8087 raised a NMI)
+int75:
+  push ax
+  xor  al, al
+  out  0xf0, al       ; clear coprocessor busy latch
+  call reportEOIB
+  pop  ax
+  int  2
+  iret
+
+
+
 ; ************************* INT 74h handler - PS/2 mouse
 int74:
   push ax
@@ -6240,6 +6256,7 @@ lpt3addr         dw  0
 lpt4addr         dw  0                   ; 40:0e
 
 ; bit 0     : diskette available for boot
+; bit 1     : math coprocessor present (set by the emulator, see equip_ptr)
 ; bit 2     : PS/2 mouse present
 ; bit 4-5   : 80x25 color (10)
 ; bit 7-6   : number of disk drivers (00 = 1, 01 = 2)
@@ -6580,8 +6597,8 @@ int_table   dw int0
             dw 0x0000
             dw int74    ; int74
             dw 0xf000
-            dw 0x0000   ; int75
-            dw 0x0000
+            dw int75    ; int75
+            dw 0xf000
             dw 0x0000   ; int76
             dw 0x0000
             dw 0x0000   ; int77

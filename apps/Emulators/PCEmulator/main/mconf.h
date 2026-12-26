@@ -74,6 +74,7 @@
 //   chs1  C,H,S             hard disk D geometry
 //   boot  fd0|fd1|hd0|hd1   boot drive. Default: fd0
 //   cpu   8086|286|80286    emulated CPU. Default: 8086. 286 adds 1 MB of extended memory (HIMEM.SYS, Win 3.x Standard Mode)
+//   fpu   no|yes            math coprocessor: 8087 with the 8086, 80287 with the 80286. Default: no
 //   video cga|vga           video adapter (case insensitive). cga = CGA + Hercules. Default: cga
 //
 // Paths:
@@ -116,6 +117,7 @@ static const fabgl::MachineConfField MachineConfFields[] = {
   { "chs1",  "",            fabgl::MachineConfFieldType::Numbers, "3",                                                      nullptr, nullptr, "Geometry: cylinders, heads, sectors. Leave 0 to detect it", 0, true },
   { "boot",  "Boot from",   fabgl::MachineConfFieldType::Choice,  "fd0=Floppy A;fd1=Floppy B;hd0=Hard Disk C;hd1=Hard Disk D", "fd0", nullptr, nullptr,                                                130 },
   { "cpu",   "CPU",         fabgl::MachineConfFieldType::Choice,  "8086;286|80286=80286",                                   "8086",  nullptr, nullptr,                                                80,   true },
+  { "fpu",   "Coprocessor", fabgl::MachineConfFieldType::Choice,  "no=None;yes|8087|287|80287=8087 / 80287",                "no",    nullptr, nullptr,                                                130 },
   { "video", "Video",       fabgl::MachineConfFieldType::Choice,  "cga=CGA;vga=VGA",                                        "cga",   nullptr, nullptr,                                                0,    true },
 };
 

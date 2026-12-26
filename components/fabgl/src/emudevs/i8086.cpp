@@ -47,6 +47,7 @@
 #include <string.h>
 
 #include "i8086.h"
+#include "i8087.h"
 
 #if !defined(FABGL_EMULATED) && defined(CONFIG_IDF_TARGET_ESP32)
   #include "esp_chip_info.h"
@@ -1023,6 +1024,40 @@ static I8086_NOINLINE void stringOp(uint8_t op, int rep, int ovr)
 }
 
 
+// ESC (0xD8..0xDF): 8087 instructions, NOPs without the coprocessor. pc = ModRM byte, returns the next instruction.
+// ip = offset of the opcode (as the 8087, without the prefixes)
+static I8086_NOINLINE uint8_t const * opESC(uint8_t op, uint8_t const * pc, int ovr, uint16_t ip)
+{
+  uint8_t m = *pc++;
+  if (m >= 0xc0) {
+    if (i8087::installed()) {
+      i8087::setPointers(vCS, ip, 0, 0);
+      i8087::execute(op, m, nullptr);
+    }
+    return pc;
+  }
+
+  int seg = DSi;
+  uint16_t off = eaOffset(m, pc, seg);
+  if (ovr >= 0)
+    seg = ovr;
+  if (!i8087::installed())
+    return pc;
+
+  int size = i8087::memOperand(op, m);
+  uint8_t data[94];
+  uint32_t addr = SEGBASE(seg) + off;
+  for (int i = 0; i < size; ++i)
+    data[i] = rdmem8(addr + i);
+  i8087::setPointers(vCS, ip, g.s[seg], off);
+  if (i8087::execute(op, m, data))
+    for (int i = 0; i < -size; ++i)
+      wrmem8(addr + i, data[i]);
+  return pc;
+}
+
+
+
 /////////////////////////////////////////////////////////////////////////////
 // Instructions execution
 
@@ -1705,18 +1740,10 @@ fetch:
       vAL = rdmem8(SEGBASE(ovr >= 0 ? ovr : DSi) + (uint16_t)(vBX + vAL));
       break;
 
-    // ESC (8087 math coprocessor) - not implemented
+    // ESC (8087 math coprocessor)
     case 0xd8 ... 0xdf:
-    {
-      uint8_t const * opc = pc - 1;
-      uint8_t m = *pc++;
-      if (m < 0xc0) {
-        int seg;
-        eaOffset(m, pc, seg);
-      }
-      printf("8087 MATH Coprocessor %02X %02X %02X %02X - not implemented!\n", opc[0], opc[1], opc[2], opc[3]);
+      pc = opESC(op, pc, ovr, ip0 + (uint16_t)(pc - 1 - start));
       break;
-    }
 
     // LOOPNZ, LOOPZ, LOOP
     case 0xe0 ... 0xe2:

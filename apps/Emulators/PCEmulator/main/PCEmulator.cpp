@@ -300,7 +300,8 @@ static void describeMachine(fabgl::MachineLauncherItem * item)
   int  boot = conf->choice("boot");
   item->icon = boot < 2 ? fabgl::LauncherIcon::Floppy : fabgl::LauncherIcon::HardDisk;
   item->addField("Boot from", DriveName[boot]);
-  item->addField("CPU", conf->choice("cpu") ? "80286" : "8086");
+  bool fpu = conf->choice("fpu") == 1;
+  item->addField("CPU", conf->choice("cpu") ? (fpu ? "80286 + 80287" : "80286") : (fpu ? "8086 + 8087" : "8086"));
   item->addField("Video", conf->choice("video") ? "VGA" : "CGA / Hercules");
   for (int i = 0; i < DISKCOUNT; ++i) {
     int chs[3] = { };
@@ -420,6 +421,7 @@ void setup()
 
   machine->setBootDrive(conf->choice("boot"));
   machine->setCPU286(conf->choice("cpu") == 1);
+  machine->setFPU(conf->choice("fpu") == 1);
   machine->setVGA(conf->choice("video") == 1);
   
 #if FABGL_HAS_SERIALPORT

@@ -107,7 +107,7 @@ Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of
 | @subpage app_MacEmulator "MacEmulator" | Apple Macintosh 128K/512K/Plus emulator (68000, floppy and hard disk images with disk swap, sound, mouse) running the original System software up to 6.0.8 (requires PSRAM, SD card and a Macintosh ROM image) |
 | @subpage app_MSX "MSX" | MSX1 emulator (Z80, TMS9918A video, AY-3-8910 sound) with the free C-BIOS and 7 free games included; cartridge images (plain and MegaROM) from the SD card, optional MSX-BASIC BIOS and cassettes |
 | @subpage app_MultitaskingCPM "MultitaskingCPM" | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping |
-| @subpage app_PCEmulator "PCEmulator" | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
+| @subpage app_PCEmulator "PCEmulator" | IBM PC/XT emulator (8086 or 80286, optional 8087/80287 coprocessor, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) |
 | @subpage app_VIC20 "VIC20" | Commodore VIC-20 emulator with included games, cartridges and Internet downloads |
 | @subpage app_ZXSpectrum "ZXSpectrum" | Sinclair ZX Spectrum 48K/128K emulator (Z80, AY-3-8912 sound, Kempston joystick) loading TAP/TZX tapes and SNA/Z80 snapshots from the SD card, Sinclair ROMs and 19 original demos and games included |
 

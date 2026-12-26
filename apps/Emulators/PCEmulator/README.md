@@ -1,7 +1,7 @@
 # PCEmulator
 
 **IBM PC/XT emulator**: Intel 8086/8088 CPU (or, as an option, an IBM PC/AT class 80286 with 1 MB of extended
-memory), 1 MB of RAM, CGA (text, 320x200 and 640x200 graphics) and Hercules
+memory), an optional 8087 or 80287 math coprocessor, 1 MB of RAM, CGA (text, 320x200 and 640x200 graphics) and Hercules
 (720x348) video or, as an option, a VGA (up to 640x480 16 colors and 320x200 256 colors), PC speaker, PS/2 keyboard and mouse, two floppy drives, two hard disks and a serial port.
 It runs MS-DOS, FreeDOS, CP/M-86, Linux ELKS, Windows 3.0, Windows 3.1 (VGA), GEM, GEOS and many DOS programs and games.
 
@@ -69,7 +69,7 @@ The start screen (dark theme of the library, `fabgl::uiDarkTheme`, at 512x384 wi
 configurations on the left. Each one shows the boot drive (floppy or hard disk icon) and the state of its disk
 images: **Ready** (all on the SD card), **Download needed**, **Download incomplete** (a `.part` file is resumed) or
 **Disk image missing** (a local file that is not on the SD card). On the right the details of the selected machine:
-boot drive, CPU and, for each drive, the image, where it is (size on the SD card, or downloaded at start) and the hard disk
+boot drive, CPU (with its coprocessor) and, for each drive, the image, where it is (size on the SD card, or downloaded at start) and the hard disk
 geometry.
 
 When the board is switched on the last used machine is already selected: press Enter to start it.
@@ -92,6 +92,7 @@ The configuration editor has these fields:
 | Hard Disk C / Hard Disk D | Image of the first / second hard disk, with its geometry (Cylinders, Heads, Sectors; leave 0 to compute it from the file size) |
 | Boot from | Floppy A, Floppy B, Hard Disk C or Hard Disk D |
 | CPU | 8086 (PC/XT) or 80286 (PC/AT with extended memory, see *80286 mode* below) |
+| Coprocessor | None or 8087 / 80287 (see *Math coprocessor* below) |
 | Video | CGA (CGA + Hercules) or VGA (see *VGA mode* below) |
 | **...** | Selects an image file from the SD card |
 | **Create Disk Image** | Creates a new empty disk image: formatted floppy (320K, 360K, 720K, 1.2M, 1.44M, 2.88M, FAT12) or unformatted hard disk of the given size in MB (partition and format it from DOS with `FDISK` and `FORMAT`) |
@@ -109,10 +110,11 @@ desc "My Own MSDOS" hd0 HDD_10M.IMG chs0 306,4,17 boot hd0
 desc "Machine1" fd0 msdos3/disk1.img
 desc "Windows 3.0 (286)" hd0 hd20_WINHERC.img boot hd0 cpu 286
 desc "Windows 3.1 (VGA)" hd0 windows31-vga.img boot hd0 cpu 286 video vga
+desc "Turbo Pascal with the 8087" hd0 hd20_DOSDEV.img boot hd0 fpu yes
 ```
 
 Tags: `desc` (description), `fd0` / `fd1` (floppy A / B), `hd0` / `hd1` (hard disks), `chs0` / `chs1` (hard disk
-geometry: cylinders,heads,sectors), `boot` (`fd0`, `fd1`, `hd0`, `hd1`; default `fd0`), `cpu` (`8086` or `286`; default `8086`), `video` (`cga` or `vga`; default `cga`). File names are relative to
+geometry: cylinders,heads,sectors), `boot` (`fd0`, `fd1`, `hd0`, `hd1`; default `fd0`), `cpu` (`8086` or `286`; default `8086`), `fpu` (math coprocessor, `no` or `yes`; default `no`), `video` (`cga` or `vga`; default `cga`). File names are relative to
 the SD card root. Delete `mconfs.txt` to restore the predefined list.
 
 ## 80286 mode
@@ -128,6 +130,35 @@ It runs programs that need a 286: XMS drivers (`HIMEM.SYS`, `DOS=HIGH`), extende
 (`HIMEM.SYS` 2.77 and `DOS=HIGH`, Windows started with `WIN /S`). Programs written for the 8086 run as on a real
 286 (for example `PUSH SP` and the shift counts follow the 286). The emulation is instruction accurate, not cycle accurate. The 386 instructions are not available:
 programs that need a 386 (Windows 3.0 Enhanced Mode, EMM386) don't run.
+
+## Math coprocessor
+
+With Coprocessor **8087 / 80287** (`fpu yes`) the machine has a math coprocessor: an 8087 next to the 8086, an 80287 next
+to the 80286 (`fabgl::i8087`). The predefined machines don't have it: enable it in the configuration editor.
+
+- Everything is calculated with integers on the 80 bit format of the real chip: 64 bit mantissa, the three precisions,
+  the four rounding modes, denormals, packed BCD. The transcendental functions (`FPTAN`, `FPATAN`, `F2XM1`, `FYL2X`,
+  `FYL2XP1`) are accurate to the last bit in the ranges allowed by the 8087.
+- The two models differ as the real ones do: control word after `FINIT` (`03FFh` or `037Fh`), `FENI` / `FDISI` only on
+  the 8087, `FSETPM` and `FSTSW AX` only on the 80287. After a reset the infinity is projective (+infinity = -infinity).
+  The instructions added by the 387 (`FSIN`, `FCOS`, `FPREM1`, `FUCOM`...) are not available, so programs that need a 387
+  don't run.
+- Programs find it as on a PC: `FNINIT` / `FNSTSW`, equipment word (`INT 11h`), CMOS byte `14h`.
+- An exception not masked by the program raises IRQ 13 (`INT 75h`), and the BIOS calls `INT 2`. It works in the same way
+  with the 8086, where the real PC/XT used the NMI, that is `INT 2` too.
+
+Compilers and programs that choose by themselves between the coprocessor and their own emulation (Turbo Pascal `{$E+}`,
+Turbo C `-f`, QBasic, Windows) use it when it is there. A program compiled only for the coprocessor needs it: without
+it, it stops with a message, hangs or gives wrong results, as on a real PC.
+
+Speed on the TTGO VGA32 with the 80286 (microseconds for one operation of a Turbo Pascal 7 loop, `{$N+,E+}`):
+
+| | Add | Multiply | Divide | Square root | Sine | Arctangent | Exponential | Logarithm |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| With the coprocessor | 27 | 27 | 30 | 47 | 360 | 173 | 209 | 127 |
+| Without (emulated by the program) | 366 | 428 | 456 | 523 | 1476 | 1621 | 2354 | 1336 |
+
+CheckIt 3.0 measures 448K Whetstones with the 80287 and 32K without it.
 
 ## VGA mode
 
@@ -216,7 +247,7 @@ idf.py set-target esp32s3 build flash
 
 ## What it demonstrates
 
-- The `fabgl::i8086` and `fabgl::i80286` CPU cores and the emulated chips of the library: `PIC8259`, `PIT8253`, `i8042` (keyboard and
+- The `fabgl::i8086` and `fabgl::i80286` CPU cores, the `fabgl::i8087` math coprocessor and the emulated chips of the library: `PIC8259`, `PIT8253`, `i8042` (keyboard and
   mouse controller), `PC8250` (UART), `MC146818` (RTC), and the CGA/Hercules/VGA `GraphicsAdapter` rendered with
   `VGADirectController`
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)

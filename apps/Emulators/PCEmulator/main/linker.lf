@@ -11,6 +11,7 @@ entries:
   i80286:_ZN5fabglL11pmInterruptEhtibi (default)
   i80286:_ZN5fabglL9opLOADALLEv (default)
   i80286:_ZN5fabglL8opGroup7ERPKhi (default)
+  i80286:_ZN5fabglL5opESCEhPKhi (default)
   i80286:_ZN5fabglL6retFarEtb (default)
   i80286:_ZN5fabglL14buildPageTableEv (default)
   i80286:_ZN5fabglL16validateStackSegEtiRNS_12_GLOBAL__N_14DescEii (default)

@@ -49,7 +49,7 @@ Every picture comes from one of the apps included in the repository, captured fr
 </div>
 <div class="fabgl-shot">
 @image html pcemulator_4.webp
-<b>@ref app_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286 with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
+<b>@ref app_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286, optional 8087/80287, with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
 </div>
 <div class="fabgl-shot">
 @image html macemulator_1.webp
@@ -185,7 +185,7 @@ sound, files, web server, MQTT and language models (LLM), a code editor control 
 </div>
 <div class="fabgl-feature">
 <b>Emulation</b><br>
-Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
+Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 (with the 8087/80287 coprocessor) and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, MC146818 RTC...).<br>
 @ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair"
 </div>
@@ -266,7 +266,7 @@ everything on board; otherwise the circuits are simple:
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
 | Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI, fabgl::Microphone, fabgl::ChordRecognizer |
-| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
+| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::i8087, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
 | System | fabgl::FileBrowser, fabgl::Preferences, fabgl::PresetBank, fabgl::SerialPort, fabgl::UARTStream, fabgl::I2C, fabgl::DS3231, fabgl::MCP23S17 |
 | Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |
 

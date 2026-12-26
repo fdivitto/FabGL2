@@ -12,11 +12,11 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [MacEmulator](MacEmulator) | Apple Macintosh 128K/512K/Plus emulator (68000, floppy and hard disk images with disk swap, sound, mouse) running the original System software up to 6.0.8 (requires PSRAM, SD card and a Macintosh ROM image) | PSRAM, SD card |
 | [MSX](MSX) | MSX1 emulator (Z80, TMS9918A video, AY-3-8910 sound) with the free C-BIOS and 7 free games included; cartridge images (plain and MegaROM) from the SD card, optional MSX-BASIC BIOS and cassettes | SD card (optional), PSRAM (big cartridges from the SD card) |
 | [MultitaskingCPM](MultitaskingCPM) | Up to 12 concurrent CP/M 3 compatible Z80 sessions, with WiFi, telnet and ping | SD card (optional), WiFi |
-| [PCEmulator](PCEmulator) | IBM PC/XT emulator (8086 or 80286, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) | PSRAM, SD card, WiFi |
+| [PCEmulator](PCEmulator) | IBM PC/XT emulator (8086 or 80286, optional 8087/80287 coprocessor, CGA/Hercules or VGA) running DOS, Windows 3.0 and 3.1 (Standard Mode on the 80286), ELKS, GEM... (requires PSRAM and SD card) | PSRAM, SD card, WiFi |
 | [VIC20](VIC20) | Commodore VIC-20 emulator with included games, cartridges and Internet downloads | SD card (optional), WiFi |
 | [ZXSpectrum](ZXSpectrum) | Sinclair ZX Spectrum 48K/128K emulator (Z80, AY-3-8912 sound, Kempston joystick) loading TAP/TZX tapes and SNA/Z80 snapshots from the SD card, Sinclair ROMs and 19 original demos and games included | SD card (optional) |
 
-Each emulator runs a CPU core of the library (`fabgl::i8080`, `Z80`, `MOS6502`, `MOS65C02`, `i8086`, `i80286`,
+Each emulator runs a CPU core of the library (`fabgl::i8080`, `Z80`, `MOS6502`, `MOS65C02`, `i8086`, `i80286`, `i8087`,
 `MC68000`, the `CHIP8` interpreter, the `TMS9918` and `AY38910` chips, see `components/fabgl/src/emudevs`) together with emulated peripheral chips, and shows the emulated
 video through a VGA display controller or the `Terminal`.
 

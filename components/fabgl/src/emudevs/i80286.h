@@ -47,8 +47,8 @@ namespace fabgl {
  * (the CPU ignores writes there) except for the code running from it (CS base 0xF0000), so the BIOS can keep its
  * variables in its own segment.
  *
- * The CPU starts at F000:FFF0 (CS base 0xFF0000) after reset(). It never executes ESC opcodes (no 80287): they are
- * NOPs unless MSW.EM or MSW.TS raise \#NM.
+ * The CPU starts at F000:FFF0 (CS base 0xFF0000) after reset(). ESC opcodes are executed by the 80287 math coprocessor
+ * when it is installed (see i8087), else they are NOPs. MSW.EM or MSW.TS raise \#NM.
  *
  * The whole CPU state is kept in a single internal structure (see i80286.cpp), so all members are static.
  *

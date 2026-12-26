@@ -45,6 +45,8 @@ namespace fabgl {
 /**
  * @brief Intel 8086 (with some 80186 extensions) CPU emulator
  *
+ * ESC opcodes are executed by the 8087 math coprocessor when it is installed (see i8087), else they are NOPs.
+ *
  * The whole CPU state is kept in a single internal structure (see i8086.cpp), so all members are static.
  */
 class i8086 {
