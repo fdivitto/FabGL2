@@ -32,6 +32,7 @@
 #include "emudevs/i8086.h"
 #include "emudevs/i80286.h"
 #include "emudevs/PIC8259.h"
+#include "emudevs/i8237.h"
 #include "emudevs/PIT8253.h"
 #include "emudevs/i8042.h"
 #include "emudevs/MC146818.h"
@@ -59,6 +60,7 @@
 
 using fabgl::GraphicsAdapter;
 using fabgl::PIC8259;
+using fabgl::i8237;
 using fabgl::PIT8253;
 using fabgl::i8042;
 using fabgl::MC146818;
@@ -234,6 +236,11 @@ private:
   // 8259 Programmable Interrupt Controllers
   PIC8259                  m_PIC8259A;  // master
   PIC8259                  m_PIC8259B;  // slave
+
+  // 8237 DMA controllers: registers only, no device uses DMA
+  i8237                    m_DMA1;          // channels 0-3 (8 bit)
+  i8237                    m_DMA2;          // channels 4-7 (16 bit, 80286 only)
+  uint8_t                  m_DMAPage[16];   // page registers (ports 80h-8Fh, readable on the 80286 only)
 
   // 8253 Programmable Interval Timers
   // pin connections of PIT8253 on the IBM XT:

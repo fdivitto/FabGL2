@@ -247,8 +247,8 @@ idf.py set-target esp32s3 build flash
 
 ## What it demonstrates
 
-- The `fabgl::i8086` and `fabgl::i80286` CPU cores, the `fabgl::i8087` math coprocessor and the emulated chips of the library: `PIC8259`, `PIT8253`, `i8042` (keyboard and
-  mouse controller), `PC8250` (UART), `MC146818` (RTC), and the CGA/Hercules/VGA `GraphicsAdapter` rendered with
+- The `fabgl::i8086` and `fabgl::i80286` CPU cores, the `fabgl::i8087` math coprocessor and the emulated chips of the library: `PIC8259`, `PIT8253`, `i8237` (DMA
+  controller: registers and memory refresh, no transfers), `i8042` (keyboard and mouse controller), `PC8250` (UART), `MC146818` (RTC), and the CGA/Hercules/VGA `GraphicsAdapter` rendered with
   `VGADirectController`
 - PSRAM mapped and accessed directly as emulated RAM (`CONFIG_SPIRAM_USE_MEMMAP`)
 - The launcher and the configuration editor of the library (`fabgl::MachineLauncher`, `fabgl::MachineConf`, with

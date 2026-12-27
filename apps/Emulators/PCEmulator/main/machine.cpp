@@ -346,6 +346,13 @@ void Machine::reset()
   m_PIC8259A.reset();
   m_PIC8259B.reset();
 
+  // the PC/XT refreshes the memory with DMA channel 0, the PC/AT has a dedicated circuit
+  m_DMA1.reset();
+  m_DMA2.reset();
+  if (!m_cpu286)
+    m_DMA1.setRefresh();
+  memset(m_DMAPage, 0, sizeof(m_DMAPage));
+
   m_PIT8253.reset();
   m_PIT8253.setGate(0, true);
   //m_PIT8253.setGate(1, true); // @TODO: timer 1 used for DRAM refresh, required to run?
@@ -730,6 +737,22 @@ void Machine::writePort(void * context, int address, uint8_t value)
 
   switch (address) {
 
+    // 8237 DMA controller, channels 0-3
+    case 0x00 ... 0x0f:
+      m->m_DMA1.write(address, value);
+      break;
+
+    // 8237 DMA controller, channels 4-7 (80286 only): registers at even addresses
+    case 0xc0 ... 0xdf:
+      if (m->m_cpu286)
+        m->m_DMA2.write((address - 0xc0) >> 1, value);
+      break;
+
+    // DMA page registers
+    case 0x80 ... 0x8f:
+      m->m_DMAPage[address & 0x0f] = value;
+      break;
+
     // PIC8259A
     case 0x20:
     case 0x21:
@@ -912,6 +935,22 @@ uint8_t Machine::readPort(void * context, int address)
     return 0xff;
 
   switch (address) {
+
+    // 8237 DMA controller, channels 0-3
+    case 0x00 ... 0x0f:
+      return m->m_DMA1.read(address);
+
+    // 8237 DMA controller, channels 4-7 (80286 only)
+    case 0xc0 ... 0xdf:
+      if (m->m_cpu286)
+        return m->m_DMA2.read((address - 0xc0) >> 1);
+      break;
+
+    // DMA page registers
+    case 0x80 ... 0x8f:
+      if (m->m_cpu286)
+        return m->m_DMAPage[address & 0x0f];
+      break;
 
     // PIC8259A
     case 0x0020:
