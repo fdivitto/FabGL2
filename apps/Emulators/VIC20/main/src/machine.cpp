@@ -630,20 +630,29 @@ void Machine::setKeyboard(VirtualKey key, bool down)
       }
       break;
 
-    // cursor keys and MENU: joystick when the joystick is emulated by the cursor keys, or with RALT
+    // cursor keys and fire keys: joystick when the joystick is emulated by the cursor keys, or with RALT
+    // SPACE also remains the VIC-20 SPACE: some games want it, and not every keyboard has the MENU key
     case VirtualKey::VK_LEFT:
     case VirtualKey::VK_RIGHT:
     case VirtualKey::VK_UP:
     case VirtualKey::VK_DOWN:
     case VirtualKey::VK_APPLICATION:  // also called MENU key
-      if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
-        setJoy(key == VirtualKey::VK_LEFT  ? JoyLeft  :
-               key == VirtualKey::VK_RIGHT ? JoyRight :
-               key == VirtualKey::VK_UP    ? JoyUp    :
-               key == VirtualKey::VK_DOWN  ? JoyDown  : JoyFire, down);
-        return;
+    case VirtualKey::VK_RCTRL:
+    case VirtualKey::VK_SPACE:
+    {
+      Joy joy = key == VirtualKey::VK_LEFT  ? JoyLeft  :
+                key == VirtualKey::VK_RIGHT ? JoyRight :
+                key == VirtualKey::VK_UP    ? JoyUp    :
+                key == VirtualKey::VK_DOWN  ? JoyDown  : JoyFire;
+      if (!down)
+        setJoy(joy, false); // always: RALT may have been released before this key
+      else if (m_joyEmu == JE_CursorKeys || keyboard->isVKDown(VirtualKey::VK_RALT)) {
+        setJoy(joy, true);
+        if (key != VirtualKey::VK_SPACE)
+          return;
       }
       break;
+    }
 
     // DELETE (CANC) -> RESTORE
     case VirtualKey::VK_DELETE:
@@ -725,22 +734,56 @@ void Machine::VIA1PortOut(void * context, VIA6522 * via, VIA6522Port port)
 }
 
 
+// Keyboard matrix: the lines driven low by one port of VIA2 pull down the lines of the other port through the pressed keys.
+// Calculated when a port is read, so a program can select the lines once and then just wait for a key.
+
+// PB lines pulled down by the rows selected with PA
+uint8_t Machine::pressedColumns()
+{
+  int rows = m_VIA2.DDRA() & ~m_VIA2.ORA();
+  int cols = 0;
+  if (rows)
+    for (int r = 0; r < 8; ++r)
+      if (rows & (1 << r))
+        for (int c = 0; c < 8; ++c)
+          cols |= (m_KBD[r][c] & 1) << c;
+  return cols;
+}
+
+
+// PA lines pulled down by the columns selected with PB
+uint8_t Machine::pressedRows()
+{
+  int cols = m_VIA2.DDRB() & ~m_VIA2.ORB();
+  int rows = 0;
+  if (cols)
+    for (int c = 0; c < 8; ++c)
+      if (cols & (1 << c))
+        for (int r = 0; r < 8; ++r)
+          rows |= (m_KBD[r][c] & 1) << r;
+  return rows;
+}
+
+
 void Machine::VIA2PortIn(void * context, VIA6522 * via, VIA6522Port port)
 {
   auto m = (Machine*)context;
 
+  // lines configured as inputs are pulled up
+
   switch (port) {
 
     case VIA6522Port::PB:
-      via->setPB(m->m_colStatus);
+    {
+      uint8_t PB = (via->ORB() | ~via->DDRB()) & ~m->pressedColumns();
       if (m->m_JOY[JoyRight])
-        via->setBitPB(7, 0);
-      else
-        via->openBitPB(7);
+        PB &= 0x7f;
+      via->setPB(PB);
       break;
+    }
 
     case VIA6522Port::PA:
-      via->setPA(m->m_rowStatus);
+      via->setPA((via->ORA() | ~via->DDRA()) & ~m->pressedRows());
       break;
 
     default:
@@ -754,37 +797,6 @@ void Machine::VIA2PortOut(void * context, VIA6522 * via, VIA6522Port port)
   auto m = (Machine*)context;
 
   switch (port) {
-
-    // output on PA, select keyboard Row (store Column in PB)
-    case VIA6522Port::PA:
-    {
-      // keyboard can also be queried using PA as output and PB as input
-      int PB = 0;
-      int row = ~(via->PA());
-      if (row) {
-        for (int r = 0; r < 8; ++r)
-          if (row & (1 << r))
-            for (int c = 0; c < 8; ++c)
-              PB |= (m->m_KBD[r][c] & 1) << c;
-      }
-      m->m_colStatus = ~PB;
-      break;
-    }
-
-    // output on PB, select keyboard Column (store Row in PA)
-    case VIA6522Port::PB:
-    {
-      int PA = 0;
-      int col = ~(via->PB());
-      if (col) {
-        for (int c = 0; c < 8; ++c)
-          if (col & (1 << c))
-            for (int r = 0; r < 8; ++r)
-              PA |= (m->m_KBD[r][c] & 1) << r;
-      }
-      m->m_rowStatus = ~PA;
-      break;
-    }
 
     case VIA6522Port::CA2:
       #if DEBUGIEC

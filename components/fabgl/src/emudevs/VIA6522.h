@@ -158,6 +158,11 @@ public:
 
   uint8_t DDRB()                     { return m_DDRB; }
 
+  // output registers (what the CPU wrote, only the bits set in DDRA/DDRB are driven on the pins)
+  uint8_t ORA()                      { return m_ORA; }
+
+  uint8_t ORB()                      { return m_ORB; }
+
   uint8_t tag()                      { return m_tag; }
 
 

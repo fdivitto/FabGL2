@@ -807,8 +807,8 @@ struct HelpFrame : public DialogFrame {
       }
 
       static char const * JOYSTICK[][3] = {
-        { "NONE",    "R-ALT + ARROWS", "R-ALT + MENU" },
-        { "CURSORS", "ARROWS",         "MENU" },
+        { "NONE",    "R-ALT + ARROWS", "R-ALT+SPACE" },
+        { "CURSORS", "ARROWS",         "SPACE/R-CTRL" },
         { "MOUSE",   "MOUSE",          "BUTTON" },
       };
       constexpr int JX[3] = { 10, 74, 166 };

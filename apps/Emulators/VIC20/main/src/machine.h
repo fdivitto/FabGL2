@@ -154,6 +154,9 @@ private:
   static void VIA2PortOut(void * context, VIA6522 * via, VIA6522Port port);
   static void VIA2PortIn(void * context, VIA6522 * via, VIA6522Port port);
 
+  uint8_t pressedColumns();
+  uint8_t pressedRows();
+
   void syncTime();
   void handleCharInjecting();
   void handleMouse();
@@ -232,10 +235,6 @@ private:
   // joystick states and emulation
   uint8_t               m_JOY[JoyFire + 1];
   JoyEmu                m_joyEmu;
-
-  // keyboard states
-  uint8_t               m_rowStatus;  // connected to VIA2 - PA
-  uint8_t               m_colStatus;  // connected to VIA2 - PB
 
   // triggered by type() method
   char const *          m_typingString;

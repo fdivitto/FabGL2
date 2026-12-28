@@ -102,9 +102,13 @@ SAVE "NAME",8
 
 | Joystick mode | Move | Fire |
 |---|---|---|
-| None | `Right Alt` + cursor keys | `Right Alt` + `Menu` |
-| Cursor Keys | Cursor keys | `Menu` (the key next to the right `Ctrl`) |
+| None | `Right Alt` + cursor keys | `Right Alt` + `Space`, right `Ctrl` or `Menu` |
+| Cursor Keys | Cursor keys | `Space`, right `Ctrl` or `Menu` |
 | Mouse | Move the mouse | Any mouse button |
+
+Many games wait for the fire button on their title screen: with *Cursor Keys* press `Space`. `Space` works as the fire
+button and as the VIC-20 space bar at the same time, right `Ctrl` and `Menu` only as the fire button. Games played with
+the VIC-20 cursor keys need the joystick set to *None*.
 
 ## What it demonstrates
 
