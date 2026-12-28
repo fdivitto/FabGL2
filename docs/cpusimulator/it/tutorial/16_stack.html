@@ -1,0 +1,133 @@
+<section class="chapter">
+<h1>I sottoprogrammi e lo stack</h1>
+
+<p class="lead">Quando le stesse istruzioni servono in più punti, si scrivono una volta sola e si chiamano per nome. Per ricordare dove tornare, il processore usa lo
+stack.</p>
+
+<h2>CALL e RET</h2>
+
+<p>CALL salta come JP, ma prima mette da parte l'indirizzo dell'istruzione che segue. RET riprende quell'indirizzo e ci salta.</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80 trace">
+start:  LD A,'*'
+        CALL twice
+        LD A,'+'
+        CALL twice
+        RET
+
+; scrive due volte il carattere in A
+twice:  OUT (CONOUT),A
+        OUT (CONOUT),A
+        RET
+</pre>
+<pre class="output">
+**++
+</pre>
+
+<p>Il RET alla fine del sottoprogramma va una volta dopo la prima CALL e una volta dopo la seconda. Il commento sopra il sottoprogramma vale più di qualsiasi altro: dice che cosa fa e che cosa vuole nei
+registri.</p>
+
+<h2>Lo stack</h2>
+
+<p>L'indirizzo di ritorno viene messo sullo <b>stack</b>. È come una pila di piatti: se ne mette uno in cima, e si può prendere solo quello in cima. Lo stack è nella normale memoria; <b>SP</b>, lo
+<i>stack pointer</i>, contiene l'indirizzo della cima. Cresce verso il basso: ogni volta che si aggiunge qualcosa, SP cala di 2.</p>
+
+<p>Eseguire il programma con <kbd>F7</kbd> e guardare il pannello STACK. All'inizio c'è solo l'indirizzo FFF0, quello che termina il programma: ce l'ha messo il simulatore. La CALL aggiunge l'indirizzo di
+ritorno, con il numero della sua riga; il RET lo toglie.</p>
+
+<p>Per questo un sottoprogramma può chiamarne un altro, che ne chiama un altro, e così via: gli indirizzi si impilano e vengono ripresi nell'ordine opposto, quello giusto.</p>
+
+<h2>PUSH e POP</h2>
+
+<p>Lo stack è anche il posto ideale per mettere da parte un valore. PUSH salva una coppia, POP la riprende:</p>
+
+<!-- check: BC=1234h -->
+<pre class="asm Z80 trace">
+        LD BC,1234h
+        PUSH BC         ; da parte
+        LD BC,0         ; BC serve per altro
+        POP BC          ; come prima
+        RET
+</pre>
+
+<p>La regola è una sola, ma di ferro: <b>quello che si mette va tolto</b>, nell'ordine opposto. Se un sottoprogramma dimentica un POP, il suo RET trova in cima allo stack un numero che non è l'indirizzo di
+ritorno, e salta chissà dove: "There is no program at...". Quando compare questo messaggio, controllare per primi i PUSH e i POP.</p>
+
+<p>PUSH e POP lavorano sulle coppie; A si salva insieme ai flag, con <code>PUSH AF</code>. Mettere una coppia e riprenderne un'altra è un modo per copiarla: <code>PUSH HL</code>, <code>POP
+IX</code>.</p>
+
+<h2>Buoni sottoprogrammi</h2>
+
+<p>Un sottoprogramma usa dei registri, e quelli che usa perdono il loro valore. Un errore tipico di chi comincia: un ciclo con B chiama un sottoprogramma che usa anche lui B, e il ciclo non finisce mai. Due
+soluzioni:</p>
+
+<ul>
+<li>scrivere nel commento quali registri cambiano, e tenerne conto;</li>
+<li>salvarli all'inizio e riprenderli alla fine.</li>
+</ul>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+; un triangolo di caratteri
+start:  LD B,5
+line:   LD A,'#'
+        CALL repeat     ; B caratteri
+        LD A,10         ; a capo
+        OUT (CONOUT),A
+        DJNZ line       ; B è ancora il nostro
+        RET
+
+; scrive B volte il carattere in A. Conserva B
+repeat: PUSH BC
+again:  OUT (CONOUT),A
+        DJNZ again
+        POP BC
+        RET
+</pre>
+<pre class="output">
+#####
+####
+###
+##
+#
+</pre>
+
+<p>Per passare dei valori a un sottoprogramma e per averne un risultato si usano i registri: sempre nello stesso modo, per esempio HL per un indirizzo e A per un numero o un carattere.</p>
+
+<h2>Step over, step out</h2>
+
+<p>Quando si esegue un programma passo passo, <kbd>F7</kbd> su una CALL entra nel sottoprogramma. Se si sa già che funziona, si preme <kbd>F8</kbd>: viene eseguito tutto insieme, e si continua dalla riga dopo.
+Se ci si è entrati per sbaglio, <kbd>SHIFT+F8</kbd> porta fuori.</p>
+
+<h2>Un sottoprogramma che chiama se stesso</h2>
+
+<p>Dato che ogni chiamata ha il suo posto sullo stack, un sottoprogramma può anche chiamare se stesso: si chiama <i>ricorsione</i>. La somma dei numeri da 1 a n è n più la somma dei numeri da 1 a n - 1:</p>
+
+<!-- check: A=15 -->
+<pre class="asm Z80">
+start:  LD B,5
+        CALL sum
+        RET             ; A = 15
+
+; A = 1 + 2 + ... + B
+sum:    LD A,B
+        CP 1
+        RET Z           ; la somma fino a 1 è 1
+        PUSH BC         ; conserva il nostro B
+        DEC B
+        CALL sum        ; somma fino a B - 1
+        POP BC
+        ADD A,B         ; più B
+        RET
+</pre>
+
+<p>Eseguirlo a 5 istruzioni al secondo e guardare lo stack che cresce, poi si svuota. <code>RET Z</code> è un RET con una condizione, come i salti.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Scrivere un sottoprogramma <code>square</code> che disegna un quadrato di 4 x 4 pixel all'indirizzo in HL con il colore in A, e chiamarlo tre volte.</li>
+<li>Che cosa fa? <code>PUSH BC</code>, <code>PUSH DE</code>, <code>POP BC</code>, <code>POP DE</code>.</li>
+</ol>
+</section>

@@ -70,6 +70,10 @@ MANIFEST_VERSION="$(sed -n 's/^version: *//p' "${ROOT}/components/fabgl/idf_comp
 BASIC_HASH="$(python3 "${ROOT}/tools/build_basic_docs.py" --hash)" || fail "tools/build_basic_docs.py --hash failed"
 [ "${BASIC_HASH}" = "$(cat "${DOCS}/fabbasic/sources.sha256" 2>/dev/null)" ] || \
   fail "the FabBASIC manuals (docs/fabbasic/FabBASIC_Manual.pdf, FabBASIC_Manuale.pdf) are older than the FabBASIC sources: run tools/build_basic_docs.py"
+# the same for the CPU Simulator (tools/build_cpusim_docs.py)
+CPUSIM_HASH="$(python3 "${ROOT}/tools/build_cpusim_docs.py" --hash)" || fail "tools/build_cpusim_docs.py --hash failed"
+[ "${CPUSIM_HASH}" = "$(cat "${DOCS}/cpusimulator/sources.sha256" 2>/dev/null)" ] || \
+  fail "the CPU Simulator manuals (docs/cpusimulator/CPUSimulator_Manual.pdf, CPUSimulator_Manuale.pdf) are older than their sources: run tools/build_cpusim_docs.py"
 
 echo "FabGL2 documentation ${VERSION}"
 echo "  doxygen $(doxygen --version), $(dot -V 2>&1 | head -1)"

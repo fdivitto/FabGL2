@@ -1,0 +1,116 @@
+<section class="chapter">
+<h1>Interrupts</h1>
+
+<p class="lead">An interrupt is a call that the program doesn't make: a device asks for it. The processor stops what it was doing, takes care of the device, and
+goes on as if nothing had happened.</p>
+
+<h2>Why</h2>
+
+<p>In the last chapter the program kept asking the clock: "is it time?". It is like looking at the door every minute to see if somebody has arrived. An interrupt is
+the doorbell: you do something else, and when it rings you go and open the door.</p>
+
+<h2>The timer</h2>
+
+<p>The byte <code>TIMER</code> is the doorbell of the simulator. If you write <i>n</i>, an interrupt is requested every <i>n</i>/50 of a second; with 0 it
+stops. When the request comes, the Z80:</p>
+
+<ol>
+<li>finishes the current instruction;</li>
+<li>pushes PC on the stack, as CALL does;</li>
+<li>disables the interrupts, so that the routine isn't interrupted in its turn;</li>
+<li>in the mode 1, the simplest, jumps to the address 38h.</li>
+</ol>
+
+<p>At 38h the program must have put the routine, or a jump to it. All this happens only if the program has enabled the interrupts with EI.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; two things at the same time. Run it at REAL
+        ORG 38h
+        JP clock        ; the interrupt arrives here
+
+        ORG 100h
+start:  LD A,25         ; every half second
+        OUT (TIMER),A
+        IM 1
+        EI
+        LD HL,SCREEN    ; the main program draws
+draw:   IN A,(RND)
+        AND 15
+        LD (HL),A
+        INC HL
+        LD A,H
+        AND 3
+        OR SCREEN / 256
+        LD H,A
+        JR draw
+
+; every half second: one more on the leds
+clock:  PUSH AF
+        IN A,(LEDS)
+        INC A
+        OUT (LEDS),A
+        POP AF
+        EI              ; ready for the next one
+        RETI
+
+        END start
+</pre>
+
+<p>The program draws and the leds count, each without knowing about the other. The directive ORG chooses the address of what follows; END tells
+which is the first instruction, since it is not the first one in memory.</p>
+
+<h2>The rules of the routine</h2>
+
+<ul>
+<li><b>Save everything you use.</b> The interrupt can arrive between any two instructions, even between a CP and its jump: also the flags must be
+as before. This is why there is the PUSH AF.</li>
+<li><b>Be short.</b> The main program is stopped in the meantime.</li>
+<li><b>Enable the interrupts again.</b> The processor disabled them at the entrance. EI takes effect after the next instruction, so that RETI is
+executed in peace.</li>
+</ul>
+
+<p>In the simulator, put a breakpoint on the first line of the routine, press <kbd>F5</kbd> and look at the stack when it stops: the return address points to
+where the program was, a different place each time.</p>
+
+<h2>HALT</h2>
+
+<p>If the program has nothing to do until the next interrupt, HALT stops the processor until it arrives. It is the best way to give a rhythm to a game: one
+interrupt, one frame.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; a light on the leds, 10 steps per second. REAL
+        ORG 38h
+        EI              ; it only has to wake up
+        RET             ; the processor
+
+        ORG 100h
+start:  LD A,5
+        OUT (TIMER),A
+        IM 1
+        EI
+        LD A,1
+loop:   OUT (LEDS),A
+        RLCA
+        HALT            ; waits for the timer
+        JR loop
+
+        END start
+</pre>
+
+<p>While it waits, the state is <b>WAIT INT</b>. If the interrupts are disabled nothing can wake the processor up, and the simulator says
+<i>CPU halted</i>.</p>
+
+<h2>In the real computers</h2>
+
+<p>The ZX Spectrum interrupts its Z80 50 times per second, to read the keyboard. A PC does it for each key, for each movement of the mouse, for each packet
+that arrives from the network. The operating systems are built on interrupts: the timer is what lets them switch from one program to another.</p>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Make a clock that writes the seconds on the console, one number per line.</li>
+<li>What happens if you remove the EI of the routine? Try, and explain it.</li>
+</ol>
+</section>

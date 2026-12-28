@@ -1,0 +1,14 @@
+<table class="compact nowrap"><thead><tr><th>In the forms</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>r</code> <code>r2</code></td><td>a register: A, B, C, D, E, H, L. The machine code shown is the one of B and C</td></tr>
+<tr><td><code>rr</code></td><td>a pair: BC, DE, HL, SP (AF with PUSH and POP). The machine code is the one of BC</td></tr>
+<tr><td><code>IX</code></td><td>IX or IY</td></tr>
+<tr><td><code>d</code></td><td>a displacement from -128 to 127</td></tr>
+<tr><td><code>n</code> <code>nn</code></td><td>a number of 8 bits, of 16 bits</td></tr>
+<tr><td><code>addr</code> <code>label</code></td><td>an address; a label near enough</td></tr>
+<tr><td><code>b</code></td><td>the number of a bit, 0-7</td></tr>
+<tr><td><code>cc</code></td><td>a condition: NZ, Z, NC, C, PO, PE, P, M</td></tr>
+<tr><td><code>port</code></td><td>a port, 0-255</td></tr>
+</tbody></table>
+<p>For each instruction: what it does, its forms with the machine code, the length in bytes and the clock cycles (for the jumps and the instructions on blocks, they depend on the condition), the flags it can change (the lit boxes) and an example. In the example the last
+instruction executed is highlighted, and beside it there is what it changed. In the machine code the numbers are
+examples: 12 for a value of 8 bits, 1234 for one of 16.</p>

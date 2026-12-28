@@ -1,0 +1,166 @@
+<section class="chapter">
+<h1>Numeri più grandi</h1>
+
+<p class="lead">8 bit sono pochi, e lo Z80 non sa né moltiplicare né dividere. Con il carry e gli scorrimenti, i limiti spariscono.</p>
+
+<h2>Più byte: il carry</h2>
+
+<p>Sulla carta si sommano due numeri lunghi cominciando da destra, e si riporta 1 alla colonna successiva. Il processore fa lo stesso, un byte alla volta: ADD per il primo byte, ADC, che somma anche il carry, per
+gli altri. Con 32 bit:</p>
+
+<!-- check: total.l=1000000 -->
+<pre class="asm Z80">
+; total = first + second, 32 bit
+start:  LD HL,first
+        LD DE,second
+        LD IX,total
+        LD B,4          ; 4 byte
+        OR A            ; carry = 0
+next:   LD A,(DE)
+        ADC A,(HL)      ; + carry del byte prima
+        LD (IX+0),A
+        INC HL          ; INC di una coppia non cambia
+        INC DE          ; i flag
+        INC IX
+        DJNZ next       ; e nemmeno DJNZ
+        RET
+
+first:  DD 123456
+second: DD 876544
+total:  DD 0
+</pre>
+
+<p>I byte sono in memoria dal più basso al più alto: l'ordine giusto per il carry. Il ciclo è fatto solo con istruzioni che non toccano il carry. Per la sottrazione si usano SUB e SBC.</p>
+
+<p>Per 16 bit lo Z80 ha istruzioni già pronte: <code>ADD HL,DE</code> e <code>SBC HL,DE</code>. La seconda sottrae sempre anche il carry: va preceduta da <code>OR A</code>, che lo azzera.</p>
+
+<h2>Moltiplicare</h2>
+
+<p>Per una costante bastano scorrimenti e somme: x 10 è x 8 + x 2.</p>
+
+<!-- check: A=70 -->
+<pre class="asm Z80 trace">
+        LD A,7
+        ADD A,A         ; x 2
+        LD B,A
+        ADD A,A         ; x 4
+        ADD A,A         ; x 8
+        ADD A,B         ; x 8 + x 2 = x 10
+        RET
+</pre>
+
+<p>Per due numeri qualsiasi, si fa come sulla carta. In binario è ancora più facile: le cifre sono solo 0 e 1, quindi ogni riga o è zero, o è il primo numero spostato.</p>
+
+<!-- check: HL=24600 -->
+<pre class="asm Z80">
+start:  LD D,200
+        LD E,123
+        CALL multiply
+        RET             ; HL = 24600 = 6018h
+
+; HL = D x E. Cambia A, B, DE
+multiply:
+        LD A,D          ; A = primo numero
+        LD D,0          ; DE = secondo numero
+        LD HL,0
+        LD B,8          ; 8 bit
+bit7:   ADD HL,HL       ; risultato x 2
+        RLCA            ; bit seguente di A
+        JR NC,zero
+        ADD HL,DE       ; era 1: somma
+zero:   DJNZ bit7
+        RET
+</pre>
+
+<p>Vale la pena seguirlo passo passo almeno una volta, guardando HL. Otto giri bastano per qualsiasi coppia di numeri.</p>
+
+<h2>Dividere</h2>
+
+<p>Anche la divisione è quella delle elementari: si abbassa una cifra alla volta, e si guarda se il divisore ci sta. In binario ci sta una volta o nessuna.</p>
+
+<!-- check: HL=1428, A=4 -->
+<pre class="asm Z80">
+start:  LD HL,10000
+        LD C,7
+        CALL divide
+        RET             ; HL = 1428, A = 4
+
+; HL = HL / C, A = resto. Cambia B. C fino a 128
+divide: XOR A           ; resto
+        LD B,16         ; 16 bit
+bit15:  ADD HL,HL       ; il bit più alto di HL...
+        RLA             ; ...entra nel resto
+        CP C
+        JR C,no         ; non ci sta
+        SUB C
+        INC L           ; ci sta: bit del quoziente
+no:     DJNZ bit15
+        RET
+</pre>
+
+<p>Il quoziente prende il posto, bit per bit, del numero che esce da HL a sinistra.</p>
+
+<h2>Scrivere un numero in decimale</h2>
+
+<p>Il processore non conosce i numeri decimali: per mostrarne uno a una persona bisogna trovarne le cifre. Dividendo per 10 il resto è l'ultima cifra; dividendo di nuovo il quoziente, la penultima, e così via. Le
+cifre escono dall'ultima alla prima: lo stack le mette nell'ordine giusto.</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD HL,54321
+        CALL decimal
+        RET
+
+; scrive HL in decimale. Cambia A, BC, HL
+decimal:
+        LD C,10
+        CALL divide     ; A = ultima cifra
+        PUSH AF
+        LD A,H
+        OR L            ; HL è zero?
+        CALL NZ,decimal ; no: prima le altre cifre
+        POP AF
+        ADD A,'0'       ; da cifra a carattere
+        OUT (CONOUT),A
+        RET
+
+; HL = HL / C, A = resto. Cambia B
+divide: XOR A
+        LD B,16
+bit15:  ADD HL,HL
+        RLA
+        CP C
+        JR C,no
+        SUB C
+        INC L
+no:     DJNZ bit15
+        RET
+</pre>
+<pre class="output">
+54321
+</pre>
+
+<p>È un bell'esempio di ricorsione: "per scrivere un numero, scrivi il numero senza l'ultima cifra, poi l'ultima cifra". Questo sottoprogramma tornerà utile in tutti i programmi.</p>
+
+<h2>Aritmetica decimale: BCD</h2>
+
+<p>C'è un altro modo: tenere una cifra decimale in ogni metà di un byte. 42 si scrive 42h. È il <b>BCD</b>, <i>binary coded decimal</i>, molto usato per i punteggi dei giochi perché scriverlo sullo schermo è
+immediato. Dopo una somma, DAA corregge il risultato:</p>
+
+<pre class="asm Z80 trace">
+        LD A,38h        ; 38 in BCD
+        ADD A,25h       ; + 25: sbagliato, 5Dh
+        DAA             ; corretto: 63
+        RET
+</pre>
+
+<p>DAA usa i flag H (il riporto dalla prima cifra alla seconda) e N (era una sottrazione?): servono solo a questo.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Moltiplicare A per 7 con una sola sottrazione.</li>
+<li>Calcolare la media degli 8 numeri di un elenco. (La somma può non stare in 8 bit; per dividere per 8, scorrere.)</li>
+<li>Sommare due numeri BCD di 4 cifre (due byte l'uno).</li>
+</ol>
+</section>

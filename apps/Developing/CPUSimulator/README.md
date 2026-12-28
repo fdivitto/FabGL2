@@ -15,6 +15,10 @@ highlighted. The look is the one of a monochrome terminal of the '80s, with menu
 
 The CPUs are the ones of the library (`emudevs`), used by the emulator apps.
 
+**Manual (PDF):** the [CPU Simulator Manual](../../../docs/cpusimulator/CPUSimulator_Manual.pdf) describes the simulator, teaches
+assembly from the first instruction to a small game, and has the reference of the instructions of every CPU. Italian
+translation: [Manuale CPU Simulator](../../../docs/cpusimulator/CPUSimulator_Manuale.pdf).
+
 ## Screenshots
 
 | | |

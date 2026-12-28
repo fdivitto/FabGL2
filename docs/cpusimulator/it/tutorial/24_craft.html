@@ -1,0 +1,77 @@
+<section class="chapter">
+<h1>Trovare gli errori, andare più veloci</h1>
+
+<p class="lead">Un programma non funziona quasi mai al primo colpo. Capire perché è un'abilità che si impara, e il simulatore è un buon maestro.</p>
+
+<h2>Un metodo</h2>
+
+<ol>
+<li><b>Dire che cosa ci si aspetta.</b> "Dopo questo sottoprogramma HL deve essere 24600". Senza un'aspettativa, ogni valore sembra buono.</li>
+<li><b>Dividere.</b> Mettere un breakpoint a metà del programma. Lì i valori sono giusti? Allora l'errore viene dopo, altrimenti prima. Ripetere.</li>
+<li><b>Eseguire il pezzo colpevole con F7</b>, leggendo a ogni passo la riga DID. L'errore è dove quello che si legge è diverso da quello che si pensava.</li>
+<li><b>Tornare indietro</b> con <kbd>SHIFT+F7</kbd>, cambiare il programma, ed eseguire di nuovo quel punto.</li>
+</ol>
+
+<h2>Gli errori più comuni</h2>
+
+<table class="compact">
+<thead><tr><th>Sintomo</th><th>Causa</th></tr></thead>
+<tbody>
+<tr><td>"There is no program at..."</td><td>Manca il RET alla fine, o in un sottoprogramma ci sono più PUSH che POP</td></tr>
+<tr><td>Un ciclo non finisce mai</td><td>Il contatore viene cambiato dentro il ciclo, spesso da un sottoprogramma; o il flag controllato non è quello del contatore</td></tr>
+<tr><td>Un ciclo sbaglia di uno</td><td>DJNZ e DEC contano fino a 0 escluso, CP e INC fino al limite escluso: controllare il primo e l'ultimo giro</td></tr>
+<tr><td>Un valore strano dalla memoria</td><td>Mancano le parentesi, <code>LD HL,sum</code> invece di <code>LD HL,(sum)</code>; o un byte è stato letto come una word</td></tr>
+<tr><td>Un salto va dalla parte sbagliata</td><td>Tra il confronto e il salto c'è un'istruzione che cambia i flag; o i numeri hanno il segno, e il confronto no</td></tr>
+<tr><td>Il programma cambia da solo</td><td>Un puntatore è andato troppo in là e scrive sulle istruzioni: guardare il pannello della memoria con FOLLOW acceso</td></tr>
+</tbody></table>
+
+<h2>I cicli di clock</h2>
+
+<p>Ogni istruzione richiede un certo numero di <b>cicli di clock</b>. Lo Z80 del simulatore ne ha 3,5 milioni al secondo, come uno ZX Spectrum. Un'istruzione sui registri ne vuole 4, una costante 7, un byte di memoria da 7 a
+13, una CALL 17. I numeri sono nel riferimento, e il pannello del display conta i cicli usati.</p>
+
+<p>Contano solo le istruzioni eseguite molte volte: quelle dentro il ciclo più interno. Confrontiamo tre modi di riempire il display:</p>
+
+<table class="compact">
+<thead><tr><th>Ciclo</th><th>Cicli di clock per byte</th></tr></thead>
+<tbody>
+<tr><td><code>LD (HL),A</code> <code>INC HL</code> <code>DEC BC</code> <code>LD A,B</code> <code>OR C</code> <code>JR NZ</code></td><td>7 + 6 + 6 + 4 + 4 + 12 = 39</td></tr>
+<tr><td><code>LD (HL),A</code> <code>INC HL</code> <code>DJNZ</code></td><td>7 + 6 + 13 = 26</td></tr>
+<tr><td><code>LDIR</code></td><td>21</td></tr>
+</tbody></table>
+
+<p>Ce n'è uno ancora più veloce, che usa lo stack: PUSH scrive due byte in 11 cicli, meno di 6 per byte. SP viene spostato alla fine del display, e alla fine rimesso a posto:</p>
+
+<!-- check: pixels=1024 -->
+<pre class="asm Z80">
+; riempie il display con PUSH
+start:  LD (oldsp),SP
+        LD SP,SCREEN + 1024
+        LD DE,0909h     ; due pixel
+        LD B,64
+loop:   PUSH DE         ; 8 x 2 = 16 pixel
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        DJNZ loop
+        LD SP,(oldsp)
+        RET
+
+oldsp:  DW 0
+</pre>
+
+<p>Qui il ciclo è anche <i>srotolato</i>: otto PUSH per ogni DJNZ, così il costo del salto è diviso per otto. Durante questo trucco non deve arrivare nessun interrupt: scriverebbe il suo indirizzo di ritorno sul display.</p>
+
+<h2>Piccole abitudini</h2>
+
+<ul>
+<li><code>XOR A</code> invece di <code>LD A,0</code>, <code>OR A</code> invece di <code>CP 0</code>: un byte invece di due. Ma XOR cambia i flag, e LD no.</li>
+<li>Contare all'indietro: il confronto con zero è gratis.</li>
+<li><code>CALL x</code> seguita da RET è uguale a <code>JP x</code>.</li>
+<li>Prima farlo funzionare, poi farlo veloce; e solo se serve.</li>
+</ul>
+</section>

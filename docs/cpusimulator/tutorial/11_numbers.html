@@ -1,0 +1,94 @@
+<section class="chapter">
+<h1>Numbers, bits and bytes</h1>
+
+<p class="lead">A processor knows only numbers, written with zeros and ones. Before the first instruction it is worth spending
+a few minutes on how they are written.</p>
+
+<h2>Bits and binary numbers</h2>
+
+<p>A <b>bit</b> is the smallest piece of information: 0 or 1. Eight bits together are a <b>byte</b>. In a decimal number each digit is worth
+ten times the one on its right; in a binary number, twice. The bits of a byte are numbered from 7, on the left, to 0:</p>
+
+<table class="bitbox"><tbody>
+<tr class="w"><td>bit 7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>bit 0</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td></tr>
+<tr class="w"><td>128</td><td>64</td><td>32</td><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr>
+</tbody></table>
+
+<p>The value is the sum of the weights where there is a 1: 64 + 32 + 8 + 1 = 105. With 8 bits you can write 256 different numbers, from 0
+(all zeros) to 255 (all ones). The bit 7 is called the <i>most significant</i>, the bit 0 the <i>least significant</i>.</p>
+
+<h2>Hexadecimal numbers</h2>
+
+<p>Binary numbers are long and easy to get wrong. For this reason programmers write them in base 16, with the digits 0 to 9 and then
+A, B, C, D, E, F for 10 to 15. One hexadecimal digit is exactly four bits, so a byte is always two digits:</p>
+
+<table class="compact">
+<thead><tr><th>Decimal</th><th>Hex</th><th>Binary</th><th>Decimal</th><th>Hex</th><th>Binary</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>0000</td><td>8</td><td>8</td><td>1000</td></tr>
+<tr><td>1</td><td>1</td><td>0001</td><td>9</td><td>9</td><td>1001</td></tr>
+<tr><td>2</td><td>2</td><td>0010</td><td>10</td><td>A</td><td>1010</td></tr>
+<tr><td>3</td><td>3</td><td>0011</td><td>11</td><td>B</td><td>1011</td></tr>
+<tr><td>4</td><td>4</td><td>0100</td><td>12</td><td>C</td><td>1100</td></tr>
+<tr><td>5</td><td>5</td><td>0101</td><td>13</td><td>D</td><td>1101</td></tr>
+<tr><td>6</td><td>6</td><td>0110</td><td>14</td><td>E</td><td>1110</td></tr>
+<tr><td>7</td><td>7</td><td>0111</td><td>15</td><td>F</td><td>1111</td></tr>
+</tbody></table>
+
+<p>The byte of before, 0110 1001, is 69 in hexadecimal. To go back to decimal: 6 x 16 + 9 = 105. The largest byte, 255, is FF.</p>
+
+<p>All the numbers shown by the simulator are hexadecimal. In a program you write a number as you like:</p>
+
+<pre class="asm Z80 trace">
+        LD A,105        ; decimal
+        LD A,69h        ; hexadecimal, Intel and Zilog style
+        LD A,$69        ; hexadecimal, Motorola and MOS style
+        LD A,%01101001  ; binary
+        LD A,'i'        ; the code of a character
+        RET
+</pre>
+
+<p>The five instructions are identical: after the first one, nothing changes any more. A hexadecimal number that ends with h must start with
+a digit, or it would look like a name: 0FFh, not FFh.</p>
+
+<h2>Words</h2>
+
+<p>For larger numbers two bytes are used together: 16 bits, a <b>word</b>, from 0 to 65535 (FFFFh). In 1234h, 12h is the <i>high</i> byte and
+34h the <i>low</i> one. The value is 12h x 256 + 34h.</p>
+
+<p>In memory the two bytes are one after the other. The Z80, the 8080, the 6502 and the Intel processors put the low byte first
+(<i>little endian</i>); the 68000 puts the high byte first (<i>big endian</i>). You will see 1234h written as <code>34 12</code> in the
+memory panel: it is not an error.</p>
+
+<h2>Negative numbers</h2>
+
+<p>A byte is only a pattern of 8 bits: what it means depends on us. To write negative numbers there is a convention called <i>two's
+complement</i>: the numbers from 128 to 255 are read as the number minus 256.</p>
+
+<table class="compact">
+<thead><tr><th>Byte</th><th>Unsigned</th><th>Signed</th></tr></thead>
+<tbody>
+<tr><td>00h</td><td>0</td><td>0</td></tr>
+<tr><td>01h</td><td>1</td><td>1</td></tr>
+<tr><td>7Fh</td><td>127</td><td>127</td></tr>
+<tr><td>80h</td><td>128</td><td>-128</td></tr>
+<tr><td>FEh</td><td>254</td><td>-2</td></tr>
+<tr><td>FFh</td><td>255</td><td>-1</td></tr>
+</tbody></table>
+
+<p>The bit 7 is 1 in all the negative numbers: it is the <i>sign bit</i>. The beauty of this convention is that additions and
+subtractions are the same for signed and unsigned numbers: FFh + 2 gives 01h, whether you read it as "-1 + 2 = 1" or as
+"255 + 2 = 257, which is one more than 256".</p>
+
+<p>To change the sign of a number, invert all its bits and add 1.</p>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Write 200 in binary and in hexadecimal.</li>
+<li>What is 3Ch in decimal?</li>
+<li>Which byte is -10?</li>
+<li>In the simulator, click on the register A and make 200 by clicking on its bits.</li>
+</ol>
+</section>

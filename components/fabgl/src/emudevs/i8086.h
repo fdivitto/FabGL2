@@ -62,6 +62,7 @@ public:
   typedef uint8_t (*ReadVideoMemory8)(void * context, int address);
   typedef uint16_t (*ReadVideoMemory16)(void * context, int address);
   typedef bool (*Interrupt)(void * context, int num);
+  typedef bool (*Tick)(void * context);
 
 
   static void setCallbacks(void * context, ReadPort readPort, WritePort writePort, WriteVideoMemory8 writeVideoMemory8, WriteVideoMemory16 writeVideoMemory16, ReadVideoMemory8 readVideoMemory8, ReadVideoMemory16 readVideoMemory16, Interrupt interrupt);
@@ -139,6 +140,26 @@ public:
 
   static bool IRQ(uint8_t interrupt_num);
 
+  /**
+   * @brief Runs instructions until the tick callback returns false
+   *
+   * The tick callback is called after every block of instructions (see setTickInterval()), as soon as an instruction
+   * enables the interrupts (so an interrupt request held by the interrupt controller is delivered at once), and
+   * while the CPU is halted. It gets the context of setCallbacks().
+   */
+  static void run(Tick tick);
+
+  /**
+   * @brief Sets how many instructions run() executes between two calls of the tick callback
+   *
+   * The default is 1. A larger interval makes the emulation faster: the tick callback (peripherals, interrupt
+   * controller) costs as much as an instruction. Interrupt requests are delivered between two blocks.
+   *
+   * @param instructions Instructions between two tick callbacks (1 or more)
+   */
+  static void setTickInterval(int instructions);
+
+  /** @brief Executes a single instruction, or enters one interrupt (slower than run()) */
   static void step();
 
 };

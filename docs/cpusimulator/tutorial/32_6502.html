@@ -1,0 +1,181 @@
+<section class="chapter">
+<h1>The 6502 and the 65C02</h1>
+
+<p class="lead">Three registers, 56 instructions, and a price of 25 dollars when the others cost hundreds. The 6502 is small, but what it lacks in registers it has in ways of
+reaching the memory.</p>
+
+<h2>Registers</h2>
+
+<ul>
+<li><b>A</b>, the accumulator: calculations are made here.</li>
+<li><b>X</b> and <b>Y</b>, the indexes: counters and positions in the tables.</li>
+<li><b>S</b>, the stack pointer: 8 bits, the stack is always in the page 1, from $0100 to $01FF.</li>
+<li><b>PC</b>, 16 bits, and <b>P</b>, the flags.</li>
+</ul>
+
+{{flags 6502}}
+
+<p>LDA, LDX, LDY and all the transfers change N and Z: after having loaded a value you can already jump if it is zero.</p>
+
+<h2>Ways of reaching the memory</h2>
+
+<p>The first 256 bytes of memory, the <b>zero page</b>, have shorter and faster instructions: they are almost 256 more registers. The assembler chooses the short form by itself
+when the address is lower than $100.</p>
+
+<!-- check: A=33 -->
+<pre class="asm 6502 trace">
+start   LDA #10         ; the number 10
+        STA $20         ; zero page
+        LDX #2
+        LDA list,X      ; address + X
+        LDA #<list      ; low byte of the address
+        STA $30
+        LDA #>list      ; high byte
+        STA $31
+        LDY #2
+        LDA ($30),Y     ; pointer in $30, + Y
+        RTS
+list    DB 11,22,33
+</pre>
+
+<p>The last form is the most important: the pointer is in two bytes of the zero page, and Y moves along the data. It is the HL of the 6502, but you can have 128 of
+them.</p>
+
+<p><code>($30,X)</code> is different: X is added <i>before</i> reading the pointer, to choose one from a table of pointers. It is used rarely.</p>
+
+<h2>Additions and subtractions</h2>
+
+<p>There is only the addition with carry. Before the first byte the carry must be cleared by hand, with CLC; before a subtraction it must be <i>set</i>, with SEC, because on the
+6502 the carry at 1 means "no borrow".</p>
+
+<!-- check: total.w=1500 -->
+<pre class="asm 6502 trace">
+; total = first + second, 16 bits
+        CLC
+        LDA first
+        ADC second
+        STA total
+        LDA first+1
+        ADC second+1    ; + carry of the low bytes
+        STA total+1
+        RTS
+first   DW 1000
+second  DW 500
+total   DW 0
+</pre>
+
+<p>After a comparison (CMP, CPX, CPY): BEQ if equal, BCC if lower, BCS if higher or the same.</p>
+
+<h2>Loops</h2>
+
+<p>The most natural loop goes down to zero, because DEX and DEY set the flags. With BPL also the element 0 is included:</p>
+
+<!-- check: pixels=8 -->
+<pre class="asm 6502">
+start   LDX #7
+copy    LDA colors,X
+        STA SCREEN,X
+        DEX
+        BPL copy        ; 7, 6, ... 0
+        RTS
+colors  DB 9,10,11,12,13,14,15,7
+</pre>
+
+<p>The indexes have 8 bits: a loop reaches 256 bytes. For a larger block, increase the high byte of the pointer after every page, as here:</p>
+
+<!-- check: pixels=1024 -->
+<pre class="asm 6502">
+; fills the display: 4 pages of 256 bytes
+ptr     EQU $10
+start   LDA #<SCREEN
+        STA ptr
+        LDA #>SCREEN
+        STA ptr+1
+        LDX #4
+        LDY #0
+        LDA #9
+fill    STA (ptr),Y
+        INY
+        BNE fill        ; 256 times
+        INC ptr+1       ; next page
+        DEX
+        BNE fill
+        RTS
+</pre>
+
+<h2>Stack and subroutines</h2>
+
+<p>JSR calls, RTS returns, PHA and PLA push and pull A, PHP and PLP the flags. X and Y pass through A: <code>TXA</code>, <code>PHA</code>. The address pushed by JSR is
+that of its last byte: it is one less than the next instruction. It matters only to those who play with it.</p>
+
+<p>There is no unconditional short branch: use JMP, or a branch whose condition you know to be true.</p>
+
+<h2>Interrupts</h2>
+
+<p>The address of the routine is at $FFFE. CLI enables the interrupts (it <i>clears</i> the disable flag I), RTI ends the routine. The processor saves the flags by itself, but not A,
+X and Y.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm 6502">
+start   LDA #25
+        STA TIMER
+        CLI
+wait    JMP wait
+
+tick    PHA
+        INC LEDS
+        PLA
+        RTI
+
+        ORG $FFFE
+        DW tick
+</pre>
+
+<p>BRK is an interrupt called by the program, with the same vector. In the simulator a BRK without a vector ends the program: it is handy for stopping in the middle.</p>
+
+<h2>Decimal mode</h2>
+
+<p>After SED the additions and the subtractions are in BCD, without any correction. Remember CLD when you have finished.</p>
+
+<!-- check: A=63h -->
+<pre class="asm 6502 trace">
+        SED
+        CLC
+        LDA #$38
+        ADC #$25        ; 38 + 25 = 63
+        CLD
+        RTS
+</pre>
+
+<h2>The 65C02</h2>
+
+<p>The CMOS version corrects some defects and adds the instructions everybody missed. All the programs of the 6502 work, except those that used the undocumented
+instructions.</p>
+
+<!-- check: A=8 -->
+<pre class="asm 65C02 trace">
+start   STZ $20         ; zero, without A
+        LDX #7
+        PHX             ; X directly on the stack
+        LDX #0
+        PLX
+        LDA #<value
+        STA $30
+        LDA #>value
+        STA $31
+        LDA ($30)       ; pointer without index
+        INC             ; A + 1
+        BRA end         ; always jumps
+        NOP
+end     RTS
+value   DB 7
+</pre>
+
+<ul>
+<li><code>STZ</code> stores zero; <code>TSB</code> and <code>TRB</code> set and clear bits in memory.</li>
+<li><code>PHX</code> <code>PHY</code> <code>PLX</code> <code>PLY</code>; <code>INC</code> and <code>DEC</code> on A; <code>BRA</code>.</li>
+<li>The form <code>(zp)</code> without index, <code>JMP (addr,X)</code> for the tables of addresses, BIT with a constant and with X.</li>
+</ul>
+
+<p>The instructions WAI and STP, which stop the processor, aren't available in the simulator.</p>
+</section>

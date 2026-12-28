@@ -1,0 +1,109 @@
+<section class="chapter">
+<h1>Interrupt</h1>
+
+<p class="lead">Un interrupt è una chiamata che non viene dal programma: la chiede un dispositivo. Il processore lascia quello che stava facendo, si occupa del dispositivo, e riprende come se non fosse successo
+niente.</p>
+
+<h2>Perché</h2>
+
+<p>Nel capitolo precedente il programma continuava a chiedere all'orologio: "è ora?". È come guardare alla porta ogni minuto per vedere se è arrivato qualcuno. Un interrupt è il campanello: si fa altro, e quando suona
+si va ad aprire.</p>
+
+<h2>Il timer</h2>
+
+<p>Il byte <code>TIMER</code> è il campanello del simulatore. Se si scrive <i>n</i>, viene chiesto un interrupt ogni <i>n</i>/50 di secondo; con 0 si ferma. Quando arriva la richiesta, lo Z80:</p>
+
+<ol>
+<li>finisce l'istruzione in corso;</li>
+<li>mette PC sullo stack, come fa CALL;</li>
+<li>disabilita gli interrupt, perché la routine non venga interrotta a sua volta;</li>
+<li>nel modo 1, il più semplice, salta all'indirizzo 38h.</li>
+</ol>
+
+<p>All'indirizzo 38h il programma deve aver messo la routine, o un salto alla routine. Tutto questo succede solo se il programma ha abilitato gli interrupt con EI.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; due cose insieme. Da eseguire a REAL
+        ORG 38h
+        JP clock        ; l'interrupt arriva qui
+
+        ORG 100h
+start:  LD A,25         ; ogni mezzo secondo
+        OUT (TIMER),A
+        IM 1
+        EI
+        LD HL,SCREEN    ; il programma principale disegna
+draw:   IN A,(RND)
+        AND 15
+        LD (HL),A
+        INC HL
+        LD A,H
+        AND 3
+        OR SCREEN / 256
+        LD H,A
+        JR draw
+
+; ogni mezzo secondo: uno in più sui led
+clock:  PUSH AF
+        IN A,(LEDS)
+        INC A
+        OUT (LEDS),A
+        POP AF
+        EI              ; pronto per il prossimo
+        RETI
+
+        END start
+</pre>
+
+<p>Il programma disegna e i led contano, ciascuno senza sapere dell'altro. La direttiva ORG sceglie l'indirizzo di quello che segue; END dice qual è la prima istruzione, dato che non è la prima in memoria.</p>
+
+<h2>Le regole della routine</h2>
+
+<ul>
+<li><b>Salvare tutto quello che si usa.</b> L'interrupt può arrivare tra due istruzioni qualsiasi, anche tra un CP e il suo salto: anche i flag devono tornare com'erano. Per questo c'è il PUSH AF.</li>
+<li><b>Essere brevi.</b> Nel frattempo il programma principale è fermo.</li>
+<li><b>Abilitare di nuovo gli interrupt.</b> Il processore li ha disabilitati all'entrata. EI ha effetto dopo l'istruzione che segue, così RETI viene eseguita in pace.</li>
+</ul>
+
+<p>Nel simulatore, mettere un breakpoint sulla prima riga della routine, premere <kbd>F5</kbd> e, quando si ferma, guardare lo stack: l'indirizzo di ritorno è il punto in cui era il programma, ogni volta diverso.</p>
+
+<h2>HALT</h2>
+
+<p>Se il programma non ha niente da fare fino al prossimo interrupt, HALT ferma il processore finché non arriva. È il modo migliore per dare il ritmo a un gioco: un interrupt, un fotogramma.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; una luce sui led, 10 passi al secondo. REAL
+        ORG 38h
+        EI              ; deve solo svegliare
+        RET             ; il processore
+
+        ORG 100h
+start:  LD A,5
+        OUT (TIMER),A
+        IM 1
+        EI
+        LD A,1
+loop:   OUT (LEDS),A
+        RLCA
+        HALT            ; aspetta il timer
+        JR loop
+
+        END start
+</pre>
+
+<p>Mentre aspetta, lo stato è <b>WAIT INT</b>. Se gli interrupt sono disabilitati niente può svegliare il processore, e il simulatore dice <i>CPU halted</i>.</p>
+
+<h2>Nei computer veri</h2>
+
+<p>Lo ZX Spectrum interrompe il suo Z80 50 volte al secondo, per leggere la tastiera. Un PC lo fa per ogni tasto, per ogni movimento del mouse, per ogni pacchetto che arriva dalla rete. I sistemi operativi sono costruiti sugli
+interrupt: è il timer che permette di passare da un programma all'altro.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Fare un orologio che scrive i secondi sulla console, un numero per riga.</li>
+<li>Che cosa succede se si toglie l'EI della routine? Provare, e spiegarlo.</li>
+</ol>
+</section>

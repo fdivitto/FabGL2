@@ -1,0 +1,125 @@
+<section class="chapter">
+<h1>Flag e decisioni</h1>
+
+<p class="lead">Un programma che fa sempre le stesse cose non è molto interessante. Per scegliere, il processore guarda i flag: singoli bit che ricordano com'è andato
+l'ultimo calcolo.</p>
+
+<h2>I flag</h2>
+
+<p>Lo Z80 ha sei flag. Quattro si usano continuamente:</p>
+
+<table class="compact">
+<thead><tr><th>Flag</th><th>Nome</th><th>È 1 quando</th></tr></thead>
+<tbody>
+<tr><td><b>Z</b></td><td>Zero</td><td>il risultato è 0</td></tr>
+<tr><td><b>C</b></td><td>Carry</td><td>il risultato non ci stava: una somma ha superato 255, una sottrazione è scesa sotto 0</td></tr>
+<tr><td><b>S</b></td><td>Sign (segno)</td><td>il bit 7 del risultato è 1: negativo, se i numeri hanno il segno</td></tr>
+<tr><td><b>P</b></td><td>Parità, overflow</td><td>dopo una somma o una sottrazione: il risultato è sbagliato per i numeri con segno. Dopo AND, OR, XOR: il numero di bit a 1 è pari</td></tr>
+</tbody></table>
+
+<p>Gli altri due, H e N, servono per i numeri decimali (capitolo 13). Eccoli al lavoro:</p>
+
+<pre class="asm Z80 trace">
+        LD A,5
+        SUB 5           ; zero
+        SUB 1           ; sotto zero
+        ADD A,1         ; oltre 255
+        LD A,127
+        ADD A,1         ; 127 + 1 = -128 con segno!
+        RET
+</pre>
+
+<div class="warn"><p>Non tutte le istruzioni cambiano i flag. LD li lascia stare, e così INC e DEC su una coppia; INC e DEC su 8 bit li cambiano tutti tranne il carry. Quando un programma fa la scelta
+sbagliata, molto spesso i flag non erano quelli che si credeva: la riga FLAGS sotto l'editor dice quali può cambiare un'istruzione.</p></div>
+
+<h2>Salti</h2>
+
+<p>JP continua da un altro punto del programma: mette un indirizzo in PC. Con una condizione, salta solo se il flag ha il valore giusto; altrimenti il programma va avanti con la riga
+successiva.</p>
+
+<table class="compact">
+<thead><tr><th>Condizione</th><th>Salta se</th><th>Condizione</th><th>Salta se</th></tr></thead>
+<tbody>
+<tr><td><code>Z</code></td><td>Z = 1: zero, uguale</td><td><code>NZ</code></td><td>Z = 0: non zero, diverso</td></tr>
+<tr><td><code>C</code></td><td>C = 1: carry, minore</td><td><code>NC</code></td><td>C = 0: niente carry, maggiore o uguale</td></tr>
+<tr><td><code>M</code></td><td>S = 1: negativo</td><td><code>P</code></td><td>S = 0: positivo</td></tr>
+<tr><td><code>PE</code></td><td>P = 1: pari, overflow</td><td><code>PO</code></td><td>P = 0: dispari, niente overflow</td></tr>
+</tbody></table>
+
+<p>JR fa lo stesso, ma è più corta di un byte perché contiene la distanza invece dell'indirizzo: arriva solo a circa 128 byte avanti e indietro, e conosce solo le prime quattro condizioni. Se
+la destinazione è troppo lontana l'assembler lo dice, e si scrive JP.</p>
+
+<h2>Confrontare</h2>
+
+<p>CP è una sottrazione che butta via il risultato: cambia solo i flag. Dopo <code>CP n</code>:</p>
+
+<ul>
+<li><b>Z</b> = 1 se A è uguale a <i>n</i>;</li>
+<li><b>C</b> = 1 se A è minore di <i>n</i> (numeri senza segno).</li>
+</ul>
+
+<p>Una decisione è fatta quindi di un confronto e un salto. "Se la temperatura è meno di 18, accendi il riscaldamento":</p>
+
+<!-- check: heating=1 -->
+<pre class="asm Z80 trace">
+        LD A,(temp)
+        CP 18
+        JR NC,warm      ; 18 o più: salta
+        LD A,1          ; meno: accende
+        LD (heating),A
+warm:   RET
+
+temp:    DB 15
+heating: DB 0
+</pre>
+
+<p>La condizione è al contrario: si saltano le istruzioni quando <i>non</i> devono essere eseguite. Provare a mettere 20 in <code>temp</code> e a eseguirlo di nuovo: la freccia salta
+direttamente al RET.</p>
+
+<h2>Se, altrimenti</h2>
+
+<p>Con due alternative serve un secondo salto, perché la prima non prosegua dentro la seconda:</p>
+
+<!-- check: max=90 -->
+<pre class="asm Z80 trace">
+; max = il maggiore di due numeri
+        LD A,(first)
+        LD B,A
+        LD A,(second)
+        CP B            ; secondo - primo
+        JR C,else       ; il secondo è minore
+        LD (max),A      ; max = secondo
+        JR endif
+else:   LD A,B
+        LD (max),A      ; max = primo
+endif:  RET
+
+first:  DB 35
+second: DB 90
+max:    DB 0
+</pre>
+
+<p>Le due righe senza niente a destra non sono state eseguite.</p>
+
+<h2>Minore, maggiore, uguale</h2>
+
+<table class="compact">
+<thead><tr><th>Per saltare se</th><th>Dopo CP n, scrivere</th></tr></thead>
+<tbody>
+<tr><td>A = n</td><td><code>JR Z,label</code></td></tr>
+<tr><td>A &ne; n</td><td><code>JR NZ,label</code></td></tr>
+<tr><td>A &lt; n</td><td><code>JR C,label</code></td></tr>
+<tr><td>A &ge; n</td><td><code>JR NC,label</code></td></tr>
+<tr><td>A &gt; n</td><td>confrontare con n + 1, poi <code>JR NC,label</code></td></tr>
+<tr><td>A &le; n</td><td>confrontare con n + 1, poi <code>JR C,label</code></td></tr>
+</tbody></table>
+
+<p>Per sapere se A è zero c'è un modo di dire che si trova in ogni programma: <code>OR A</code>. Non cambia A, ma imposta i flag, in un solo byte.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Scrivere un programma che mette in <code>result</code> il valore assoluto del byte con segno <code>number</code>. (Usare il flag S, e NEG per cambiare il segno.)</li>
+<li>Un voto è valido da 1 a 10: mettere 1 in <code>valid</code> se il byte <code>vote</code> va bene, 0 se no.</li>
+</ol>
+</section>

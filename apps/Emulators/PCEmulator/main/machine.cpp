@@ -194,10 +194,11 @@ void Machine::init()
     i80286::setCallbacks(this, readPort, writePort, writeVideoMemory8, writeVideoMemory16, readVideoMemory8, readVideoMemory16, interrupt);
     i80286::setShutdownCallback(CPUShutdown);
     i80286::setMemory(s_memory, RAM_SIZE + EXT_RAM_SIZE);
-    i80286::setTickInterval(TICK286_INTERVAL);
+    i80286::setTickInterval(TICK_INTERVAL);
   } else {
     i8086::setCallbacks(this, readPort, writePort, writeVideoMemory8, writeVideoMemory16, readVideoMemory8, readVideoMemory16, interrupt);
     i8086::setMemory(s_memory);
+    i8086::setTickInterval(TICK_INTERVAL);
   }
 
   i8087::setInterruptCallback(this, FPUInterrupt);
@@ -482,36 +483,32 @@ void Machine::runTask(void * pvParameters)
     if (m->m_reset)
       m->reset();
 
+    // both run until a reset is requested
     if (m->m_cpu286) {
       if (m->m_CPUReset) {
         m->m_CPUReset = false;
         i80286::reset();
       }
-      // runs until a reset is requested
-      i80286::run(tick286);
-      continue;
-    }
-
-
-    i8086::step();
-		m->tick();
+      i80286::run(tick<i80286>);
+    } else
+      i8086::run(tick<i8086>);
 
 	}
 }
 
 
-// called by the 80286 every TICK286_INTERVAL instructions (or less, see i80286::setTickInterval()), returns false to
-// stop it. Same work of tick() for that many instructions: serial ports every 4 instructions, timer and keyboard
-// controller every 128
-bool Machine::tick286(void * context)
+// called by the CPU every TICK_INTERVAL instructions (or less, see setTickInterval() of i8086 and i80286), returns false
+// to stop it. Serial ports run every 4 instructions, timer and keyboard controller every 128
+template <class CPUClass>
+bool Machine::tick(void * context)
 {
   auto m = (Machine*)context;
 
-  static_assert(TICK286_INTERVAL == 4 || TICK286_INTERVAL == 8 || TICK286_INTERVAL == 16 || TICK286_INTERVAL == 32, "TICK286_INTERVAL must divide 128");
-  m->m_ticksCounter += TICK286_INTERVAL;
+  static_assert(TICK_INTERVAL == 4 || TICK_INTERVAL == 8 || TICK_INTERVAL == 16 || TICK_INTERVAL == 32, "TICK_INTERVAL must divide 128");
+  m->m_ticksCounter += TICK_INTERVAL;
 
   #if FABGL_HAS_SERIALPORT
-  for (int i = 0; i < TICK286_INTERVAL / 4; ++i) {
+  for (int i = 0; i < TICK_INTERVAL / 4; ++i) {
     if (m->m_COM1.assigned())
       m->m_COM1.tick();
     if (m->m_COM2.assigned())
@@ -525,41 +522,12 @@ bool Machine::tick286(void * context)
     m->m_i8042.tick();
   }
 
-  if (m->m_PIC8259A.pendingInterrupt() && i80286::IRQ(m->m_PIC8259A.pendingInterruptNum()))
+  if (m->m_PIC8259A.pendingInterrupt() && CPUClass::IRQ(m->m_PIC8259A.pendingInterruptNum()))
     m->m_PIC8259A.ackPendingInterrupt();
-  if (m->m_PIC8259B.pendingInterrupt() && i80286::IRQ(m->m_PIC8259B.pendingInterruptNum()))
+  if (m->m_PIC8259B.pendingInterrupt() && CPUClass::IRQ(m->m_PIC8259B.pendingInterruptNum()))
     m->m_PIC8259B.ackPendingInterrupt();
 
   return !m->m_reset && !m->m_CPUReset;
-}
-
-
-void Machine::tick()
-{
-  ++m_ticksCounter;
-
-  if ((m_ticksCounter & 0x03) == 0x03) {
-  
-    #if FABGL_HAS_SERIALPORT
-    if (m_COM1.assigned())
-      m_COM1.tick();
-    if (m_COM2.assigned())
-      m_COM2.tick();
-    #endif
-      
-    if ((m_ticksCounter & 0x7f) == 0x7f) {
-      m_PIT8253.tick();
-      // run keyboard controller every PIT tick (just to not overload CPU with continous checks)
-      m_i8042.tick();
-    }
-    
-  }
-  
-  if (m_PIC8259A.pendingInterrupt() && CPU::IRQ(m_PIC8259A.pendingInterruptNum()))
-    m_PIC8259A.ackPendingInterrupt();
-  if (m_PIC8259B.pendingInterrupt() && CPU::IRQ(m_PIC8259B.pendingInterruptNum()))
-    m_PIC8259B.ackPendingInterrupt();
-
 }
 
 

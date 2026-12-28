@@ -1,0 +1,115 @@
+<section class="chapter">
+<h1>Tastiera, tempo e caso</h1>
+
+<p class="lead">A un gioco servono tre cose: sapere quale tasto è stato premuto, andare alla velocità giusta, ed essere un po' imprevedibile. Tre dispositivi del simulatore sono fatti per questo.</p>
+
+<h2>La tastiera</h2>
+
+<p>Il byte <code>KEY</code> contiene il codice dell'ultimo tasto premuto, 0 se non ce n'è. Il codice resta lì finché il programma non scrive 0: vuol dire "l'ho letto, dammi il prossimo". I tasti premuti nel
+frattempo non vanno persi: fino a 16 aspettano in coda.</p>
+
+<!-- check: end=finished, keys=72;105;13 -->
+<pre class="asm Z80">
+; scrive ciò che si batte, fino a Invio
+start:  CALL getkey
+        CP 13           ; Invio
+        RET Z
+        OUT (CONOUT),A
+        JR start
+
+; aspetta un tasto: codice in A
+getkey: IN A,(KEY)
+        OR A
+        JR Z,getkey     ; ancora niente
+        PUSH AF
+        XOR A
+        OUT (KEY),A     ; pronto per il prossimo
+        POP AF
+        RET
+</pre>
+<pre class="output">
+Hi
+</pre>
+
+<p>I tasti vanno al programma solo quando è selezionato il display: <kbd>F5</kbd> lo seleziona da solo. Andando passo passo, fare clic sul display, battere i tasti, poi continuare con <kbd>F7</kbd>.</p>
+
+<p>I tasti cursore hanno codici speciali: 128 su, 129 giù, 130 sinistra, 131 destra.</p>
+
+<h2>Senza aspettare</h2>
+
+<p>In un gioco il programma non può fermarsi ad aspettare: se nessun tasto è stato premuto, deve andare avanti. Basta leggere <code>KEY</code> una volta a ogni giro:</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; una lumaca che non si ferma mai. Tasti cursore, velocità REAL
+start:  LD HL,SCREEN + 16*32 + 16
+        LD DE,1         ; va a destra
+turn:   LD (HL),10
+        CALL wait
+        IN A,(KEY)
+        OR A
+        JR Z,move       ; nessun tasto: stessa direzione
+        LD B,A
+        XOR A
+        OUT (KEY),A
+        LD A,B
+        LD DE,-32
+        CP 128          ; su
+        JR Z,move
+        LD DE,32
+        CP 129          ; in basso
+        JR Z,move
+        LD DE,-1
+        CP 130          ; sinistra
+        JR Z,move
+        LD DE,1
+move:   ADD HL,DE
+        LD A,H
+        AND 3           ; sempre dentro il display
+        OR SCREEN / 256
+        LD H,A
+        JR turn
+
+; aspetta 5/50 di secondo
+wait:   IN A,(TICKS)
+        ADD A,5
+        LD B,A
+same:   IN A,(TICKS)
+        CP B
+        JR NZ,same
+        RET
+</pre>
+
+<p>Le due righe dopo <code>LD A,H</code> sono una maschera al lavoro: gli indirizzi del display vanno da E000h a E3FFh, quindi nel byte alto possono cambiare solo i bit 0 e 1. Una lumaca che esce dal basso rientra
+dall'alto.</p>
+
+<h2>Il tempo</h2>
+
+<p><code>TICKS</code> cresce 50 volte al secondo e, dopo 255, ricomincia da 0. Per aspettare si calcola il valore che avrà, e lo si aspetta: la somma può superare 255, ma lo fa anche l'orologio, e tutto funziona.</p>
+
+<p>Il tempo non va misurato con un ciclo vuoto: dipenderebbe dal processore e dalla sua velocità. Alla velocità REAL 50 tick sono un secondo; a quelle basse il tempo del computer simulato rallenta insieme al programma.</p>
+
+<h2>Il caso</h2>
+
+<p>Ogni volta che lo si legge, <code>RND</code> dà un byte a caso. Per avere un numero da 0 a 31 si usa <code>AND 31</code>; per un limite che non è una potenza di due, si buttano via i numeri troppo grandi:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+; lancia un dado
+start:  IN A,(RND)
+        AND 7           ; 0..7
+        CP 6
+        JR NC,start     ; 6 e 7: di nuovo
+        ADD A,'1'       ; '1'..'6'
+        OUT (CONOUT),A
+        RET
+</pre>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Riempire il display di pixel di colori a caso in posizioni a caso.</li>
+<li>Scrivere un programma che pensa una cifra e risponde "higher" (più alta) o "lower" (più bassa) finché non la si indovina.</li>
+<li>Misurare i propri riflessi: aspettare un tempo a caso, accendere i led, e contare i tick finché non si preme un tasto.</li>
+</ol>
+</section>

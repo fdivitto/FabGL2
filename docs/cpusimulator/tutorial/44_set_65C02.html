@@ -1,0 +1,14 @@
+<p>The 65C02 has all the instructions of the 6502, described in the previous chapter: here are only the new ones. The old instructions have some new forms:</p>
+<pre class="asm 65C02 list">
+        LDA ($12)       ; pointer without index: also ADC
+        STA ($12)       ; AND CMP EOR ORA SBC
+        INC             ; A + 1
+        DEC             ; A - 1
+        BIT #$12        ; changes only Z
+        BIT $12,X
+        BIT $1234,X
+        JMP ($1234,X)   ; table of addresses
+</pre>
+<p>For each instruction: what it does, its forms with the machine code, the length in bytes and the clock cycles, the flags it can change (the lit boxes) and an example. In the example the last
+instruction executed is highlighted, and beside it there is what it changed. In the machine code the numbers are
+examples: 12 for a value of 8 bits, 1234 for one of 16.</p>

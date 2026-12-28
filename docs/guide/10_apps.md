@@ -182,3 +182,7 @@ Programming on the board: a CPU simulator to learn assembly, FabBASIC, a structu
 | @subpage app_CPUSimulator "CPUSimulator" | CPU simulator to learn assembly: 6502, 65C02, 8080, Z80, 8086, 80286 and 68000 programs assembled while you type, run step by step (also backwards) or at any speed, with registers, flags, stack and memory always on the screen |
 | @subpage app_FabBASIC "FabBASIC" | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network |
 | @subpage app_FabBASICRunner "FabBASICRunner" | Runs a FabBASIC program at power on, without the editor (Snaker, the snake game); shows how to load it from the SD card and give the program the SD card and WiFi |
+
+The <a href="CPUSimulator_Manual.pdf">CPU Simulator Manual</a> (PDF, in Italian: <a href="CPUSimulator_Manuale.pdf">Manuale CPU Simulator</a>) is
+the guide to the simulator, an assembly course and the reference of the instructions of its CPUs. The manual of FabBASIC
+is described in @ref guide_basic.

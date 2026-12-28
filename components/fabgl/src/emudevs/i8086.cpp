@@ -112,6 +112,14 @@ struct CPUState {
   bool     noTrap;
   bool     tracing;   // the last instruction started with TF = 1
 
+  // step(): the last instruction delays the interrupts (STI, MOV SS, POP SS)
+  bool     inhibitIRQ;
+
+  // set when run() must call the tick callback before the end of the instructions interval: interrupts enabled
+  // (a request held by the interrupt controller is delivered at once), CPU halted, coprocessor interrupt
+  bool     breakRun;
+  int      tickInterval = 1;
+
   // true on ESP32 before rev.3: PSRAM to PSRAM copies must interleave stores and loads with MEMW (see PSRAM_WORKAROUND2)
   bool     psramBug;
   uint8_t  pendingIRQIndex;
@@ -316,7 +324,7 @@ void i8086::reset()
   memset(g.s, 0, sizeof(g.s));
 
   g.CF = g.AF = g.ZF = g.SF = g.TF = g.IF = g.DF = g.OF = 0;
-  g.tracing = g.noTrap = false;
+  g.tracing = g.noTrap = g.inhibitIRQ = false;
   g.PFb = 1;  // PF = 0
 
   g.halted = false;
@@ -522,6 +530,7 @@ static I8086_INLINE uint16_t makeFlags()
 
 static I8086_INLINE void setFlags(uint16_t f)
 {
+  uint8_t oldIF = g.IF;
   g.CF = (f >>  0) & 1;
   g.PFb = (~f >> 2) & 1;   // 0 -> PF = 1, 1 -> PF = 0
   g.AF = (f >>  4) & 1;
@@ -529,6 +538,7 @@ static I8086_INLINE void setFlags(uint16_t f)
   g.SF = (f >>  7) & 1;
   g.TF = (f >>  8) & 1;
   g.IF = (f >>  9) & 1;
+  g.breakRun |= g.IF > oldIF;
   g.DF = (f >> 10) & 1;
   g.OF = (f >> 11) & 1;
 }
@@ -1041,8 +1051,10 @@ static I8086_NOINLINE uint8_t const * opESC(uint8_t op, uint8_t const * pc, int 
   uint8_t m = *pc++;
   if (m >= 0xc0) {
     if (i8087::installed()) {
+      bool irq = i8087::interruptRequest();
       i8087::setPointers(vCS, ip, 0, 0);
       i8087::execute(op, m, nullptr);
+      g.breakRun |= i8087::interruptRequest() && !irq;   // unmasked exception: delivered at once
     }
     return pc;
   }
@@ -1059,10 +1071,12 @@ static I8086_NOINLINE uint8_t const * opESC(uint8_t op, uint8_t const * pc, int 
   uint32_t addr = SEGBASE(seg) + off;
   for (int i = 0; i < size; ++i)
     data[i] = rdmem8(addr + i);
+  bool irq = i8087::interruptRequest();
   i8087::setPointers(vCS, ip, g.s[seg], off);
   if (i8087::execute(op, m, data))
     for (int i = 0; i < -size; ++i)
       wrmem8(addr + i, data[i]);
+  g.breakRun |= i8087::interruptRequest() && !irq;
   return pc;
 }
 
@@ -1073,7 +1087,7 @@ static I8086_NOINLINE uint8_t const * opESC(uint8_t op, uint8_t const * pc, int 
 
 
 // Executes a single instruction (including its prefixes).
-// Returns true when the next instruction must be executed immediately (interrupts inhibited).
+// Returns true when the next instruction must be executed before any interrupt (STI, MOV SS, POP SS).
 static I8086_INLINE bool execInstruction()
 {
   uint16_t const        ip0   = g.ip;
@@ -1200,8 +1214,8 @@ fetch:
     case 0x17:
     case 0x1f:
       g.s[op >> 3] = pop();
-      reloop = true;  // inhibit interrupts until next instruction (actually just for POP SS)
-      g.noTrap |= (op == 0x17);
+      reloop = (op == 0x17);  // POP SS inhibits interrupts until next instruction
+      g.noTrap |= reloop;
       break;
 
     // SEG ES, SEG CS, SEG SS, SEG DS
@@ -1461,8 +1475,8 @@ fetch:
       uint8_t m = *pc++;
       Opnd o = decodeRM16(m, pc, ovr);
       g.s[(m >> 3) & 3] = rd16(o);
-      reloop = true;  // inhibit interrupts until next instruction
-      g.noTrap |= ((m >> 3) & 3) == SSi;
+      reloop = ((m >> 3) & 3) == SSi;  // MOV SS inhibits interrupts until next instruction
+      g.noTrap |= reloop;
       break;
     }
 
@@ -1881,6 +1895,7 @@ fetch:
       // IP remains on HLT, it is incremented when an interrupt exits from halt state
       g.ip     = ip0 + (uint16_t)(pc - start) - 1;
       g.halted = true;
+      g.breakRun = true;
       return false;
 
     // CMC
@@ -1946,17 +1961,16 @@ fetch:
     case 0xf8:
     case 0xf9:
       g.CF = op & 1;
-      reloop = true;  // inhibit interrupts until next instruction (actually should be just for STI...)
       break;
     case 0xfa:
     case 0xfb:
+      reloop = op & 1;  // STI: no interrupts until the next instruction has been executed
+      g.breakRun |= reloop && !g.IF;
       g.IF = op & 1;
-      reloop = true;
       break;
     case 0xfc:
     case 0xfd:
       g.DF = op & 1;
-      reloop = true;
       break;
 
     // INC r/m8, DEC r/m8
@@ -2072,24 +2086,28 @@ static I8086_NOINLINE bool singleStep()
 }
 
 
+// Exactly one instruction, or one interrupt (its first instruction is executed by the next call)
 void i8086::step()
 {
-  // Interrupts handling
-  // Following instructions inhibits interrupts for the next instruction:
-  //    MOV SS, xxx     [opcode 0x8e]
-  //    POP SS          [opcode 0x17]
-  //    STI             [opcode 0xfb]
-  // They are handled by execInstruction() returning true, so the next instruction is executed in the same step
-  // (in the next one while single stepping).
+  bool inhibitIRQ = g.inhibitIRQ;
+  g.inhibitIRQ = false;
 
-  // Application has set trap flag
-  if (__builtin_expect(g.TF | g.tracing, 0) && !singleStep()) {
-    // no interrupts before this instruction
+  // single step trap for the previous instruction (see singleStep())
+  bool trap = g.tracing && !g.noTrap;
+  g.tracing = g.TF;
+  g.noTrap  = false;
+  if (trap) {
+    pcInterrupt(1);
+    g.tracing = g.noTrap = false;
+    return;
   }
-  // Check for interrupts triggered by system interfaces
-  else if (g.IF && g.pendingIRQ) {
-    pcInterrupt(g.pendingIRQIndex);
+
+  // interrupts triggered by system interfaces
+  if (!inhibitIRQ && g.IF && g.pendingIRQ) {
     g.pendingIRQ = false;
+    pcInterrupt(g.pendingIRQIndex);
+    g.tracing = g.noTrap = false;
+    return;
   }
 
   if (g.halted)
@@ -2097,10 +2115,56 @@ void i8086::step()
 
   PSRAM_WORKAROUND2
 
-  while (execInstruction()) {
-    if (g.tracing)
-      break;
+  g.inhibitIRQ = execInstruction();
+}
+
+
+void i8086::run(Tick tick)
+{
+  g.inhibitIRQ = false;
+
+  while (true) {
+
+    // Runs up to tickInterval instructions, less when an instruction enables the interrupts (an interrupt request
+    // waiting in the interrupt controller must be delivered now: a short STI..CLI window could otherwise always
+    // fall between two ticks) or halts the CPU.
+    int count = g.tickInterval;
+    g.breakRun = false;
+
+    // single step trap of the last instruction, then hardware interrupts
+    if (__builtin_expect(g.TF | g.tracing, 0) && !singleStep()) {
+      // MOV SS or POP SS while single stepping: no interrupts before the next instruction
+    } else if (g.IF && g.pendingIRQ) {
+      g.pendingIRQ = false;
+      pcInterrupt(g.pendingIRQIndex);
+    }
+
+    if (!g.halted) {
+      while (true) {
+        PSRAM_WORKAROUND2
+        // Following instructions inhibits interrupts for the next instruction:
+        //    MOV SS, xxx  /  POP SS  /  STI
+        // They are handled by execInstruction() returning true, so the next instruction is executed immediately
+        // (after singleStep() while single stepping).
+        while (execInstruction() && !g.tracing)
+          ;
+        if (--count <= 0 || g.breakRun)
+          break;
+        if (__builtin_expect(g.TF | g.tracing, 0))
+          singleStep();
+      }
+    }
+
+    if (!tick(g.context))
+      return;
+
   }
+}
+
+
+void i8086::setTickInterval(int instructions)
+{
+  g.tickInterval = instructions;
 }
 
 

@@ -1,0 +1,103 @@
+/* CPU Simulator manuals: added to docs/tutorial/tutorial.css by tools/build_cpusim_docs.py */
+
+:root {
+  --accent:     #1f9d55;
+  --accent-dk:  #14713c;
+}
+
+.cover .shots.two { grid-template-columns: 1fr 1fr; }
+.cover .title { font-size: 48pt; }
+
+.cover .band { background: linear-gradient(90deg, #1f9d55, #7ad47f 35%, #f2b33a 70%, #3b82c4); }
+
+/* programs */
+pre.code.asm { border-left-color: var(--accent); }
+.kw { color: #8e3ab8; font-weight: 600; }
+.ty { color: #1a6fa8; }
+.st { color: #2a7f3e; }
+.cm { color: #8a96a3; font-style: italic; }
+.pp { color: #b25d10; }
+.nu { color: #c2410c; }
+.lb { color: #14713c; font-weight: 600; }
+.ad, .mc { color: #5d6b79; }
+.ad { margin-right: 1.5em; }
+
+pre.code.output {
+  background: #10161d;
+  color: #d6e2ee;
+  border-left-color: #4a5563;
+}
+
+/* program with what every instruction changed */
+table.trace {
+  font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  font-size: 7.6pt;
+  line-height: 1.4;
+  background: var(--code-bg);
+  border: 0.25mm solid #e3e7ec;
+  border-left: 1mm solid var(--accent);
+  break-inside: avoid;
+}
+table.trace td { padding: 0.35mm 3mm; border: none; background: none !important; white-space: pre-wrap; }
+table.trace tr:first-child td { padding-top: 2mm; }
+table.trace tr:last-child td { padding-bottom: 2mm; }
+table.trace td:first-child { width: 58%; }
+table.trace td:last-child {
+  background: #eaf6ee !important;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 7.8pt;
+  color: #3d4a57;
+}
+
+/* instruction set */
+.entry { margin-top: 4.5mm; break-inside: avoid; }
+.entry h3 {
+  font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  font-size: 10.5pt;
+  color: var(--accent-dk);
+  border-top: 0.3mm solid var(--rule);
+  padding-top: 2mm;
+  margin: 0 0 1.5mm 0;
+}
+.entry > p { margin-bottom: 1.5mm; break-after: avoid; }
+table.forms { font-size: 8pt; margin: 1mm 0 2mm 0; }
+table.forms th { background: #e6ebf0; color: #33404d; padding: 0.7mm 2.5mm; font-size: 7.4pt; }
+table.forms td { padding: 0.6mm 2.5mm; }
+table.forms td code { background: none; padding: 0; font-size: 7.6pt; }
+p.flags { font-size: 8.4pt; color: var(--ink-soft); }
+.fl {
+  display: inline-block;
+  min-width: 4.2mm;
+  text-align: center;
+  font: 600 7.4pt Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  color: #b5bec8;
+  border: 0.25mm solid #d9dfe5;
+  border-radius: 0.6mm;
+  margin-right: 0.7mm;
+}
+.fl.on { color: #ffffff; background: var(--accent); border-color: var(--accent); }
+.ex { display: grid; grid-template-columns: 56% 1fr; break-inside: avoid; margin: 1mm 0 2mm 0; }
+.ex pre.code { margin: 0; padding: 1.5mm 3mm; border-radius: 0; font-size: 7.6pt; }
+.ex .cur { background: #d3efdc; }
+.ex .res { background: #eaf6ee; padding: 1.5mm 3mm; font-size: 8pt; line-height: 1.4; color: #3d4a57; }
+
+/* index */
+.index { columns: 3; column-gap: 7mm; font-size: 8pt; }
+.index .ix-letter { font-weight: 700; color: var(--accent-dk); margin: 2.5mm 0 0.5mm 0; break-after: avoid; }
+.index .ix { break-inside: avoid; line-height: 1.5; padding-left: 4mm; text-indent: -4mm; }
+.index .ix b { font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace; font-size: 7.6pt; }
+.index .ix i { color: var(--ink-faint); font-style: normal; font-size: 7pt; }
+
+/* bits drawn as boxes */
+table.bitbox { width: auto; margin: 2mm auto 5mm auto; font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace; }
+table.bitbox td { border: 0.3mm solid #9aa7b4; text-align: center; padding: 1.2mm 3mm; background: #ffffff !important; }
+table.bitbox tr.w td { border: none; font-size: 7.4pt; color: var(--ink-faint); padding: 0.5mm 2mm; }
+
+table.nowrap td:first-child { white-space: nowrap; }
+table.msgs td:first-child { width: 48%; font-weight: 600; }
+table.eq { font-size: 7.6pt; }
+table.eq td, table.eq th { padding: 0.8mm 1.5mm; }
+table.eq td code { background: none; padding: 0; font-size: 7.2pt; }
+table.ascii, table.hexdec { font-family: Menlo, "DejaVu Sans Mono", Consolas, monospace; font-size: 7.4pt; }
+table.ascii td, table.hexdec td, table.hexdec th { padding: 0.5mm 1.4mm; text-align: center; }
+table.ascii td:nth-child(3n+1) { border-left: 0.4mm solid #c3ccd5; color: var(--ink-faint); }

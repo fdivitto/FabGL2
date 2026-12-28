@@ -1,0 +1,14 @@
+<p>L'80286 ha tutte le istruzioni dell'8086, descritte nel capitolo precedente: qui ci sono solo quelle nuove. Le vecchie istruzioni hanno qualche forma in più:</p>
+<pre class="asm 80286 list">
+        push 1234h      ; costante sullo stack
+        push 5          ; un byte, con il segno
+        imul ax,bx,10   ; ax = bx x 10
+        imul ax,10      ; ax = ax x 10
+        shl ax,4        ; tutti gli scorrimenti e le rotazioni,
+        shr byte [bx],3 ; di una costante
+</pre>
+<p>Le istruzioni del modo protetto sono descritte per completezza: il simulatore lavora nel modo reale, dove quasi tutte non sono permesse.</p>
+<p>Le forme sono scritte come nel capitolo dell'8086.</p>
+<p>Per ogni istruzione: che cosa fa, le sue forme con il codice macchina, la lunghezza in byte, i flag che può cambiare (le caselle accese) e un esempio. Nell'esempio l'ultima
+istruzione eseguita è evidenziata, e accanto c'è quello che ha cambiato. Nel codice macchina i numeri sono
+esempi: 12 per un valore di 8 bit, 1234 per uno di 16.</p>

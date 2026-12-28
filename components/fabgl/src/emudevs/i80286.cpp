@@ -229,6 +229,10 @@ struct CPUState {
   // single step (TF = 1): no INT 1 after the current instruction, because it loaded SS or it took an interrupt
   bool     noTrap;
 
+  // step(): one instruction at a time, and the last one delays the interrupts (STI, MOV SS, POP SS)
+  bool     single;
+  bool     inhibitIRQ;
+
   // set when run() must call the tick callback before the end of the instructions interval: interrupts enabled
   // (a request held by the interrupt controller is delivered at once), CPU halted
   bool     breakRun;
@@ -1056,6 +1060,7 @@ void i80286::reset()
 
   g.CF = g.AF = g.ZF = g.SF = g.TF = g.IF = g.DF = g.OF = g.NT = g.IOPL = 0;
   g.PFb = 1;  // PF = 0
+  g.inhibitIRQ = false;
 
   g.pe  = 0;
   g.cpl = 0;
@@ -3815,6 +3820,7 @@ void i80286::run(Tick tick)
   // (e.g. its first instruction is invalid) would otherwise loop forever without serving the peripherals
   if (setjmp(g.jb)) {
     handleFault();
+    g.inhibitIRQ = false;
     if (!g.tick(g.context))
       return;
   }
@@ -3828,11 +3834,13 @@ void i80286::run(Tick tick)
     }
 
     // hardware interrupts
-    if (g.pendingIRQ && g.IF) {
+    if (g.pendingIRQ && g.IF && !g.inhibitIRQ) {
       g.pendingIRQ = false;
       g.ip0 = g.ip;
       g.sp0 = vSP;
       interrupt(g.pendingIRQIndex, g.ip, -1, false, 1);
+      if (g.single)
+        return;
     }
 
     if (!g.halted) {
@@ -3841,11 +3849,12 @@ void i80286::run(Tick tick)
       // fall between two ticks) or halts the CPU.
       g.breakRun = false;
       int count = g.tickInterval;
+      bool again;
       do {
         // Following instructions inhibits interrupts for the next instruction:
         //    MOV SS, xxx  /  POP SS  /  STI (when IF was 0)
-        // They are handled by execInstruction() returning true, so the next instruction is executed immediately.
-        bool again;
+        // They are handled by execInstruction() returning true, so the next instruction is executed immediately
+        // (step(): by the next call).
         do {
           PSRAM_WORKAROUND2
           bool trap = g.TF;
@@ -3861,8 +3870,9 @@ void i80286::run(Tick tick)
             g.sp0 = vSP;
             interrupt(EXC_DB, g.ip, -1, false, 1);
           }
-        } while (again);
+        } while (again && !g.single);
       } while (--count && !g.breakRun);
+      g.inhibitIRQ = again;   // always false when not single
     }
 
     if (!g.tick(g.context))
@@ -3888,7 +3898,9 @@ void i80286::step()
 {
   int interval = g.tickInterval;
   g.tickInterval = 1;
+  g.single = true;
   run(stepTick);
+  g.single = false;
   g.tickInterval = interval;
 }
 

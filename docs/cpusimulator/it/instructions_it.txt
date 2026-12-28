@@ -1,0 +1,447 @@
+# Italian texts of the instructions, of the flags and of the example programs: English => Italian (tools/build_cpusim_docs.py)
+Loads a value into A => Carica un valore in A
+Loads a value into X => Carica un valore in X
+Loads a value into Y => Carica un valore in Y
+Stores A in memory => Scrive A in memoria
+Stores X in memory => Scrive X in memoria
+Stores Y in memory => Scrive Y in memoria
+Copies A into X => Copia A in X
+Copies A into Y => Copia A in Y
+Copies X into A => Copia X in A
+Copies Y into A => Copia Y in A
+Copies the stack pointer into X => Copia lo stack pointer in X
+Copies X into the stack pointer => Copia X nello stack pointer
+Pushes A on the stack => Mette A sullo stack
+Pushes the flags on the stack => Mette i flag sullo stack
+Pulls A from the stack => Riprende A dallo stack
+Pulls the flags from the stack => Riprende i flag dallo stack
+A = A + value + carry (use CLC before the first addition) => A = A + valore + carry (usare CLC prima della prima somma)
+A = A - value - (1 - carry) (use SEC before the first subtraction) => A = A - valore - (1 - carry) (usare SEC prima della prima sottrazione)
+A = A and value, bit by bit => A = A and valore, bit per bit
+A = A or value, bit by bit => A = A or valore, bit per bit
+A = A exclusive or value, bit by bit => A = A or esclusivo valore, bit per bit
+Compares A with a value: Z = equal, C = A is higher or the same => Confronta A con un valore: Z = uguale, C = A è maggiore o uguale
+Compares X with a value: Z = equal, C = X is higher or the same => Confronta X con un valore: Z = uguale, C = X è maggiore o uguale
+Compares Y with a value: Z = equal, C = Y is higher or the same => Confronta Y con un valore: Z = uguale, C = Y è maggiore o uguale
+Tests memory: Z = (A and value) is 0, N and V = bits 7 and 6 => Controlla la memoria: Z = (A and valore) è 0, N e V = bit 7 e 6
+Adds 1 to a memory location => Aggiunge 1 a una locazione di memoria
+Adds 1 to X => Aggiunge 1 a X
+Adds 1 to Y => Aggiunge 1 a Y
+Subtracts 1 from a memory location => Toglie 1 da una locazione di memoria
+Subtracts 1 from X => Toglie 1 da X
+Subtracts 1 from Y => Toglie 1 da Y
+Shifts left (x 2): bit 7 goes into C, 0 enters on the right => Scorre a sinistra (x 2): il bit 7 va in C, a destra entra 0
+Shifts right (/ 2): bit 0 goes into C, 0 enters on the left => Scorre a destra (/ 2): il bit 0 va in C, a sinistra entra 0
+Rotates left through the carry => Ruota a sinistra attraverso il carry
+Rotates right through the carry => Ruota a destra attraverso il carry
+Jumps to an address => Salta a un indirizzo
+Calls a subroutine: pushes the return address, then jumps => Chiama un sottoprogramma: mette sullo stack l'indirizzo di ritorno, poi salta
+Returns from a subroutine: pulls the return address => Ritorna da un sottoprogramma: riprende l'indirizzo di ritorno
+Returns from an interrupt: pulls the flags and the address => Ritorna da un interrupt: riprende i flag e l'indirizzo
+Software interrupt (vector $FFFE). Without a vector the program stops => Interrupt software (vettore $FFFE). Senza un vettore il programma si ferma
+Branches if C = 0 (lower, after a comparison) => Salta se C = 0 (minore, dopo un confronto)
+Branches if C = 1 (higher or the same, after a comparison) => Salta se C = 1 (maggiore o uguale, dopo un confronto)
+Branches if Z = 1 (equal, or zero) => Salta se Z = 1 (uguale, o zero)
+Branches if Z = 0 (not equal, or not zero) => Salta se Z = 0 (diverso, o non zero)
+Branches if N = 1 (negative) => Salta se N = 1 (negativo)
+Branches if N = 0 (positive or zero) => Salta se N = 0 (positivo o zero)
+Branches if V = 0 (no signed overflow) => Salta se V = 0 (nessun overflow con segno)
+Branches if V = 1 (signed overflow) => Salta se V = 1 (overflow con segno)
+Clears the carry flag => Azzera il flag di carry
+Sets the carry flag => Mette a 1 il flag di carry
+Decimal mode off: binary additions => Modo decimale spento: somme binarie
+Decimal mode on: BCD additions => Modo decimale acceso: somme BCD
+Enables the interrupts => Abilita gli interrupt
+Disables the interrupts => Disabilita gli interrupt
+Clears the overflow flag => Azzera il flag di overflow
+Does nothing => Non fa niente
+Negative => Negativo
+Overflow => Overflow
+Break (only in the copy on the stack) => Break (solo nella copia sullo stack)
+Decimal mode => Modo decimale
+Interrupts disabled => Interrupt disabilitati
+Zero => Zero
+Carry => Carry
+Branches always => Salta sempre
+Pushes X on the stack => Mette X sullo stack
+Pushes Y on the stack => Mette Y sullo stack
+Pulls X from the stack => Riprende X dallo stack
+Pulls Y from the stack => Riprende Y dallo stack
+Stores 0 in memory => Scrive 0 in memoria
+Clears in memory the bits set in A => Azzera in memoria i bit che in A sono 1
+Sets in memory the bits set in A => Mette a 1 in memoria i bit che in A sono 1
+Copies a register, or memory at HL (M), into another one => Copia un registro, o la memoria all'indirizzo HL (M), in un altro
+Loads a constant into a register or into memory at HL (M) => Carica una costante in un registro o in memoria all'indirizzo HL (M)
+Loads a 16 bit constant into a register pair => Carica una costante di 16 bit in una coppia di registri
+Loads A from a memory address => Carica A da un indirizzo di memoria
+Stores A at a memory address => Scrive A a un indirizzo di memoria
+Loads HL from two memory locations => Carica HL da due locazioni di memoria
+Stores HL in two memory locations => Scrive HL in due locazioni di memoria
+Loads A from the address in BC or DE => Carica A dall'indirizzo in BC o DE
+Stores A at the address in BC or DE => Scrive A all'indirizzo in BC o DE
+Exchanges HL and DE => Scambia HL e DE
+A = A + register => A = A + registro
+A = A + register + carry => A = A + registro + carry
+A = A - register => A = A - registro
+A = A - register - carry => A = A - registro - carry
+A = A and register, bit by bit (C = 0) => A = A and registro, bit per bit (C = 0)
+A = A exclusive or register (XRA A = 0) => A = A or esclusivo registro (XRA A = 0)
+A = A or register, bit by bit (C = 0) => A = A or registro, bit per bit (C = 0)
+Compares A with a register: Z = equal, C = A is lower => Confronta A con un registro: Z = uguale, C = A è minore
+A = A + constant => A = A + costante
+A = A + constant + carry => A = A + costante + carry
+A = A - constant => A = A - costante
+A = A - constant - carry => A = A - costante - carry
+A = A and constant, bit by bit => A = A and costante, bit per bit
+A = A exclusive or constant => A = A or esclusivo costante
+A = A or constant, bit by bit => A = A or costante, bit per bit
+Compares A with a constant: Z = equal, C = A is lower => Confronta A con una costante: Z = uguale, C = A è minore
+Adds 1 to a register => Aggiunge 1 a un registro
+Subtracts 1 from a register => Toglie 1 da un registro
+Adds 1 to a register pair (no flags) => Aggiunge 1 a una coppia di registri (nessun flag)
+Subtracts 1 from a register pair (no flags) => Toglie 1 da una coppia di registri (nessun flag)
+HL = HL + register pair => HL = HL + coppia di registri
+Corrects A after an addition of BCD numbers => Corregge A dopo una somma di numeri BCD
+Inverts all the bits of A => Inverte tutti i bit di A
+Inverts the carry flag => Inverte il flag di carry
+Rotates A left: bit 7 goes into bit 0 and C => Ruota A a sinistra: il bit 7 va nel bit 0 e in C
+Rotates A right: bit 0 goes into bit 7 and C => Ruota A a destra: il bit 0 va nel bit 7 e in C
+Rotates A left through the carry => Ruota A a sinistra attraverso il carry
+Rotates A right through the carry => Ruota A a destra attraverso il carry
+Jumps if not zero (Z = 0) => Salta se non è zero (Z = 0)
+Jumps if zero (Z = 1) => Salta se è zero (Z = 1)
+Jumps if no carry (C = 0) => Salta se non c'è carry (C = 0)
+Jumps if carry (C = 1) => Salta se c'è carry (C = 1)
+Jumps if the parity is odd (P = 0) => Salta se la parità è dispari (P = 0)
+Jumps if the parity is even (P = 1) => Salta se la parità è pari (P = 1)
+Jumps if positive (S = 0) => Salta se è positivo (S = 0)
+Jumps if negative (S = 1) => Salta se è negativo (S = 1)
+Jumps to the address in HL => Salta all'indirizzo in HL
+Calls a subroutine if Z = 0 => Chiama un sottoprogramma se Z = 0
+Calls a subroutine if Z = 1 => Chiama un sottoprogramma se Z = 1
+Calls a subroutine if C = 0 => Chiama un sottoprogramma se C = 0
+Calls a subroutine if C = 1 => Chiama un sottoprogramma se C = 1
+Calls a subroutine if P = 0 => Chiama un sottoprogramma se P = 0
+Calls a subroutine if P = 1 => Chiama un sottoprogramma se P = 1
+Calls a subroutine if S = 0 => Chiama un sottoprogramma se S = 0
+Calls a subroutine if S = 1 => Chiama un sottoprogramma se S = 1
+Returns from a subroutine: pops the return address => Ritorna da un sottoprogramma: toglie dallo stack l'indirizzo di ritorno
+Returns if Z = 0 => Ritorna se Z = 0
+Returns if Z = 1 => Ritorna se Z = 1
+Returns if C = 0 => Ritorna se C = 0
+Returns if C = 1 => Ritorna se C = 1
+Returns if P = 0 => Ritorna se P = 0
+Returns if P = 1 => Ritorna se P = 1
+Returns if S = 0 => Ritorna se S = 0
+Returns if S = 1 => Ritorna se S = 1
+Calls the subroutine at address n x 8 (n = 0..7) => Chiama il sottoprogramma all'indirizzo n x 8 (n = 0..7)
+Pushes a register pair on the stack (PSW = A and flags) => Mette sullo stack una coppia di registri (PSW = A e flag)
+Pops a register pair from the stack (PSW = A and flags) => Riprende dallo stack una coppia di registri (PSW = A e flag)
+Exchanges HL and the top of the stack => Scambia HL e la cima dello stack
+Copies HL into the stack pointer => Copia HL nello stack pointer
+Reads an I/O port into A => Legge una porta di I/O in A
+Writes A to an I/O port => Scrive A in una porta di I/O
+Stops the CPU until an interrupt => Ferma la CPU fino a un interrupt
+Sign (negative) => Segno (negativo)
+Auxiliary carry (from bit 3) => Carry ausiliario (dal bit 3)
+Parity even => Parità pari
+Copies the second operand into the first one => Copia il secondo operando nel primo
+Pushes a register pair on the stack => Mette sullo stack una coppia di registri
+Pops a register pair from the stack => Riprende dallo stack una coppia di registri
+Exchanges the operands => Scambia gli operandi
+Exchanges BC DE HL with the alternate BC' DE' HL' => Scambia BC DE HL con gli alternativi BC' DE' HL'
+Adds the second operand to the first one => Somma il secondo operando al primo
+Adds the second operand and the carry to the first one => Somma il secondo operando e il carry al primo
+A = A - operand => A = A - operando
+Subtracts the second operand and the carry from the first => Sottrae dal primo operando il secondo e il carry
+A = A and operand, bit by bit => A = A and operando, bit per bit
+A = A exclusive or operand (XOR A = 0) => A = A or esclusivo operando (XOR A = 0)
+A = A or operand, bit by bit => A = A or operando, bit per bit
+Compares A with the operand: Z = equal, C = A is lower => Confronta A con l'operando: Z = uguale, C = A è minore
+Adds 1 (no flags with a register pair) => Aggiunge 1 (nessun flag con una coppia di registri)
+Subtracts 1 (no flags with a register pair) => Toglie 1 (nessun flag con una coppia di registri)
+A = 0 - A => A = 0 - A
+Corrects A after an operation with BCD numbers => Corregge A dopo un'operazione con numeri BCD
+Rotates left: bit 7 goes into bit 0 and C => Ruota a sinistra: il bit 7 va nel bit 0 e in C
+Rotates right: bit 0 goes into bit 7 and C => Ruota a destra: il bit 0 va nel bit 7 e in C
+Shifts left (x 2): bit 7 goes into C => Scorre a sinistra (x 2): il bit 7 va in C
+Shifts right keeping the sign (signed / 2) => Scorre a destra conservando il segno (con segno / 2)
+Shifts left, 1 enters on the right (undocumented) => Scorre a sinistra, a destra entra 1 (non documentata)
+Shifts right (/ 2): bit 0 goes into C => Scorre a destra (/ 2): il bit 0 va in C
+Rotates left the BCD digits of A and (HL) => Ruota a sinistra le cifre BCD di A e (HL)
+Rotates right the BCD digits of A and (HL) => Ruota a destra le cifre BCD di A e (HL)
+Tests a bit: Z = 1 if it is 0 => Controlla un bit: Z = 1 se è 0
+Clears a bit => Azzera un bit
+Sets a bit => Mette a 1 un bit
+Jumps to an address, always or if the condition is true => Salta a un indirizzo, sempre o se la condizione è vera
+Jumps near (-126..+129 bytes), always or if the condition is true => Salta vicino (-126..+129 byte), sempre o se la condizione è vera
+Subtracts 1 from B and jumps if it is not zero => Toglie 1 da B e salta se non è zero
+Returns from an interrupt => Ritorna da un interrupt
+Returns from a non maskable interrupt => Ritorna da un interrupt non mascherabile
+Calls the subroutine at address 00h, 08h, 10h... 38h => Chiama il sottoprogramma all'indirizzo 00h, 08h, 10h... 38h
+Copies (HL) to (DE), HL + 1, DE + 1, BC - 1 => Copia (HL) in (DE), HL + 1, DE + 1, BC - 1
+Copies BC bytes from (HL) to (DE), upwards => Copia BC byte da (HL) a (DE), verso l'alto
+Copies (HL) to (DE), HL - 1, DE - 1, BC - 1 => Copia (HL) in (DE), HL - 1, DE - 1, BC - 1
+Copies BC bytes from (HL) to (DE), downwards => Copia BC byte da (HL) a (DE), verso il basso
+Compares A with (HL), HL + 1, BC - 1 => Confronta A con (HL), HL + 1, BC - 1
+Searches A in BC bytes from (HL), upwards => Cerca A in BC byte da (HL), verso l'alto
+Compares A with (HL), HL - 1, BC - 1 => Confronta A con (HL), HL - 1, BC - 1
+Searches A in BC bytes from (HL), downwards => Cerca A in BC byte da (HL), verso il basso
+Reads an I/O port (no flags with IN A,(n)) => Legge una porta di I/O (nessun flag con IN A,(n))
+Writes to an I/O port => Scrive in una porta di I/O
+Reads port (C) into (HL), HL + 1, B - 1 => Legge la porta (C) in (HL), HL + 1, B - 1
+Reads B bytes from port (C) into (HL), upwards => Legge B byte dalla porta (C) in (HL), verso l'alto
+Reads port (C) into (HL), HL - 1, B - 1 => Legge la porta (C) in (HL), HL - 1, B - 1
+Reads B bytes from port (C) into (HL), downwards => Legge B byte dalla porta (C) in (HL), verso il basso
+Writes (HL) to port (C), HL + 1, B - 1 => Scrive (HL) nella porta (C), HL + 1, B - 1
+Writes B bytes from (HL) to port (C), upwards => Scrive B byte da (HL) nella porta (C), verso l'alto
+Writes (HL) to port (C), HL - 1, B - 1 => Scrive (HL) nella porta (C), HL - 1, B - 1
+Writes B bytes from (HL) to port (C), downwards => Scrive B byte da (HL) nella porta (C), verso il basso
+Selects the interrupt mode (0, 1, 2) => Sceglie il modo degli interrupt (0, 1, 2)
+Half carry (from bit 3) => Mezzo carry (dal bit 3)
+Parity even, or overflow => Parità pari, o overflow
+The last operation was a subtraction => L'ultima operazione è stata una sottrazione
+Pushes a word on the stack => Mette una word sullo stack
+Pops a word from the stack => Riprende una word dallo stack
+Pops the flags from the stack => Riprende i flag dallo stack
+Copies the low byte of the flags into AH => Copia il byte basso dei flag in AH
+Copies AH into the low byte of the flags => Copia AH nel byte basso dei flag
+Loads the address of the memory operand, not its contents => Carica l'indirizzo dell'operando in memoria, non il suo contenuto
+Loads a far pointer into DS and a register => Carica un puntatore far in DS e in un registro
+Loads a far pointer into ES and a register => Carica un puntatore far in ES e in un registro
+Or, bit by bit (C = O = 0) => Or, bit per bit (C = O = 0)
+And, bit by bit (C = O = 0) => And, bit per bit (C = O = 0)
+Subtracts the second operand from the first one => Sottrae il secondo operando dal primo
+Exclusive or, bit by bit (XOR AX,AX = 0) => Or esclusivo, bit per bit (XOR AX,AX = 0)
+Compares the operands (a subtraction without the result) => Confronta gli operandi (una sottrazione senza il risultato)
+And without the result: only the flags change => And senza il risultato: cambiano solo i flag
+Adds 1 (the carry doesn't change) => Aggiunge 1 (il carry non cambia)
+Subtracts 1 (the carry doesn't change) => Toglie 1 (il carry non cambia)
+Inverts all the bits => Inverte tutti i bit
+Changes the sign (0 - operand) => Cambia il segno (0 - operando)
+Unsigned: AX = AL x byte, or DX:AX = AX x word => Senza segno: AX = AL x byte, o DX:AX = AX x word
+Signed: AX = AL x byte, or DX:AX = AX x word => Con segno: AX = AL x byte, o DX:AX = AX x word
+Unsigned: AL = AX / byte, AH = rest; AX = DX:AX / word, DX = rest => Senza segno: AL = AX / byte, AH = resto; AX = DX:AX / word, DX = resto
+Signed: AL = AX / byte, AH = rest; AX = DX:AX / word, DX = rest => Con segno: AL = AX / byte, AH = resto; AX = DX:AX / word, DX = resto
+Extends the sign of AL into AX => Estende il segno di AL in AX
+Extends the sign of AX into DX:AX => Estende il segno di AX in DX:AX
+Corrects AL after an addition of BCD numbers => Corregge AL dopo una somma di numeri BCD
+Corrects AL after a subtraction of BCD numbers => Corregge AL dopo una sottrazione di numeri BCD
+Corrects AL after an addition of single digits => Corregge AL dopo una somma di cifre singole
+Corrects AL after a subtraction of single digits => Corregge AL dopo una sottrazione di cifre singole
+Splits AL into two digits: AH = AL / 10, AL = rest => Divide AL in due cifre: AH = AL / 10, AL = resto
+Joins two digits: AL = AH x 10 + AL, AH = 0 => Unisce due cifre: AL = AH x 10 + AL, AH = 0
+Rotates left => Ruota a sinistra
+Rotates right => Ruota a destra
+Shifts left (x 2 for each position) => Scorre a sinistra (x 2 per ogni posizione)
+Shifts right (unsigned / 2 for each position) => Scorre a destra (senza segno / 2 per ogni posizione)
+Returns from a far subroutine: pops IP and CS => Ritorna da un sottoprogramma far: toglie dallo stack IP e CS
+Jumps if overflow (O = 1) => Salta se c'è overflow (O = 1)
+Jumps if no overflow (O = 0) => Salta se non c'è overflow (O = 0)
+Jumps if below, unsigned (C = 1) => Salta se minore, senza segno (C = 1)
+Jumps if not above or equal, unsigned (C = 1) => Salta se non maggiore o uguale, senza segno (C = 1)
+Jumps if above or equal, unsigned (C = 0) => Salta se maggiore o uguale, senza segno (C = 0)
+Jumps if not below, unsigned (C = 0) => Salta se non minore, senza segno (C = 0)
+Jumps if equal (Z = 1) => Salta se uguale (Z = 1)
+Jumps if not equal (Z = 0) => Salta se diverso (Z = 0)
+Jumps if below or equal, unsigned (C = 1 or Z = 1) => Salta se minore o uguale, senza segno (C = 1 o Z = 1)
+Jumps if not above, unsigned (C = 1 or Z = 1) => Salta se non maggiore, senza segno (C = 1 o Z = 1)
+Jumps if above, unsigned (C = 0 and Z = 0) => Salta se maggiore, senza segno (C = 0 e Z = 0)
+Jumps if not below or equal, unsigned (C = 0 and Z = 0) => Salta se non minore o uguale, senza segno (C = 0 e Z = 0)
+Jumps if not negative (S = 0) => Salta se non è negativo (S = 0)
+Jumps if less, signed (S <> O) => Salta se minore, con segno (S <> O)
+Jumps if not greater or equal, signed (S <> O) => Salta se non maggiore o uguale, con segno (S <> O)
+Jumps if greater or equal, signed (S = O) => Salta se maggiore o uguale, con segno (S = O)
+Jumps if not less, signed (S = O) => Salta se non minore, con segno (S = O)
+Jumps if less or equal, signed (Z = 1 or S <> O) => Salta se minore o uguale, con segno (Z = 1 o S <> O)
+Jumps if not greater, signed (Z = 1 or S <> O) => Salta se non maggiore, con segno (Z = 1 o S <> O)
+Jumps if greater, signed (Z = 0 and S = O) => Salta se maggiore, con segno (Z = 0 e S = O)
+Jumps if not less or equal, signed (Z = 0 and S = O) => Salta se non minore o uguale, con segno (Z = 0 e S = O)
+Jumps if CX = 0 => Salta se CX = 0
+Subtracts 1 from CX and jumps if it is not zero => Toglie 1 da CX e salta se non è zero
+CX - 1, jumps if CX is not zero and Z = 1 => CX - 1, salta se CX non è zero e Z = 1
+CX - 1, jumps if CX is not zero and Z = 0 => CX - 1, salta se CX non è zero e Z = 0
+Copies the byte DS:[SI] to ES:[DI], SI and DI + 1 (- 1 if D = 1) => Copia il byte DS:[SI] in ES:[DI], SI e DI + 1 (- 1 se D = 1)
+Copies the word DS:[SI] to ES:[DI], SI and DI + 2 (- 2 if D = 1) => Copia la word DS:[SI] in ES:[DI], SI e DI + 2 (- 2 se D = 1)
+Compares the bytes DS:[SI] and ES:[DI], SI and DI + 1 => Confronta i byte DS:[SI] e ES:[DI], SI e DI + 1
+Compares the words DS:[SI] and ES:[DI], SI and DI + 2 => Confronta le word DS:[SI] e ES:[DI], SI e DI + 2
+Stores AL at ES:[DI], DI + 1 => Scrive AL in ES:[DI], DI + 1
+Stores AX at ES:[DI], DI + 2 => Scrive AX in ES:[DI], DI + 2
+Loads AL from DS:[SI], SI + 1 => Carica AL da DS:[SI], SI + 1
+Loads AX from DS:[SI], SI + 2 => Carica AX da DS:[SI], SI + 2
+Compares AL with ES:[DI], DI + 1 => Confronta AL con ES:[DI], DI + 1
+Compares AX with ES:[DI], DI + 2 => Confronta AX con ES:[DI], DI + 2
+Repeats the next string instruction CX times => Ripete CX volte l'istruzione su stringhe che segue
+Repeats the string instruction while CX <> 0 and equal => Ripete l'istruzione su stringhe finché CX <> 0 e uguale
+Repeats the string instruction while CX <> 0 and not equal => Ripete l'istruzione su stringhe finché CX <> 0 e diverso
+AL = byte at DS:[BX + AL] (table lookup) => AL = byte in DS:[BX + AL] (lettura da una tabella)
+Reads an I/O port into AL or AX => Legge una porta di I/O in AL o AX
+Writes AL or AX to an I/O port => Scrive AL o AX in una porta di I/O
+Software interrupt: calls the routine at vector n x 4 => Interrupt software: chiama la routine del vettore n x 4
+Breakpoint interrupt (vector 3) => Interrupt di breakpoint (vettore 3)
+Interrupt 4 if overflow (O = 1) => Interrupt 4 se c'è overflow (O = 1)
+Returns from an interrupt: pops IP, CS and the flags => Ritorna da un interrupt: toglie dallo stack IP, CS e i flag
+String instructions go upwards => Le istruzioni su stringhe vanno verso l'alto
+String instructions go downwards => Le istruzioni su stringhe vanno verso il basso
+Enables the interrupts (after the next instruction) => Abilita gli interrupt (dopo l'istruzione seguente)
+Waits for the math coprocessor => Aspetta il coprocessore matematico
+Locks the bus during the next instruction => Blocca il bus durante l'istruzione seguente
+Direction (1 = downwards) => Direzione (1 = verso il basso)
+Interrupts enabled => Interrupt abilitati
+Trap (single step) => Trap (passo singolo)
+Pushes AX CX DX BX SP BP SI DI => Mette sullo stack AX CX DX BX SP BP SI DI
+Pops DI SI BP BX DX CX AX => Riprende dallo stack DI SI BP BX DX CX AX
+Interrupt 5 if the index is outside the two limits => Interrupt 5 se l'indice è fuori dai due limiti
+Creates the stack frame of a procedure => Crea lo stack frame di una procedura
+Removes the stack frame of a procedure => Toglie lo stack frame di una procedura
+Reads port DX into ES:[DI], DI + 1 => Legge la porta DX in ES:[DI], DI + 1
+Reads port DX into ES:[DI], DI + 2 => Legge la porta DX in ES:[DI], DI + 2
+Writes DS:[SI] to port DX, SI + 1 => Scrive DS:[SI] nella porta DX, SI + 1
+Writes DS:[SI] to port DX, SI + 2 => Scrive DS:[SI] nella porta DX, SI + 2
+Stores the machine status word => Scrive la parola di stato della macchina
+Loads the machine status word (bit 0 = protected mode) => Carica la parola di stato della macchina (bit 0 = modo protetto)
+Stores the global descriptor table register => Scrive il registro della tabella globale dei descrittori
+Stores the interrupt descriptor table register => Scrive il registro della tabella dei descrittori degli interrupt
+Loads the global descriptor table register => Carica il registro della tabella globale dei descrittori
+Loads the interrupt descriptor table register => Carica il registro della tabella dei descrittori degli interrupt
+Stores the local descriptor table selector => Scrive il selettore della tabella locale dei descrittori
+Stores the task register => Scrive il registro del task
+Loads the local descriptor table selector => Carica il selettore della tabella locale dei descrittori
+Loads the task register => Carica il registro del task
+Z = 1 if the segment can be read => Z = 1 se il segmento si può leggere
+Z = 1 if the segment can be written => Z = 1 se il segmento si può scrivere
+Loads the access rights of a selector => Carica i diritti di accesso di un selettore
+Loads the limit of a selector => Carica il limite di un selettore
+Adjusts the privilege level of a selector => Corregge il livello di privilegio di un selettore
+Clears the task switched flag => Azzera il flag di cambio di task
+Copies the first operand into the second one => Copia il primo operando nel secondo
+Copies the first operand into an address register => Copia il primo operando in un registro di indirizzo
+Loads a small constant (-128..127) into a data register => Carica una costante piccola (-128..127) in un registro dati
+Copies several registers to or from memory => Copia più registri in memoria, o dalla memoria
+Copies a data register to or from alternate bytes => Copia un registro dati in byte alterni della memoria, o viceversa
+Loads the address of the operand into an address register => Carica l'indirizzo dell'operando in un registro di indirizzo
+Pushes the address of the operand on the stack => Mette sullo stack l'indirizzo dell'operando
+Clears the operand => Azzera l'operando
+Adds the first operand to the second one => Somma il primo operando al secondo
+Adds the operand to an address register => Somma l'operando a un registro di indirizzo
+Adds a constant => Somma una costante
+Adds a small constant (1..8) => Somma una costante piccola (1..8)
+Adds with the extend flag (for long numbers) => Somma con il flag di estensione (per i numeri lunghi)
+Subtracts the first operand from the second one => Sottrae il primo operando dal secondo
+Subtracts the operand from an address register => Sottrae l'operando da un registro di indirizzo
+Subtracts a constant => Sottrae una costante
+Subtracts a small constant (1..8) => Sottrae una costante piccola (1..8)
+Subtracts with the extend flag (for long numbers) => Sottrae con il flag di estensione (per i numeri lunghi)
+Compares the second operand with the first one => Confronta il secondo operando con il primo
+Compares an address register with the operand => Confronta un registro di indirizzo con l'operando
+Compares with a constant => Confronta con una costante
+Compares two memory operands, both addresses go on => Confronta due operandi in memoria, entrambi gli indirizzi avanzano
+Unsigned multiplication: 16 x 16 = 32 bits => Moltiplicazione senza segno: 16 x 16 = 32 bit
+Signed multiplication: 16 x 16 = 32 bits => Moltiplicazione con segno: 16 x 16 = 32 bit
+Unsigned 32 / 16: low word = result, high word = rest => Senza segno 32 / 16: word bassa = risultato, word alta = resto
+Signed 32 / 16: low word = result, high word = rest => Con segno 32 / 16: word bassa = risultato, word alta = resto
+Changes the sign, with the extend flag => Cambia il segno, con il flag di estensione
+Extends the sign: byte to word (.W), word to long (.L) => Estende il segno: da byte a word (.W), da word a long (.L)
+Compares the operand with 0 => Confronta l'operando con 0
+And, bit by bit => And, bit per bit
+And with a constant (also with CCR and SR) => And con una costante (anche con CCR e SR)
+Or, bit by bit => Or, bit per bit
+Or with a constant (also with CCR and SR) => Or con una costante (anche con CCR e SR)
+Exclusive or, bit by bit => Or esclusivo, bit per bit
+Exclusive or with a constant (also with CCR and SR) => Or esclusivo con una costante (anche con CCR e SR)
+Arithmetic shift left (signed x 2) => Scorrimento aritmetico a sinistra (con segno x 2)
+Arithmetic shift right, keeps the sign (signed / 2) => Scorrimento aritmetico a destra, conserva il segno (con segno / 2)
+Logical shift left (x 2) => Scorrimento logico a sinistra (x 2)
+Logical shift right (unsigned / 2) => Scorrimento logico a destra (senza segno / 2)
+Rotates left through the extend flag => Ruota a sinistra attraverso il flag di estensione
+Rotates right through the extend flag => Ruota a destra attraverso il flag di estensione
+Exchanges the two halves of a data register => Scambia le due metà di un registro dati
+Exchanges two registers => Scambia due registri
+Tests a bit, then inverts it => Controlla un bit, poi lo inverte
+Tests a bit, then clears it => Controlla un bit, poi lo azzera
+Tests a bit, then sets it => Controlla un bit, poi lo mette a 1
+Adds two BCD bytes and the extend flag => Somma due byte BCD e il flag di estensione
+Subtracts two BCD bytes and the extend flag => Sottrae due byte BCD e il flag di estensione
+Changes the sign of a BCD byte => Cambia il segno di un byte BCD
+Tests a byte, then sets its bit 7 => Controlla un byte, poi mette a 1 il suo bit 7
+Calls a subroutine: pushes the return address, then branches => Chiama un sottoprogramma: mette sullo stack l'indirizzo di ritorno, poi salta
+Branches if higher, unsigned (C = 0 and Z = 0) => Salta se maggiore, senza segno (C = 0 e Z = 0)
+Branches if lower or the same, unsigned (C = 1 or Z = 1) => Salta se minore o uguale, senza segno (C = 1 o Z = 1)
+Branches if no carry (C = 0) => Salta se non c'è carry (C = 0)
+Branches if higher or the same, unsigned (C = 0) => Salta se maggiore o uguale, senza segno (C = 0)
+Branches if carry (C = 1) => Salta se c'è carry (C = 1)
+Branches if lower, unsigned (C = 1) => Salta se minore, senza segno (C = 1)
+Branches if not equal, or not zero (Z = 0) => Salta se diverso, o non zero (Z = 0)
+Branches if equal, or zero (Z = 1) => Salta se uguale, o zero (Z = 1)
+Branches if no overflow (V = 0) => Salta se non c'è overflow (V = 0)
+Branches if overflow (V = 1) => Salta se c'è overflow (V = 1)
+Branches if positive or zero (N = 0) => Salta se positivo o zero (N = 0)
+Branches if negative (N = 1) => Salta se negativo (N = 1)
+Branches if greater or equal, signed (N = V) => Salta se maggiore o uguale, con segno (N = V)
+Branches if less, signed (N <> V) => Salta se minore, con segno (N <> V)
+Branches if greater, signed (Z = 0 and N = V) => Salta se maggiore, con segno (Z = 0 e N = V)
+Branches if less or equal, signed (Z = 1 or N <> V) => Salta se minore o uguale, con segno (Z = 1 o N <> V)
+Subtracts 1 from Dn.W and branches until it is -1 => Toglie 1 da Dn.W e salta finché non è -1
+Never branches (the condition is always true) => Non salta mai (la condizione è sempre vera)
+Ends if higher, else Dn.W - 1 and branches until it is -1 => Finisce se maggiore, altrimenti Dn.W - 1 e salta finché non è -1
+Ends if lower or the same, else like DBRA => Finisce se minore o uguale, altrimenti come DBRA
+Ends if C = 0, else like DBRA => Finisce se C = 0, altrimenti come DBRA
+Ends if C = 1, else like DBRA => Finisce se C = 1, altrimenti come DBRA
+Ends if not equal, else like DBRA => Finisce se diverso, altrimenti come DBRA
+Ends if equal, else like DBRA => Finisce se uguale, altrimenti come DBRA
+Ends if no overflow, else like DBRA => Finisce se non c'è overflow, altrimenti come DBRA
+Ends if overflow, else like DBRA => Finisce se c'è overflow, altrimenti come DBRA
+Ends if positive, else like DBRA => Finisce se positivo, altrimenti come DBRA
+Ends if negative, else like DBRA => Finisce se negativo, altrimenti come DBRA
+Ends if greater or equal, else like DBRA => Finisce se maggiore o uguale (con segno), altrimenti come DBRA
+Ends if less, else like DBRA => Finisce se minore (con segno), altrimenti come DBRA
+Ends if greater, else like DBRA => Finisce se maggiore (con segno), altrimenti come DBRA
+Ends if less or equal, else like DBRA => Finisce se minore o uguale (con segno), altrimenti come DBRA
+Sets a byte to $FF => Mette un byte a $FF
+Sets a byte to 0 => Mette un byte a 0
+Byte = $FF if higher, else 0 => Byte = $FF se maggiore, altrimenti 0
+Byte = $FF if lower or the same, else 0 => Byte = $FF se minore o uguale, altrimenti 0
+Byte = $FF if C = 0, else 0 => Byte = $FF se C = 0, altrimenti 0
+Byte = $FF if C = 1, else 0 => Byte = $FF se C = 1, altrimenti 0
+Byte = $FF if not equal, else 0 => Byte = $FF se diverso, altrimenti 0
+Byte = $FF if equal, else 0 => Byte = $FF se uguale, altrimenti 0
+Byte = $FF if no overflow, else 0 => Byte = $FF se non c'è overflow, altrimenti 0
+Byte = $FF if overflow, else 0 => Byte = $FF se c'è overflow, altrimenti 0
+Byte = $FF if positive, else 0 => Byte = $FF se positivo, altrimenti 0
+Byte = $FF if negative, else 0 => Byte = $FF se negativo, altrimenti 0
+Byte = $FF if greater or equal, else 0 => Byte = $FF se maggiore o uguale (con segno), altrimenti 0
+Byte = $FF if less, else 0 => Byte = $FF se minore (con segno), altrimenti 0
+Byte = $FF if greater, else 0 => Byte = $FF se maggiore (con segno), altrimenti 0
+Byte = $FF if less or equal, else 0 => Byte = $FF se minore o uguale (con segno), altrimenti 0
+Pops the flags, then returns from a subroutine => Riprende i flag, poi ritorna da un sottoprogramma
+Returns from an exception: pops SR and PC => Ritorna da un'eccezione: toglie dallo stack SR e PC
+Creates a stack frame => Crea uno stack frame
+Removes a stack frame => Toglie uno stack frame
+Exception n (0..15): vector at $80 + n x 4 => Eccezione n (0..15): vettore in $80 + n x 4
+Exception if V = 1 (vector at $1C) => Eccezione se V = 1 (vettore in $1C)
+Exception if Dn is negative or over the limit => Eccezione se Dn è negativo o oltre il limite
+Loads SR and stops the CPU until an interrupt => Carica SR e ferma la CPU fino a un interrupt
+Resets the external devices => Azzera i dispositivi esterni
+Illegal instruction exception (vector at $10) => Eccezione di istruzione illegale (vettore in $10)
+Trace => Trace
+Supervisor mode => Modo supervisore
+Interrupt mask, bit 2 => Maschera degli interrupt, bit 2
+Interrupt mask, bit 1 => Maschera degli interrupt, bit 1
+Interrupt mask, bit 0 => Maschera degli interrupt, bit 0
+Extend (carry for ADDX, SUBX, ROXL...) => Extend (carry per ADDX, SUBX, ROXL...)
+First steps: registers, flags, memory => Primi passi: registri, flag, memoria
+Sum of the numbers from 1 to 10 => Somma dei numeri da 1 a 10
+Prints a text, a character at a time => Scrive un testo, un carattere alla volta
+Subroutines and stack: prints 0 to 99 => Sottoprogrammi e stack: scrive da 0 a 99
+Copies a block of memory with pointers => Copia un blocco di memoria con i puntatori
+Fills the screen: 32 x 32 pixels at $E000 => Riempie il display: 32 x 32 pixel in $E000
+8 x 8 bit multiplication, 16 bit result => Moltiplicazione 8 x 8 bit, risultato di 16 bit
+Timer interrupt: counts on the leds => Interrupt del timer: conta sui led
+Draws with the cursor keys => Disegna con i tasti cursore
+What the 65C02 adds to the 6502 => Che cosa aggiunge il 65C02 al 6502
+Fills the screen: 32 x 32 pixels at E000h => Riempie il display: 32 x 32 pixel in E000h
+Copies a block: with a loop, then with LDIR => Copia un blocco: con un ciclo, poi con LDIR
+Copies a block with a string instruction => Copia un blocco con un'istruzione su stringhe
+Segments: address = segment x 16 + offset => Segmenti: indirizzo = segmento x 16 + offset
+What the 80286 adds to the 8086 => Che cosa aggiunge l'80286 all'8086
+Factorial of 10 with MULU and recursion => Fattoriale di 10 con MULU e la ricorsione

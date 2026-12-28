@@ -1,0 +1,156 @@
+<section class="chapter">
+<h1>Memory and addresses</h1>
+
+<p class="lead">Registers are few. Everything else, the program included, is in memory: 65536 bytes in a row, each with its number, the
+address.</p>
+
+<h2>Variables</h2>
+
+<p>In assembly a variable is simply a byte of memory with a name. The directive DB ("define byte") reserves it and gives it a first value;
+the label in front is its name:</p>
+
+<!-- check: total=42 -->
+<pre class="asm Z80 trace">
+start:  LD A,(price)    ; reads a byte of memory
+        ADD A,A
+        LD (total),A    ; writes it
+        RET
+
+price:  DB 21
+total:  DB 0
+</pre>
+
+<p>The parentheses are fundamental: <code>(price)</code> is <i>the byte at the address</i> <code>price</code>. Without them, <code>price</code> is the
+address itself, a number like any other:</p>
+
+<pre class="asm Z80 trace">
+        LD A,(price)    ; the contents
+        LD HL,price     ; the address
+        RET
+price:  DB 21
+</pre>
+
+<p>Only A can be read from memory and written in this way, among the 8 bit registers. The pairs too: <code>LD HL,(address)</code> reads two
+bytes, the low one first. DW reserves 16 bits:</p>
+
+<!-- check: sum.w=1500 -->
+<pre class="asm Z80 trace">
+        LD HL,(first)
+        LD DE,(second)
+        ADD HL,DE
+        LD (sum),HL
+        RET
+
+first:  DW 1000
+second: DW 500
+sum:    DW 0
+</pre>
+
+<h2>Where the variables are</h2>
+
+<p>Program and data are in the same memory, one after the other: look at the margin of the editor.</p>
+
+<pre class="asm Z80 list">
+start:  LD A,(price)
+        LD (total),A
+        RET
+
+price:  DB 21
+total:  DB 0
+</pre>
+
+<p>The bytes are all alike. If the RET were missing, after the third line the processor would go on, and execute the 21 of <code>price</code> as
+if it were an instruction. This is why the data are placed after the end of the program, where the execution doesn't arrive.</p>
+
+<h2>HL, the pointer</h2>
+
+<p>Often the address isn't known when you write the program: it must be calculated. For this, the address goes in HL, and <code>(HL)</code>
+is the byte at that address. HL is said to <i>point to</i> it.</p>
+
+<!-- check: A=60 -->
+<pre class="asm Z80 trace">
+; sum of three numbers in a row
+        LD HL,list      ; HL points to the first
+        LD A,(HL)
+        INC HL          ; to the second
+        ADD A,(HL)
+        INC HL
+        ADD A,(HL)
+        RET
+
+list:   DB 10,20,30
+</pre>
+
+<p>A list of values in a row is called an <b>array</b>, or a <b>table</b>. Moving the pointer with INC HL, you go through it from one end to
+the other: with the loops of the next chapters, this will be the way of working on any quantity of data.</p>
+
+<p>With HL you can also use the other registers, <code>LD B,(HL)</code>, <code>LD (HL),C</code>, and change memory directly:
+<code>INC (HL)</code>. BC and DE too can be pointers, but only for A: <code>LD A,(DE)</code>.</p>
+
+<h2>Reaching an element</h2>
+
+<p>To read the element number <i>n</i>, add <i>n</i> to the address of the first:</p>
+
+<!-- check: A=31 -->
+<pre class="asm Z80 trace">
+; days of a month: element of a table
+        LD A,(month)    ; 0 = January
+        LD E,A
+        LD D,0          ; DE = month, 16 bits
+        LD HL,days
+        ADD HL,DE       ; address of the element
+        LD A,(HL)
+        RET
+
+month:  DB 6            ; July
+days:   DB 31,28,31,30,31,30,31,31,30,31,30,31
+</pre>
+
+<p>The elements are counted from 0. If each element takes two bytes, <i>n</i> must be multiplied by 2 first.</p>
+
+<h2>IX and IY</h2>
+
+<p>IX and IY are pointers with a displacement: <code>(IX+5)</code> is the byte 5 places after the one IX points to. They are useful
+when several data belong together:</p>
+
+<!-- check: A=8 -->
+<pre class="asm Z80 trace">
+        LD IX,player
+        LD A,(IX+0)     ; column
+        ADD A,(IX+2)    ; + speed
+        LD (IX+0),A
+        RET
+
+player: DB 5            ; +0 column
+        DB 10           ; +1 row
+        DB 3            ; +2 speed
+</pre>
+
+<h2>The map of the memory</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Addresses</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>0000h - 00FFh</td><td>Fixed addresses of the processor (interrupts)</td></tr>
+<tr><td>0100h - DFFFh</td><td>Program and data, from the bottom; stack, from the top</td></tr>
+<tr><td>E000h - E3FFh</td><td>Display</td></tr>
+<tr><td>F000h - F005h</td><td>Console, keyboard, leds, timer</td></tr>
+</tbody></table>
+
+<p>The names of the devices are already known to the assembler: writing at the address <code>SCREEN</code> lights up a pixel.</p>
+
+<!-- check: pixels=1 -->
+<pre class="asm Z80 trace">
+        LD A,12         ; light red
+        LD (SCREEN),A   ; first pixel
+        RET
+</pre>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Write a program that exchanges two variables of one byte.</li>
+<li>Light up the pixel at the center of the display: row 16, column 16. Each row has 32 pixels.</li>
+<li>Change the program of the days so that the month is from 1 to 12.</li>
+</ol>
+</section>

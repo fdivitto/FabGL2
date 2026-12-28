@@ -1,0 +1,171 @@
+<section class="appendix">
+<h1>Messages</h1>
+
+<p>The messages of the assembler, by subject, and those that stop a program.</p>
+
+<h2>Writing the line</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Unknown instruction</td><td>The word isn't an instruction of this processor, nor a directive. Perhaps it belongs to another processor, or the label before it isn't in the first column</td></tr>
+<tr><td>Unknown instruction after the prefix</td><td>After REP or LOCK an instruction that exists is needed</td></tr>
+<tr><td>Operand missing</td><td>The instruction needs something more</td></tr>
+<tr><td>Too many operands</td><td>There is an operand, or a comma, too many</td></tr>
+<tr><td>This instruction has no operands</td><td>Write only its name</td></tr>
+<tr><td>This instruction has one operand</td><td>A comma, or an operand, too many or missing</td></tr>
+<tr><td>This instruction has two operands</td><td>The same</td></tr>
+<tr><td>Wrong operand</td><td>This instruction doesn't accept an operand written like this: look at its forms in the reference</td></tr>
+<tr><td>This instruction doesn't have these operands</td><td>The instruction exists, but not in this combination: look at its forms in the reference</td></tr>
+<tr><td>Value missing</td><td>A number or a name is expected</td></tr>
+<tr><td>Address missing</td><td>A number or a name is expected, as the destination or the position in memory</td></tr>
+<tr><td>Address missing before (PC)</td><td>Write <code>name(PC)</code></td></tr>
+<tr><td>Quote missing at the end of the text</td><td>A text begins and ends with the same quote</td></tr>
+<tr><td>A character is written 'A'</td><td>Between single quotes there must be only one character</td></tr>
+<tr><td>Wrong number (hexadecimal: $1F or 1Fh)</td><td>A digit is followed by something that isn't a digit</td></tr>
+<tr><td>Wrong hexadecimal number</td><td>There is a digit that isn't 0-9, A-F</td></tr>
+<tr><td>Wrong binary number</td><td>There is a digit that isn't 0 or 1</td></tr>
+<tr><td>Division by zero</td><td>In an expression calculated by the assembler</td></tr>
+</tbody></table>
+
+<h2>Names</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Unknown name. A number must start with a digit: 0A5h</td><td>The name isn't defined in the program. If it was meant to be a hexadecimal number, put a 0 before it</td></tr>
+<tr><td>Wrong character in the name</td><td>Only letters, digits and <code>_</code></td></tr>
+<tr><td>Name already defined in another line</td><td>Two labels have the same name: use local names, that begin with a dot</td></tr>
+<tr><td>A name can't start with a digit</td><td>Labels start with a letter, <code>_</code> or a dot</td></tr>
+<tr><td>Name too long</td><td>27 characters at most</td></tr>
+<tr><td>This name is a register</td><td>Choose another name for the label</td></tr>
+<tr><td>This name is already used by the simulator</td><td>It is one of the devices: SCREEN, CONOUT, KEY...</td></tr>
+<tr><td>Name missing before EQU</td><td>Write <code>name EQU value</code></td></tr>
+</tbody></table>
+
+<h2>Values and sizes</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>The value doesn't fit in 8 bits</td><td>From -128 to 255</td></tr>
+<tr><td>The value doesn't fit in 16 bits</td><td>From -32768 to 65535</td></tr>
+<tr><td>The operands have different sizes</td><td>For example a register of 8 bits and one of 16</td></tr>
+<tr><td>Unknown size: write BYTE or WORD before the operand</td><td>8086: nothing tells how big the memory operand is</td></tr>
+<tr><td>The number must be from 0 to 7</td><td>8080: RST n</td></tr>
+<tr><td>The number must be from 0 to 15</td><td>68000: TRAP</td></tr>
+<tr><td>The constant must be from 1 to 8</td><td>68000: ADDQ, SUBQ and the shifts</td></tr>
+<tr><td>The constant must be from -128 to 127</td><td>68000: MOVEQ</td></tr>
+<tr><td>The bit must be from 0 to 7</td><td>A byte has 8 bits</td></tr>
+<tr><td>The bit must be from 0 to 31</td><td>68000: in a data register</td></tr>
+<tr><td>The displacement must be from -128 to 127</td><td>Z80: <code>(IX+d)</code></td></tr>
+<tr><td>The displacement with an index must be from -128 to 127</td><td>68000: <code>d(An,Xn)</code></td></tr>
+<tr><td>The displacement doesn't fit in 16 bits</td><td>68000: <code>d(An)</code>, from -32768 to 32767</td></tr>
+<tr><td>The interrupt mode can be 0, 1 or 2</td><td>Z80: IM</td></tr>
+<tr><td>The address must be 00h 08h 10h 18h 20h 28h 30h 38h</td><td>Z80: RST calls only these addresses</td></tr>
+<tr><td>The address must be in the 64 KB of memory</td><td>For ORG: from 0 to 65535</td></tr>
+<tr><td>The size can be .B .W .L</td><td>68000: the suffix of the instruction</td></tr>
+<tr><td>The size can be .W or .L</td><td>68000: this instruction doesn't work with bytes</td></tr>
+<tr><td>The size can be only .B</td><td>68000</td></tr>
+<tr><td>The size can be only .W</td><td>68000</td></tr>
+<tr><td>The size of an address is .W or .L</td><td>68000: <code>name.W</code>, <code>name.L</code></td></tr>
+<tr><td>With a data register the size is .L</td><td>68000: the instructions on bits work on the whole register</td></tr>
+<tr><td>In memory the size is .B</td><td>68000: the same instructions, on a byte of memory</td></tr>
+<tr><td>Bytes can't be used with the address registers</td><td>68000: use .W or .L</td></tr>
+<tr><td>Only 16 bit registers and words can be used</td><td>8086: this instruction has no form for bytes</td></tr>
+<tr><td>Only words can be pushed on the stack</td><td>8086: use the 16 bit register</td></tr>
+<tr><td>In memory only words can be shifted</td><td>68000: and by one place only</td></tr>
+</tbody></table>
+
+<h2>Registers and forms</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Register expected: A B C D E H L</td><td>Z80</td></tr>
+<tr><td>Register expected: A B C D E H L M</td><td>8080</td></tr>
+<tr><td>Register pair expected: BC DE HL AF IX IY</td><td>Z80</td></tr>
+<tr><td>Register pair expected: B D H PSW</td><td>8080: a pair is called with its first letter</td></tr>
+<tr><td>Register pair expected: B D H SP</td><td>8080: for PUSH and POP it is PSW instead of SP</td></tr>
+<tr><td>Segment register expected: ES CS SS DS</td><td>8086</td></tr>
+<tr><td>A register can't be used here</td><td>A number or an address is expected</td></tr>
+<tr><td>The first operand must be A</td><td>8 bit calculations are made in A</td></tr>
+<tr><td>Condition expected: NZ Z NC C</td><td>Z80: JR knows only four conditions; use JP for the others</td></tr>
+<tr><td>Condition expected: NZ Z NC C PO PE P M</td><td>Z80: JP, CALL and RET</td></tr>
+<tr><td>EX has the forms: DE,HL  AF,AF'  (SP),HL  (SP),IX  (SP),IY</td><td>Z80</td></tr>
+<tr><td>IN has the forms: A,(n)  r,(C)</td><td>Z80</td></tr>
+<tr><td>OUT has the forms: (n),A  (C),r</td><td>Z80</td></tr>
+<tr><td>Only SP can be loaded from another pair (HL, IX, IY)</td><td>Z80: copy the two halves with two LD, or use PUSH and POP</td></tr>
+<tr><td>MOV M,M doesn't exist</td><td>8080: its machine code is that of HLT</td></tr>
+<tr><td>The index can be X or Y</td><td>6502</td></tr>
+<tr><td>Indirect addressing is ($nn,X) or ($nn),Y</td><td>6502</td></tr>
+<tr><td>This instruction doesn't have this addressing mode</td><td>6502: look at its forms in the reference</td></tr>
+<tr><td>Only one operand can be in memory</td><td>8086: go through a register</td></tr>
+<tr><td>Wrong address: use one of BX BP and one of SI DI, plus a constant</td><td>8086: no other register can be used between the brackets</td></tr>
+<tr><td>A segment register can't be loaded with a constant: use a register</td><td>8086: <code>mov ax,n</code>, then <code>mov ds,ax</code></td></tr>
+<tr><td>POP CS doesn't exist</td><td>8086</td></tr>
+<tr><td>CS changes only with a far jump</td><td>8086: JMP FAR, CALL FAR, RETF</td></tr>
+<tr><td>The 8086 shifts by 1 or by CL</td><td>Put the number in CL, or use the 80286</td></tr>
+<tr><td>The operands must be AL or AX, and DX or a port 0..255</td><td>8086: IN and OUT</td></tr>
+<tr><td>The operands must be a 16 bit register and a [memory address]</td><td>8086: LEA, LDS, LES, BOUND</td></tr>
+<tr><td>The second operand of CMP must be a register</td><td>68000: compare in the opposite order, or load the value first</td></tr>
+<tr><td>The address must be in an address register</td><td>68000: only A0-A7 can be pointers</td></tr>
+<tr><td>The index must be a register: D0.W, A1.L...</td><td>68000</td></tr>
+</tbody></table>
+
+<h2>Jumps</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Too far: the destination must be within -128..+127 bytes</td><td>Use a long jump: JP on the Z80, JMP on the 6502 and on the 8086, .W on the 68000</td></tr>
+<tr><td>Too far from the instruction</td><td>68000: the destination is more than 32 KB away</td></tr>
+<tr><td>A short branch can't go to the next instruction</td><td>68000: the code of a zero distance means something else</td></tr>
+<tr><td>The 68000 has only .S and .W branches</td><td>Longer ones came with the 68020</td></tr>
+</tbody></table>
+
+<h2>Another processor</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>The program is for another CPU: change it in the toolbar</td><td>The directive CPU names a processor different from the selected one</td></tr>
+<tr><td>This instruction needs a 65C02</td><td>The 6502 doesn't have it</td></tr>
+<tr><td>This addressing mode needs a 65C02</td><td>The 6502 doesn't have it</td></tr>
+<tr><td>This instruction needs an 80286</td><td>The 8086 doesn't have it</td></tr>
+<tr><td>This form of IMUL needs an 80286</td><td>The 8086 multiplies only by AL or AX</td></tr>
+<tr><td>PUSH of a constant needs an 80286</td><td>Put the constant in a register</td></tr>
+</tbody></table>
+
+<h2>Directives and positions</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Number of bytes missing</td><td>DS needs to know how many</td></tr>
+<tr><td>ORG needs a value already defined</td><td>The names used must be defined in the lines above</td></tr>
+<tr><td>The size needs a value already defined</td><td>The same, for DS</td></tr>
+<tr><td>ALIGN needs a value from 1 to 4096</td><td>A power of two is the usual choice</td></tr>
+<tr><td>The program goes over the 64 KB of memory</td><td>Check ORG and DS</td></tr>
+<tr><td>Instruction at an odd address: use EVEN before it</td><td>68000</td></tr>
+<tr><td>Words at an odd address: use EVEN before them</td><td>68000</td></tr>
+</tbody></table>
+
+<h2>During the execution</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>End of the program: N instructions, N clock cycles</td><td>The program has returned to who called it: all is well</td></tr>
+<tr><td>Stopped at a breakpoint. F5 goes on</td><td>The next instruction has a breakpoint</td></tr>
+<tr><td>CPU halted</td><td>The processor is stopped and the interrupts are disabled, or the timer is off</td></tr>
+<tr><td>BRK: end of the program</td><td>6502: BRK without a routine at $FFFE</td></tr>
+<tr><td>There is no program at...</td><td>PC points to memory where the program has put nothing: a RET is missing, or the stack is unbalanced, or a jump goes to a wrong address</td></tr>
+<tr><td>Interrupt N: there is no routine, the vector at... is 0</td><td>8086, 80286: an interrupt, an INT or a division error, but the table has no address for it</td></tr>
+<tr><td>Exception N: there is no routine, the vector at... is 0</td><td>68000: the same, for its exceptions</td></tr>
+<tr><td>Read at..., outside the 64 KB of memory</td><td>68000: a wrong pointer</td></tr>
+<tr><td>Write at..., outside the 64 KB of memory</td><td>68000: a wrong pointer</td></tr>
+<tr><td>Address error: word or long at an odd address</td><td>68000: use EVEN, or check the pointer</td></tr>
+<tr><td>The instruction $xx stops the CPU</td><td>6502: an undocumented instruction that blocks the processor; usually it means that data are being executed</td></tr>
+</tbody></table>
+</section>

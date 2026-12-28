@@ -1,0 +1,88 @@
+<section class="chapter">
+<h1>Welcome</h1>
+
+<p class="lead">The FabGL CPU Simulator turns an ESP32 board into a laboratory where you can write programs in assembly and look
+inside the processor while it executes them: every register, every flag, every byte of memory, one instruction at a time.</p>
+
+<h2>Why assembly</h2>
+
+<p>Whatever language you write in, in the end a processor executes very simple instructions: copy this number there, add these
+two, jump if the result was zero. Assembly is the language of those instructions. Learning it means learning how a computer
+really works: what a variable is, what happens when a function is called, why a number suddenly becomes negative, how a program
+draws a picture.</p>
+
+<p>Assembly has the reputation of being difficult, mostly because in a normal computer you can't see what happens. The
+simulator removes that obstacle. You write an instruction, and its machine code appears beside it. You press a key, and what the
+instruction changed lights up on the screen. You made a mistake? Go back, and look at it again.</p>
+
+<h2>The seven CPUs</h2>
+
+<p>The simulator has seven processors, the ones that made the history of the personal computer:</p>
+
+<table class="compact">
+<thead><tr><th>CPU</th><th>Year</th><th>Bits</th><th>Where it was</th></tr></thead>
+<tbody>
+<tr><td>Intel 8080</td><td>1974</td><td>8</td><td>Altair 8800, the first CP/M computers</td></tr>
+<tr><td>MOS 6502</td><td>1975</td><td>8</td><td>Apple II, Commodore VIC-20, Atari 8 bit computers; a close relative in the Commodore 64 and in the NES</td></tr>
+<tr><td>Zilog Z80</td><td>1976</td><td>8</td><td>ZX Spectrum, MSX, TRS-80, most CP/M computers</td></tr>
+<tr><td>Intel 8086</td><td>1978</td><td>16</td><td>The family of the IBM PC, which used its little brother, the 8088</td></tr>
+<tr><td>Motorola 68000</td><td>1979</td><td>16/32</td><td>Macintosh, Amiga, Atari ST, Sega Mega Drive</td></tr>
+<tr><td>Intel 80286</td><td>1982</td><td>16</td><td>IBM PC/AT and compatibles</td></tr>
+<tr><td>WDC 65C02</td><td>1983</td><td>8</td><td>Apple IIc and enhanced Apple IIe</td></tr>
+</tbody></table>
+
+<p>They are the same processor cores that FabGL uses to emulate complete computers. Around each of them the simulator puts the
+same small computer, with a display, a console, a keyboard and a few leds: this way you can compare the same program on
+different processors.</p>
+
+<h2>What you need</h2>
+
+<ul>
+<li><b>An ESP32 board with PSRAM and VGA output</b>, like the TTGO VGA32 v1.4 or the Olimex ESP32-SBC-FabGL, with a VGA monitor and
+a PS/2 keyboard.</li>
+<li><b>A PS/2 mouse</b> (optional): it is used to change registers, flags and memory by hand, and is handy for everything
+else.</li>
+<li><b>An SD card</b> (optional), formatted as FAT, to save your programs.</li>
+</ul>
+
+<div class="tip"><p>No board yet? On a Mac, the FabGL Emulator (www.fabglib.org) runs the same app in a window. A folder of the Mac
+takes the place of the SD card.</p></div>
+
+<h2>Installing it</h2>
+
+<p>The easiest way is the web flasher: connect the board to the computer, open www.fabglib.org/flasher with Chrome or Edge, choose
+<i>CPUSimulator</i> and press Install. To build it yourself with ESP-IDF, the app is in <code>apps/Developing/CPUSimulator</code> of
+the FabGL2 repository:</p>
+
+<pre class="sh">
+cd apps/Developing/CPUSimulator
+idf.py build flash
+</pre>
+
+<h2>How to use this manual</h2>
+
+<ul>
+<li><b>Part I</b> explains the simulator. Read chapters 2 and 3 with the board on.</li>
+<li><b>Part II</b> is a course for those who have never written a line of assembly. It uses the Z80, because it is simple but
+rich, and it goes from the first instruction to a complete game. Every chapter ends with a few exercises; the solutions are in
+appendix E.</li>
+<li><b>Part III</b> introduces the other processors to those who have followed the course, or already know one of them.</li>
+<li><b>Part IV</b> is the reference: the assembler, the computer, and every instruction of the seven CPUs with its forms, its
+machine code, the clock cycles, the flags and an example.</li>
+</ul>
+
+<p>In the programs of this manual, a green column on the right shows what each instruction changes:</p>
+
+<pre class="asm Z80 trace">
+        LD A,7
+        ADD A,5
+        RET
+</pre>
+
+<p><b>A</b> 00&rarr;07 means that the register A was 00 and is now 07. These columns, the machine code and the results are not written
+by hand: they come from the same assembler and the same processors of the simulator, executed when the manual is built. You will
+find exactly the same values on your screen.</p>
+
+<p>Questions, or a program to show? Join the <a href="https://www.facebook.com/groups/1140890122094049">FabGL group on Facebook</a>
+(facebook.com/groups/1140890122094049).</p>
+</section>

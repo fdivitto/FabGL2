@@ -1,0 +1,14 @@
+<p>Le istruzioni del 6502 non hanno operandi, o ne hanno uno solo. Il modo in cui l'operando è scritto dice dove si trova:</p>
+<table class="compact nowrap"><thead><tr><th>Nelle forme</th><th>Significato</th></tr></thead><tbody>
+<tr><td><code>#n</code></td><td>immediato: proprio quel numero</td></tr>
+<tr><td><code>zp</code></td><td>pagina zero: un indirizzo minore di $100</td></tr>
+<tr><td><code>zp,X</code> <code>zp,Y</code></td><td>pagina zero, più l'indice</td></tr>
+<tr><td><code>addr</code></td><td>assoluto: qualsiasi indirizzo</td></tr>
+<tr><td><code>addr,X</code> <code>addr,Y</code></td><td>assoluto, più l'indice</td></tr>
+<tr><td><code>(zp,X)</code></td><td>il puntatore nella pagina zero in zp + X</td></tr>
+<tr><td><code>(zp),Y</code></td><td>il puntatore nella pagina zero in zp, più Y</td></tr>
+<tr><td><code>label</code></td><td>relativo: un salto, fino a circa 128 byte di distanza</td></tr>
+</tbody></table>
+<p>Per ogni istruzione: che cosa fa, le sue forme con il codice macchina, la lunghezza in byte e i cicli di clock (uno in più quando un indice supera una pagina o un salto viene eseguito), i flag che può cambiare (le caselle accese) e un esempio. Nell'esempio l'ultima
+istruzione eseguita è evidenziata, e accanto c'è quello che ha cambiato. Nel codice macchina i numeri sono
+esempi: 12 per un valore di 8 bit, 1234 per uno di 16.</p>

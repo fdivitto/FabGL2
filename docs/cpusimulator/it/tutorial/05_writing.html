@@ -1,0 +1,66 @@
+<section class="chapter">
+<h1>Scrivere programmi</h1>
+
+<p class="lead">L'editor assembla ogni riga mentre la si scrive. Questo capitolo dice com'è fatto un programma, come si correggono gli errori e come si
+salva.</p>
+
+<h2>Un programma nuovo</h2>
+
+<p><kbd>CTRL+N</kbd> comincia un programma nuovo per il processore scelto. Contiene già la direttiva CPU, che dice per quale processore è il programma, e
+la prima etichetta:</p>
+
+<pre class="asm Z80 part">
+; 
+        CPU Z80
+
+start:  
+</pre>
+
+<p>Sulla prima riga conviene scrivere che cosa fa il programma: tra un mese sarà utile. Poi si scrivono le istruzioni, una per riga:</p>
+
+<pre class="asm Z80 part">
+label:  INSTRUCTION operands    ; commento
+</pre>
+
+<ul>
+<li>Un'<b>etichetta</b> è un nome per quel punto del programma. Comincia nella prima colonna, o finisce con i due punti. È facoltativa.</li>
+<li>L'<b>istruzione</b> è ad almeno uno spazio dal margine sinistro. Alcune hanno uno o due <b>operandi</b>, separati da una virgola.</li>
+<li>Un <b>commento</b> comincia con un punto e virgola.</li>
+</ul>
+
+<p>Maiuscole e minuscole sono uguali: <code>ld a,7</code> e <code>LD A,7</code> sono la stessa istruzione. Gli spazi sono liberi: allineare istruzioni e commenti in
+colonna è solo una buona abitudine, che rende i programmi molto più leggibili.</p>
+
+<h2>Colori ed errori</h2>
+
+<p>Istruzioni, numeri, testi e commenti hanno colori diversi: se un'istruzione non prende il suo colore, è scritta male.</p>
+
+<p>Un errore non blocca: si può continuare a scrivere, e tornarci dopo. La terza riga sotto l'editor conta gli errori e dice dov'è il primo. Se si preme
+<kbd>F5</kbd> o <kbd>F7</kbd> con un errore nel programma, il cursore ci va sopra, con la spiegazione. Tutti i messaggi sono nell'appendice A.</p>
+
+<p>Usare un'etichetta prima di averla scritta è un errore solo finché non la si scrive.</p>
+
+<h2>Tasti dell'editor</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Tasto</th><th>Che cosa fa</th></tr></thead>
+<tbody>
+<tr><td><kbd>CTRL+Z</kbd> <kbd>CTRL+Y</kbd></td><td>Annulla, ripete</td></tr>
+<tr><td><kbd>SHIFT</kbd> + tasti cursore</td><td>Seleziona</td></tr>
+<tr><td><kbd>CTRL+X</kbd> <kbd>CTRL+C</kbd> <kbd>CTRL+V</kbd></td><td>Taglia, copia, incolla</td></tr>
+<tr><td><kbd>CTRL+A</kbd></td><td>Seleziona tutto</td></tr>
+<tr><td><kbd>CTRL+F</kbd> <kbd>F3</kbd></td><td>Cerca un testo, cerca il successivo</td></tr>
+<tr><td><kbd>F1</kbd></td><td>Guida sull'istruzione del cursore</td></tr>
+</tbody></table>
+
+<h2>File</h2>
+
+<p>I programmi sono file di testo con l'estensione <code>.asm</code>, sulla scheda SD. <kbd>CTRL+S</kbd> salva, <kbd>CTRL+O</kbd> apre; <i>File, Save As</i> salva con un altro
+nome. La prima volta che si salva un programma nuovo o un esempio, il simulatore chiede il nome. All'accensione successiva riapre l'ultimo file.</p>
+
+<p>Quando si apre un file, la direttiva CPU sceglie il processore. I programmi si possono scrivere anche su un PC, con qualsiasi editor, e copiare sulla scheda
+SD.</p>
+
+<p>Ogni processore ha il suo programma: se si cambia CPU nella barra dei comandi, il programma su cui si lavorava resta, e lo si ritrova tornando al suo
+processore (finché non si spegne la scheda: va salvato).</p>
+</section>

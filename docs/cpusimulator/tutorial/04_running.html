@@ -1,0 +1,84 @@
+<section class="chapter">
+<h1>Running a program</h1>
+
+<p class="lead">You can execute a program at any speed, from one instruction when you say so to hundreds of thousands per second, and stop it
+exactly where you want.</p>
+
+<h2>Step by step</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Key</th><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><kbd>F7</kbd></td><td>Step</td><td>Executes one instruction</td></tr>
+<tr><td><kbd>SHIFT+F7</kbd></td><td>Step back</td><td>Goes back one instruction, up to 1000</td></tr>
+<tr><td><kbd>F8</kbd></td><td>Step over</td><td>Like Step, but a call to a subroutine is executed until its end</td></tr>
+<tr><td><kbd>SHIFT+F8</kbd></td><td>Step out</td><td>Runs until the end of the current subroutine</td></tr>
+<tr><td><kbd>F6</kbd></td><td>Run to cursor</td><td>Runs until the line of the cursor</td></tr>
+<tr><td><kbd>F5</kbd></td><td>Run, pause</td><td>Runs at the selected speed; pressed again, it pauses</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Reset</td><td>Loads the program again and starts from the beginning</td></tr>
+</tbody></table>
+
+<p>Step back works after a run too, but a whole run counts as one step: the memory and the registers go back to where they were when you
+pressed <kbd>F5</kbd>.</p>
+
+<p>When the program has ended, <kbd>F5</kbd> starts it again from the beginning, and <kbd>F7</kbd> prepares it for a new
+execution.</p>
+
+<h2>Speed</h2>
+
+<p>There are ten speeds. Change them with <kbd>CTRL</kbd> <kbd>+</kbd> and <kbd>CTRL</kbd> <kbd>-</kbd>, or in the toolbar, also while the program is running.</p>
+
+<ul>
+<li><b>1, 2, 5, 10, 25, 100</b> instructions per second: you see every instruction, with everything it changes. At the slowest speeds
+you can read the explanations while the program runs.</li>
+<li><b>1000, 10000</b> instructions per second: good for programs that draw.</li>
+<li><b>REAL</b>: the speed of a computer with that processor (1 MHz for the 6502, 3.5 MHz for the Z80...). Use it for the programs
+that depend on time: interrupts, games.</li>
+<li><b>MAX</b>: as fast as the board can. On an ESP32 it is about 200,000 to 500,000 instructions per second, depending on the
+processor.</li>
+</ul>
+
+<div class="note"><p>On the board the 8 bit processors reach about their real speed; the 8086, the 80286 and the 68000 are slower than the
+real ones. The time that the program sees (TICKS and TIMER, chapter 16) is counted in clock cycles of the simulated processor: at the
+slow speeds it passes slowly too, so that you can follow it.</p></div>
+
+<h2>Breakpoints</h2>
+
+<p>A breakpoint is a line where the program stops. Press <kbd>F9</kbd> on the line, or click on its left: a red dot appears. Then press
+<kbd>F5</kbd>: the program runs, and stops <i>before</i> executing that instruction. <kbd>F5</kbd> goes on until the next time.</p>
+
+<p>If the line has no instruction (a comment, an empty line), the breakpoint goes on the next one that has it. <i>Run, Remove
+Breakpoints</i> removes them all.</p>
+
+<p>A typical use: a loop goes wrong the tenth time. Put a breakpoint inside it, press <kbd>F5</kbd> nine times, then go on with
+<kbd>F7</kbd>.</p>
+
+<h2>Changing things while the program is paused</h2>
+
+<p>The program can be changed at any moment in which it is not running, and it goes on with the new code: you don't have to start again.
+This lets you try an idea without losing the state of the machine. The same is true for registers, flags and memory, which you can
+change with the mouse (chapter 3): for example, set the counter of a loop to 1 to see how it ends.</p>
+
+<div class="warn"><p>If you add or remove lines <i>before</i> the point where the program is stopped, all the addresses after them change, but the
+program counter doesn't. Check the arrow, or press <kbd>F2</kbd>.</p></div>
+
+<h2>How a program ends</h2>
+
+<p>A program ends with the instruction that returns from a subroutine: RTS on the 6502 and the 68000, RET on the others. The simulator
+puts a special return address on the stack before the start: when the program goes there, the state becomes DONE and the third line
+tells how many instructions and clock cycles have been executed.</p>
+
+<p>A program can also run forever: a loop that never ends is perfectly normal for a game. Stop it with <kbd>F5</kbd>.</p>
+
+<p>If the program does something impossible, the simulator stops it and explains why:</p>
+
+<table class="compact">
+<thead><tr><th>Message</th><th>Usual cause</th></tr></thead>
+<tbody>
+<tr><td>There is no program at...</td><td>The processor has gone out of the program. Very often the RET at the end is missing, or the stack is not
+balanced (chapter 11)</td></tr>
+<tr><td>CPU halted</td><td>An instruction like HALT, with the interrupts disabled: nothing can wake the processor up</td></tr>
+<tr><td>Interrupt, or exception, without routine</td><td>The program enabled an interrupt but there is no routine at its vector (chapter 17)</td></tr>
+<tr><td>Address error</td><td>On the 68000, a word or a long word at an odd address</td></tr>
+</tbody></table>
+</section>

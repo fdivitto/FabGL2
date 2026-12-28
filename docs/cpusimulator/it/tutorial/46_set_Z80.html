@@ -1,0 +1,14 @@
+<table class="compact nowrap"><thead><tr><th>Nelle forme</th><th>Significato</th></tr></thead><tbody>
+<tr><td><code>r</code> <code>r2</code></td><td>un registro: A, B, C, D, E, H, L. Il codice macchina mostrato è quello di B e C</td></tr>
+<tr><td><code>rr</code></td><td>una coppia: BC, DE, HL, SP (AF con PUSH e POP). Il codice macchina è quello di BC</td></tr>
+<tr><td><code>IX</code></td><td>IX o IY</td></tr>
+<tr><td><code>d</code></td><td>uno spiazzamento da -128 a 127</td></tr>
+<tr><td><code>n</code> <code>nn</code></td><td>un numero di 8 bit, di 16 bit</td></tr>
+<tr><td><code>addr</code> <code>label</code></td><td>un indirizzo; a label near enough</td></tr>
+<tr><td><code>b</code></td><td>il numero di un bit, 0-7</td></tr>
+<tr><td><code>cc</code></td><td>una condizione: NZ, Z, NC, C, PO, PE, P, M</td></tr>
+<tr><td><code>port</code></td><td>a port, 0-255</td></tr>
+</tbody></table>
+<p>Per ogni istruzione: che cosa fa, le sue forme con il codice macchina, la lunghezza in byte e i cicli di clock (per i salti e le istruzioni sui blocchi, dipendono dalla condizione), i flag che può cambiare (le caselle accese) e un esempio. Nell'esempio l'ultima
+istruzione eseguita è evidenziata, e accanto c'è quello che ha cambiato. Nel codice macchina i numeri sono
+esempi: 12 per un valore di 8 bit, 1234 per uno di 16.</p>

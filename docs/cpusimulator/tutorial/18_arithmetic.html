@@ -1,0 +1,172 @@
+<section class="chapter">
+<h1>Bigger numbers</h1>
+
+<p class="lead">8 bits are few, and the Z80 can neither multiply nor divide. With the carry and the shifts, the limits disappear.</p>
+
+<h2>More bytes: the carry</h2>
+
+<p>On paper you add two long numbers starting from the right, and carry 1 to the next column. The processor does the same, one byte at
+a time: ADD for the first byte, ADC, that also adds the carry, for the others. With 32 bits:</p>
+
+<!-- check: total.l=1000000 -->
+<pre class="asm Z80">
+; total = first + second, 32 bits
+start:  LD HL,first
+        LD DE,second
+        LD IX,total
+        LD B,4          ; 4 bytes
+        OR A            ; carry = 0
+next:   LD A,(DE)
+        ADC A,(HL)      ; + carry of the byte before
+        LD (IX+0),A
+        INC HL          ; INC of a pair doesn't change
+        INC DE          ; the flags
+        INC IX
+        DJNZ next       ; nor does DJNZ
+        RET
+
+first:  DD 123456
+second: DD 876544
+total:  DD 0
+</pre>
+
+<p>The bytes are in memory from the lowest to the highest: the right order for the carry. Note how the loop is built only with instructions that
+leave the carry alone. For the subtraction use SUB and SBC.</p>
+
+<p>For 16 bits the Z80 has ready-made instructions: <code>ADD HL,DE</code> and <code>SBC HL,DE</code>. The second always subtracts the carry too:
+put <code>OR A</code> before it, to clear the carry.</p>
+
+<h2>Multiplying</h2>
+
+<p>By a constant, shifts and additions are enough: x 10 is x 8 + x 2.</p>
+
+<!-- check: A=70 -->
+<pre class="asm Z80 trace">
+        LD A,7
+        ADD A,A         ; x 2
+        LD B,A
+        ADD A,A         ; x 4
+        ADD A,A         ; x 8
+        ADD A,B         ; x 8 + x 2 = x 10
+        RET
+</pre>
+
+<p>For any two numbers, do as on paper. In binary it is even easier: the digits are only 0 and 1, so each row is either zero, or the first number
+shifted.</p>
+
+<!-- check: HL=24600 -->
+<pre class="asm Z80">
+start:  LD D,200
+        LD E,123
+        CALL multiply
+        RET             ; HL = 24600 = 6018h
+
+; HL = D x E. Changes A, B, DE
+multiply:
+        LD A,D          ; A = first number
+        LD D,0          ; DE = second number
+        LD HL,0
+        LD B,8          ; 8 bits
+bit7:   ADD HL,HL       ; result x 2
+        RLCA            ; next bit of A
+        JR NC,zero
+        ADD HL,DE       ; it was 1: adds
+zero:   DJNZ bit7
+        RET
+</pre>
+
+<p>Follow it step by step at least once, looking at HL. Eight passes are enough for any pair of numbers.</p>
+
+<h2>Dividing</h2>
+
+<p>Also the division is the one of the elementary school: you bring down one digit at a time, and see whether the divisor fits. In binary it
+fits once or not at all.</p>
+
+<!-- check: HL=1428, A=4 -->
+<pre class="asm Z80">
+start:  LD HL,10000
+        LD C,7
+        CALL divide
+        RET             ; HL = 1428, A = 4
+
+; HL = HL / C, A = remainder. Changes B. C up to 128
+divide: XOR A           ; remainder
+        LD B,16         ; 16 bits
+bit15:  ADD HL,HL       ; the highest bit of HL...
+        RLA             ; ...enters the remainder
+        CP C
+        JR C,no         ; it doesn't fit
+        SUB C
+        INC L           ; it fits: bit of the quotient
+no:     DJNZ bit15
+        RET
+</pre>
+
+<p>The quotient takes the place, bit by bit, of the number that leaves HL from the left.</p>
+
+<h2>Writing a number in decimal</h2>
+
+<p>The processor doesn't know decimal numbers: to show one to a person, you must find its digits. Dividing by 10, the remainder is the last digit; dividing the
+quotient again, the second last, and so on. The digits come out from the last to the first: the stack puts them in the right order.</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD HL,54321
+        CALL decimal
+        RET
+
+; writes HL in decimal. Changes A, BC, HL
+decimal:
+        LD C,10
+        CALL divide     ; A = last digit
+        PUSH AF
+        LD A,H
+        OR L            ; is HL zero?
+        CALL NZ,decimal ; no: first the other digits
+        POP AF
+        ADD A,'0'       ; from digit to character
+        OUT (CONOUT),A
+        RET
+
+; HL = HL / C, A = remainder. Changes B
+divide: XOR A
+        LD B,16
+bit15:  ADD HL,HL
+        RLA
+        CP C
+        JR C,no
+        SUB C
+        INC L
+no:     DJNZ bit15
+        RET
+</pre>
+<pre class="output">
+54321
+</pre>
+
+<p>It is a beautiful example of recursion: "to write a number, write the number without its last digit, then the last digit". You will find this
+subroutine useful in all your programs.</p>
+
+<h2>Decimal arithmetic: BCD</h2>
+
+<p>There is another way: keep one decimal digit in each half of a byte. 42 is written 42h. This is <b>BCD</b>, <i>binary coded decimal</i>, and was
+much used for the scores of the games because writing it on the screen is immediate. After an addition, DAA corrects the
+result:</p>
+
+<pre class="asm Z80 trace">
+        LD A,38h        ; 38 in BCD
+        ADD A,25h       ; + 25: wrong, 5Dh
+        DAA             ; corrected: 63
+        RET
+</pre>
+
+<p>DAA uses the flags H (the carry from the first digit to the second) and N (was it a subtraction?): this is all they are for.</p>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Multiply A by 7 with one subtraction only.</li>
+<li>Calculate the average of the 8 numbers of a list. (The sum may not fit in 8 bits; to divide by 8, shift.)</li>
+<li>Add two BCD numbers of 4 digits (two bytes each).</li>
+</ol>
+</section>

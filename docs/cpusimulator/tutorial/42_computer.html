@@ -1,0 +1,73 @@
+<section class="chapter">
+<h1>The simulated computer</h1>
+
+<p class="lead">The computer around the processor is the same for all of them: memory, display, console, keyboard, leds, timer.</p>
+
+<h2>Memory map</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Address</th><th>Name</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>E000h - E3FFh</td><td>SCREEN</td><td>Display, 32 x 32 pixels, one byte each</td></tr>
+<tr><td>F000h</td><td>CONOUT</td><td>Writing: a character on the console</td></tr>
+<tr><td>F001h</td><td>KEY</td><td>Reading: code of the key, 0 = none. Writing 0: ready for the next one</td></tr>
+<tr><td>F002h</td><td>RND</td><td>Reading: a random number</td></tr>
+<tr><td>F003h</td><td>LEDS</td><td>The 8 leds, one for each bit</td></tr>
+<tr><td>F004h</td><td>TICKS</td><td>Reading: increases 50 times per second</td></tr>
+<tr><td>F005h</td><td>TIMER</td><td>An interrupt every n/50 of a second, 0 = off</td></tr>
+</tbody></table>
+
+<p>The rest is RAM. Every processor sees 64 KB, the 8086 and the 80286 1 MB. On the 8080, the Z80, the 8086 and the 80286 the devices are also the ports from 0 (CONOUT) to 5 (TIMER): in an IN or in an OUT, their names are the
+number of the port.</p>
+
+<h2>Console</h2>
+
+<p>It keeps the last 4096 characters. Codes with a special meaning:</p>
+
+<table class="compact nowrap">
+<thead><tr><th>Code</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>8</td><td>Deletes the last character</td></tr>
+<tr><td>10, 13</td><td>New line; 13 followed by 10 is one new line only</td></tr>
+<tr><td>12</td><td>Clears the console</td></tr>
+</tbody></table>
+
+<h2>Keyboard</h2>
+
+<p>Letters, digits and symbols have their ASCII code. Enter is 13, Backspace 8, Esc 27; the cursor keys are 128 (up), 129 (down), 130 (left), 131 (right). Up to 16 keys wait in the queue.</p>
+
+<h2>At the start</h2>
+
+<table class="compact">
+<thead><tr><th></th><th>6502, 65C02</th><th>8080, Z80</th><th>8086, 80286</th><th>68000</th></tr></thead>
+<tbody>
+<tr><td>Clock</td><td>1 MHz</td><td>2 MHz, 3.5 MHz</td><td>4.77 MHz, 8 MHz</td><td>7.83 MHz</td></tr>
+<tr><td>Stack</td><td>page 1, from the top</td><td>from E000h down</td><td>from E000h down</td><td>from $E000 down; the one of the user from $D000</td></tr>
+<tr><td>Interrupts</td><td>disabled</td><td>disabled</td><td>disabled</td><td>level 7: disabled</td></tr>
+<tr><td>Other</td><td></td><td></td><td>segments at 0</td><td>supervisor mode</td></tr>
+</tbody></table>
+
+<p>On the stack there is already the return address FFF0h: going there ends the program. This is why a RET, or an RTS, at the end is enough.</p>
+
+<h2>Interrupt of the timer</h2>
+
+<table class="compact">
+<thead><tr><th></th><th>Enable</th><th>Address of the routine</th><th>End of the routine</th></tr></thead>
+<tbody>
+<tr><td>6502, 65C02</td><td>CLI</td><td>in the word at $FFFE</td><td>RTI</td></tr>
+<tr><td>8080</td><td>EI</td><td>the routine is at 38h</td><td>EI, RET</td></tr>
+<tr><td>Z80</td><td>IM 1, EI</td><td>the routine is at 38h</td><td>EI, RETI</td></tr>
+<tr><td>8086, 80286</td><td>STI</td><td>at 20h: offset, segment</td><td>IRET</td></tr>
+<tr><td>68000</td><td>MOVE #$2000,SR</td><td>in the long word at $64</td><td>RTE</td></tr>
+</tbody></table>
+
+<p>An interrupt requested while they are disabled waits until they are enabled.</p>
+
+<h2>Differences from the real processors</h2>
+
+<ul>
+<li>6502, 65C02: BRK without a routine at $FFFE ends the program. WAI and STP don't exist.</li>
+<li>8086, 80286: the clock cycles are an average, 10 and 4 for each instruction. The 80286 works in the real mode.</li>
+<li>68000: only 64 KB of memory; reading or writing outside stops the program.</li>
+</ul>
+</section>

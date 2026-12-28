@@ -1,0 +1,172 @@
+<section class="chapter">
+<h1>A complete game</h1>
+
+<p class="lead">Rocks fall from the sky, and a small ship must avoid them. It takes about 130 lines, and nothing you haven't seen already.</p>
+
+<h2>The idea</h2>
+
+<p>Before writing instructions, write the program in words:</p>
+
+<ol>
+<li>clear the display, put the ship in the middle of the last row but one;</li>
+<li>wait for the next frame;</li>
+<li>read the keyboard and move the ship;</li>
+<li>scroll everything down by one row;</li>
+<li>put a new rock at the top, in a random column;</li>
+<li>if a rock is where the ship is, the game is over: write the score;</li>
+<li>otherwise add 1 to the score, and go back to 2.</li>
+</ol>
+
+<p>Each point becomes a subroutine, or little more. The best idea is the fourth one: the program doesn't have to remember where the rocks are, because they are
+already on the display.</p>
+
+<h2>The program</h2>
+
+<!-- check: end=any -->
+<pre class="asm Z80 long">
+; Rocks: avoid them with the left and right keys
+; Run it at REAL
+        CPU Z80
+
+SHIP    EQU SCREEN + 30*32      ; row of the ship
+ROCK    EQU 6                   ; colors
+COLOR   EQU 14
+
+start:  LD HL,SCREEN            ; clears the display
+        LD DE,SCREEN+1
+        LD BC,1023
+        LD (HL),0
+        LDIR
+        LD A,16
+        LD (column),A
+        LD HL,0
+        LD (score),HL
+
+frame:  CALL wait
+        CALL place              ; deletes the ship
+        LD (HL),0
+        CALL keys
+        CALL scroll
+        CALL newrock
+        CALL place
+        LD A,(HL)               ; what is there now?
+        CP ROCK
+        JR Z,over
+        LD (HL),COLOR           ; draws the ship
+        LD HL,(score)
+        INC HL
+        LD (score),HL
+        JR frame
+
+over:   LD (HL),12              ; crash
+        LD HL,(score)
+        CALL decimal
+        LD A,10
+        OUT (CONOUT),A
+        RET
+
+; HL = address of the ship. Changes DE
+place:  LD A,(column)
+        LD E,A
+        LD D,0
+        LD HL,SHIP
+        ADD HL,DE
+        RET
+
+; moves the ship. Changes A, B, HL
+keys:   IN A,(KEY)
+        LD B,A
+        XOR A
+        OUT (KEY),A
+        LD HL,column
+        LD A,B
+        CP 130
+        JR Z,left
+        CP 131
+        RET NZ                  ; another key, or none
+        LD A,(HL)
+        CP 31
+        RET Z                   ; already at the border
+        INC (HL)
+        RET
+left:   LD A,(HL)
+        OR A
+        RET Z
+        DEC (HL)
+        RET
+
+; all the rows down by one, from the bottom
+scroll: LD HL,SCREEN + 31*32 - 1
+        LD DE,SCREEN + 32*32 - 1
+        LD BC,31*32
+        LDDR
+        LD HL,SCREEN            ; the first one becomes empty
+        LD B,32
+clear:  LD (HL),0
+        INC HL
+        DJNZ clear
+        RET
+
+; a rock in a random column
+newrock:
+        IN A,(RND)
+        AND 31
+        LD E,A
+        LD D,0
+        LD HL,SCREEN
+        ADD HL,DE
+        LD (HL),ROCK
+        RET
+
+; waits 4/50 of a second
+wait:   IN A,(TICKS)
+        ADD A,4
+        LD B,A
+same:   IN A,(TICKS)
+        CP B
+        JR NZ,same
+        RET
+
+; writes HL in decimal
+decimal:
+        XOR A                   ; HL / 10
+        LD B,16
+bit15:  ADD HL,HL
+        RLA
+        CP 10
+        JR C,no
+        SUB 10
+        INC L
+no:     DJNZ bit15
+        PUSH AF                 ; remainder: the digit
+        LD A,H
+        OR L
+        CALL NZ,decimal
+        POP AF
+        ADD A,'0'
+        OUT (CONOUT),A
+        RET
+
+column: DB 0
+score:  DW 0
+</pre>
+
+<h2>How it works</h2>
+
+<ul>
+<li><b>The order matters.</b> The ship is deleted before scrolling, or it would leave a trail that comes down. It is drawn after having looked at what is in its
+place.</li>
+<li><b>LDDR</b> is LDIR backwards: it starts from the last byte. Here it is indispensable: source and destination overlap, and copying from the
+beginning would write the first row over all the others.</li>
+<li><b>The score</b> is a word, and is written with the subroutine <code>decimal</code> of chapter 13, with the division inside.</li>
+</ul>
+
+<h2>Make it yours</h2>
+
+<ul>
+<li>Two rocks per row, or one row in two: the difficulty is all in <code>newrock</code>.</li>
+<li>Faster with the passing of time: let the 4 of <code>wait</code> be a variable that decreases every 100 points.</li>
+<li>Stars that can be collected: another color, another comparison.</li>
+<li>The speed on the leds, a new game at the press of a key, a ship three pixels wide.</li>
+</ul>
+</section>

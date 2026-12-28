@@ -1,0 +1,376 @@
+<section class="appendix">
+<h1>Solutions of the exercises</h1>
+
+<p>There is always more than one right solution: yours can be different, and better.</p>
+
+<h2>Numbers, bits and bytes</h2>
+
+<ol>
+<li>200 = 128 + 64 + 8 = 1100 1000 = C8h.</li>
+<li>3 x 16 + 12 = 60.</li>
+<li>256 - 10 = 246 = F6h.</li>
+<li>Bits 7, 6 and 3.</li>
+</ol>
+
+<h2>Registers and first instructions</h2>
+
+<p>1. 13 x 5:</p>
+<!-- check: A=65 -->
+<pre class="asm Z80 trace">
+        LD A,13
+        LD B,A
+        ADD A,A         ; x 2
+        ADD A,A         ; x 4
+        ADD A,B         ; x 5
+        RET
+</pre>
+<p>2. Exchange B and C, through A:</p>
+<!-- check: BC=0201h -->
+<pre class="asm Z80 trace">
+        LD BC,0102h
+        LD A,B
+        LD B,C
+        LD C,A
+        RET
+</pre>
+<p>3. <code>LD A,0</code>, <code>SUB A</code>, <code>XOR A</code>.</p>
+
+<h2>Memory and addresses</h2>
+
+<p>1. Exchange two variables:</p>
+<!-- check: one=2, two=1 -->
+<pre class="asm Z80">
+        LD A,(one)
+        LD B,A
+        LD A,(two)
+        LD (one),A
+        LD A,B
+        LD (two),A
+        RET
+one:    DB 1
+two:    DB 2
+</pre>
+<p>2. The address is <code>SCREEN + 16*32 + 16</code>:</p>
+<!-- check: pixels=1 -->
+<pre class="asm Z80">
+        LD A,15
+        LD (SCREEN + 16*32 + 16),A
+        RET
+</pre>
+<p>3. It is enough to start one byte before: <code>LD HL,days-1</code>.</p>
+
+<h2>Flags and decisions</h2>
+
+<p>1. Absolute value:</p>
+<!-- check: result=20 -->
+<pre class="asm Z80">
+        LD A,(number)
+        OR A            ; sets the flags
+        JP P,store      ; positive
+        NEG
+store:  LD (result),A
+        RET
+number: DB -20
+result: DB 0
+</pre>
+<p>2. From 1 to 10:</p>
+<!-- check: valid=1 -->
+<pre class="asm Z80">
+        LD B,0          ; not valid
+        LD A,(vote)
+        CP 1
+        JR C,store      ; less than 1
+        CP 11
+        JR NC,store     ; 11 or more
+        INC B
+store:  LD A,B
+        LD (valid),A
+        RET
+vote:   DB 10
+valid:  DB 0
+</pre>
+
+<h2>Loops</h2>
+
+<p>1. From 9 to 0:</p>
+<!-- check: end=finished -->
+<pre class="asm Z80">
+        LD A,'9'
+        LD B,10
+loop:   OUT (CONOUT),A
+        DEC A
+        DJNZ loop
+        RET
+</pre>
+<pre class="output">
+9876543210
+</pre>
+<p>2. How many zeros:</p>
+<!-- check: BC=3 -->
+<pre class="asm Z80">
+        LD HL,list
+        LD B,LENGTH
+        LD C,0
+next:   LD A,(HL)
+        OR A
+        JR NZ,skip
+        INC C
+skip:   INC HL
+        DJNZ next
+        RET             ; C = 3
+list:   DB 4,0,7,0,0,1
+LENGTH  EQU $ - list
+</pre>
+<p>3. The diagonal:</p>
+<!-- check: pixels=32 -->
+<pre class="asm Z80">
+        LD HL,SCREEN
+        LD DE,33
+        LD B,32
+loop:   LD (HL),14
+        ADD HL,DE
+        DJNZ loop
+        RET
+</pre>
+
+<h2>Subroutines and the stack</h2>
+
+<p>1. Three squares:</p>
+<!-- check: pixels=48 -->
+<pre class="asm Z80">
+start:  LD HL,SCREEN + 2*32 + 2
+        LD A,12
+        CALL square
+        LD HL,SCREEN + 10*32 + 14
+        LD A,10
+        CALL square
+        LD HL,SCREEN + 20*32 + 25
+        LD A,9
+        CALL square
+        RET
+
+; 4 x 4 pixels at HL, color A. Changes B, C, DE, HL
+square: LD C,4
+        LD DE,32 - 4
+row:    LD B,4
+pixel:  LD (HL),A
+        INC HL
+        DJNZ pixel
+        ADD HL,DE
+        DEC C
+        JR NZ,row
+        RET
+</pre>
+<p>2. It exchanges BC and DE.</p>
+
+<h2>Working with bits</h2>
+
+<p>1. How many bits are 1:</p>
+<!-- check: A=4 -->
+<pre class="asm Z80">
+        LD C,%01101001
+        LD B,8
+        XOR A
+next:   SRL C           ; a bit into the carry
+        ADC A,0         ; + carry
+        DJNZ next
+        RET             ; A = 4
+</pre>
+<p>2. Back and forth:</p>
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+start:  LD A,1
+left:   OUT (LEDS),A
+        RLCA
+        BIT 7,A
+        JR Z,left
+right:  OUT (LEDS),A
+        RRCA
+        BIT 0,A
+        JR Z,right
+        JR left
+</pre>
+<p>3. Four rotations: <code>RLCA</code> four times.</p>
+
+<h2>Bigger numbers</h2>
+
+<p>1. x 8 - x 1:</p>
+<!-- check: A=35 -->
+<pre class="asm Z80">
+        LD A,5
+        LD B,A
+        ADD A,A
+        ADD A,A
+        ADD A,A         ; x 8
+        SUB B           ; x 7
+        RET
+</pre>
+<p>2. The sum needs 16 bits:</p>
+<!-- check: A=130 -->
+<pre class="asm Z80">
+        LD HL,0         ; the sum
+        LD IX,list
+        LD D,0
+        LD B,8
+next:   LD E,(IX+0)
+        ADD HL,DE
+        INC IX
+        DJNZ next
+        LD B,3          ; / 8
+half:   SRL H           ; 16 bit shift: the bit that
+        RR L            ; leaves H enters L
+        DJNZ half
+        LD A,L
+        RET             ; A = 130
+list:   DB 200,100,150,90,250,110,60,80
+</pre>
+<p>3. DAA after each addition:</p>
+<!-- check: total.w=3141h -->
+<pre class="asm Z80">
+        LD A,(first)
+        LD HL,second
+        ADD A,(HL)
+        DAA
+        LD (total),A
+        LD A,(first+1)  ; LD keeps the carry
+        INC HL
+        ADC A,(HL)
+        DAA
+        LD (total+1),A
+        RET
+first:  DW 1978h        ; 1978 + 1163 = 3141
+second: DW 1163h
+total:  DW 0
+</pre>
+
+<h2>Text and tables</h2>
+
+<p>1. Length:</p>
+<!-- check: A=5 -->
+<pre class="asm Z80">
+start:  LD HL,text
+        CALL length
+        RET             ; A = 5
+
+length: LD B,0
+next:   LD A,(HL)
+        OR A
+        JR Z,done
+        INC B
+        INC HL
+        JR next
+done:   LD A,B
+        RET
+text:   DB "Hello",0
+</pre>
+<p>2. The characters are pushed one at a time, and come back from the last. The first PUSH leaves a zero at the bottom, to know when to stop:</p>
+<!-- check: end=finished -->
+<pre class="asm Z80">
+        LD HL,text
+        XOR A
+        PUSH AF         ; the bottom
+next:   LD A,(HL)
+        INC HL
+        OR A
+        JR Z,write
+        PUSH AF
+        JR next
+write:  POP AF
+        OR A
+        RET Z
+        OUT (CONOUT),A
+        JR write
+text:   DB "stressed",0
+</pre>
+<pre class="output">
+desserts
+</pre>
+<p>3. The days:</p>
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD IX,days
+        LD B,7
+day:    LD L,(IX+0)     ; address of the name
+        LD H,(IX+1)
+        INC IX
+        INC IX
+char:   LD A,(HL)
+        INC HL
+        OR A
+        JR Z,end
+        OUT (CONOUT),A
+        JR char
+end:    LD A,10
+        OUT (CONOUT),A
+        DJNZ day
+        RET
+
+days:   DW d1,d2,d3,d4,d5,d6,d7
+d1:     DB "Monday",0
+d2:     DB "Tuesday",0
+d3:     DB "Wednesday",0
+d4:     DB "Thursday",0
+d5:     DB "Friday",0
+d6:     DB "Saturday",0
+d7:     DB "Sunday",0
+</pre>
+<pre class="output">
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Saturday
+Sunday
+</pre>
+
+<h2>Graphics</h2>
+
+<p>1. The color changes every 4 pixels: it depends on the bit 2 of the row and of the column.</p>
+<!-- check: pixels=512 -->
+<pre class="asm Z80">
+        LD HL,SCREEN
+        LD D,0          ; row
+row:    LD E,0          ; column
+pixel:  LD A,D
+        XOR E
+        AND 4           ; 0 or 4
+        LD (HL),A
+        INC HL
+        INC E
+        BIT 5,E         ; 32?
+        JR Z,pixel
+        INC D
+        BIT 5,D
+        JR Z,row
+        RET
+</pre>
+<p>2. Put the drawing of the alien in a subroutine that takes the address in HL. Draw, wait, clear the display (or only the 8 x 8 square), add 1 to the address, repeat 24 times.</p>
+<p>3. Keep the row and the column in two variables, with a speed for each. At every frame add the speeds; when one of the two coordinates arrives at 0 or at 31, change the sign of its speed; then calculate the address with the
+subroutine <code>address</code>.</p>
+
+<h2>Keyboard, time and chance</h2>
+
+<p>1. Two random bytes make the address, one the color:</p>
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+loop:   IN A,(RND)
+        LD L,A
+        IN A,(RND)
+        AND 3           ; 4 pages of 256 bytes
+        OR SCREEN / 256
+        LD H,A
+        IN A,(RND)
+        AND 15
+        LD (HL),A
+        JR loop
+</pre>
+<p>2. Read RND until <code>AND 15</code> gives less than 10, and add '0'. Then read the keys in a loop: CP with the secret digit tells whether to write "higher", "lower" or "right".</p>
+<p>3. Take a random number of ticks, wait for them, write 255 in LEDS and keep the value of TICKS. When a key arrives, subtract the old value from the new one: also if TICKS has started again from 0, the difference is
+right.</p>
+
+<h2>Interrupts</h2>
+
+<p>1. The timer every 50 ticks is one second. The routine only increases a counter; the main program, after each HALT, writes the counter in decimal and a new line.</p>
+<p>2. The first interrupt disables the others, and nobody enables them again: the leds count only once, while the main program goes on drawing.</p>
+</section>

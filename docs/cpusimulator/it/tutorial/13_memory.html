@@ -1,0 +1,153 @@
+<section class="chapter">
+<h1>Memoria e indirizzi</h1>
+
+<p class="lead">I registri sono pochi. Tutto il resto, programma compreso, è in memoria: 65536 byte in fila, ciascuno con il suo numero, l'indirizzo.</p>
+
+<h2>Variabili</h2>
+
+<p>In assembly una variabile è semplicemente un byte di memoria con un nome. La direttiva DB ("define byte") lo riserva e gli dà un primo valore; l'etichetta davanti è il suo nome:</p>
+
+<!-- check: total=42 -->
+<pre class="asm Z80 trace">
+start:  LD A,(price)    ; legge un byte di memoria
+        ADD A,A
+        LD (total),A    ; lo scrive
+        RET
+
+price:  DB 21
+total:  DB 0
+</pre>
+
+<p>Le parentesi sono fondamentali: <code>(price)</code> è <i>il byte all'indirizzo</i> <code>price</code>. Senza, <code>price</code> è l'indirizzo stesso, un numero come un
+altro:</p>
+
+<pre class="asm Z80 trace">
+        LD A,(price)    ; il contenuto
+        LD HL,price     ; l'indirizzo
+        RET
+price:  DB 21
+</pre>
+
+<p>Tra i registri a 8 bit, solo A si può leggere dalla memoria e scrivere in questo modo. Le coppie anche: <code>LD HL,(address)</code> legge due byte, prima quello basso. DW riserva 16
+bit:</p>
+
+<!-- check: sum.w=1500 -->
+<pre class="asm Z80 trace">
+        LD HL,(first)
+        LD DE,(second)
+        ADD HL,DE
+        LD (sum),HL
+        RET
+
+first:  DW 1000
+second: DW 500
+sum:    DW 0
+</pre>
+
+<h2>Dove sono le variabili</h2>
+
+<p>Programma e dati sono nella stessa memoria, uno dopo l'altro: basta guardare il margine dell'editor.</p>
+
+<pre class="asm Z80 list">
+start:  LD A,(price)
+        LD (total),A
+        RET
+
+price:  DB 21
+total:  DB 0
+</pre>
+
+<p>I byte sono tutti uguali. Se mancasse il RET, dopo la terza riga il processore andrebbe avanti, ed eseguirebbe il 21 di <code>price</code> come se fosse un'istruzione. Per questo i dati si mettono
+dopo la fine del programma, dove l'esecuzione non arriva.</p>
+
+<h2>HL, il puntatore</h2>
+
+<p>Spesso l'indirizzo non è noto quando si scrive il programma: va calcolato. Per questo si mette l'indirizzo in HL, e <code>(HL)</code> è il byte a quell'indirizzo. Si dice che HL lo
+<i>punta</i>.</p>
+
+<!-- check: A=60 -->
+<pre class="asm Z80 trace">
+; somma di tre numeri in fila
+        LD HL,list      ; HL punta al primo
+        LD A,(HL)
+        INC HL          ; al secondo
+        ADD A,(HL)
+        INC HL
+        ADD A,(HL)
+        RET
+
+list:   DB 10,20,30
+</pre>
+
+<p>Un elenco di valori in fila si chiama <b>array</b>, o <b>tabella</b>. Spostando il puntatore con INC HL lo si percorre da un capo all'altro: con i cicli dei prossimi capitoli, sarà questo il modo di
+lavorare su qualunque quantità di dati.</p>
+
+<p>Con HL si possono usare anche gli altri registri, <code>LD B,(HL)</code>, <code>LD (HL),C</code>, e cambiare direttamente la memoria: <code>INC (HL)</code>. Anche BC e DE possono fare da
+puntatori, ma solo per A: <code>LD A,(DE)</code>.</p>
+
+<h2>Raggiungere un elemento</h2>
+
+<p>Per leggere l'elemento numero <i>n</i>, si somma <i>n</i> all'indirizzo del primo:</p>
+
+<!-- check: A=31 -->
+<pre class="asm Z80 trace">
+; giorni di un mese: elemento di una tabella
+        LD A,(month)    ; 0 = gennaio
+        LD E,A
+        LD D,0          ; DE = mese, 16 bit
+        LD HL,days
+        ADD HL,DE       ; indirizzo dell'elemento
+        LD A,(HL)
+        RET
+
+month:  DB 6            ; luglio
+days:   DB 31,28,31,30,31,30,31,31,30,31,30,31
+</pre>
+
+<p>Gli elementi si contano da 0. Se ogni elemento occupa due byte, <i>n</i> va prima moltiplicato per 2.</p>
+
+<h2>IX e IY</h2>
+
+<p>IX e IY sono puntatori con uno spiazzamento: <code>(IX+5)</code> è il byte 5 posti dopo quello puntato da IX. Sono utili quando più dati vanno insieme:</p>
+
+<!-- check: A=8 -->
+<pre class="asm Z80 trace">
+        LD IX,player
+        LD A,(IX+0)     ; colonna
+        ADD A,(IX+2)    ; + velocità
+        LD (IX+0),A
+        RET
+
+player: DB 5            ; +0 colonna
+        DB 10           ; +1 riga
+        DB 3            ; +2 velocità
+</pre>
+
+<h2>La mappa della memoria</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Indirizzi</th><th>Uso</th></tr></thead>
+<tbody>
+<tr><td>0000h - 00FFh</td><td>Indirizzi fissi del processore (interrupt)</td></tr>
+<tr><td>0100h - DFFFh</td><td>Programma e dati, dal basso; stack, dall'alto</td></tr>
+<tr><td>E000h - E3FFh</td><td>Display</td></tr>
+<tr><td>F000h - F005h</td><td>Console, tastiera, led, timer</td></tr>
+</tbody></table>
+
+<p>L'assembler conosce già i nomi dei dispositivi: scrivere all'indirizzo <code>SCREEN</code> accende un pixel.</p>
+
+<!-- check: pixels=1 -->
+<pre class="asm Z80 trace">
+        LD A,12         ; rosso chiaro
+        LD (SCREEN),A   ; primo pixel
+        RET
+</pre>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Scrivere un programma che scambia due variabili di un byte.</li>
+<li>Accendere il pixel al centro del display: riga 16, colonna 16. Ogni riga ha 32 pixel.</li>
+<li>Cambiare il programma dei giorni in modo che il mese vada da 1 a 12.</li>
+</ol>
+</section>

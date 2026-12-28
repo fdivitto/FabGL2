@@ -1,0 +1,14 @@
+<p>The instructions of the 6502 have no operand, or only one. The way in which the operand is written tells where it is:</p>
+<table class="compact nowrap"><thead><tr><th>In the forms</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>#n</code></td><td>immediate: the number itself</td></tr>
+<tr><td><code>zp</code></td><td>zero page: an address lower than $100</td></tr>
+<tr><td><code>zp,X</code> <code>zp,Y</code></td><td>zero page, plus the index</td></tr>
+<tr><td><code>addr</code></td><td>absolute: any address</td></tr>
+<tr><td><code>addr,X</code> <code>addr,Y</code></td><td>absolute, plus the index</td></tr>
+<tr><td><code>(zp,X)</code></td><td>the pointer in zero page at zp + X</td></tr>
+<tr><td><code>(zp),Y</code></td><td>the pointer in zero page at zp, plus Y</td></tr>
+<tr><td><code>label</code></td><td>relative: a branch, up to about 128 bytes away</td></tr>
+</tbody></table>
+<p>For each instruction: what it does, its forms with the machine code, the length in bytes and the clock cycles (one more when an index crosses a page or a branch is taken), the flags it can change (the lit boxes) and an example. In the example the last
+instruction executed is highlighted, and beside it there is what it changed. In the machine code the numbers are
+examples: 12 for a value of 8 bits, 1234 for one of 16.</p>

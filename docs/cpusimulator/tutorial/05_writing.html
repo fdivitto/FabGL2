@@ -1,0 +1,68 @@
+<section class="chapter">
+<h1>Writing programs</h1>
+
+<p class="lead">The editor assembles every line while you type it. This chapter tells how a program is made, how to correct the errors and how
+to save it.</p>
+
+<h2>A new program</h2>
+
+<p><kbd>CTRL+N</kbd> starts a new program for the selected processor. It already contains the directive CPU, that tells which processor the
+program is for, and the first label:</p>
+
+<pre class="asm Z80 part">
+; 
+        CPU Z80
+
+start:  
+</pre>
+
+<p>Write on the first line what the program does: in a month you will be grateful. Then write the instructions, one per line:</p>
+
+<pre class="asm Z80 part">
+label:  INSTRUCTION operands    ; comment
+</pre>
+
+<ul>
+<li>A <b>label</b> is a name for that point of the program. It starts in the first column, or ends with a colon. It is optional.</li>
+<li>The <b>instruction</b> is at least one space from the left margin. Some have one or two <b>operands</b>, separated by a comma.</li>
+<li>A <b>comment</b> starts with a semicolon.</li>
+</ul>
+
+<p>Upper and lower case are the same: <code>ld a,7</code> and <code>LD A,7</code> are the same instruction. Spaces are free: aligning
+instructions and comments in columns is only a good habit, that makes programs much easier to read.</p>
+
+<h2>Colors and errors</h2>
+
+<p>Instructions, numbers, texts and comments have different colors: if an instruction doesn't take its color, you misspelled it.</p>
+
+<p>An error doesn't stop you: go on writing, and come back later. The third line under the editor counts the errors and says where
+the first one is. If you press <kbd>F5</kbd> or <kbd>F7</kbd> with an error in the program, the cursor goes to it, with its
+explanation. All the messages are in appendix A.</p>
+
+<p>Using a label before having written it is an error only until you write it.</p>
+
+<h2>Editor keys</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Key</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><kbd>CTRL+Z</kbd> <kbd>CTRL+Y</kbd></td><td>Undo, redo</td></tr>
+<tr><td><kbd>SHIFT</kbd> + cursor keys</td><td>Select</td></tr>
+<tr><td><kbd>CTRL+X</kbd> <kbd>CTRL+C</kbd> <kbd>CTRL+V</kbd></td><td>Cut, copy, paste</td></tr>
+<tr><td><kbd>CTRL+A</kbd></td><td>Select all</td></tr>
+<tr><td><kbd>CTRL+F</kbd> <kbd>F3</kbd></td><td>Find a text, find the next one</td></tr>
+<tr><td><kbd>F1</kbd></td><td>Help on the instruction of the cursor</td></tr>
+</tbody></table>
+
+<h2>Files</h2>
+
+<p>Programs are text files with the extension <code>.asm</code>, on the SD card. <kbd>CTRL+S</kbd> saves, <kbd>CTRL+O</kbd> opens;
+<i>File, Save As</i> saves with another name. The first time a new program or an example is saved, the simulator asks for the name. At the
+next start the simulator opens again the last file.</p>
+
+<p>When a file is opened, the directive CPU selects the processor. You can write programs on a PC too, with any editor, and copy them
+on the SD card.</p>
+
+<p>Each processor has its own program: if you change CPU in the toolbar, the program you were working on is kept, and you find it again when
+you go back to its processor (until you switch the board off: save it).</p>
+</section>

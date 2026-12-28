@@ -1,0 +1,165 @@
+<section class="chapter">
+<h1>Testi e tabelle</h1>
+
+<p class="lead">Per il processore un testo è un elenco di numeri, uno per ogni carattere. Questo capitolo scrive sulla console e usa le tabelle per fare in un passo quello che richiederebbe molti
+confronti.</p>
+
+<h2>Caratteri</h2>
+
+<p>Ogni carattere ha un codice, il codice ASCII: 'A' è 65 (41h), 'B' è 66, '0' è 48 (30h), lo spazio è 32. La tabella completa è nell'appendice D. Due cose da ricordare: le cifre e le lettere sono in ordine, e
+una lettera minuscola è la sua maiuscola più 32.</p>
+
+<p>In un programma si scrive il carattere tra apici, e l'assembler mette il suo codice. La console è la porta <code>CONOUT</code>: ogni byte mandato lì è un carattere. Alcuni codici sono comandi: 10 va a capo, 8
+torna indietro di un posto, 12 cancella la console.</p>
+
+<h2>Stringhe</h2>
+
+<p>Un testo in memoria si chiama <b>stringa</b>. DB lo accetta tra virgolette. Ma come fa il programma a sapere dove finisce? La risposta più comune è mettere uno 0 dopo l'ultimo carattere:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD HL,hello
+        CALL print
+        LD HL,question
+        CALL print
+        RET
+
+; scrive la stringa in HL. Cambia A, HL
+print:  LD A,(HL)
+        OR A
+        RET Z           ; 0: fine
+        OUT (CONOUT),A
+        INC HL
+        JR print
+
+hello:    DB "Buongiorno!",10,0
+question: DB "Come va?",0
+</pre>
+<pre class="output">
+Buongiorno!
+Come va?
+</pre>
+
+<p>L'altro modo è scrivere la lunghezza nel primo byte. È più veloce quando la lunghezza serve, ma il testo non può superare i 255 caratteri.</p>
+
+<h2>Cambiare un testo</h2>
+
+<p>Per convertire in maiuscolo bisogna toccare solo i caratteri da 'a' a 'z':</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD HL,text
+next:   LD A,(HL)
+        OR A
+        RET Z
+        CP 'a'
+        JR C,write      ; prima della a
+        CP 'z'+1
+        JR NC,write     ; dopo la z
+        SUB 32          ; in maiuscolo
+write:  OUT (CONOUT),A
+        INC HL
+        JR next
+
+text:   DB "Lo Z80, dal 1976",0
+</pre>
+<pre class="output">
+LO Z80, DAL 1976
+</pre>
+
+<h2>Confrontare due stringhe</h2>
+
+<!-- check: Z=0, A=0 -->
+<pre class="asm Z80 part">
+; Z = 1 se le stringhe in HL e DE sono uguali. Cambia A, DE, HL
+equal:  LD A,(DE)
+        CP (HL)
+        RET NZ          ; diverse
+        OR A
+        RET Z           ; finite entrambe: uguali
+        INC HL
+        INC DE
+        JR equal
+</pre>
+
+<p>Un sottoprogramma può dare la risposta in un flag, come questo: chi lo chiama scrive <code>CALL equal</code> e poi <code>JR Z,...</code>, come dopo un confronto.</p>
+
+<h2>Tabelle al posto dei calcoli</h2>
+
+<p>Per scrivere un byte in esadecimale serve la cifra di ogni numero da 0 a 15. Dal 9 alla A nei codici ASCII c'è un salto, ma con una tabella non ci sono casi speciali:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD A,0C5h
+        CALL hex
+        RET
+
+; scrive A in esadecimale. Cambia A, DE, HL
+hex:    PUSH AF
+        RRCA            ; cifra alta nella metà bassa
+        RRCA
+        RRCA
+        RRCA
+        CALL digit
+        POP AF
+digit:  AND 15
+        LD E,A
+        LD D,0
+        LD HL,digits
+        ADD HL,DE       ; indirizzo del carattere
+        LD A,(HL)
+        OUT (CONOUT),A
+        RET
+
+digits: DB "0123456789ABCDEF"
+</pre>
+<pre class="output">
+C5
+</pre>
+
+<p>Notare il trucco: dopo POP AF il programma non chiama <code>digit</code>, semplicemente ci prosegue dentro. Il RET di <code>digit</code> termina allora <code>hex</code>.</p>
+
+<p>Le tabelle sono ovunque nei programmi veloci: quadrati, seni, colori, l'inizio di ogni riga del display. Si usa memoria al posto del tempo.</p>
+
+<h2>Tabelle di indirizzi</h2>
+
+<p>Una tabella può contenere anche indirizzi, di testi o di sottoprogrammi. Con <code>JP (HL)</code> il programma salta all'indirizzo in HL, e un menu non ha bisogno di una lunga serie di confronti:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD A,2          ; scelta, da 0
+        ADD A,A         ; un indirizzo occupa 2 byte
+        LD E,A
+        LD D,0
+        LD HL,table
+        ADD HL,DE
+        LD E,(HL)       ; indirizzo dalla tabella
+        INC HL
+        LD D,(HL)
+        EX DE,HL
+        JP (HL)         ; ci salta
+
+table:  DW first, second, third
+
+first:  LD A,'1'
+        JR write
+second: LD A,'2'
+        JR write
+third:  LD A,'3'
+write:  OUT (CONOUT),A
+        RET
+</pre>
+<pre class="output">
+3
+</pre>
+
+<div class="note"><p>Nonostante le parentesi, <code>JP (HL)</code> non legge la memoria: salta all'indirizzo che è in HL. È una vecchia stranezza della notazione dello Z80.</p></div>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Scrivere un sottoprogramma che dà in A la lunghezza della stringa in HL.</li>
+<li>Scrivere una stringa al contrario. (Lo stack aiuta.)</li>
+<li>Scrivere i nomi dei giorni della settimana, uno per riga, con una tabella di indirizzi.</li>
+</ol>
+</section>

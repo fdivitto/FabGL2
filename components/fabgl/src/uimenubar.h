@@ -240,6 +240,7 @@ private:
   uiMenuPopup *     m_popup;
   int               m_openMenu;      // -1 = none
   int               m_hoverMenu;     // title under the mouse
+  bool              m_opening;       // onOpen() is running
   uiWindow *        m_prevFocused;   // focused window before the menu opened
 };
 

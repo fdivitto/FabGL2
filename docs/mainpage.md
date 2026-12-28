@@ -190,8 +190,9 @@ sound, files, web server, MQTT and language models (LLM), a code editor control 
 <div class="fabgl-feature">
 <b>Emulation</b><br>
 Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 (with the 8087/80287 coprocessor) and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
-8250 UART, 8253 PIT, 8259 PIC, 8237 DMA, MC146818 RTC...).<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair"
+8250 UART, 8253 PIT, 8259 PIC, 8237 DMA, MC146818 RTC...). The CPU Simulator teaches assembly with the same cores:
+<a href="CPUSimulator_Manual.pdf">Manual (PDF)</a> (<a href="CPUSimulator_Manuale.pdf">Italiano</a>).<br>
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair" &middot; @ref app_CPUSimulator "CPU Simulator"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>

@@ -1,0 +1,35 @@
+<section class="appendix">
+<h1>Istruzioni equivalenti</h1>
+
+<p>Come dire la stessa cosa su processori diversi. L'equivalenza non è sempre perfetta: i flag possono essere diversi. Sull'8086 i registri sono esempi.</p>
+
+<table class="compact eq">
+<thead><tr><th></th><th>6502</th><th>8080</th><th>Z80</th><th>8086</th><th>68000</th></tr></thead>
+<tbody>
+<tr><td>A = 5</td><td><code>LDA #5</code></td><td><code>MVI A,5</code></td><td><code>LD A,5</code></td><td><code>mov al,5</code></td><td><code>MOVE.B #5,D0</code></td></tr>
+<tr><td>A = memoria</td><td><code>LDA var</code></td><td><code>LDA var</code></td><td><code>LD A,(var)</code></td><td><code>mov al,[var]</code></td><td><code>MOVE.B var,D0</code></td></tr>
+<tr><td>memoria = A</td><td><code>STA var</code></td><td><code>STA var</code></td><td><code>LD (var),A</code></td><td><code>mov [var],al</code></td><td><code>MOVE.B D0,var</code></td></tr>
+<tr><td>indirizzo in un puntatore</td><td><i>due byte in pagina zero</i></td><td><code>LXI H,var</code></td><td><code>LD HL,var</code></td><td><code>mov bx,var</code></td><td><code>LEA var,A0</code></td></tr>
+<tr><td>A = byte puntato</td><td><code>LDA (ptr),Y</code></td><td><code>MOV A,M</code></td><td><code>LD A,(HL)</code></td><td><code>mov al,[bx]</code></td><td><code>MOVE.B (A0),D0</code></td></tr>
+<tr><td>puntatore + 1</td><td><code>INY</code></td><td><code>INX H</code></td><td><code>INC HL</code></td><td><code>inc bx</code></td><td><code>ADDQ.L #1,A0</code></td></tr>
+<tr><td>A = A + 5</td><td><code>CLC</code> <code>ADC #5</code></td><td><code>ADI 5</code></td><td><code>ADD A,5</code></td><td><code>add al,5</code></td><td><code>ADDQ.B #5,D0</code></td></tr>
+<tr><td>A = A - 5</td><td><code>SEC</code> <code>SBC #5</code></td><td><code>SUI 5</code></td><td><code>SUB 5</code></td><td><code>sub al,5</code></td><td><code>SUBQ.B #5,D0</code></td></tr>
+<tr><td>somma con carry</td><td><code>ADC var</code></td><td><code>ADC B</code></td><td><code>ADC A,B</code></td><td><code>adc al,bl</code></td><td><code>ADDX.B D1,D0</code></td></tr>
+<tr><td>AND, OR, XOR</td><td><code>AND</code> <code>ORA</code> <code>EOR</code></td><td><code>ANA</code> <code>ORA</code> <code>XRA</code></td><td><code>AND</code> <code>OR</code> <code>XOR</code></td><td><code>and</code> <code>or</code> <code>xor</code></td><td><code>AND</code> <code>OR</code> <code>EOR</code></td></tr>
+<tr><td>scorrimento a sinistra</td><td><code>ASL</code></td><td><code>ADD A</code></td><td><code>SLA A</code></td><td><code>shl al,1</code></td><td><code>LSL.B #1,D0</code></td></tr>
+<tr><td>scorrimento a destra</td><td><code>LSR</code></td><td><code>ORA A</code> <code>RAR</code></td><td><code>SRL A</code></td><td><code>shr al,1</code></td><td><code>LSR.B #1,D0</code></td></tr>
+<tr><td>confronto con 5</td><td><code>CMP #5</code></td><td><code>CPI 5</code></td><td><code>CP 5</code></td><td><code>cmp al,5</code></td><td><code>CMP.B #5,D0</code></td></tr>
+<tr><td>salto</td><td><code>JMP x</code></td><td><code>JMP x</code></td><td><code>JP x</code></td><td><code>jmp x</code></td><td><code>BRA x</code></td></tr>
+<tr><td>salto se uguale</td><td><code>BEQ x</code></td><td><code>JZ x</code></td><td><code>JR Z,x</code></td><td><code>je x</code></td><td><code>BEQ x</code></td></tr>
+<tr><td>salto se diverso</td><td><code>BNE x</code></td><td><code>JNZ x</code></td><td><code>JR NZ,x</code></td><td><code>jne x</code></td><td><code>BNE x</code></td></tr>
+<tr><td>salto se minore, senza segno</td><td><code>BCC x</code></td><td><code>JC x</code></td><td><code>JR C,x</code></td><td><code>jb x</code></td><td><code>BCS x</code></td></tr>
+<tr><td>salto se maggiore o uguale</td><td><code>BCS x</code></td><td><code>JNC x</code></td><td><code>JR NC,x</code></td><td><code>jae x</code></td><td><code>BCC x</code></td></tr>
+<tr><td>ciclo, con un contatore</td><td><code>DEX</code> <code>BNE x</code></td><td><code>DCR B</code> <code>JNZ x</code></td><td><code>DJNZ x</code></td><td><code>loop x</code></td><td><code>DBRA D1,x</code></td></tr>
+<tr><td>chiamata, ritorno</td><td><code>JSR</code> <code>RTS</code></td><td><code>CALL</code> <code>RET</code></td><td><code>CALL</code> <code>RET</code></td><td><code>call</code> <code>ret</code></td><td><code>BSR</code> <code>RTS</code></td></tr>
+<tr><td>mettere, riprendere dallo stack</td><td><code>PHA</code> <code>PLA</code></td><td><code>PUSH B</code> <code>POP B</code></td><td><code>PUSH BC</code> <code>POP BC</code></td><td><code>push bx</code> <code>pop bx</code></td><td><code>MOVE.L D0,-(SP)</code> <code>MOVE.L (SP)+,D0</code></td></tr>
+<tr><td>copiare un blocco</td><td><i>ciclo</i></td><td><i>ciclo</i></td><td><code>LDIR</code></td><td><code>rep movsb</code></td><td><i>ciclo con</i> <code>(A0)+,(A1)+</code></td></tr>
+<tr><td>moltiplicare</td><td><i>sottoprogramma</i></td><td><i>sottoprogramma</i></td><td><i>sottoprogramma</i></td><td><code>mul bl</code></td><td><code>MULU D1,D0</code></td></tr>
+<tr><td>abilitare gli interrupt</td><td><code>CLI</code></td><td><code>EI</code></td><td><code>EI</code></td><td><code>sti</code></td><td><code>MOVE #$2000,SR</code></td></tr>
+<tr><td>non fare niente</td><td><code>NOP</code></td><td><code>NOP</code></td><td><code>NOP</code></td><td><code>nop</code></td><td><code>NOP</code></td></tr>
+</tbody></table>
+</section>

@@ -1,0 +1,407 @@
+# Entries of the instruction set chapters (tools/build_cpusim_docs.py).
+# [CPU] starts a CPU. Then an entry per line, in the order of the manual:   NAME, NAME2: example
+# "== id" starts a group, its title is in groups.txt. The lines of the example are separated by |. The result shown in the
+# manual is what the simulator changes executing the line that starts with > (or the last instruction).
+[6502]
+== move
+LDA: LDX #1 | >LDA list,X | list: DB 10,20,30
+LDX: LDX #0
+LDY: LDY #$80
+STA: LDA #7 | >STA value | value: DB 0
+STX: LDX #7 | >STX value | value: DB 0
+STY: LDY #7 | >STY value | value: DB 0
+TAX: LDA #5 | TAX
+TAY: LDA #5 | TAY
+TXA: LDX #0 | TXA
+TYA: LDY #$FF | TYA
+== stack
+TSX: TSX
+TXS: LDX #$FF | TXS
+PHA: LDA #$41 | PHA
+PHP: SEC | PHP
+PLA: LDA #$41 | PHA | LDA #0 | PLA
+PLP: LDA #$C3 | PHA | PLP
+== math
+ADC: CLC | LDA #$7F | ADC #1
+SBC: SEC | LDA #5 | SBC #7
+INC: >INC value | value: DB $FF
+INX: LDX #$FF | INX
+INY: LDY #9 | INY
+DEC: >DEC value | value: DB 0
+DEX: LDX #1 | DEX
+DEY: LDY #0 | DEY
+== logic
+AND: LDA #$5A | AND #$0F
+ORA: LDA #$50 | ORA #$0F
+EOR: LDA #$5A | EOR #$FF
+BIT: LDA #1 | >BIT value | value: DB $C0
+ASL: LDA #$81 | ASL
+LSR: LDA #$81 | LSR
+ROL: SEC | LDA #$40 | ROL
+ROR: SEC | LDA #$40 | ROR
+== compare
+CMP: LDA #5 | CMP #7
+CPX: LDX #7 | CPX #7
+CPY: LDY #9 | CPY #7
+== jump
+BCC, BCS, BEQ, BNE, BMI, BPL, BVC, BVS: LDA #5 | CMP #5 | >BEQ same | NOP | same: NOP
+JMP: >JMP there | NOP | there: NOP
+JSR: >JSR sub | NOP | sub: RTS
+RTS: JSR sub | next: NOP | sub: RTS
+BRK: LDA #1 | >BRK | routine: NOP | ORG $FFFE | DW routine
+RTI: LDA #1 | BRK | NOP | next: NOP | routine: RTI | ORG $FFFE | DW routine
+== flags
+CLC: SEC | CLC
+SEC: CLC | SEC
+CLD: SED | CLD
+SED: SED | CLC | LDA #$19 | ADC #$01
+CLI: CLI
+SEI: CLI | SEI
+CLV: CLC | LDA #$7F | ADC #1 | CLV
+NOP: NOP
+[65C02]
+== cmos
+BRA: >BRA there | NOP | there: NOP
+PHX: LDX #5 | PHX
+PHY: LDY #5 | PHY
+PLX: LDA #5 | PHA | PLX
+PLY: LDA #5 | PHA | PLY
+STZ: >STZ value | value: DB $FF
+TRB: LDA #$0F | >TRB value | value: DB $5A
+TSB: LDA #$0F | >TSB value | value: DB $50
+[8080]
+== move
+MOV: MVI B,5 | MOV A,B
+MVI: MVI A,10
+LXI: LXI H,1234h
+LDA: >LDA value | value: DB 7
+STA: MVI A,7 | >STA value | value: DB 0
+LHLD: >LHLD value | value: DW 1234h
+SHLD: LXI H,1234h | >SHLD value | value: DW 0
+LDAX: LXI D,value | >LDAX D | value: DB 7
+STAX: MVI A,7 | LXI D,value | >STAX D | value: DB 0
+XCHG: LXI H,1234h | LXI D,5678h | XCHG
+== stack
+PUSH: LXI B,1234h | PUSH B
+POP: LXI B,1234h | PUSH B | POP D
+XTHL: LXI B,1234h | PUSH B | LXI H,5678h | XTHL
+SPHL: LXI H,8000h | SPHL
+== math
+ADD: MVI A,200 | MVI B,100 | ADD B
+ADC: STC | MVI A,1 | MVI B,2 | ADC B
+SUB: MVI A,5 | MVI B,7 | SUB B
+SBB: STC | MVI A,9 | MVI B,2 | SBB B
+ADI: MVI A,1 | ADI 9
+ACI: STC | MVI A,1 | ACI 9
+SUI: MVI A,9 | SUI 9
+SBI: STC | MVI A,9 | SBI 9
+INR: MVI A,0FFh | INR A
+DCR: MVI B,1 | DCR B
+INX: LXI H,12FFh | INX H
+DCX: LXI H,1200h | DCX H
+DAD: LXI H,8000h | LXI B,9000h | DAD B
+DAA: MVI A,19h | ADI 1 | DAA
+== logic
+ANA: MVI A,5Ah | MVI B,0Fh | ANA B
+XRA: MVI A,5Ah | XRA A
+ORA: MVI A,50h | MVI B,0Fh | ORA B
+ANI: MVI A,5Ah | ANI 0Fh
+XRI: MVI A,5Ah | XRI 0FFh
+ORI: MVI A,50h | ORI 0Fh
+CMA: MVI A,5Ah | CMA
+RLC: MVI A,81h | RLC
+RRC: MVI A,81h | RRC
+RAL: MVI A,81h | RAL
+RAR: MVI A,81h | RAR
+== compare
+CMP: MVI A,5 | MVI B,7 | CMP B
+CPI: MVI A,7 | CPI 7
+== jump
+JMP, JNZ, JZ, JNC, JC, JPO, JPE, JP, JM: MVI A,7 | CPI 7 | >JZ same | NOP | same: NOP
+PCHL: LXI H,there | >PCHL | NOP | there: NOP
+CALL, CNZ, CZ, CNC, CC, CPO, CPE, CP, CM: >CALL sub | NOP | sub: RET
+RET, RNZ, RZ, RNC, RC, RPO, RPE, RP, RM: CALL sub | next: NOP | sub: RET
+RST: ORG 8 | routine: RET | ORG 100h | >RST 1 | END 100h
+== flags
+STC: STC
+CMC: STC | CMC
+EI: EI
+DI: EI | DI
+== io
+IN: MVI A,5 | OUT LEDS | XRA A | IN LEDS
+OUT: MVI A,'A' | OUT CONOUT
+HLT: HLT
+NOP: NOP
+[Z80]
+== move
+LD: LD HL,value | >LD A,(HL) | value: DB 7
+EX: LD DE,1234h | LD HL,5678h | EX DE,HL
+EXX: LD BC,1234h | EXX
+== stack
+PUSH: LD BC,1234h | PUSH BC
+POP: LD BC,1234h | PUSH BC | POP DE
+== math
+ADD: LD A,200 | ADD A,100
+ADC: SCF | LD A,1 | ADC A,2
+SUB: LD A,5 | SUB 7
+SBC: LD HL,1000h | LD DE,1 | OR A | SBC HL,DE
+INC: LD A,0FFh | INC A
+DEC: LD B,1 | DEC B
+NEG: LD A,5 | NEG
+DAA: LD A,19h | ADD A,1 | DAA
+== logic
+AND: LD A,5Ah | AND 0Fh
+XOR: LD A,5Ah | XOR A
+OR: LD A,50h | OR 0Fh
+CPL: LD A,5Ah | CPL
+RLCA: LD A,81h | RLCA
+RRCA: LD A,81h | RRCA
+RLA: LD A,81h | RLA
+RRA: LD A,81h | RRA
+RLC: LD B,81h | RLC B
+RRC: LD B,81h | RRC B
+RL: LD B,81h | RL B
+RR: LD B,81h | RR B
+SLA: LD B,81h | SLA B
+SRA: LD B,81h | SRA B
+SLL: LD B,81h | SLL B
+SRL: LD B,81h | SRL B
+RLD: LD A,12h | LD HL,value | >RLD | value: DB 34h
+RRD: LD A,12h | LD HL,value | >RRD | value: DB 34h
+BIT: LD A,5Ah | BIT 0,A
+RES: LD A,0FFh | RES 7,A
+SET: LD A,0 | SET 7,A
+== compare
+CP: LD A,5 | CP 7
+CPI: LD A,7 | LD BC,3 | LD HL,list | >CPI | list: DB 5,7,9
+CPIR: LD A,7 | LD BC,3 | LD HL,list | >CPIR | list: DB 7,5,9
+CPD: LD A,7 | LD BC,3 | LD HL,list+2 | >CPD | list: DB 5,7,9
+CPDR: LD A,9 | LD BC,3 | LD HL,list+2 | >CPDR | list: DB 5,7,9
+== jump
+JP: LD A,7 | CP 7 | >JP Z,same | NOP | same: NOP
+JR: LD A,5 | CP 7 | >JR C,lower | NOP | lower: NOP
+DJNZ: LD B,3 | loop: NOP | >DJNZ loop
+CALL: >CALL sub | NOP | sub: RET
+RET: CALL sub | next: NOP | sub: RET
+RETI: CALL sub | next: NOP | sub: RETI
+RETN: CALL sub | next: NOP | sub: RETN
+RST: ORG 8 | routine: RET | ORG 100h | >RST 8 | END 100h
+== block
+LDI: LD HL,text | LD DE,200h | LD BC,2 | >LDI | text: DB "AB"
+LDIR: LD HL,text | LD DE,200h | LD BC,1 | >LDIR | text: DB "A"
+LDD: LD HL,text+1 | LD DE,201h | LD BC,2 | >LDD | text: DB "AB"
+LDDR: LD HL,text | LD DE,200h | LD BC,1 | >LDDR | text: DB "A"
+== flags
+SCF: SCF
+CCF: SCF | CCF
+EI: EI
+DI: EI | DI
+IM: IM 1
+== io
+IN: LD A,5 | OUT (LEDS),A | XOR A | IN A,(LEDS)
+OUT: LD A,'A' | OUT (CONOUT),A
+INI: LD A,5 | OUT (LEDS),A | LD BC,103h | LD HL,200h | INI
+INIR: LD A,5 | OUT (LEDS),A | LD BC,103h | LD HL,200h | INIR
+IND: LD A,5 | OUT (LEDS),A | LD BC,103h | LD HL,200h | IND
+INDR: LD A,5 | OUT (LEDS),A | LD BC,103h | LD HL,200h | INDR
+OUTI: LD BC,200h | LD HL,text | >OUTI | text: DB "AB"
+OTIR: LD BC,100h | LD HL,text | >OTIR | text: DB "A"
+OUTD: LD BC,200h | LD HL,text+1 | >OUTD | text: DB "AB"
+OTDR: LD BC,100h | LD HL,text | >OTDR | text: DB "A"
+HALT: HALT
+NOP: NOP
+[8086]
+== move
+MOV: >mov ax,[value] | value: dw 1234h
+XCHG: mov ax,1 | mov bx,2 | xchg ax,bx
+LEA: mov si,200h | lea bx,[si+8]
+LDS: >lds si,[pointer] | pointer: dw 1234h,2000h
+LES: >les di,[pointer] | pointer: dw 0,0E00h
+XLATB, XLAT: mov bx,table | mov al,2 | >xlatb | table: db 10,20,30
+== stack
+PUSH: mov ax,1234h | push ax
+POP: mov ax,1234h | push ax | pop bx
+PUSHF: stc | pushf
+POPF: mov ax,41h | push ax | popf
+== math
+ADD: mov al,7Fh | add al,1
+ADC: stc | mov ax,1 | adc ax,2
+SUB: mov ax,5 | sub ax,7
+SBB: stc | mov ax,9 | sbb ax,2
+INC: mov ax,0FFFFh | inc ax
+DEC: mov cx,1 | dec cx
+NEG: mov ax,5 | neg ax
+MUL: mov al,20 | mov bl,30 | mul bl
+IMUL: mov al,-2 | mov bl,3 | imul bl
+DIV: mov ax,47 | mov bl,10 | div bl
+IDIV: mov ax,-47 | mov bl,10 | idiv bl
+CBW: mov al,-2 | cbw
+CWD: mov ax,-2 | cwd
+DAA: mov al,19h | add al,1 | daa
+DAS: mov al,20h | sub al,1 | das
+AAA: mov ax,7 | add al,5 | aaa
+AAS: mov ax,105h | sub al,7 | aas
+AAM: mov al,47 | aam
+AAD: mov ax,407h | aad
+== logic
+AND: mov al,5Ah | and al,0Fh
+OR: mov al,50h | or al,0Fh
+XOR: mov ax,1234h | xor ax,ax
+NOT: mov al,5Ah | not al
+TEST: mov al,5Ah | test al,1
+ROL: mov al,81h | rol al,1
+ROR: mov al,81h | ror al,1
+RCL: mov al,81h | rcl al,1
+RCR: mov al,81h | rcr al,1
+SHL, SAL: mov ax,5 | mov cl,3 | shl ax,cl
+SHR: mov al,81h | shr al,1
+SAR: mov al,-8 | sar al,1
+== compare
+CMP: mov ax,5 | cmp ax,7
+== jump
+JMP: >jmp there | nop | there: nop
+CALL: >call sub | nop | sub: ret
+RET: call sub | next: nop | sub: ret
+RETF: push cs | call sub | next: nop | sub: retf
+JO, JNO, JB, JC, JNAE, JAE, JNB, JNC, JE, JZ, JNE, JNZ, JBE, JNA, JA, JNBE, JS, JNS, JP, JPE, JNP, JPO, JL, JNGE, JGE, JNL, JLE, JNG, JG, JNLE: mov ax,-1 | cmp ax,1 | >jl less | nop | less: nop
+JCXZ: xor cx,cx | >jcxz none | nop | none: nop
+LOOP: mov cx,3 | again: nop | >loop again
+LOOPE, LOOPZ: mov cx,3 | again: xor ax,ax | >loope again
+LOOPNE, LOOPNZ: mov cx,3 | mov ax,1 | or ax,ax | again: nop | >loopne again
+== block
+MOVSB: mov si,text | mov di,200h | >movsb | text: db "AB"
+MOVSW: mov si,text | mov di,200h | >movsw | text: db "AB"
+CMPSB: mov si,text | mov di,text+1 | >cmpsb | text: db "AB"
+CMPSW: mov si,list | mov di,list+2 | >cmpsw | list: dw 5,5
+STOSB: mov al,7 | mov di,200h | stosb
+STOSW: mov ax,1234h | mov di,200h | stosw
+LODSB: mov si,text | >lodsb | text: db "AB"
+LODSW: mov si,text | >lodsw | text: db "AB"
+SCASB: mov al,'A' | mov di,text | >scasb | text: db "AB"
+SCASW: mov ax,5 | mov di,list | >scasw | list: dw 7
+REP: mov al,'-' | mov cx,3 | mov di,200h | rep stosb
+REPE, REPZ: mov si,one | mov di,two | mov cx,3 | >repe cmpsb | one: db "ABC" | two: db "ABD"
+REPNE, REPNZ: mov al,'B' | mov di,text | mov cx,3 | >repne scasb | text: db "ABC"
+== flags
+LAHF: stc | lahf
+SAHF: mov ah,41h | sahf
+CLC: stc | clc
+STC: stc
+CMC: stc | cmc
+CLD: std | cld
+STD: std
+CLI: sti | nop | cli
+STI: >sti | nop
+== io
+IN: mov al,5 | out LEDS,al | xor al,al | in al,LEDS
+OUT: mov al,'A' | out CONOUT,al
+INT: ORG 80h | dw routine,0 | ORG 100h | >int 20h | routine: iret
+INT3: ORG 12 | dw routine,0 | ORG 100h | >int3 | routine: iret
+INTO: ORG 16 | dw routine,0 | ORG 100h | mov al,7Fh | add al,1 | >into | routine: iret
+IRET: ORG 80h | dw routine,0 | ORG 100h | int 20h | next: nop | routine: iret
+HLT: hlt
+WAIT: wait
+LOCK: mov ax,1 | >lock xchg ax,[value] | value: dw 0
+NOP: nop
+[80286]
+== real
+PUSHA: mov ax,1 | mov cx,2 | pusha
+POPA: mov ax,1 | pusha | mov ax,0 | popa
+BOUND: ORG 20 | dw routine,0 | ORG 100h | mov bx,9 | >bound bx,[limits] | routine: iret | limits: dw 0,7
+ENTER: enter 4,0
+LEAVE: enter 4,0 | leave
+INSB: mov al,5 | out LEDS,al | mov dx,LEDS | mov di,200h | insb
+INSW: mov dx,LEDS | mov di,200h | mov al,5 | out LEDS,al | insw
+OUTSB: mov dx,CONOUT | mov si,text | >outsb | text: db "AB"
+OUTSW: mov dx,LEDS | mov si,data1 | >outsw | data1: dw 5
+== protected
+SMSW: smsw ax
+LMSW: smsw ax | lmsw ax
+SGDT: sgdt [200h]
+SIDT: sidt [200h]
+LGDT: >lgdt [table] | table: dw 0FFFFh,0,0
+LIDT: >lidt [table] | table: dw 3FFh,0,0
+CLTS: clts
+SLDT, STR, LLDT, LTR, VERR, VERW, LAR, LSL, ARPL: -
+[68000]
+== move
+MOVE: LEA value,A0 | >MOVE.W (A0),D0 | value: DC.W $1234
+MOVEA: MOVEA.W #$8000,A0
+MOVEQ: MOVEQ #-1,D0
+MOVEM: MOVEQ #1,D0 | MOVEQ #2,D1 | MOVEM.L D0/D1,-(A7)
+MOVEP: MOVE.W #$1234,D0 | LEA $1200,A0 | MOVEP.W D0,0(A0)
+LEA: LEA $1200,A0 | LEA 8(A0),A1
+EXG: MOVEQ #1,D0 | MOVEQ #2,D1 | EXG D0,D1
+SWAP: MOVE.L #$12345678,D0 | SWAP D0
+CLR: MOVEQ #-1,D0 | CLR.B D0
+== stack
+PEA: PEA $1200
+LINK: LINK A6,#-4
+UNLK: LINK A6,#-4 | UNLK A6
+== math
+ADD: MOVEQ #$7F,D0 | ADD.B #1,D0
+ADDA: LEA $1200,A0 | ADDA.W #8,A0
+ADDI: >ADDI.W #5,value | value: DC.W 10
+ADDQ: MOVEQ #-1,D0 | ADDQ.L #1,D0
+ADDX: MOVEQ #-1,D0 | ADDQ.L #1,D0 | MOVEQ #5,D1 | ADDX.L D0,D1
+SUB: MOVEQ #5,D0 | MOVEQ #7,D1 | SUB.L D1,D0
+SUBA: LEA $1200,A0 | SUBA.W #8,A0
+SUBI: >SUBI.W #5,value | value: DC.W 10
+SUBQ: MOVEQ #1,D0 | SUBQ.L #1,D0
+SUBX: MOVEQ #0,D0 | SUBQ.L #1,D0 | MOVEQ #5,D1 | MOVEQ #1,D0 | SUBX.L D0,D1
+NEG: MOVEQ #5,D0 | NEG.L D0
+NEGX: MOVEQ #0,D0 | SUBQ.L #1,D0 | MOVEQ #5,D0 | NEGX.L D0
+MULU: MOVE.W #1000,D0 | MULU #200,D0
+MULS: MOVEQ #-2,D0 | MULS #3,D0
+DIVU: MOVEQ #47,D0 | DIVU #10,D0
+DIVS: MOVEQ #-47,D0 | DIVS #10,D0
+EXT: MOVE.B #$FE,D0 | EXT.W D0
+ABCD: MOVE.B #$19,D0 | MOVE.B #$01,D1 | MOVE #0,CCR | ABCD D1,D0
+SBCD: MOVE.B #$20,D0 | MOVE.B #$01,D1 | MOVE #0,CCR | SBCD D1,D0
+NBCD: MOVE.B #$25,D0 | MOVE #0,CCR | NBCD D0
+== logic
+AND: MOVEQ #$5A,D0 | AND.B #$0F,D0
+ANDI: MOVEQ #$5A,D0 | ANDI.B #$F0,D0
+OR: MOVEQ #$50,D0 | OR.B #$0F,D0
+ORI: ORI #1,CCR
+EOR: MOVEQ #$5A,D0 | MOVEQ #$0F,D1 | EOR.B D1,D0
+EORI: MOVEQ #$5A,D0 | EORI.B #$FF,D0
+NOT: MOVEQ #$5A,D0 | NOT.B D0
+ASL: MOVEQ #5,D0 | ASL.L #3,D0
+ASR: MOVEQ #-8,D0 | ASR.L #1,D0
+LSL: MOVE.B #$81,D0 | LSL.B #1,D0
+LSR: MOVE.B #$81,D0 | LSR.B #1,D0
+ROL: MOVE.B #$81,D0 | ROL.B #1,D0
+ROR: MOVE.B #$81,D0 | ROR.B #1,D0
+ROXL: MOVE.B #$81,D0 | ROXL.B #1,D0
+ROXR: MOVE.B #$81,D0 | ROXR.B #1,D0
+BTST: MOVEQ #$5A,D0 | BTST #0,D0
+BCHG: MOVEQ #0,D0 | BCHG #3,D0
+BCLR: MOVEQ #$7F,D0 | BCLR #0,D0
+BSET: MOVEQ #0,D0 | BSET #7,D0
+TAS: >TAS value | value: DC.B 1
+== compare
+CMP: MOVEQ #5,D0 | CMP.L #7,D0
+CMPA: LEA $1200,A0 | CMPA.W #$1200,A0
+CMPI: >CMPI.B #7,value | value: DC.B 9
+CMPM: LEA one,A0 | LEA two,A1 | >CMPM.B (A0)+,(A1)+ | one: DC.B 5 | two: DC.B 5
+TST: MOVEQ #0,D0 | TST.B D0
+== jump
+BRA, BHI, BLS, BCC, BHS, BCS, BLO, BNE, BEQ, BVC, BVS, BPL, BMI, BGE, BLT, BGT, BLE: MOVEQ #-1,D0 | CMP.L #1,D0 | >BLT less | NOP | less: NOP
+BSR: >BSR sub | NOP | sub: RTS
+JMP: LEA there,A0 | >JMP (A0) | NOP | there: NOP
+JSR: >JSR sub | NOP | sub: RTS
+RTS: BSR sub | next: NOP | sub: RTS
+RTR: PEA next | MOVE.W #5,-(A7) | >RTR | next: NOP
+DBRA, DBF: MOVEQ #3,D0 | loop: NOP | >DBRA D0,loop
+DBT, DBHI, DBLS, DBCC, DBCS, DBNE, DBEQ, DBVC, DBVS, DBPL, DBMI, DBGE, DBLT, DBGT, DBLE: MOVEQ #3,D0 | loop: TST.B D0 | >DBEQ D0,loop
+ST, SF, SHI, SLS, SCC, SCS, SNE, SEQ, SVC, SVS, SPL, SMI, SGE, SLT, SGT, SLE: MOVEQ #5,D0 | CMP.L #5,D0 | SEQ D1
+== system
+TRAP: ORG $80 | DC.L routine | ORG $1000 | >TRAP #0 | routine: RTE
+TRAPV: ORG $1C | DC.L routine | ORG $1000 | MOVE #2,CCR | >TRAPV | routine: RTE
+CHK: ORG $18 | DC.L routine | ORG $1000 | MOVEQ #9,D0 | >CHK #7,D0 | routine: RTE
+ILLEGAL: ORG $10 | DC.L routine | ORG $1000 | >ILLEGAL | routine: RTE
+RTE: ORG $80 | DC.L routine | ORG $1000 | TRAP #0 | next: NOP | routine: RTE
+STOP: STOP #$2700
+RESET: RESET
+NOP: NOP

@@ -1,0 +1,175 @@
+<section class="chapter">
+<h1>Il 6502 e il 65C02</h1>
+
+<p class="lead">Tre registri, 56 istruzioni, e un prezzo di 25 dollari quando gli altri ne costavano centinaia. Il 6502 è piccolo, ma quello che gli manca in registri ce l'ha in modi di raggiungere la memoria.</p>
+
+<h2>Registri</h2>
+
+<ul>
+<li><b>A</b>, l'accumulatore: i calcoli si fanno qui.</li>
+<li><b>X</b> e <b>Y</b>, gli indici: contatori e posizioni nelle tabelle.</li>
+<li><b>S</b>, lo stack pointer: 8 bit, lo stack è sempre nella pagina 1, da $0100 a $01FF.</li>
+<li><b>PC</b>, 16 bit, e <b>P</b>, i flag.</li>
+</ul>
+
+{{flags 6502}}
+
+<p>LDA, LDX, LDY e tutti i trasferimenti cambiano N e Z: dopo aver caricato un valore si può già saltare se è zero.</p>
+
+<h2>I modi di raggiungere la memoria</h2>
+
+<p>I primi 256 byte di memoria, la <b>pagina zero</b>, hanno istruzioni più corte e più veloci: sono quasi altri 256 registri. L'assembler sceglie da solo la forma corta quando l'indirizzo è minore di $100.</p>
+
+<!-- check: A=33 -->
+<pre class="asm 6502 trace">
+start   LDA #10         ; il numero 10
+        STA $20         ; pagina zero
+        LDX #2
+        LDA list,X      ; indirizzo + X
+        LDA #<list      ; byte basso dell'indirizzo
+        STA $30
+        LDA #>list      ; byte alto
+        STA $31
+        LDY #2
+        LDA ($30),Y     ; puntatore in $30, + Y
+        RTS
+list    DB 11,22,33
+</pre>
+
+<p>L'ultima forma è la più importante: il puntatore è in due byte della pagina zero, e Y si sposta lungo i dati. È l'HL del 6502, ma se ne possono avere 128.</p>
+
+<p><code>($30,X)</code> è diverso: X viene sommato <i>prima</i> di leggere il puntatore, per sceglierne uno da una tabella di puntatori. Si usa di rado.</p>
+
+<h2>Somme e sottrazioni</h2>
+
+<p>C'è solo la somma con carry. Prima del primo byte il carry va azzerato a mano, con CLC; prima di una sottrazione va <i>messo a 1</i>, con SEC, perché sul 6502 il carry a 1 vuol dire "nessun prestito".</p>
+
+<!-- check: total.w=1500 -->
+<pre class="asm 6502 trace">
+; total = first + second, 16 bit
+        CLC
+        LDA first
+        ADC second
+        STA total
+        LDA first+1
+        ADC second+1    ; + carry dei byte bassi
+        STA total+1
+        RTS
+first   DW 1000
+second  DW 500
+total   DW 0
+</pre>
+
+<p>Dopo un confronto (CMP, CPX, CPY): BEQ se uguale, BCC se minore, BCS se maggiore o uguale.</p>
+
+<h2>Cicli</h2>
+
+<p>Il ciclo più naturale scende verso zero, perché DEX e DEY impostano i flag. Con BPL è compreso anche l'elemento 0:</p>
+
+<!-- check: pixels=8 -->
+<pre class="asm 6502">
+start   LDX #7
+copy    LDA colors,X
+        STA SCREEN,X
+        DEX
+        BPL copy        ; 7, 6, ... 0
+        RTS
+colors  DB 9,10,11,12,13,14,15,7
+</pre>
+
+<p>Gli indici hanno 8 bit: un ciclo arriva a 256 byte. Per un blocco più grande si aumenta il byte alto del puntatore dopo ogni pagina, come qui:</p>
+
+<!-- check: pixels=1024 -->
+<pre class="asm 6502">
+; riempie il display: 4 pagine di 256 byte
+ptr     EQU $10
+start   LDA #<SCREEN
+        STA ptr
+        LDA #>SCREEN
+        STA ptr+1
+        LDX #4
+        LDY #0
+        LDA #9
+fill    STA (ptr),Y
+        INY
+        BNE fill        ; 256 volte
+        INC ptr+1       ; pagina seguente
+        DEX
+        BNE fill
+        RTS
+</pre>
+
+<h2>Stack e sottoprogrammi</h2>
+
+<p>JSR chiama, RTS ritorna, PHA e PLA mettono e riprendono A, PHP e PLP i flag. X e Y passano per A: <code>TXA</code>, <code>PHA</code>. L'indirizzo messo sullo stack da JSR è quello del suo ultimo byte: è uno in meno della prossima
+istruzione. Importa solo a chi ci gioca.</p>
+
+<p>Non c'è un salto breve incondizionato: si usa JMP, o un salto con una condizione che si sa vera.</p>
+
+<h2>Interrupt</h2>
+
+<p>L'indirizzo della routine è in $FFFE. CLI abilita gli interrupt (<i>azzera</i> il flag di disabilitazione I), RTI termina la routine. Il processore salva da solo i flag, ma non A, X e Y.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm 6502">
+start   LDA #25
+        STA TIMER
+        CLI
+wait    JMP wait
+
+tick    PHA
+        INC LEDS
+        PLA
+        RTI
+
+        ORG $FFFE
+        DW tick
+</pre>
+
+<p>BRK è un interrupt chiamato dal programma, con lo stesso vettore. Nel simulatore un BRK senza vettore termina il programma: è comodo per fermarsi a metà.</p>
+
+<h2>Modo decimale</h2>
+
+<p>Dopo SED le somme e le sottrazioni sono in BCD, senza bisogno di correzioni. Alla fine, ricordare CLD.</p>
+
+<!-- check: A=63h -->
+<pre class="asm 6502 trace">
+        SED
+        CLC
+        LDA #$38
+        ADC #$25        ; 38 + 25 = 63
+        CLD
+        RTS
+</pre>
+
+<h2>Il 65C02</h2>
+
+<p>La versione CMOS corregge alcuni difetti e aggiunge le istruzioni che mancavano a tutti. Tutti i programmi del 6502 funzionano, tranne quelli che usavano le istruzioni non documentate.</p>
+
+<!-- check: A=8 -->
+<pre class="asm 65C02 trace">
+start   STZ $20         ; zero, senza A
+        LDX #7
+        PHX             ; X direttamente sullo stack
+        LDX #0
+        PLX
+        LDA #<value
+        STA $30
+        LDA #>value
+        STA $31
+        LDA ($30)       ; puntatore senza indice
+        INC             ; A + 1
+        BRA end         ; salta sempre
+        NOP
+end     RTS
+value   DB 7
+</pre>
+
+<ul>
+<li><code>STZ</code> scrive zero; <code>TSB</code> e <code>TRB</code> mettono a 1 e azzerano bit in memoria.</li>
+<li><code>PHX</code> <code>PHY</code> <code>PLX</code> <code>PLY</code>; <code>INC</code> e <code>DEC</code> su A; <code>BRA</code>.</li>
+<li>La forma <code>(zp)</code> senza indice, <code>JMP (addr,X)</code> per le tabelle di indirizzi, BIT con una costante e con X.</li>
+</ul>
+
+<p>Le istruzioni WAI e STP, che fermano il processore, non ci sono nel simulatore.</p>
+</section>

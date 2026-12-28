@@ -1,0 +1,105 @@
+<section class="chapter">
+<h1>Un programma, sette processori</h1>
+
+<p class="lead">Chi conosce un assembly li conosce tutti, o quasi: le idee sono le stesse, cambiano le parole. Questo capitolo li mette fianco a fianco.</p>
+
+<h2>Lo stesso ciclo</h2>
+
+<p>La somma dei numeri da 1 a 10. Sullo Z80:</p>
+
+<!-- check: sum=55 -->
+<pre class="asm Z80 list">
+start:  LD A,0
+        LD B,10
+loop:   ADD A,B
+        DJNZ loop
+        LD (sum),A
+        RET
+sum:    DB 0
+</pre>
+
+<p>L'8080 è il padre dello Z80: lo stesso codice macchina, ma altri nomi e niente DJNZ.</p>
+
+<!-- check: sum=55 -->
+<pre class="asm 8080 list">
+start:  MVI A,0
+        MVI B,10
+loop:   ADD B
+        DCR B
+        JNZ loop
+        STA sum
+        RET
+sum:    DB 0
+</pre>
+
+<p>Il 6502 ha pochi registri e usa molto la memoria. Non può sommare X ad A: il numero passa per un byte di memoria.</p>
+
+<!-- check: sum=55 -->
+<pre class="asm 6502 list">
+start   LDA #0
+        LDX #10
+loop    STX value
+        CLC
+        ADC value
+        DEX
+        BNE loop
+        STA sum
+        RTS
+value   DB 0
+sum     DB 0
+</pre>
+
+<p>L'8086 ha registri di 16 bit, e una sua istruzione per i cicli:</p>
+
+<!-- check: sum.w=55 -->
+<pre class="asm 8086 list">
+start:  mov ax,0
+        mov cx,10
+again:  add ax,cx
+        loop again
+        mov [sum],ax
+        ret
+sum:    dw 0
+</pre>
+
+<p>Il 68000 ha registri di 32 bit, tutti uguali. Prima viene la sorgente, poi la destinazione:</p>
+
+<!-- check: sum.l=55 -->
+<pre class="asm 68000 list">
+start   MOVEQ #0,D0
+        MOVEQ #10,D1
+loop    ADD.L D1,D0
+        SUBQ.L #1,D1
+        BNE loop
+        MOVE.L D0,sum
+        RTS
+        EVEN
+sum     DC.L 0
+</pre>
+
+<h2>Le differenze principali</h2>
+
+<table class="compact">
+<thead><tr><th></th><th>6502</th><th>8080, Z80</th><th>8086, 80286</th><th>68000</th></tr></thead>
+<tbody>
+<tr><td>Registri per i programmi</td><td>A, X, Y di 8 bit</td><td>7 di 8 bit, anche a coppie</td><td>8 di 16 bit</td><td>8 dati e 8 indirizzi, 32 bit</td></tr>
+<tr><td>Memoria</td><td>64 KB</td><td>64 KB</td><td>1 MB, a segmenti</td><td>16 MB (64 KB nel simulatore)</td></tr>
+<tr><td>Ordine degli operandi</td><td>uno solo</td><td>destinazione, sorgente</td><td>destinazione, sorgente</td><td>sorgente, destinazione</td></tr>
+<tr><td>Una costante</td><td><code>#10</code></td><td><code>10</code></td><td><code>10</code></td><td><code>#10</code></td></tr>
+<tr><td>La memoria a un indirizzo</td><td><code>name</code></td><td><code>(name)</code> sullo Z80</td><td><code>[name]</code></td><td><code>name</code></td></tr>
+<tr><td>Word in memoria</td><td>prima il byte basso</td><td>prima il byte basso</td><td>prima il byte basso</td><td>prima il byte alto, indirizzi pari</td></tr>
+<tr><td>Carry dopo una sottrazione</td><td>1 = nessun prestito</td><td>1 = prestito</td><td>1 = prestito</td><td>1 = prestito</td></tr>
+<tr><td>Copiare cambia i flag</td><td>sì, caricando</td><td>no</td><td>no</td><td>sì</td></tr>
+<tr><td>Stack</td><td>256 byte, pagina 1</td><td>ovunque</td><td>ovunque</td><td>ovunque</td></tr>
+<tr><td>Dispositivi</td><td>in memoria</td><td>in memoria e porte</td><td>in memoria e porte</td><td>in memoria</td></tr>
+<tr><td>Interrupt del timer</td><td>vettore in $FFFE</td><td>indirizzo 38h</td><td>vettore 8, in 20h</td><td>vettore in $64</td></tr>
+<tr><td>Primo indirizzo del programma</td><td>$0600</td><td>0100h</td><td>0100h</td><td>$1000</td></tr>
+</tbody></table>
+
+<p>Due di queste righe causano gran parte degli errori di chi cambia processore: le costanti, perché <code>LDA 10</code> sul 6502 legge il byte all'indirizzo 10; e il carry del 6502, che nelle sottrazioni è al contrario.</p>
+
+<h2>Da un processore all'altro</h2>
+
+<p>L'appendice C ha la tabella delle istruzioni equivalenti. Un buon esercizio: prendere un programma della Parte II e riscriverlo per un altro processore. Gli esempi del simulatore (<kbd>F4</kbd>) sono in gran parte gli stessi programmi
+per tutte le CPU: si possono leggere fianco a fianco.</p>
+</section>

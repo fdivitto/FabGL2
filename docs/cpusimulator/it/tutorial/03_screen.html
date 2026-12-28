@@ -1,0 +1,118 @@
+<section class="chapter">
+<h1>Lo schermo</h1>
+
+<p class="lead">Tutto quello che il processore contiene è in una sola schermata. Questo capitolo spiega ogni parte, e che cosa si può fare con il
+mouse.</p>
+
+<figure class="shot w80"><img src="apps/Developing/CPUSimulator/screenshots/cpusimulator_1.webp">
+<figcaption>Un programma per lo Z80 fermo dentro un sottoprogramma, con un breakpoint</figcaption></figure>
+
+<h2>Menu e barra dei comandi</h2>
+
+<p>La prima riga ha il menu, il nome del file (con un segno se è stato modificato) e il nome del simulatore. La barra dei comandi ha, da
+sinistra:</p>
+
+<ul>
+<li>la <b>CPU</b>: un clic apre l'elenco dei processori;</li>
+<li><b>RESET</b>, <b>BACK</b>, <b>STEP</b>, <b>OVER</b>, <b>OUT</b>, <b>RUN</b>: gli stessi comandi dei tasti descritti nel capitolo 4;</li>
+<li>la <b>velocità</b>: un clic sulle barre, su - e +, o la rotella del mouse;</li>
+<li>lo <b>stato</b> del processore:</li>
+</ul>
+
+<table class="compact nowrap">
+<thead><tr><th>Stato</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>READY</td><td>Il programma è stato caricato, nessuna istruzione è ancora stata eseguita</td></tr>
+<tr><td>RUN</td><td>Il programma è in esecuzione</td></tr>
+<tr><td>WAIT INT</td><td>Il programma è in esecuzione, ma il processore è fermo su un'istruzione come HALT e aspetta un interrupt</td></tr>
+<tr><td>PAUSE</td><td>Il programma è fermo e può continuare</td></tr>
+<tr><td>BREAK</td><td>Il programma è arrivato a un breakpoint</td></tr>
+<tr><td>DONE</td><td>Il programma è finito</td></tr>
+<tr><td>HALTED</td><td>Il processore si è fermato, e nessun interrupt può svegliarlo</td></tr>
+<tr><td>ERROR</td><td>Il programma ha fatto qualcosa che non poteva; il motivo è sotto l'editor</td></tr>
+</tbody></table>
+
+<h2>Editor</h2>
+
+<p>Il margine a sinistra del testo ha, per ogni riga:</p>
+
+<ul>
+<li>un <b>pallino rosso</b>, se c'è un breakpoint: si mette e si toglie con un clic;</li>
+<li>una <b>freccia</b>, sulla prossima istruzione da eseguire;</li>
+<li>l'<b>indirizzo</b> in memoria;</li>
+<li>il <b>codice macchina</b>, fino a 4 byte; un + vuol dire che ce ne sono altri.</li>
+</ul>
+
+<p>Mentre si scrive una riga non ancora finita, il margine mostra tre puntini. Se quando la si lascia la riga è ancora sbagliata, mostra
+<b>! ERROR</b>.</p>
+
+<h2>Le tre righe di spiegazione</h2>
+
+<p>Sotto l'editor ci sono tre righe di testo. Quello che dicono dipende da che cosa si sta facendo.</p>
+
+<table class="compact nowrap">
+<thead><tr><th>Parola</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>HELP</td><td>Che cosa fa l'istruzione sotto il cursore (mentre si scrive)</td></tr>
+<tr><td>FLAGS</td><td>I flag che l'istruzione sotto il cursore può cambiare</td></tr>
+<tr><td>ERROR</td><td>Che cosa c'è di sbagliato nella riga del cursore</td></tr>
+<tr><td>NEXT</td><td>Che cosa fa la prossima istruzione da eseguire (durante l'esecuzione)</td></tr>
+<tr><td>DID</td><td>Che cosa ha cambiato l'ultima istruzione: registri, byte di memoria, flag, caratteri sulla console</td></tr>
+</tbody></table>
+
+<p>La terza riga ha i messaggi: perché il programma si è fermato, quanti errori ci sono, la posizione del cursore e la dimensione del programma.
+Quando il mouse è sopra un flag, ne dice il nome.</p>
+
+<h2>Registri e flag</h2>
+
+<p>Il pannello REGISTERS cambia con il processore. I valori sono esadecimali; quelli cambiati dall'ultima istruzione sono evidenziati. Sotto ci
+sono i flag, una casella per ciascuno, accesa quando il flag è 1.</p>
+
+<p>Un clic su un registro lo seleziona: sotto i flag si vede il suo valore anche in decimale, e i suoi bit, una casella per ciascuno. Con il mouse
+si può cambiare quasi tutto mentre il programma è in pausa:</p>
+
+<ul>
+<li>doppio clic su un registro: una finestra chiede il nuovo valore, in esadecimale, o il nome di un'etichetta;</li>
+<li>clic su un flag: da 0 a 1, o da 1 a 0;</li>
+<li>clic su un bit del registro selezionato: lo stesso.</li>
+</ul>
+
+<div class="tip"><p>Provare a premere sui bit di un registro guardando come cambia il suo valore decimale: è il modo più rapido per prendere
+confidenza con i numeri binari.</p></div>
+
+<h2>Stack</h2>
+
+<p>Il pannello STACK mostra gli ultimi valori messi sullo stack, con i loro indirizzi. La freccia indica la cima. Se un valore è l'indirizzo di ritorno di
+un sottoprogramma, accanto c'è il numero della riga dove il programma tornerà; <i>end</i> è l'indirizzo che termina il programma. A che cosa
+serve lo stack lo spiega il capitolo 11.</p>
+
+<h2>Memoria, console, etichette, trace</h2>
+
+<p>Il pannello in basso ha quattro pagine: si scelgono con un clic sul nome, o con <kbd>F11</kbd> si passa alla successiva.</p>
+
+<p><b>MEMORY</b> mostra la memoria: a sinistra l'indirizzo, 16 byte per riga, e a destra gli stessi byte come caratteri. Il program counter, i byte
+cambiati dall'ultima istruzione e quelli scritti durante l'esecuzione hanno colori diversi. Per cambiare un byte si fa clic e si battono due cifre
+esadecimali. I tasti cursore e <kbd>PgSu</kbd> <kbd>PgGiù</kbd> si spostano nella memoria; <b>GO TO</b> chiede un indirizzo o il nome di
+un'etichetta. Con <b>FOLLOW</b> acceso, il pannello va da solo dove il programma scrive.</p>
+
+<p><b>CONSOLE</b> contiene il testo scritto dal programma (capitolo 14).</p>
+
+<p><b>LABELS</b> è l'elenco dei nomi definiti dal programma, con i loro valori.</p>
+
+<p><b>TRACE</b> è l'elenco delle ultime istruzioni eseguite. Quando un programma finisce in un posto inatteso, la trace dice che strada ha
+fatto.</p>
+
+<h2>Display e dispositivi</h2>
+
+<p>In basso a destra c'è il display, 32 x 32 pixel, con i led, il numero di istruzioni e di cicli di clock eseguiti, la velocità misurata, l'ultimo tasto
+ricevuto dal programma e il timer. Un clic sul display manda la tastiera al programma: lo dice la scritta <code>KEYS &gt; KEY</code>.
+<kbd>F5</kbd> lo fa da solo.</p>
+
+<h2>Colori, testo e tastiera</h2>
+
+<p>Il menu <b>View</b> ha i colori dello schermo (fosfori verdi, ambra, ciano e blu, o nero su carta), un testo più grande per l'editor, i numeri di riga e
+la disposizione della tastiera. Le impostazioni restano quando la scheda viene spenta.</p>
+
+<figure class="shot w60"><img src="apps/Developing/CPUSimulator/screenshots/cpusimulator_3.webp">
+<figcaption>Il 68000, con lo schermo ambra</figcaption></figure>
+</section>

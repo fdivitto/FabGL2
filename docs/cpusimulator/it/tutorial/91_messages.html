@@ -1,0 +1,171 @@
+<section class="appendix">
+<h1>Messaggi</h1>
+
+<p>I messaggi dell'assembler, per argomento, e quelli che fermano un programma. Il simulatore li scrive in inglese: qui c'è la spiegazione.</p>
+
+<h2>Scrivere la riga</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>Unknown instruction</td><td>La parola non è un'istruzione di questo processore, né una direttiva. Forse è di un altro processore, o l'etichetta che la precede non è nella prima colonna</td></tr>
+<tr><td>Unknown instruction after the prefix</td><td>Dopo REP o LOCK serve un'istruzione che esiste</td></tr>
+<tr><td>Operand missing</td><td>Manca un operando: l'istruzione ha bisogno di qualcos'altro</td></tr>
+<tr><td>Too many operands</td><td>C'è un operando, o una virgola, di troppo</td></tr>
+<tr><td>This instruction has no operands</td><td>L'istruzione non ha operandi: scrivere solo il suo nome</td></tr>
+<tr><td>This instruction has one operand</td><td>L'istruzione ha un operando: una virgola, o un operando, di troppo o mancante</td></tr>
+<tr><td>This instruction has two operands</td><td>Lo stesso, con due operandi</td></tr>
+<tr><td>Wrong operand</td><td>L'istruzione non accetta un operando scritto così: guardare le sue forme nel riferimento</td></tr>
+<tr><td>This instruction doesn't have these operands</td><td>L'istruzione esiste, ma non in questa combinazione: guardare le sue forme nel riferimento</td></tr>
+<tr><td>Value missing</td><td>Manca un valore: serve un numero o un nome</td></tr>
+<tr><td>Address missing</td><td>Manca un indirizzo: serve un numero o un nome, come destinazione o posizione in memoria</td></tr>
+<tr><td>Address missing before (PC)</td><td>Scrivere <code>name(PC)</code></td></tr>
+<tr><td>Quote missing at the end of the text</td><td>Mancano le virgolette finali: un testo comincia e finisce con lo stesso segno</td></tr>
+<tr><td>A character is written 'A'</td><td>Tra apici ci deve essere un solo carattere</td></tr>
+<tr><td>Wrong number (hexadecimal: $1F or 1Fh)</td><td>Una cifra è seguita da qualcosa che non è una cifra</td></tr>
+<tr><td>Wrong hexadecimal number</td><td>C'è una cifra che non è 0-9, A-F</td></tr>
+<tr><td>Wrong binary number</td><td>C'è una cifra che non è 0 o 1</td></tr>
+<tr><td>Division by zero</td><td>Divisione per zero, in un'espressione calcolata dall'assembler</td></tr>
+</tbody></table>
+
+<h2>Nomi</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>Unknown name. A number must start with a digit: 0A5h</td><td>Il nome non è definito nel programma. Se doveva essere un numero esadecimale, metterci davanti uno 0</td></tr>
+<tr><td>Wrong character in the name</td><td>Solo lettere, cifre e <code>_</code></td></tr>
+<tr><td>Name already defined in another line</td><td>Due etichette hanno lo stesso nome: usare i nomi locali, che cominciano con un punto</td></tr>
+<tr><td>A name can't start with a digit</td><td>Le etichette cominciano con una lettera, <code>_</code> o un punto</td></tr>
+<tr><td>Name too long</td><td>Nome troppo lungo: al massimo 27 caratteri</td></tr>
+<tr><td>This name is a register</td><td>È il nome di un registro: sceglierne un altro per l'etichetta</td></tr>
+<tr><td>This name is already used by the simulator</td><td>È uno dei dispositivi: SCREEN, CONOUT, KEY...</td></tr>
+<tr><td>Name missing before EQU</td><td>Scrivere <code>name EQU value</code></td></tr>
+</tbody></table>
+
+<h2>Valori e dimensioni</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>The value doesn't fit in 8 bits</td><td>Il valore non sta in 8 bit: da -128 a 255</td></tr>
+<tr><td>The value doesn't fit in 16 bits</td><td>Il valore non sta in 16 bit: da -32768 a 65535</td></tr>
+<tr><td>The operands have different sizes</td><td>Per esempio un registro di 8 bit e uno di 16</td></tr>
+<tr><td>Unknown size: write BYTE or WORD before the operand</td><td>8086: niente dice quanto è grande l'operando in memoria</td></tr>
+<tr><td>The number must be from 0 to 7</td><td>8080: RST n</td></tr>
+<tr><td>The number must be from 0 to 15</td><td>68000: TRAP</td></tr>
+<tr><td>The constant must be from 1 to 8</td><td>68000: ADDQ, SUBQ e gli scorrimenti</td></tr>
+<tr><td>The constant must be from -128 to 127</td><td>68000: MOVEQ</td></tr>
+<tr><td>The bit must be from 0 to 7</td><td>Un byte ha 8 bit</td></tr>
+<tr><td>The bit must be from 0 to 31</td><td>68000: in un registro dati</td></tr>
+<tr><td>The displacement must be from -128 to 127</td><td>Z80: <code>(IX+d)</code></td></tr>
+<tr><td>The displacement with an index must be from -128 to 127</td><td>68000: <code>d(An,Xn)</code></td></tr>
+<tr><td>The displacement doesn't fit in 16 bits</td><td>68000: <code>d(An)</code>, da -32768 a 32767</td></tr>
+<tr><td>The interrupt mode can be 0, 1 or 2</td><td>Z80: IM</td></tr>
+<tr><td>The address must be 00h 08h 10h 18h 20h 28h 30h 38h</td><td>Z80: RST chiama solo questi indirizzi</td></tr>
+<tr><td>The address must be in the 64 KB of memory</td><td>Per ORG: da 0 a 65535</td></tr>
+<tr><td>The size can be .B .W .L</td><td>68000: il suffisso dell'istruzione</td></tr>
+<tr><td>The size can be .W or .L</td><td>68000: questa istruzione non lavora con i byte</td></tr>
+<tr><td>The size can be only .B</td><td>68000: la dimensione può essere solo .B</td></tr>
+<tr><td>The size can be only .W</td><td>68000: la dimensione può essere solo .W</td></tr>
+<tr><td>The size of an address is .W or .L</td><td>68000: <code>name.W</code>, <code>name.L</code></td></tr>
+<tr><td>With a data register the size is .L</td><td>68000: le istruzioni sui bit lavorano su tutto il registro</td></tr>
+<tr><td>In memory the size is .B</td><td>68000: le stesse istruzioni, su un byte di memoria</td></tr>
+<tr><td>Bytes can't be used with the address registers</td><td>68000: usare .W o .L</td></tr>
+<tr><td>Only 16 bit registers and words can be used</td><td>8086: questa istruzione non ha una forma per i byte</td></tr>
+<tr><td>Only words can be pushed on the stack</td><td>8086: usare il registro di 16 bit</td></tr>
+<tr><td>In memory only words can be shifted</td><td>68000: e di un posto solo</td></tr>
+</tbody></table>
+
+<h2>Registri e forme</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>Register expected: A B C D E H L</td><td>Z80: serve un registro</td></tr>
+<tr><td>Register expected: A B C D E H L M</td><td>8080: serve un registro</td></tr>
+<tr><td>Register pair expected: BC DE HL AF IX IY</td><td>Z80: serve una coppia di registri</td></tr>
+<tr><td>Register pair expected: B D H PSW</td><td>8080: una coppia si chiama con la sua prima lettera</td></tr>
+<tr><td>Register pair expected: B D H SP</td><td>8080: con PUSH e POP c'è PSW al posto di SP</td></tr>
+<tr><td>Segment register expected: ES CS SS DS</td><td>8086: serve un registro di segmento</td></tr>
+<tr><td>A register can't be used here</td><td>Serve un numero o un indirizzo, non un registro</td></tr>
+<tr><td>The first operand must be A</td><td>I calcoli a 8 bit si fanno in A</td></tr>
+<tr><td>Condition expected: NZ Z NC C</td><td>Z80: JR conosce solo quattro condizioni; per le altre usare JP</td></tr>
+<tr><td>Condition expected: NZ Z NC C PO PE P M</td><td>Z80: JP, CALL e RET</td></tr>
+<tr><td>EX has the forms: DE,HL  AF,AF'  (SP),HL  (SP),IX  (SP),IY</td><td>Z80: le uniche forme di EX</td></tr>
+<tr><td>IN has the forms: A,(n)  r,(C)</td><td>Z80: le uniche forme di IN</td></tr>
+<tr><td>OUT has the forms: (n),A  (C),r</td><td>Z80: le uniche forme di OUT</td></tr>
+<tr><td>Only SP can be loaded from another pair (HL, IX, IY)</td><td>Z80: copiare le due metà con due LD, o usare PUSH e POP</td></tr>
+<tr><td>MOV M,M doesn't exist</td><td>8080: il suo codice macchina è quello di HLT</td></tr>
+<tr><td>The index can be X or Y</td><td>6502: l'indice può essere X o Y</td></tr>
+<tr><td>Indirect addressing is ($nn,X) or ($nn),Y</td><td>6502: le due forme con un puntatore</td></tr>
+<tr><td>This instruction doesn't have this addressing mode</td><td>6502: guardare le sue forme nel riferimento</td></tr>
+<tr><td>Only one operand can be in memory</td><td>8086: passare per un registro</td></tr>
+<tr><td>Wrong address: use one of BX BP and one of SI DI, plus a constant</td><td>8086: tra le parentesi non si possono usare altri registri</td></tr>
+<tr><td>A segment register can't be loaded with a constant: use a register</td><td>8086: <code>mov ax,n</code>, poi <code>mov ds,ax</code></td></tr>
+<tr><td>POP CS doesn't exist</td><td>8086: POP CS non esiste</td></tr>
+<tr><td>CS changes only with a far jump</td><td>8086: JMP FAR, CALL FAR, RETF</td></tr>
+<tr><td>The 8086 shifts by 1 or by CL</td><td>Mettere il numero in CL, o usare l'80286</td></tr>
+<tr><td>The operands must be AL or AX, and DX or a port 0..255</td><td>8086: IN e OUT</td></tr>
+<tr><td>The operands must be a 16 bit register and a [memory address]</td><td>8086: LEA, LDS, LES, BOUND</td></tr>
+<tr><td>The second operand of CMP must be a register</td><td>68000: confrontare nell'ordine opposto, o caricare prima il valore</td></tr>
+<tr><td>The address must be in an address register</td><td>68000: solo A0-A7 possono essere puntatori</td></tr>
+<tr><td>The index must be a register: D0.W, A1.L...</td><td>68000: l'indice deve essere un registro</td></tr>
+</tbody></table>
+
+<h2>Salti</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>Too far: the destination must be within -128..+127 bytes</td><td>Troppo lontano. Usare un salto lungo: JP sullo Z80, JMP sul 6502 e sull'8086, .W sul 68000</td></tr>
+<tr><td>Too far from the instruction</td><td>68000: la destinazione è a più di 32 KB</td></tr>
+<tr><td>A short branch can't go to the next instruction</td><td>68000: il codice di una distanza zero vuol dire un'altra cosa</td></tr>
+<tr><td>The 68000 has only .S and .W branches</td><td>Quelli più lunghi sono arrivati con il 68020</td></tr>
+</tbody></table>
+
+<h2>Un altro processore</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>The program is for another CPU: change it in the toolbar</td><td>La direttiva CPU indica un processore diverso da quello scelto</td></tr>
+<tr><td>This instruction needs a 65C02</td><td>Il 6502 non ha questa istruzione</td></tr>
+<tr><td>This addressing mode needs a 65C02</td><td>Il 6502 non ha questo modo di indirizzamento</td></tr>
+<tr><td>This instruction needs an 80286</td><td>L'8086 non ha questa istruzione</td></tr>
+<tr><td>This form of IMUL needs an 80286</td><td>L'8086 moltiplica solo per AL o AX</td></tr>
+<tr><td>PUSH of a constant needs an 80286</td><td>Mettere la costante in un registro</td></tr>
+</tbody></table>
+
+<h2>Direttive e posizioni</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>Number of bytes missing</td><td>DS deve sapere quanti sono i byte</td></tr>
+<tr><td>ORG needs a value already defined</td><td>I nomi usati devono essere definiti nelle righe precedenti</td></tr>
+<tr><td>The size needs a value already defined</td><td>Lo stesso, per DS</td></tr>
+<tr><td>ALIGN needs a value from 1 to 4096</td><td>Di solito è una potenza di due</td></tr>
+<tr><td>The program goes over the 64 KB of memory</td><td>Il programma esce dai 64 KB di memoria: controllare ORG e DS</td></tr>
+<tr><td>Instruction at an odd address: use EVEN before it</td><td>68000: istruzione a un indirizzo dispari</td></tr>
+<tr><td>Words at an odd address: use EVEN before them</td><td>68000: word a un indirizzo dispari</td></tr>
+</tbody></table>
+
+<h2>Durante l'esecuzione</h2>
+
+<table class="compact msgs">
+<thead><tr><th>Messaggio</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td>End of the program: N instructions, N clock cycles</td><td>Il programma è ritornato a chi l'aveva chiamato: va tutto bene</td></tr>
+<tr><td>Stopped at a breakpoint. F5 goes on</td><td>La prossima istruzione ha un breakpoint; F5 continua</td></tr>
+<tr><td>CPU halted</td><td>Il processore è fermo e gli interrupt sono disabilitati, o il timer è spento</td></tr>
+<tr><td>BRK: end of the program</td><td>6502: BRK senza una routine in $FFFE</td></tr>
+<tr><td>There is no program at...</td><td>PC punta a memoria dove il programma non ha messo niente: manca un RET, o lo stack non è in pari, o un salto va a un indirizzo sbagliato</td></tr>
+<tr><td>Interrupt N: there is no routine, the vector at... is 0</td><td>8086, 80286: un interrupt, una INT o un errore di divisione, ma nella tabella non c'è un indirizzo</td></tr>
+<tr><td>Exception N: there is no routine, the vector at... is 0</td><td>68000: lo stesso, per le sue eccezioni</td></tr>
+<tr><td>Read at..., outside the 64 KB of memory</td><td>68000: lettura con un puntatore sbagliato</td></tr>
+<tr><td>Write at..., outside the 64 KB of memory</td><td>68000: scrittura con un puntatore sbagliato</td></tr>
+<tr><td>Address error: word or long at an odd address</td><td>68000: usare EVEN, o controllare il puntatore</td></tr>
+<tr><td>The instruction $xx stops the CPU</td><td>6502: un'istruzione non documentata che blocca il processore; di solito vuol dire che si stanno eseguendo dei dati</td></tr>
+</tbody></table>
+</section>

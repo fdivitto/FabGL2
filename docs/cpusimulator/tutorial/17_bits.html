@@ -1,0 +1,129 @@
+<section class="chapter">
+<h1>Working with bits</h1>
+
+<p class="lead">A byte is a number, but it is also a row of eight switches. Graphics, devices and keyboards are full of switches.</p>
+
+<h2>AND, OR, XOR</h2>
+
+<p>These three instructions combine A with another byte, bit by bit:</p>
+
+<table class="compact">
+<thead><tr><th>Instruction</th><th>The bit of the result is 1 if</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td><code>AND</code></td><td>both bits are 1</td><td>clears the bits where the second operand (the <i>mask</i>) is 0, keeps the others</td></tr>
+<tr><td><code>OR</code></td><td>at least one of the two is 1</td><td>sets the bits where the mask is 1</td></tr>
+<tr><td><code>XOR</code></td><td>the two bits are different</td><td>inverts the bits where the mask is 1</td></tr>
+</tbody></table>
+
+<pre class="asm Z80 trace">
+        LD A,%01011010
+        AND %00001111   ; only the low 4 bits
+        OR %11000000    ; sets bits 7 and 6
+        XOR %11111111   ; inverts all of them
+        XOR A           ; always 0
+        RET
+</pre>
+
+<p>Click on A in the simulator to see its bits. <code>XOR A</code> is the shortest way to put zero in A. CPL inverts all the bits of A, like XOR
+with FFh.</p>
+
+<p>A few examples of use:</p>
+
+<ul>
+<li><code>AND 1</code>: is the number odd? The result is 0 if it is even.</li>
+<li><code>AND 15</code>: the remainder of the division by 16; it works with every power of two.</li>
+<li><code>OR '0'</code>: from the number 7 to the character '7', whose code is 37h.</li>
+<li><code>AND 0DFh</code>: from lower to upper case, for the letters.</li>
+</ul>
+
+<h2>A single bit</h2>
+
+<p>SET sets a bit, RES clears it, BIT checks it: the flag Z becomes 1 if the bit is 0. They work on every register, and in memory with HL.</p>
+
+<pre class="asm Z80 trace">
+        LD B,0
+        SET 3,B
+        BIT 3,B         ; it is 1: Z = 0
+        RES 3,B
+        BIT 3,B         ; it is 0: Z = 1
+        RET
+</pre>
+
+<h2>Shifts</h2>
+
+<p>Moving all the bits by one place to the left multiplies by two, like adding a zero at the end of a decimal number multiplies by ten. To
+the right, it divides by two. The bit that goes out ends up in the carry.</p>
+
+<pre class="asm Z80 trace">
+        LD B,13
+        SLA B           ; x 2
+        SLA B           ; x 2 again
+        SRL B           ; / 2
+        LD B,-8
+        SRA B           ; / 2, keeping the sign
+        RET
+</pre>
+
+<p>SRL puts a zero in bit 7: right for unsigned numbers. SRA keeps the sign, for the signed ones.</p>
+
+<h2>Rotations</h2>
+
+<p>In a rotation the bit that goes out on one side comes back in from the other. In RL and RR the carry is part of the circle, like a ninth bit: this
+is what joins several bytes, as you will see in the next chapter.</p>
+
+<pre class="asm Z80 trace">
+        LD A,%10000001
+        RLCA            ; bit 7 into bit 0 and C
+        RRCA            ; back
+        SCF             ; C = 1
+        RLA             ; C enters on the right
+        RET
+</pre>
+
+<h2>The running light</h2>
+
+<p>The leds of the simulator are the bits of the byte <code>LEDS</code>. A rotation makes a light run along them:</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; run it at 25 instructions per second
+start:  LD A,1
+loop:   OUT (LEDS),A
+        RLCA            ; to the next led
+        JR loop
+</pre>
+
+<h2>A byte in binary</h2>
+
+<p>Since a shift puts the bits into the carry, one at a time, writing a number in binary is a short loop:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD A,105
+        CALL binary
+        RET
+
+; writes A in binary
+binary: LD C,A
+        LD B,8          ; 8 bits
+bit7:   LD A,'0'
+        SLA C           ; bit 7 into the carry
+        ADC A,0         ; '0' + carry: '0' or '1'
+        OUT (CONOUT),A
+        DJNZ bit7
+        RET
+</pre>
+<pre class="output">
+01101001
+</pre>
+
+<p>ADC, "add with carry", adds the carry too: here it transforms the bit into a character without any jump.</p>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Count how many bits are 1 in a byte.</li>
+<li>Make the light run to the right end and then come back.</li>
+<li>Exchange the high half and the low half of A (12h becomes 21h).</li>
+</ol>
+</section>

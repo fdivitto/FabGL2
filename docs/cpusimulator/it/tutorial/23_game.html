@@ -1,0 +1,169 @@
+<section class="chapter">
+<h1>Un gioco completo</h1>
+
+<p class="lead">Dal cielo cadono rocce, e una piccola nave deve evitarle. Bastano circa 130 righe, e niente che non si sia già visto.</p>
+
+<h2>L'idea</h2>
+
+<p>Prima delle istruzioni, conviene scrivere il programma a parole:</p>
+
+<ol>
+<li>cancellare il display, mettere la nave a metà della penultima riga;</li>
+<li>aspettare il prossimo fotogramma;</li>
+<li>leggere la tastiera e muovere la nave;</li>
+<li>far scendere tutto di una riga;</li>
+<li>mettere una nuova roccia in cima, in una colonna a caso;</li>
+<li>se dov'è la nave c'è una roccia, il gioco è finito: scrivere il punteggio;</li>
+<li>altrimenti aggiungere 1 al punteggio, e tornare al 2.</li>
+</ol>
+
+<p>Ogni punto diventa un sottoprogramma, o poco più. L'idea migliore è la quarta: il programma non deve ricordare dove sono le rocce, perché sono già sul display.</p>
+
+<h2>Il programma</h2>
+
+<!-- check: end=any -->
+<pre class="asm Z80 long">
+; Rocce: evitale con i tasti sinistra e destra
+; Da eseguire a REAL
+        CPU Z80
+
+SHIP    EQU SCREEN + 30*32      ; riga della nave
+ROCK    EQU 6                   ; colori
+COLOR   EQU 14
+
+start:  LD HL,SCREEN            ; cancella il display
+        LD DE,SCREEN+1
+        LD BC,1023
+        LD (HL),0
+        LDIR
+        LD A,16
+        LD (column),A
+        LD HL,0
+        LD (score),HL
+
+frame:  CALL wait
+        CALL place              ; cancella la nave
+        LD (HL),0
+        CALL keys
+        CALL scroll
+        CALL newrock
+        CALL place
+        LD A,(HL)               ; che cosa c'è adesso?
+        CP ROCK
+        JR Z,over
+        LD (HL),COLOR           ; disegna la nave
+        LD HL,(score)
+        INC HL
+        LD (score),HL
+        JR frame
+
+over:   LD (HL),12              ; scontro
+        LD HL,(score)
+        CALL decimal
+        LD A,10
+        OUT (CONOUT),A
+        RET
+
+; HL = indirizzo della nave. Cambia DE
+place:  LD A,(column)
+        LD E,A
+        LD D,0
+        LD HL,SHIP
+        ADD HL,DE
+        RET
+
+; muove la nave. Cambia A, B, HL
+keys:   IN A,(KEY)
+        LD B,A
+        XOR A
+        OUT (KEY),A
+        LD HL,column
+        LD A,B
+        CP 130
+        JR Z,left
+        CP 131
+        RET NZ                  ; un altro tasto, o nessuno
+        LD A,(HL)
+        CP 31
+        RET Z                   ; già al bordo
+        INC (HL)
+        RET
+left:   LD A,(HL)
+        OR A
+        RET Z
+        DEC (HL)
+        RET
+
+; tutte le righe giù di una, dal basso
+scroll: LD HL,SCREEN + 31*32 - 1
+        LD DE,SCREEN + 32*32 - 1
+        LD BC,31*32
+        LDDR
+        LD HL,SCREEN            ; la prima diventa vuota
+        LD B,32
+clear:  LD (HL),0
+        INC HL
+        DJNZ clear
+        RET
+
+; una roccia in una colonna a caso
+newrock:
+        IN A,(RND)
+        AND 31
+        LD E,A
+        LD D,0
+        LD HL,SCREEN
+        ADD HL,DE
+        LD (HL),ROCK
+        RET
+
+; aspetta 4/50 di secondo
+wait:   IN A,(TICKS)
+        ADD A,4
+        LD B,A
+same:   IN A,(TICKS)
+        CP B
+        JR NZ,same
+        RET
+
+; scrive HL in decimale
+decimal:
+        XOR A                   ; HL / 10
+        LD B,16
+bit15:  ADD HL,HL
+        RLA
+        CP 10
+        JR C,no
+        SUB 10
+        INC L
+no:     DJNZ bit15
+        PUSH AF                 ; resto: la cifra
+        LD A,H
+        OR L
+        CALL NZ,decimal
+        POP AF
+        ADD A,'0'
+        OUT (CONOUT),A
+        RET
+
+column: DB 0
+score:  DW 0
+</pre>
+
+<h2>Come funziona</h2>
+
+<ul>
+<li><b>L'ordine conta.</b> La nave viene cancellata prima di far scendere tutto, altrimenti lascerebbe una scia che va in basso. Viene disegnata dopo aver guardato che cosa c'è al suo posto.</li>
+<li><b>LDDR</b> è LDIR al contrario: comincia dall'ultimo byte. Qui è indispensabile: sorgente e destinazione si sovrappongono, e copiando dall'inizio la prima riga finirebbe su tutte le altre.</li>
+<li><b>Il punteggio</b> è una word, e viene scritto con il sottoprogramma <code>decimal</code> del capitolo 13, con la divisione al suo interno.</li>
+</ul>
+
+<h2>Farlo proprio</h2>
+
+<ul>
+<li>Due rocce per riga, o una riga sì e una no: la difficoltà è tutta in <code>newrock</code>.</li>
+<li>Più veloce con il passare del tempo: il 4 di <code>wait</code> può essere una variabile che cala ogni 100 punti.</li>
+<li>Stelle da raccogliere: un altro colore, un altro confronto.</li>
+<li>La velocità sui led, una nuova partita alla pressione di un tasto, una nave larga tre pixel.</li>
+</ul>
+</section>

@@ -1,0 +1,13 @@
+move|Moving data|Spostare i dati
+stack|Stack|Stack
+math|Arithmetic|Aritmetica
+logic|Logic, shifts and bits|Logica, scorrimenti e bit
+compare|Comparisons|Confronti
+jump|Jumps and subroutines|Salti e sottoprogrammi
+flags|Flags and interrupts|Flag e interrupt
+cmos|New instructions of the 65C02|Istruzioni nuove del 65C02
+io|Input, output and control|Input, output e controllo
+block|Blocks and strings|Blocchi e stringhe
+real|New instructions of the 80286|Istruzioni nuove dell'80286
+protected|Protected mode instructions|Istruzioni per il modo protetto
+system|Exceptions and control|Eccezioni e controllo

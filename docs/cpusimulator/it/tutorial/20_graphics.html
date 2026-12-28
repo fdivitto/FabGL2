@@ -1,0 +1,164 @@
+<section class="chapter">
+<h1>Grafica</h1>
+
+<p class="lead">Il display è un pezzo di memoria: scrivere un numero lì accende un pixel. Tutta la grafica dei computer del passato, e molta di quella di oggi, comincia da qui.</p>
+
+<h2>Il display</h2>
+
+<p>Il display ha 32 righe di 32 pixel, e comincia all'indirizzo <code>SCREEN</code>, E000h. Ogni byte è un pixel e contiene il suo colore:</p>
+
+<table class="compact">
+<thead><tr><th>Numero</th><th>Colore</th><th>Numero</th><th>Colore</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>nero</td><td>8</td><td>grigio scuro</td></tr>
+<tr><td>1</td><td>blu</td><td>9</td><td>blu chiaro</td></tr>
+<tr><td>2</td><td>verde</td><td>10</td><td>verde chiaro</td></tr>
+<tr><td>3</td><td>ciano</td><td>11</td><td>ciano chiaro</td></tr>
+<tr><td>4</td><td>rosso</td><td>12</td><td>rosso chiaro</td></tr>
+<tr><td>5</td><td>magenta</td><td>13</td><td>magenta chiaro</td></tr>
+<tr><td>6</td><td>marrone</td><td>14</td><td>giallo</td></tr>
+<tr><td>7</td><td>grigio</td><td>15</td><td>bianco</td></tr>
+</tbody></table>
+
+<p>Il pixel alla riga <i>r</i> e colonna <i>c</i> è all'indirizzo <code>SCREEN + r x 32 + c</code>.</p>
+
+<h2>Un pixel dove si vuole</h2>
+
+<p>Moltiplicare per 32 vuol dire scorrere cinque volte a sinistra. Questo sottoprogramma calcola l'indirizzo di un pixel; servirà in molti programmi con la grafica:</p>
+
+<!-- check: HL=E265h, pixels=1 -->
+<pre class="asm Z80">
+start:  LD D,19         ; riga
+        LD E,5          ; colonna
+        CALL address
+        LD (HL),15
+        RET
+
+; HL = indirizzo del pixel alla riga D, colonna E. Cambia A
+address:
+        LD L,D
+        LD H,0
+        ADD HL,HL       ; x 2
+        ADD HL,HL       ; x 4
+        ADD HL,HL       ; x 8
+        ADD HL,HL       ; x 16
+        ADD HL,HL       ; x 32
+        LD A,L
+        ADD A,E         ; + colonna: sta in L
+        LD L,A
+        LD A,H
+        ADD A,SCREEN / 256
+        LD H,A
+        RET
+</pre>
+
+<h2>Linee</h2>
+
+<p>Da un pixel a quello alla sua destra l'indirizzo cresce di 1; a quello sotto, di 32. Una linea orizzontale e una verticale sono diverse solo per questo numero:</p>
+
+<!-- check: pixels=63 -->
+<pre class="asm Z80">
+; una croce
+start:  LD HL,SCREEN + 16*32
+        LD DE,1         ; verso destra
+        CALL line
+        LD HL,SCREEN + 16
+        LD DE,32        ; in basso
+        CALL line
+        RET
+
+; 32 pixel da HL, a distanza DE. Cambia B, HL
+line:   LD B,32
+pixel:  LD (HL),11
+        ADD HL,DE
+        DJNZ pixel
+        RET
+</pre>
+
+<p>Con DE = 33 la linea è una diagonale; con -32 va in su.</p>
+
+<h2>Disegni</h2>
+
+<p>Un piccolo disegno, uno <b>sprite</b>, è una tabella di colori copiata sul display, una riga alla volta. Qui ogni riga è scritta con un bit per pixel, così un disegno di 8 x 8 occupa solo 8 byte, e nel programma
+lo si vede:</p>
+
+<!-- check: pixels=46 -->
+<pre class="asm Z80">
+start:  LD HL,SCREEN + 12*32 + 12
+        LD IX,alien
+        LD C,8          ; 8 righe
+row:    LD A,(IX+0)     ; bit della riga
+        INC IX
+        LD B,8
+pixel:  RLCA            ; bit seguente nel carry
+        JR NC,empty
+        LD (HL),10
+empty:  INC HL
+        DJNZ pixel
+        LD DE,32 - 8
+        ADD HL,DE       ; riga seguente
+        DEC C
+        JR NZ,row
+        RET
+
+alien:  DB %00111100
+        DB %01111110
+        DB %11111111
+        DB %11011011
+        DB %11111111
+        DB %01111110
+        DB %01100110
+        DB %11000011
+</pre>
+
+<p>Dove il bit è 0 il programma non scrive niente: resta visibile lo sfondo. Cambiando i bit si può disegnare il proprio.</p>
+
+<h2>Movimento</h2>
+
+<p>Per muovere un oggetto: disegnarlo, aspettare, cancellarlo, spostarlo, e ricominciare.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; una palla che rimbalza tra i bordi. Da eseguire a REAL
+start:  LD HL,SCREEN + 15*32
+        LD DE,1         ; direzione
+        LD C,0          ; colonna
+frame:  LD (HL),14      ; disegna
+        CALL wait
+        LD (HL),0       ; cancella
+        ADD HL,DE       ; sposta
+        LD A,C
+        ADD A,E         ; colonna + direzione
+        LD C,A
+        JR Z,turn       ; bordo sinistro
+        CP 31
+        JR NZ,frame     ; nemmeno il destro
+turn:   XOR A           ; DE = 0 - DE
+        SUB E
+        LD E,A
+        LD A,0          ; LD conserva il carry
+        SBC A,D
+        LD D,A
+        JR frame
+
+; aspetta 1/50 di secondo
+wait:   IN A,(TICKS)
+        LD B,A
+same:   IN A,(TICKS)
+        CP B
+        JR Z,same
+        RET
+</pre>
+
+<p>La direzione è un numero da sommare all'indirizzo: 1 verso destra, -1 verso sinistra. Ai bordi cambia segno; dato che ha 16 bit, la sottrazione si fa in due metà, con il carry.</p>
+
+<p>Il sottoprogramma <code>wait</code> guarda l'orologio del computer, descritto nel prossimo capitolo: senza, la palla sarebbe troppo veloce per essere vista.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Disegnare una scacchiera: 8 x 8 caselle di 4 x 4 pixel. (Il colore dipende da un bit della riga e da uno della colonna: usare XOR.)</li>
+<li>Far camminare l'alieno da sinistra a destra.</li>
+<li>Far rimbalzare la palla su tutti e quattro i lati.</li>
+</ol>
+</section>

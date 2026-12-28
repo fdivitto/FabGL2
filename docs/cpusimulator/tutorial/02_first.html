@@ -1,0 +1,87 @@
+<section class="chapter">
+<h1>Your first program</h1>
+
+<p class="lead">Ten minutes to meet the simulator: open an example, execute it one instruction at a time, go back, change it.</p>
+
+<h2>Open an example</h2>
+
+<p>The first time, the simulator starts with the Z80 and with the first example of that processor, <i>First steps</i>. If you see something
+else, press <kbd>F10</kbd>, open the menu <b>CPU</b> and choose <b>Z80</b>; then press <kbd>F4</kbd>, select <i>First steps</i> and press
+<kbd>Enter</kbd>.</p>
+
+<p>This is the beginning of the program, as the editor shows it:</p>
+
+<pre class="asm Z80 list">
+start:  LD A,7          ; A = 7
+        ADD A,5         ; A = 7 + 5
+        LD (result),A   ; into the memory
+        SUB 12          ; 0: Z is set
+        SUB 1           ; -1: S and C are set
+        RET             ; end
+
+result: DB 0
+</pre>
+
+<p>On the left there is what the processor sees. <code>0100</code> is the address in memory of the first instruction,
+<code>3E07</code> its machine code: two bytes, 3E, which means "load the register A with the number that follows", and 07, the number.
+All these numbers are hexadecimal; if you don't know them, chapter 6 is for you. The words in the middle, <code>LD A,7</code>, are the
+same instruction written for people. The part of the simulator that translates one into the other is the <b>assembler</b>, and it
+works while you type.</p>
+
+<p>What follows a semicolon is a comment: it is for the reader, the assembler ignores it.</p>
+
+<h2>One instruction at a time</h2>
+
+<p>The small arrow on the left is on the first instruction: it is the next one to be executed. Press <kbd>F7</kbd>. Several
+things happen:</p>
+
+<ul>
+<li>in the panel REGISTERS, <b>A</b> becomes 07 and lights up, because it has just changed;</li>
+<li><b>PC</b>, the program counter, goes from 0100 to 0102: it always holds the address of the next instruction;</li>
+<li>the arrow moves to the second line;</li>
+<li>under the editor, <b>DID</b> tells what the instruction did (<code>A 00&gt;07</code>) and <b>NEXT</b> explains the instruction
+that will be executed now.</li>
+</ul>
+
+<p>Go on with <kbd>F7</kbd> and compare what you see with this table:</p>
+
+<pre class="asm Z80 trace">
+start:  LD A,7          ; A = 7
+        ADD A,5         ; A = 7 + 5
+        LD (result),A   ; into the memory
+        SUB 12          ; 0: Z is set
+        SUB 1           ; -1: S and C are set
+        RET             ; end
+
+result: DB 0
+</pre>
+
+<p>7 + 5 is 12, which in hexadecimal is 0C. The third instruction copies A into a byte of memory that the program calls
+<code>result</code>: look for it in the panel MEMORY, at the bottom of the screen. The two subtractions also change the <b>flags</b>, the
+row of letters below the registers: Z turns on when a result is zero, S when it is negative. The last instruction, RET, ends the
+program.</p>
+
+<h2>Going back</h2>
+
+<p>Press <kbd>SHIFT+F7</kbd>. The processor goes back one instruction, with the registers, the flags, the memory and the screen as they
+were before. You can go back up to 1000 instructions. No real processor can do this, and it is perhaps the most useful key of the
+simulator: when something surprises you, go back and look at it again.</p>
+
+<p><kbd>F2</kbd> starts again from the beginning, <kbd>F5</kbd> runs the program without stopping.</p>
+
+<h2>Change the program</h2>
+
+<p>Now change the program. Move the cursor to the first line, replace 7 with 100, and watch the machine code change from
+<code>3E07</code> to <code>3E64</code> while you type. Press <kbd>F2</kbd>, then <kbd>F7</kbd> twice: A becomes 69, that is 105.</p>
+
+<p>Try to write something wrong, for example <code>LD A,700</code>. The margin shows a red ERROR, and the explanation is under the editor:
+"The value doesn't fit in 8 bits". A is one byte and can hold numbers from 0 to 255.</p>
+
+<p>Then move the cursor on any instruction and press <kbd>F1</kbd>: the help opens at its description.</p>
+
+<h2>What's next</h2>
+
+<p>The nine examples of each processor (ten for the 65C02 and the 80286) are a tour of what assembly can do: loops, text, subroutines, graphics, interrupts, keyboard.
+Open them with <kbd>F4</kbd>, run them with <kbd>F5</kbd>, and don't worry if you don't understand everything: at the end of Part II you
+will.</p>
+</section>

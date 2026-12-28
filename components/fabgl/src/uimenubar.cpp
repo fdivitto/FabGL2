@@ -50,7 +50,7 @@ public:
 
   void show(int menu, bool highlightFirst);
   void hide();
-  bool isOpen()   { return m_open; }
+  void repaintItem(uiMenuBar::Item const * item);
 
 private:
 
@@ -66,7 +66,7 @@ private:
   Rect itemRect(int index);
   int  itemAt(int y);
   void setHighlight(int index);
-  void moveHighlight(int direction);
+  int  nextSelectable(int index, int direction);
   void paintPopup(Rect const & area);
   bool isChooseKey(uiKeyEventInfo const & key, int * item);
 
@@ -128,24 +128,34 @@ void uiMenuPopup::setHighlight(int index)
 }
 
 
-void uiMenuPopup::moveHighlight(int direction)
+// first selectable item after "index" (-1 = none) in that direction, "index" itself when there are no others
+int uiMenuPopup::nextSelectable(int index, int direction)
 {
   int count = (int) items().size();
-  int index = m_highlight;
+  int next  = index;
   for (int i = 0; i < count; ++i) {
-    index = index < 0 ? (direction > 0 ? 0 : count - 1) : (index + direction + count) % count;
-    if (selectable(index)) {
-      setHighlight(index);
-      return;
-    }
+    next = next < 0 ? (direction > 0 ? 0 : count - 1) : (next + direction + count) % count;
+    if (selectable(next))
+      return next;
   }
+  return index;
+}
+
+
+// repaints an item if it belongs to the menu on the screen
+void uiMenuPopup::repaintItem(uiMenuBar::Item const * item)
+{
+  if (m_open)
+    for (int i = 0; i < (int) items().size(); ++i)
+      if (&items()[i] == item)
+        repaint(itemRect(i));
 }
 
 
 void uiMenuPopup::show(int menu, bool highlightFirst)
 {
   m_menu      = menu;
-  m_highlight = -1;
+  m_highlight = highlightFirst ? nextSelectable(-1, 1) : -1;
   m_keyDown   = VK_NONE;
 
   // size: widest text + widest shortcut
@@ -170,10 +180,7 @@ void uiMenuPopup::show(int menu, bool highlightFirst)
   Size screen  = app()->rootWindow()->size();
   int x = imax(0, imin(barRect.X1 + title.x, screen.width - width));
   int y = barRect.Y2 + 1;
-  app()->reshapeWindow(this, Rect(x, y, x + width - 1, y + height - 1));
-
-  if (highlightFirst)
-    moveHighlight(1);
+  Rect newRect(x, y, x + width - 1, y + height - 1);
 
   if (!m_open) {
     // the popup takes only the focus: changing the active window would repaint the whole frame twice (deactivated
@@ -183,7 +190,12 @@ void uiMenuPopup::show(int menu, bool highlightFirst)
     app()->showWindow(this, true);
     app()->setFocusedWindow(this);
   }
-  repaint();
+
+  // painted only once: a change of position or size already paints the whole window
+  if (rect(uiOrigin::Parent) == newRect)
+    repaint();
+  else
+    app()->reshapeWindow(this, newRect);
 }
 
 
@@ -274,6 +286,10 @@ void uiMenuPopup::processEvent(uiEvent * event)
     return;
   }
 
+  // show() paints the menu
+  if (event->id == UIEVT_SHOW)
+    return;
+
   uiWindow::processEvent(event);
 
   if (!m_open)
@@ -313,10 +329,10 @@ void uiMenuPopup::processEvent(uiEvent * event)
       m_keyDown = key.VK;
       switch (key.VK) {
         case VK_UP:
-          moveHighlight(-1);
+          setHighlight(nextSelectable(m_highlight, -1));
           break;
         case VK_DOWN:
-          moveHighlight(1);
+          setHighlight(nextSelectable(m_highlight, 1));
           break;
         case VK_LEFT:
         case VK_RIGHT:
@@ -378,6 +394,7 @@ uiMenuBar::uiMenuBar(uiWindow * parent, const Point & pos, const Size & size, bo
     m_popup(nullptr),
     m_openMenu(-1),
     m_hoverMenu(-1),
+    m_opening(false),
     m_prevFocused(nullptr)
 {
   objectType().uiMenuBar = true;
@@ -495,20 +512,22 @@ uiMenuBar::Item * uiMenuBar::findItem(int id)
 
 void uiMenuBar::setItemEnabled(int id, bool value)
 {
-  if (auto item = findItem(id)) {
+  auto item = findItem(id);
+  if (item && item->enabled != value) {
     item->enabled = value;
-    if (m_popup && m_popup->isOpen())
-      m_popup->repaint();
+    if (m_popup && !m_opening)
+      m_popup->repaintItem(item);
   }
 }
 
 
 void uiMenuBar::setItemChecked(int id, bool value)
 {
-  if (auto item = findItem(id)) {
+  auto item = findItem(id);
+  if (item && item->checked != value) {
     item->checked = value;
-    if (m_popup && m_popup->isOpen())
-      m_popup->repaint();
+    if (m_popup && !m_opening)
+      m_popup->repaintItem(item);
   }
 }
 
@@ -551,7 +570,10 @@ void uiMenuBar::openMenu(int menu, bool highlightFirst)
 {
   if (menu < 0 || menu >= menuCount() || !m_popup)
     return;
+  // the items changed here are painted by show()
+  m_opening = true;
   onOpen(menu);
+  m_opening = false;
   if (m_openMenu < 0)
     m_prevFocused = app()->focusedWindow();
   int prev = m_openMenu;

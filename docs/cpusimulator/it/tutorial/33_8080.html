@@ -1,0 +1,92 @@
+<section class="chapter">
+<h1>L'8080</h1>
+
+<p class="lead">Il processore dell'Altair 8800, quello da cui è cominciato tutto. Chi conosce lo Z80 lo conosce già quasi per intero: cambiano solo i nomi.</p>
+
+<h2>Registri</h2>
+
+<p>A, B, C, D, E, H, L, a coppie BC, DE, HL; SP, PC, F. Nelle istruzioni una coppia si chiama con la sua prima lettera: <code>LXI H,1234h</code> carica HL, <code>INX D</code> aumenta DE. <b>PSW</b> è A con i flag. Il byte di memoria
+all'indirizzo in HL si chiama <b>M</b>, e si usa come un registro.</p>
+
+{{flags 8080}}
+
+<p>Rispetto allo Z80 non ci sono IX, IY e la seconda serie di registri, i salti relativi e DJNZ, le istruzioni sui blocchi e sui singoli bit, la sottrazione a 16 bit. Il flag P dice sempre la parità, mai l'overflow.</p>
+
+<h2>Spostare i dati</h2>
+
+<!-- check: result=12 -->
+<pre class="asm 8080 trace">
+start:  MVI A,7         ; costante
+        MOV B,A         ; destinazione, sorgente
+        LXI H,value     ; costante di 16 bit
+        MOV A,M         ; byte in HL
+        ADD B
+        STA result      ; byte a un indirizzo
+        XCHG            ; scambia DE e HL
+        RET
+value:  DB 5
+result: DB 0
+</pre>
+
+<p>Nell'8080 il modo di raggiungere la memoria è scritto nel <i>nome</i> dell'istruzione, non nei suoi operandi: MVI per una costante, LDA per un indirizzo, LDAX per l'indirizzo in una coppia, MOV con M per HL. È la differenza principale nel
+modo di scrivere: lo Z80 ha LD per tutto.</p>
+
+<h2>Condizioni</h2>
+
+<p>Anche le condizioni sono nei nomi. Sono otto, per i salti, le chiamate e i ritorni:</p>
+
+<table class="compact">
+<thead><tr><th>Condizione</th><th>Salto</th><th>Chiamata</th><th>Ritorno</th></tr></thead>
+<tbody>
+<tr><td>sempre</td><td>JMP</td><td>CALL</td><td>RET</td></tr>
+<tr><td>Z = 0</td><td>JNZ</td><td>CNZ</td><td>RNZ</td></tr>
+<tr><td>Z = 1</td><td>JZ</td><td>CZ</td><td>RZ</td></tr>
+<tr><td>C = 0</td><td>JNC</td><td>CNC</td><td>RNC</td></tr>
+<tr><td>C = 1</td><td>JC</td><td>CC</td><td>RC</td></tr>
+<tr><td>P = 0</td><td>JPO</td><td>CPO</td><td>RPO</td></tr>
+<tr><td>P = 1</td><td>JPE</td><td>CPE</td><td>RPE</td></tr>
+<tr><td>S = 0</td><td>JP</td><td>CP</td><td>RP</td></tr>
+<tr><td>S = 1</td><td>JM</td><td>CM</td><td>RM</td></tr>
+</tbody></table>
+
+<div class="warn"><p>Attenzione a JP e CP. Sull'8080 vogliono dire "salta se positivo" e "chiama se positivo"; sullo Z80 sono il normale salto e il confronto. Il confronto dell'8080 è CMP, o CPI con una costante.</p></div>
+
+<h2>Un esempio completo</h2>
+
+<!-- check: end=finished -->
+<pre class="asm 8080">
+; il testo, poi la somma di una lista
+start:  LXI H,text
+        CALL print
+        LXI H,list
+        MVI B,4         ; quanti
+        XRA A
+next:   ADD M           ; A = A + (HL)
+        INX H
+        DCR B
+        JNZ next
+        ADI '0'         ; una cifra sola
+        OUT CONOUT
+        RET
+
+; scrive la stringa in HL
+print:  MOV A,M
+        ORA A
+        RZ              ; 0: fine
+        OUT CONOUT
+        INX H
+        JMP print
+
+text:   DB "Somma:",0
+list:   DB 1,2,3,2
+</pre>
+<pre class="output">
+Somma:8
+</pre>
+
+<h2>Interrupt</h2>
+
+<p>EI li abilita, DI li disabilita. Il timer chiama RST 7, cioè l'indirizzo 38h, come sullo Z80 nel modo 1. La routine salva i flag con <code>PUSH PSW</code> e finisce con EI e RET: RETI non esiste.</p>
+
+<div class="tip"><p>Il codice macchina dell'8080 vale anche per lo Z80: scegliendo lo Z80 e scrivendo in memoria i byte di un programma dell'8080, funziona. Il contrario non è vero.</p></div>
+</section>

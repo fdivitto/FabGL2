@@ -1,0 +1,118 @@
+<section class="chapter">
+<h1>The screen</h1>
+
+<p class="lead">Everything the processor has is on one screen. This chapter explains each part, and what you can do with the
+mouse.</p>
+
+<figure class="shot w80"><img src="apps/Developing/CPUSimulator/screenshots/cpusimulator_1.webp">
+<figcaption>A Z80 program stopped inside a subroutine, with a breakpoint</figcaption></figure>
+
+<h2>Menu and toolbar</h2>
+
+<p>The first line has the menu, the name of the file (with a mark if it has been changed) and the name of the simulator. The toolbar
+has, from the left:</p>
+
+<ul>
+<li>the <b>CPU</b>: a click opens the list of the processors;</li>
+<li><b>RESET</b>, <b>BACK</b>, <b>STEP</b>, <b>OVER</b>, <b>OUT</b>, <b>RUN</b>: the same commands of the keys described in chapter 4;</li>
+<li>the <b>speed</b>: a click on the bars, on - and +, or the wheel of the mouse;</li>
+<li>the <b>state</b> of the processor:</li>
+</ul>
+
+<table class="compact nowrap">
+<thead><tr><th>State</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>READY</td><td>The program has been loaded, no instruction has been executed yet</td></tr>
+<tr><td>RUN</td><td>The program is running</td></tr>
+<tr><td>WAIT INT</td><td>The program is running, but the processor is stopped by an instruction like HALT and waits for an interrupt</td></tr>
+<tr><td>PAUSE</td><td>The program is stopped and can go on</td></tr>
+<tr><td>BREAK</td><td>The program has reached a breakpoint</td></tr>
+<tr><td>DONE</td><td>The program has ended</td></tr>
+<tr><td>HALTED</td><td>The processor has stopped, and no interrupt can wake it up</td></tr>
+<tr><td>ERROR</td><td>The program did something it couldn't do; the reason is under the editor</td></tr>
+</tbody></table>
+
+<h2>Editor</h2>
+
+<p>The margin on the left of the text has, for every line:</p>
+
+<ul>
+<li>a <b>red dot</b>, if there is a breakpoint: click there to put it or to remove it;</li>
+<li>an <b>arrow</b>, on the next instruction to be executed;</li>
+<li>the <b>address</b> in memory;</li>
+<li>the <b>machine code</b>, up to 4 bytes; a + means that there are more.</li>
+</ul>
+
+<p>While you are typing a line that is not finished yet, the margin shows three dots. If the line is still wrong when you leave it, it
+shows <b>! ERROR</b>.</p>
+
+<h2>The three lines of explanation</h2>
+
+<p>Below the editor there are three lines of text. What they say depends on what you are doing.</p>
+
+<table class="compact nowrap">
+<thead><tr><th>Word</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>HELP</td><td>What the instruction under the cursor does (while you are writing)</td></tr>
+<tr><td>FLAGS</td><td>The flags that the instruction under the cursor can change</td></tr>
+<tr><td>ERROR</td><td>What is wrong in the line of the cursor</td></tr>
+<tr><td>NEXT</td><td>What the next instruction to be executed does (during the execution)</td></tr>
+<tr><td>DID</td><td>What the last instruction changed: registers, bytes of memory, flags, characters on the console</td></tr>
+</tbody></table>
+
+<p>The third line has the messages: why the program stopped, how many errors there are, the position of the cursor and the size of the
+program. When the mouse is over a flag, it says the name of the flag.</p>
+
+<h2>Registers and flags</h2>
+
+<p>The panel REGISTERS changes with the processor. The values are hexadecimal; the ones changed by the last instruction are highlighted.
+Below there are the flags, one box for each, lit when the flag is 1.</p>
+
+<p>A click on a register selects it: under the flags you see its value also in decimal, and its bits, one box each. With the mouse
+you can change almost everything while the program is paused:</p>
+
+<ul>
+<li>double click on a register: a window asks for the new value, in hexadecimal, or the name of a label;</li>
+<li>click on a flag: from 0 to 1, or from 1 to 0;</li>
+<li>click on a bit of the selected register: the same.</li>
+</ul>
+
+<div class="tip"><p>Click on the bits of a register and watch how its decimal value changes: it is the quickest way to become familiar
+with binary numbers.</p></div>
+
+<h2>Stack</h2>
+
+<p>The panel STACK shows the last values pushed on the stack, with their addresses. The arrow marks the top. If a value is
+the return address of a subroutine, beside it there is the number of the line where the program will go back; <i>end</i> is the
+address that ends the program. Chapter 11 explains what the stack is for.</p>
+
+<h2>Memory, console, labels, trace</h2>
+
+<p>The panel at the bottom has four pages: click on their names, or press <kbd>F11</kbd> to go to the next one.</p>
+
+<p><b>MEMORY</b> shows the memory: the address on the left, 16 bytes for each line, and on the right the same bytes as characters. The program
+counter, the bytes changed by the last instruction and the ones written during the execution have different colors. Click on a byte and
+type two hexadecimal digits to change it. The keys of the cursor and <kbd>PgUp</kbd> <kbd>PgDn</kbd> move in the memory; <b>GO TO</b> asks for an
+address or for the name of a label. With <b>FOLLOW</b> on, the panel goes by itself where the program writes.</p>
+
+<p><b>CONSOLE</b> has the text written by the program (chapter 14).</p>
+
+<p><b>LABELS</b> is the list of the names defined by the program, with their values.</p>
+
+<p><b>TRACE</b> is the list of the last instructions executed. When a program ends up in an unexpected place, the trace tells which way it
+went.</p>
+
+<h2>Display and devices</h2>
+
+<p>On the bottom right there is the display, 32 x 32 pixels, with the leds, the number of instructions and of clock cycles executed, the
+measured speed, the last key received by the program and the timer. A click on the display sends the keyboard to the program: the line
+<code>KEYS &gt; KEY</code> says so. <kbd>F5</kbd> does it for you.</p>
+
+<h2>Colors, text and keyboard</h2>
+
+<p>The menu <b>View</b> has the colors of the screen (green, amber, cyan and blue phosphors, or black on paper), a larger text for the editor,
+the line numbers and the layout of the keyboard. The settings are remembered when the board is switched off.</p>
+
+<figure class="shot w60"><img src="apps/Developing/CPUSimulator/screenshots/cpusimulator_3.webp">
+<figcaption>The 68000, with the amber screen</figcaption></figure>
+</section>

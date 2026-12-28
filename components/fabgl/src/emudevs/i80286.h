@@ -125,7 +125,7 @@ public:
    */
   static void setTickInterval(int instructions);
 
-  /** @brief Executes a single instruction (slower than run()) */
+  /** @brief Executes a single instruction, or enters one interrupt (slower than run()) */
   static void step();
 
   static void setAL(uint8_t value);

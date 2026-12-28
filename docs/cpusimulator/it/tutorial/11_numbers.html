@@ -1,0 +1,92 @@
+<section class="chapter">
+<h1>Numeri, bit e byte</h1>
+
+<p class="lead">Un processore conosce solo numeri, scritti con zeri e uno. Prima della prima istruzione conviene dedicare qualche minuto a come si
+scrivono.</p>
+
+<h2>Bit e numeri binari</h2>
+
+<p>Un <b>bit</b> è la più piccola informazione possibile: 0 o 1. Otto bit insieme sono un <b>byte</b>. In un numero decimale ogni cifra vale dieci volte
+quella alla sua destra; in un numero binario, il doppio. I bit di un byte sono numerati da 7, a sinistra, a 0:</p>
+
+<table class="bitbox"><tbody>
+<tr class="w"><td>bit 7</td><td>6</td><td>5</td><td>4</td><td>3</td><td>2</td><td>1</td><td>bit 0</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td></tr>
+<tr class="w"><td>128</td><td>64</td><td>32</td><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr>
+</tbody></table>
+
+<p>Il valore è la somma dei pesi dove c'è un 1: 64 + 32 + 8 + 1 = 105. Con 8 bit si possono scrivere 256 numeri diversi, da 0 (tutti zeri) a 255 (tutti
+uno). Il bit 7 si chiama <i>più significativo</i>, il bit 0 <i>meno significativo</i>.</p>
+
+<h2>Numeri esadecimali</h2>
+
+<p>I numeri binari sono lunghi ed è facile sbagliarli. Per questo i programmatori li scrivono in base 16, con le cifre da 0 a 9 e poi A, B, C, D, E, F per i
+valori da 10 a 15. Una cifra esadecimale sono esattamente quattro bit, quindi un byte ha sempre due cifre:</p>
+
+<table class="compact">
+<thead><tr><th>Decimale</th><th>Esa</th><th>Binario</th><th>Decimale</th><th>Esa</th><th>Binario</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>0000</td><td>8</td><td>8</td><td>1000</td></tr>
+<tr><td>1</td><td>1</td><td>0001</td><td>9</td><td>9</td><td>1001</td></tr>
+<tr><td>2</td><td>2</td><td>0010</td><td>10</td><td>A</td><td>1010</td></tr>
+<tr><td>3</td><td>3</td><td>0011</td><td>11</td><td>B</td><td>1011</td></tr>
+<tr><td>4</td><td>4</td><td>0100</td><td>12</td><td>C</td><td>1100</td></tr>
+<tr><td>5</td><td>5</td><td>0101</td><td>13</td><td>D</td><td>1101</td></tr>
+<tr><td>6</td><td>6</td><td>0110</td><td>14</td><td>E</td><td>1110</td></tr>
+<tr><td>7</td><td>7</td><td>0111</td><td>15</td><td>F</td><td>1111</td></tr>
+</tbody></table>
+
+<p>Il byte di prima, 0110 1001, è 69 in esadecimale. Per tornare al decimale: 6 x 16 + 9 = 105. Il byte più grande, 255, è FF.</p>
+
+<p>Tutti i numeri mostrati dal simulatore sono esadecimali. In un programma i numeri si scrivono come si preferisce:</p>
+
+<pre class="asm Z80 trace">
+        LD A,105        ; decimale
+        LD A,69h        ; esadecimale, stile Intel e Zilog
+        LD A,$69        ; esadecimale, stile Motorola e MOS
+        LD A,%01101001  ; binario
+        LD A,'i'        ; il codice di un carattere
+        RET
+</pre>
+
+<p>Le cinque istruzioni sono identiche: dopo la prima, non cambia più niente. Un numero esadecimale che finisce con h deve cominciare con una cifra, altrimenti
+sembrerebbe un nome: 0FFh, non FFh.</p>
+
+<h2>Word</h2>
+
+<p>Per i numeri più grandi si usano due byte insieme: 16 bit, una <b>word</b>, da 0 a 65535 (FFFFh). In 1234h, 12h è il byte <i>alto</i> e 34h quello <i>basso</i>.
+Il valore è 12h x 256 + 34h.</p>
+
+<p>In memoria i due byte sono uno dopo l'altro. Lo Z80, l'8080, il 6502 e i processori Intel mettono prima il byte basso (<i>little endian</i>); il 68000 mette prima
+quello alto (<i>big endian</i>). Nel pannello della memoria 1234h si vedrà scritto <code>34 12</code>: non è un errore.</p>
+
+<h2>Numeri negativi</h2>
+
+<p>Un byte è solo una combinazione di 8 bit: che cosa significa dipende da noi. Per scrivere i numeri negativi c'è una convenzione chiamata <i>complemento a due</i>: i
+numeri da 128 a 255 si leggono come il numero meno 256.</p>
+
+<table class="compact">
+<thead><tr><th>Byte</th><th>Senza segno</th><th>Con segno</th></tr></thead>
+<tbody>
+<tr><td>00h</td><td>0</td><td>0</td></tr>
+<tr><td>01h</td><td>1</td><td>1</td></tr>
+<tr><td>7Fh</td><td>127</td><td>127</td></tr>
+<tr><td>80h</td><td>128</td><td>-128</td></tr>
+<tr><td>FEh</td><td>254</td><td>-2</td></tr>
+<tr><td>FFh</td><td>255</td><td>-1</td></tr>
+</tbody></table>
+
+<p>In tutti i numeri negativi il bit 7 è 1: è il <i>bit del segno</i>. Il bello di questa convenzione è che somme e sottrazioni sono le stesse per i numeri con e senza
+segno: FFh + 2 dà 01h, sia che si legga "-1 + 2 = 1", sia "255 + 2 = 257, cioè 256 più 1".</p>
+
+<p>Per cambiare il segno di un numero si invertono tutti i suoi bit e si aggiunge 1.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Scrivere 200 in binario e in esadecimale.</li>
+<li>Quanto vale 3Ch in decimale?</li>
+<li>Quale byte è -10?</li>
+<li>Nel simulatore, fare clic sul registro A e comporre 200 premendo sui suoi bit.</li>
+</ol>
+</section>

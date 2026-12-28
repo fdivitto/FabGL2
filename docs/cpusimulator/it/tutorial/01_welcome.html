@@ -1,0 +1,85 @@
+<section class="chapter">
+<h1>Benvenuti</h1>
+
+<p class="lead">Il FabGL CPU Simulator trasforma una scheda ESP32 in un laboratorio dove si scrivono programmi in assembly e si guarda dentro il
+processore mentre li esegue: ogni registro, ogni flag, ogni byte di memoria, un'istruzione alla volta.</p>
+
+<h2>Perché l'assembly</h2>
+
+<p>In qualunque linguaggio si scriva, alla fine un processore esegue istruzioni molto semplici: copia questo numero là, somma questi due,
+salta se il risultato era zero. L'assembly è il linguaggio di quelle istruzioni. Impararlo vuol dire imparare come funziona davvero un
+computer: che cos'è una variabile, che cosa succede quando si chiama una funzione, perché un numero diventa all'improvviso negativo, come
+fa un programma a disegnare.</p>
+
+<p>L'assembly ha fama di essere difficile, soprattutto perché in un computer normale non si vede che cosa succede. Il simulatore toglie questo
+ostacolo. Si scrive un'istruzione, e accanto compare il suo codice macchina. Si preme un tasto, e ciò che l'istruzione ha cambiato si illumina
+sullo schermo. C'è un errore? Si torna indietro, e si guarda di nuovo.</p>
+
+<h2>Le sette CPU</h2>
+
+<p>Il simulatore ha sette processori, quelli che hanno fatto la storia del personal computer:</p>
+
+<table class="compact">
+<thead><tr><th>CPU</th><th>Anno</th><th>Bit</th><th>Dove si trovava</th></tr></thead>
+<tbody>
+<tr><td>Intel 8080</td><td>1974</td><td>8</td><td>Altair 8800, i primi computer CP/M</td></tr>
+<tr><td>MOS 6502</td><td>1975</td><td>8</td><td>Apple II, Commodore VIC-20, computer Atari a 8 bit; un parente stretto nel Commodore 64 e nel NES</td></tr>
+<tr><td>Zilog Z80</td><td>1976</td><td>8</td><td>ZX Spectrum, MSX, TRS-80, quasi tutti i computer CP/M</td></tr>
+<tr><td>Intel 8086</td><td>1978</td><td>16</td><td>La famiglia del PC IBM, che usava il suo fratello minore, l'8088</td></tr>
+<tr><td>Motorola 68000</td><td>1979</td><td>16/32</td><td>Macintosh, Amiga, Atari ST, Sega Mega Drive</td></tr>
+<tr><td>Intel 80286</td><td>1982</td><td>16</td><td>IBM PC/AT e compatibili</td></tr>
+<tr><td>WDC 65C02</td><td>1983</td><td>8</td><td>Apple IIc e Apple IIe enhanced</td></tr>
+</tbody></table>
+
+<p>Sono gli stessi processori che FabGL usa per emulare computer completi. Intorno a ciascuno il simulatore mette lo stesso piccolo computer,
+con un display, una console, una tastiera e qualche led: così si può confrontare lo stesso programma su processori diversi.</p>
+
+<h2>Che cosa serve</h2>
+
+<ul>
+<li><b>Una scheda ESP32 con PSRAM e uscita VGA</b>, come la TTGO VGA32 v1.4 o la Olimex ESP32-SBC-FabGL, con un monitor VGA e una tastiera
+PS/2.</li>
+<li><b>Un mouse PS/2</b> (facoltativo): serve a cambiare a mano registri, flag e memoria, ed è comodo per tutto il resto.</li>
+<li><b>Una scheda SD</b> (facoltativa), formattata FAT, per salvare i programmi.</li>
+</ul>
+
+<div class="tip"><p>Non c'è ancora la scheda? Su un Mac, il FabGL Emulator (www.fabglib.org) esegue la stessa app in una finestra. Una cartella
+del Mac prende il posto della scheda SD.</p></div>
+
+<h2>Installazione</h2>
+
+<p>Il modo più semplice è il web flasher: si collega la scheda al computer, si apre www.fabglib.org/flasher con Chrome o Edge, si sceglie
+<i>CPUSimulator</i> e si preme Install. Per compilarlo con ESP-IDF, l'app è in <code>apps/Developing/CPUSimulator</code> del repository
+FabGL2:</p>
+
+<pre class="sh">
+cd apps/Developing/CPUSimulator
+idf.py build flash
+</pre>
+
+<h2>Come usare questo manuale</h2>
+
+<ul>
+<li>La <b>Parte I</b> spiega il simulatore. I capitoli 2 e 3 vanno letti con la scheda accesa.</li>
+<li>La <b>Parte II</b> è un corso per chi non ha mai scritto una riga di assembly. Usa lo Z80, perché è semplice ma ricco, e va dalla
+prima istruzione a un gioco completo. Ogni capitolo finisce con qualche esercizio; le soluzioni sono nell'appendice E.</li>
+<li>La <b>Parte III</b> presenta gli altri processori a chi ha seguito il corso, o ne conosce già uno.</li>
+<li>La <b>Parte IV</b> è il riferimento: l'assembler, il computer, e ogni istruzione delle sette CPU con le sue forme, il codice macchina, i
+cicli di clock, i flag e un esempio.</li>
+</ul>
+
+<p>Nei programmi di questo manuale, una colonna verde a destra mostra che cosa cambia ogni istruzione:</p>
+
+<pre class="asm Z80 trace">
+        LD A,7
+        ADD A,5
+        RET
+</pre>
+
+<p><b>A</b> 00&rarr;07 vuol dire che il registro A era 00 e ora è 07. Queste colonne, il codice macchina e i risultati non sono scritti a mano:
+vengono dallo stesso assembler e dagli stessi processori del simulatore, eseguiti quando si prepara il manuale. Sullo schermo si troveranno
+esattamente gli stessi valori.</p>
+
+<p>Domande, o un programma da mostrare? C'è il <a href="https://www.facebook.com/groups/1140890122094049">gruppo FabGL su Facebook</a>
+(facebook.com/groups/1140890122094049).</p>
+</section>

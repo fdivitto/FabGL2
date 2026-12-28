@@ -1,0 +1,121 @@
+<section class="chapter">
+<h1>L'assembler</h1>
+
+<p class="lead">Le regole per scrivere un programma. Sono le stesse per tutti i processori, tranne dove è detto.</p>
+
+<h2>Righe</h2>
+
+<pre class="asm Z80 part">
+label:  INSTRUCTION operand,operand     ; commento
+</pre>
+
+<ul>
+<li>Un'istruzione, o una direttiva, per riga. Tutte le parti sono facoltative.</li>
+<li>Maiuscole e minuscole sono uguali, tranne nei testi.</li>
+<li>Un commento va dal punto e virgola alla fine della riga. Con il 68000 anche una riga con un asterisco nella prima colonna è un commento.</li>
+<li>Le istruzioni si scrivono come nei manuali del produttore di ogni processore.</li>
+</ul>
+
+<h2>Nomi</h2>
+
+<p>Un'etichetta comincia nella prima colonna, o ovunque se è seguita dai due punti. È fatta di lettere, cifre e <code>_</code>, fino a 27 caratteri, e non comincia con una cifra. I nomi dei registri e dei dispositivi sono riservati.</p>
+
+<p>Un nome che comincia con un punto è <b>locale</b>: appartiene all'ultima etichetta normale. Così <code>.loop</code> si può usare in ogni sottoprogramma:</p>
+
+<!-- check: pixels=5 -->
+<pre class="asm Z80">
+start:  LD HL,SCREEN
+        LD B,3
+.loop:  LD (HL),10
+        INC HL
+        DJNZ .loop
+second: LD B,2
+.loop:  LD (HL),12
+        INC HL
+        DJNZ .loop
+        RET
+</pre>
+
+<h2>Numeri e testi</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Forma</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td><code>100</code></td><td>decimale</td></tr>
+<tr><td><code>1Fh</code> <code>$1F</code> <code>0x1F</code></td><td>esadecimale; la prima forma deve cominciare con una cifra: <code>0FFh</code></td></tr>
+<tr><td><code>%1010</code> <code>1010b</code> <code>0b1010</code></td><td>binario</td></tr>
+<tr><td><code>'A'</code></td><td>codice di un carattere</td></tr>
+<tr><td><code>"testo"</code></td><td>più caratteri, nelle direttive per i dati</td></tr>
+<tr><td><code>$</code> o <code>*</code></td><td>indirizzo di questa riga</td></tr>
+</tbody></table>
+
+<h2>Espressioni</h2>
+
+<p>Dove serve un numero si può scrivere un calcolo, con nomi e parentesi. Lo fa l'assembler, non il processore. Dalla precedenza più alta alla più bassa:</p>
+
+<table class="compact nowrap">
+<thead><tr><th>Operatori</th><th>Significato</th></tr></thead>
+<tbody>
+<tr><td><code>- ~ + &lt; &gt;</code></td><td>davanti a un valore: opposto, bit invertiti, niente, byte basso, byte alto</td></tr>
+<tr><td><code>* / %</code></td><td>prodotto, quoziente, resto</td></tr>
+<tr><td><code>+ -</code></td><td>somma, differenza</td></tr>
+<tr><td><code>&lt;&lt; &gt;&gt;</code></td><td>scorrimento a sinistra, a destra</td></tr>
+<tr><td><code>&amp;</code></td><td>AND</td></tr>
+<tr><td><code>| ^</code></td><td>OR, XOR</td></tr>
+</tbody></table>
+
+<p><code>LOW x</code> e <code>HIGH x</code> sono uguali a <code>&lt;x</code> e <code>&gt;x</code>.</p>
+
+<h2>Direttive</h2>
+
+<p>Le direttive sono ordini per l'assembler. Molte hanno più nomi, così i programmi scritti per altri assembler richiedono pochi cambiamenti.</p>
+
+<table class="compact nowrap">
+<thead><tr><th>Direttiva</th><th>Altri nomi</th><th>Che cosa fa</th></tr></thead>
+<tbody>
+<tr><td><code>CPU Z80</code></td><td></td><td>Processore del programma: 6502 65C02 8080 Z80 8086 80286 68000. Aprendo un file, lo sceglie</td></tr>
+<tr><td><code>ORG 200h</code></td><td></td><td>Indirizzo di quello che segue</td></tr>
+<tr><td><code>END start</code></td><td></td><td>Fine del programma e, se si vuole, la sua prima istruzione</td></tr>
+<tr><td><code>name EQU 5</code></td><td><code>name = 5</code></td><td>Dà un nome a un valore</td></tr>
+<tr><td><code>DB 1,"testo"</code></td><td>BYTE DEFB DEFM DC.B TEXT ASCII</td><td>Byte e testi</td></tr>
+<tr><td><code>DW 1000</code></td><td>WORD DEFW DC.W</td><td>Word, 16 bit</td></tr>
+<tr><td><code>DD 100000</code></td><td>LONG DC.L</td><td>Long word, 32 bit</td></tr>
+<tr><td><code>ASCIIZ "testo"</code></td><td>ASCIZ</td><td>Testo seguito da uno 0</td></tr>
+<tr><td><code>DS 10</code></td><td>DEFS DS.B RESB</td><td>Riserva dei byte; <code>DS 10,255</code> dà loro un valore</td></tr>
+<tr><td><code>DS.W 10</code></td><td>RESW; DS.L</td><td>Riserva delle word; delle long word</td></tr>
+<tr><td><code>EVEN</code></td><td></td><td>Va a un indirizzo pari</td></tr>
+<tr><td><code>ALIGN 16</code></td><td></td><td>Va a un multiplo del numero</td></tr>
+</tbody></table>
+
+<p>Un punto davanti al nome è accettato: <code>.byte</code>, <code>.org</code>. DW e DD usano l'ordine dei byte del processore. Non ci sono macro, né l'inclusione di altri file.</p>
+
+<pre class="asm Z80 list">
+        ORG 200h
+SIZE    EQU 4
+data:   DB 1,2,"AB",'C'
+        DW 1234h,data
+        DD 100000
+name:   ASCIIZ "Z80"
+        ALIGN 16
+buffer: DS SIZE*2,0FFh
+</pre>
+
+<h2>Dove comincia un programma</h2>
+
+<table class="compact">
+<thead><tr><th></th><th>6502, 65C02</th><th>8080, Z80, 8086, 80286</th><th>68000</th></tr></thead>
+<tbody>
+<tr><td>Indirizzo senza ORG</td><td>$0600</td><td>0100h</td><td>$1000</td></tr>
+</tbody></table>
+
+<p>La prima istruzione eseguita è quella indicata da END; senza, la prima del programma.</p>
+
+<h2>Le scelte dell'assembler</h2>
+
+<ul>
+<li><b>6502</b>: un indirizzo minore di $100 usa la forma corta nella pagina zero, quando esiste.</li>
+<li><b>8086, 80286</b>: JMP diventa corto quando si può. Davanti alla memoria si scrive <code>BYTE</code> o <code>WORD</code> quando la dimensione non è chiara; <code>PTR</code> è accettato. <code>FAR</code>, <code>NEAR</code>, <code>SHORT</code> scelgono il
+tipo di salto. Il segmento va dentro le parentesi, <code>[es:di]</code>, o prima.</li>
+<li><b>68000</b>: senza suffisso la dimensione è .W; MOVE verso un registro di indirizzo diventa MOVEA, ADD con una costante diventa ADDI, e così via; un indirizzo assoluto piccolo usa la forma corta.</li>
+</ul>
+</section>

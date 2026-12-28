@@ -1,0 +1,83 @@
+<section class="chapter">
+<h1>Finding errors, going faster</h1>
+
+<p class="lead">A program almost never works the first time. Finding out why is a skill to be learned, and the simulator is a good teacher.</p>
+
+<h2>A method</h2>
+
+<ol>
+<li><b>Say what you expect.</b> "After this subroutine HL must be 24600". Without an expectation, every value looks good.</li>
+<li><b>Divide.</b> Put a breakpoint in the middle of the program. Are the values right there? Then the error comes after, otherwise before. Repeat.</li>
+<li><b>Execute the guilty piece with F7</b>, reading the line DID at each step. The error is where what you read is different from what you
+thought.</li>
+<li><b>Go back</b> with <kbd>SHIFT+F7</kbd>, change the program, and execute that point again.</li>
+</ol>
+
+<h2>The most common errors</h2>
+
+<table class="compact">
+<thead><tr><th>Symptom</th><th>Cause</th></tr></thead>
+<tbody>
+<tr><td>"There is no program at..."</td><td>The RET is missing at the end, or in a subroutine there are more PUSH than POP</td></tr>
+<tr><td>A loop never ends</td><td>The counter is changed inside the loop, often by a subroutine; or the flag tested isn't the one of the counter</td></tr>
+<tr><td>A loop goes wrong by one</td><td>DJNZ and DEC count down to 0 excluded, CP and INC up to the limit excluded: check the first and the last pass</td></tr>
+<tr><td>A strange value from memory</td><td>The parentheses are missing, <code>LD HL,sum</code> instead of <code>LD HL,(sum)</code>; or a byte was read as a word</td></tr>
+<tr><td>A jump goes the wrong way</td><td>Between the comparison and the jump there is an instruction that changes the flags; or the numbers have a sign, and the
+comparison doesn't</td></tr>
+<tr><td>The program changes by itself</td><td>A pointer has gone too far and writes on the instructions: look at the memory panel with FOLLOW on</td></tr>
+</tbody></table>
+
+<h2>Clock cycles</h2>
+
+<p>Every instruction takes a certain number of <b>clock cycles</b>. The Z80 of the simulator has 3.5 million of them per second, like a ZX Spectrum. An
+instruction on the registers takes 4, a constant 7, a byte of memory 7 to 13, a CALL 17. The numbers are in the reference, and the panel of the display counts
+the cycles used.</p>
+
+<p>Only the instructions that are executed many times matter: those inside the innermost loop. Compare three ways of filling the display:</p>
+
+<table class="compact">
+<thead><tr><th>Loop</th><th>Cycles for each byte</th></tr></thead>
+<tbody>
+<tr><td><code>LD (HL),A</code> <code>INC HL</code> <code>DEC BC</code> <code>LD A,B</code> <code>OR C</code> <code>JR NZ</code></td><td>7 + 6 + 6 + 4 + 4 + 12 = 39</td></tr>
+<tr><td><code>LD (HL),A</code> <code>INC HL</code> <code>DJNZ</code></td><td>7 + 6 + 13 = 26</td></tr>
+<tr><td><code>LDIR</code></td><td>21</td></tr>
+</tbody></table>
+
+<p>There is an even faster one, that uses the stack: PUSH writes two bytes in 11 cycles, less than 6 for each byte. SP is moved to the end of the display, and put back
+at the end:</p>
+
+<!-- check: pixels=1024 -->
+<pre class="asm Z80">
+; fills the display with PUSH
+start:  LD (oldsp),SP
+        LD SP,SCREEN + 1024
+        LD DE,0909h     ; two pixels
+        LD B,64
+loop:   PUSH DE         ; 8 x 2 = 16 pixels
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        PUSH DE
+        DJNZ loop
+        LD SP,(oldsp)
+        RET
+
+oldsp:  DW 0
+</pre>
+
+<p>Here the loop is also <i>unrolled</i>: eight PUSH for each DJNZ, so that the cost of the jump is divided by eight. During this trick no interrupt must arrive: it
+would write its return address on the display.</p>
+
+<h2>Small habits</h2>
+
+<ul>
+<li><code>XOR A</code> instead of <code>LD A,0</code>, <code>OR A</code> instead of <code>CP 0</code>: one byte instead of two. But remember that XOR
+changes the flags and LD doesn't.</li>
+<li>Count downwards: the comparison with zero is free.</li>
+<li><code>CALL x</code> followed by RET is the same as <code>JP x</code>.</li>
+<li>First make it work, then make it fast; and only if it is needed.</li>
+</ul>
+</section>

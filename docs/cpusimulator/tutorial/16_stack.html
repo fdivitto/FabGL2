@@ -1,0 +1,140 @@
+<section class="chapter">
+<h1>Subroutines and the stack</h1>
+
+<p class="lead">When the same instructions are needed in several places, they are written once and called by name. To remember where to come
+back, the processor uses the stack.</p>
+
+<h2>CALL and RET</h2>
+
+<p>CALL jumps like JP, but first it saves the address of the instruction that follows. RET takes that address back and jumps there.</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80 trace">
+start:  LD A,'*'
+        CALL twice
+        LD A,'+'
+        CALL twice
+        RET
+
+; writes the character in A two times
+twice:  OUT (CONOUT),A
+        OUT (CONOUT),A
+        RET
+</pre>
+<pre class="output">
+**++
+</pre>
+
+<p>The RET at the end of the subroutine goes once after the first CALL and once after the second. The comment above the subroutine is worth more
+than any other: it says what it does and what it wants in the registers.</p>
+
+<h2>The stack</h2>
+
+<p>The return address is saved on the <b>stack</b>. Think of a stack of plates: you put a plate on the top, and you can only take the one on the
+top. The stack is in the normal memory; <b>SP</b>, the <i>stack pointer</i>, holds the address of the top. It grows downwards: every
+time something is pushed, SP decreases by 2.</p>
+
+<p>Execute the program with <kbd>F7</kbd> and look at the panel STACK. At the start there is only the address FFF0, the one that ends the program: the
+simulator put it there. The CALL adds the return address, with the number of its line; the RET takes it away.</p>
+
+<p>For this reason a subroutine can call another one, which calls another one, and so on: the addresses pile up and are taken back in the
+opposite order, the right one.</p>
+
+<h2>PUSH and POP</h2>
+
+<p>The stack is also the ideal place to put a value aside. PUSH saves a pair, POP takes it back:</p>
+
+<!-- check: BC=1234h -->
+<pre class="asm Z80 trace">
+        LD BC,1234h
+        PUSH BC         ; aside
+        LD BC,0         ; BC is used for something else
+        POP BC          ; as before
+        RET
+</pre>
+
+<p>The rule is only one, but it is iron: <b>what is pushed must be popped</b>, in the opposite order. If a subroutine forgets a POP, its RET finds
+on the top of the stack a number that isn't the return address, and jumps who knows where: "There is no program at...". When you
+see this message, look at the PUSH and POP first.</p>
+
+<p>PUSH and POP work on pairs; A is saved together with the flags, with <code>PUSH AF</code>. Pushing a pair and popping another one is a
+way to copy it: <code>PUSH HL</code>, <code>POP IX</code>.</p>
+
+<h2>Good subroutines</h2>
+
+<p>A subroutine uses registers, and the ones it uses lose their value. A bug typical of the beginner: a loop with B calls a subroutine
+that also uses B, and the loop never ends. Two solutions:</p>
+
+<ul>
+<li>write in the comment which registers are changed, and keep it in mind;</li>
+<li>save them at the beginning and take them back at the end.</li>
+</ul>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+; a triangle of characters
+start:  LD B,5
+line:   LD A,'#'
+        CALL repeat     ; B characters
+        LD A,10         ; new line
+        OUT (CONOUT),A
+        DJNZ line       ; B is still ours
+        RET
+
+; writes B times the character in A. Keeps B
+repeat: PUSH BC
+again:  OUT (CONOUT),A
+        DJNZ again
+        POP BC
+        RET
+</pre>
+<pre class="output">
+#####
+####
+###
+##
+#
+</pre>
+
+<p>To pass values to a subroutine and to get a result back, use the registers: the same way each time, for example HL for an address and A for a
+number or a character.</p>
+
+<h2>Step over, step out</h2>
+
+<p>When you execute a program step by step, <kbd>F7</kbd> on a CALL enters the subroutine. If you already know that it works, press
+<kbd>F8</kbd>: it is executed in one go, and you go on from the next line. If you have entered by mistake, <kbd>SHIFT+F8</kbd> gets you
+out.</p>
+
+<h2>A subroutine that calls itself</h2>
+
+<p>Since each call has its place on the stack, a subroutine can also call itself: it is called <i>recursion</i>. The sum of the numbers from 1 to n
+is n plus the sum of the numbers from 1 to n - 1:</p>
+
+<!-- check: A=15 -->
+<pre class="asm Z80">
+start:  LD B,5
+        CALL sum
+        RET             ; A = 15
+
+; A = 1 + 2 + ... + B
+sum:    LD A,B
+        CP 1
+        RET Z           ; the sum up to 1 is 1
+        PUSH BC         ; keeps our B
+        DEC B
+        CALL sum        ; sum up to B - 1
+        POP BC
+        ADD A,B         ; plus B
+        RET
+</pre>
+
+<p>Run it at 5 instructions per second and watch the stack grow, then empty. <code>RET Z</code> is a RET with a condition, like the
+jumps.</p>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Write a subroutine <code>square</code> that draws a square of 4 x 4 pixels at the address in HL with the color in A, and call it three times.</li>
+<li>What does this do? <code>PUSH BC</code>, <code>PUSH DE</code>, <code>POP BC</code>, <code>POP DE</code>.</li>
+</ol>
+</section>

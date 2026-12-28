@@ -1,0 +1,83 @@
+<section class="chapter">
+<h1>Il primo programma</h1>
+
+<p class="lead">Dieci minuti per conoscere il simulatore: aprire un esempio, eseguirlo un'istruzione alla volta, tornare indietro, cambiarlo.</p>
+
+<h2>Aprire un esempio</h2>
+
+<p>La prima volta il simulatore parte con lo Z80 e con il primo esempio di quel processore, <i>First steps</i> (primi passi). Se si vede
+qualcos'altro, premere <kbd>F10</kbd>, aprire il menu <b>CPU</b> e scegliere <b>Z80</b>; poi premere <kbd>F4</kbd>, scegliere <i>First
+steps</i> e premere <kbd>Invio</kbd>. L'interfaccia del simulatore è in inglese, come i commenti degli esempi.</p>
+
+<p>Questo è l'inizio del programma, come lo mostra l'editor:</p>
+
+<pre class="asm Z80 list">
+start:  LD A,7          ; A = 7
+        ADD A,5         ; A = 7 + 5
+        LD (result),A   ; nella memoria
+        SUB 12          ; 0: Z diventa 1
+        SUB 1           ; -1: S e C a 1
+        RET             ; fine
+
+result: DB 0
+</pre>
+
+<p>A sinistra c'è quello che vede il processore. <code>0100</code> è l'indirizzo in memoria della prima istruzione, <code>3E07</code> il suo
+codice macchina: due byte, 3E, che vuol dire "carica nel registro A il numero che segue", e 07, il numero. Tutti questi numeri sono
+esadecimali; per chi non li conosce c'è il capitolo 6. Le parole al centro, <code>LD A,7</code>, sono la stessa istruzione scritta per le
+persone. La parte del simulatore che traduce l'una nell'altra è l'<b>assembler</b>, e lavora mentre si scrive.</p>
+
+<p>Quello che segue un punto e virgola è un commento: è per chi legge, l'assembler lo ignora.</p>
+
+<h2>Un'istruzione alla volta</h2>
+
+<p>La freccetta a sinistra è sulla prima istruzione: è la prossima da eseguire. Premere <kbd>F7</kbd>. Succedono diverse cose:</p>
+
+<ul>
+<li>nel pannello REGISTERS, <b>A</b> diventa 07 e si illumina, perché è appena cambiato;</li>
+<li><b>PC</b>, il program counter, passa da 0100 a 0102: contiene sempre l'indirizzo della prossima istruzione;</li>
+<li>la freccia va sulla seconda riga;</li>
+<li>sotto l'editor, <b>DID</b> dice che cosa ha fatto l'istruzione (<code>A 00&gt;07</code>) e <b>NEXT</b> spiega quella che sta per essere
+eseguita.</li>
+</ul>
+
+<p>Continuare con <kbd>F7</kbd> e confrontare quello che si vede con questa tabella:</p>
+
+<pre class="asm Z80 trace">
+start:  LD A,7          ; A = 7
+        ADD A,5         ; A = 7 + 5
+        LD (result),A   ; nella memoria
+        SUB 12          ; 0: Z diventa 1
+        SUB 1           ; -1: S e C a 1
+        RET             ; fine
+
+result: DB 0
+</pre>
+
+<p>7 + 5 fa 12, che in esadecimale è 0C. La terza istruzione copia A in un byte di memoria che il programma chiama <code>result</code>: cercarlo nel
+pannello MEMORY, in fondo allo schermo. Le due sottrazioni cambiano anche i <b>flag</b>, la fila di lettere sotto i registri: Z si accende quando un
+risultato è zero, S quando è negativo. L'ultima istruzione, RET, termina il programma.</p>
+
+<h2>Tornare indietro</h2>
+
+<p>Premere <kbd>SHIFT+F7</kbd>. Il processore torna indietro di un'istruzione, con i registri, i flag, la memoria e lo schermo com'erano prima.
+Si può tornare indietro fino a 1000 istruzioni. Nessun processore vero può farlo, ed è forse il tasto più utile del simulatore: quando qualcosa
+sorprende, si torna indietro e si guarda di nuovo.</p>
+
+<p><kbd>F2</kbd> ricomincia dall'inizio, <kbd>F5</kbd> esegue il programma senza fermarsi.</p>
+
+<h2>Cambiare il programma</h2>
+
+<p>Ora cambiamo il programma. Portare il cursore sulla prima riga, scrivere 100 al posto di 7, e guardare il codice macchina che passa da
+<code>3E07</code> a <code>3E64</code> mentre si scrive. Premere <kbd>F2</kbd>, poi due volte <kbd>F7</kbd>: A diventa 69, cioè 105.</p>
+
+<p>Proviamo a scrivere qualcosa di sbagliato, per esempio <code>LD A,700</code>. Nel margine compare ERROR in rosso, e la spiegazione è sotto
+l'editor: "The value doesn't fit in 8 bits", il valore non sta in 8 bit. A è un byte e può contenere i numeri da 0 a 255.</p>
+
+<p>Infine, con il cursore su una qualsiasi istruzione, premere <kbd>F1</kbd>: la guida si apre sulla sua descrizione.</p>
+
+<h2>E poi</h2>
+
+<p>I nove esempi di ogni processore (dieci per il 65C02 e l'80286) sono un giro di quello che si può fare in assembly: cicli, testi, sottoprogrammi, grafica, interrupt, tastiera.
+Si aprono con <kbd>F4</kbd> e si eseguono con <kbd>F5</kbd>. Non importa capire tutto subito: alla fine della Parte II sarà chiaro.</p>
+</section>

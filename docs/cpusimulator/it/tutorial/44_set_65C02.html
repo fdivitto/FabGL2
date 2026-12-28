@@ -1,0 +1,14 @@
+<p>Il 65C02 ha tutte le istruzioni del 6502, descritte nel capitolo precedente: qui ci sono solo quelle nuove. Le vecchie istruzioni hanno qualche forma in più:</p>
+<pre class="asm 65C02 list">
+        LDA ($12)       ; puntatore senza indice: anche ADC
+        STA ($12)       ; AND CMP EOR ORA SBC
+        INC             ; A + 1
+        DEC             ; A - 1
+        BIT #$12        ; cambia solo Z
+        BIT $12,X
+        BIT $1234,X
+        JMP ($1234,X)   ; tabella di indirizzi
+</pre>
+<p>Per ogni istruzione: che cosa fa, le sue forme con il codice macchina, la lunghezza in byte e i cicli di clock, i flag che può cambiare (le caselle accese) e un esempio. Nell'esempio l'ultima
+istruzione eseguita è evidenziata, e accanto c'è quello che ha cambiato. Nel codice macchina i numeri sono
+esempi: 12 per un valore di 8 bit, 1234 per uno di 16.</p>

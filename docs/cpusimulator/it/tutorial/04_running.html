@@ -1,0 +1,82 @@
+<section class="chapter">
+<h1>Eseguire un programma</h1>
+
+<p class="lead">Un programma si può eseguire a qualsiasi velocità, da un'istruzione a comando a centinaia di migliaia al secondo, e si può fermare
+esattamente dove si vuole.</p>
+
+<h2>Passo passo</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Tasto</th><th>Comando</th><th>Che cosa fa</th></tr></thead>
+<tbody>
+<tr><td><kbd>F7</kbd></td><td>Step</td><td>Esegue un'istruzione</td></tr>
+<tr><td><kbd>SHIFT+F7</kbd></td><td>Step back</td><td>Torna indietro di un'istruzione, fino a 1000</td></tr>
+<tr><td><kbd>F8</kbd></td><td>Step over</td><td>Come Step, ma la chiamata di un sottoprogramma viene eseguita fino alla fine</td></tr>
+<tr><td><kbd>SHIFT+F8</kbd></td><td>Step out</td><td>Esegue fino alla fine del sottoprogramma corrente</td></tr>
+<tr><td><kbd>F6</kbd></td><td>Run to cursor</td><td>Esegue fino alla riga del cursore</td></tr>
+<tr><td><kbd>F5</kbd></td><td>Run, pause</td><td>Esegue alla velocità scelta; premuto di nuovo, mette in pausa</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Reset</td><td>Carica di nuovo il programma e ricomincia dall'inizio</td></tr>
+</tbody></table>
+
+<p>Step back funziona anche dopo un'esecuzione continua, che però conta come un passo solo: la memoria e i registri tornano com'erano quando si è premuto
+<kbd>F5</kbd>.</p>
+
+<p>Quando il programma è finito, <kbd>F5</kbd> lo fa ripartire dall'inizio, e <kbd>F7</kbd> lo prepara per una nuova esecuzione.</p>
+
+<h2>Velocità</h2>
+
+<p>Ci sono dieci velocità. Si cambiano con <kbd>CTRL</kbd> <kbd>+</kbd> e <kbd>CTRL</kbd> <kbd>-</kbd>, o nella barra dei comandi, anche mentre il programma è in
+esecuzione.</p>
+
+<ul>
+<li><b>1, 2, 5, 10, 25, 100</b> istruzioni al secondo: si vede ogni istruzione, con tutto ciò che cambia. Alle velocità più basse si possono leggere le
+spiegazioni mentre il programma va avanti.</li>
+<li><b>1000, 10000</b> istruzioni al secondo: adatte ai programmi che disegnano.</li>
+<li><b>REAL</b>: la velocità di un computer con quel processore (1 MHz per il 6502, 3,5 MHz per lo Z80...). Va usata per i programmi che dipendono dal
+tempo: interrupt, giochi.</li>
+<li><b>MAX</b>: tutta quella che la scheda può dare. Su un ESP32 sono circa da 200.000 a 500.000 istruzioni al secondo, secondo il processore.</li>
+</ul>
+
+<div class="note"><p>Sulla scheda i processori a 8 bit arrivano più o meno alla loro velocità reale; l'8086, l'80286 e il 68000 sono più lenti di quelli
+veri. Il tempo visto dal programma (TICKS e TIMER, capitolo 16) è contato in cicli di clock del processore simulato: alle velocità basse anche lui
+scorre piano, così si può seguire.</p></div>
+
+<h2>Breakpoint</h2>
+
+<p>Un breakpoint è una riga dove il programma si ferma. Si preme <kbd>F9</kbd> sulla riga, o si fa clic alla sua sinistra: compare un pallino rosso. Poi si
+preme <kbd>F5</kbd>: il programma va, e si ferma <i>prima</i> di eseguire quell'istruzione. <kbd>F5</kbd> continua fino alla volta successiva.</p>
+
+<p>Se la riga non ha un'istruzione (un commento, una riga vuota), il breakpoint va sulla prossima che ce l'ha. <i>Run, Remove Breakpoints</i> li toglie
+tutti.</p>
+
+<p>Un uso tipico: un ciclo sbaglia alla decima volta. Si mette un breakpoint dentro, si preme <kbd>F5</kbd> nove volte, poi si continua con
+<kbd>F7</kbd>.</p>
+
+<h2>Cambiare le cose mentre il programma è in pausa</h2>
+
+<p>Il programma si può modificare in qualsiasi momento in cui non è in esecuzione, e continua con il nuovo codice: non bisogna ricominciare. Così si può
+provare un'idea senza perdere lo stato della macchina. Lo stesso vale per registri, flag e memoria, che si cambiano con il mouse (capitolo 3): per
+esempio, si può mettere a 1 il contatore di un ciclo per vedere come finisce.</p>
+
+<div class="warn"><p>Se si aggiungono o tolgono righe <i>prima</i> del punto in cui il programma è fermo, tutti gli indirizzi che seguono cambiano, ma il program
+counter no. Controllare la freccia, o premere <kbd>F2</kbd>.</p></div>
+
+<h2>Come finisce un programma</h2>
+
+<p>Un programma finisce con l'istruzione che ritorna da un sottoprogramma: RTS sul 6502 e sul 68000, RET sugli altri. Prima della partenza il simulatore mette
+sullo stack un indirizzo di ritorno speciale: quando il programma ci va, lo stato diventa DONE e la terza riga dice quante istruzioni e quanti cicli di
+clock sono stati eseguiti.</p>
+
+<p>Un programma può anche non finire mai: per un gioco, un ciclo senza fine è normalissimo. Si ferma con <kbd>F5</kbd>.</p>
+
+<p>Se il programma fa qualcosa di impossibile, il simulatore lo ferma e spiega perché:</p>
+
+<table class="compact">
+<thead><tr><th>Messaggio</th><th>Causa più frequente</th></tr></thead>
+<tbody>
+<tr><td>There is no program at...</td><td>Il processore è uscito dal programma. Molto spesso manca il RET alla fine, o lo stack non è in pari (capitolo 11)</td></tr>
+<tr><td>CPU halted</td><td>Un'istruzione come HALT, con gli interrupt disabilitati: niente può svegliare il processore</td></tr>
+<tr><td>Interrupt, o exception, without routine</td><td>Il programma ha abilitato un interrupt ma al suo vettore non c'è una routine (capitolo 17)</td></tr>
+<tr><td>Address error</td><td>Sul 68000, una word o una long word a un indirizzo dispari</td></tr>
+</tbody></table>
+</section>

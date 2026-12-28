@@ -1,0 +1,172 @@
+<section class="chapter">
+<h1>Text and tables</h1>
+
+<p class="lead">For the processor a text is a list of numbers, one for each character. This chapter writes on the console and uses tables to do in one step
+what would take many comparisons.</p>
+
+<h2>Characters</h2>
+
+<p>Each character has a code, the ASCII code: 'A' is 65 (41h), 'B' is 66, '0' is 48 (30h), the space is 32. The complete table is in appendix D.
+Two things are worth remembering: the digits and the letters are in order, and a lower case letter is its upper case plus 32.</p>
+
+<p>In a program write the character between quotes, and the assembler puts its code. The console is the port <code>CONOUT</code>: each byte
+sent there is a character. Some codes are commands: 10 goes to a new line, 8 goes back one place, 12 clears the console.</p>
+
+<h2>Strings</h2>
+
+<p>A text in memory is called a <b>string</b>. DB accepts it between double quotes. But how does the program know where it ends? The most common
+answer is to put a 0 after the last character:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD HL,hello
+        CALL print
+        LD HL,question
+        CALL print
+        RET
+
+; writes the string at HL. Changes A, HL
+print:  LD A,(HL)
+        OR A
+        RET Z           ; 0: end
+        OUT (CONOUT),A
+        INC HL
+        JR print
+
+hello:    DB "Good morning!",10,0
+question: DB "How are you?",0
+</pre>
+<pre class="output">
+Good morning!
+How are you?
+</pre>
+
+<p>The other way is to write the length in the first byte. It is faster when the length is needed, but the text can't exceed 255
+characters.</p>
+
+<h2>Changing a text</h2>
+
+<p>To convert to upper case, only the characters from 'a' to 'z' must be touched:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD HL,text
+next:   LD A,(HL)
+        OR A
+        RET Z
+        CP 'a'
+        JR C,write      ; before the a
+        CP 'z'+1
+        JR NC,write     ; after the z
+        SUB 32          ; to upper case
+write:  OUT (CONOUT),A
+        INC HL
+        JR next
+
+text:   DB "The Z80, since 1976",0
+</pre>
+<pre class="output">
+THE Z80, SINCE 1976
+</pre>
+
+<h2>Comparing two strings</h2>
+
+<!-- check: Z=0, A=0 -->
+<pre class="asm Z80 part">
+; Z = 1 if the strings at HL and DE are equal. Changes A, DE, HL
+equal:  LD A,(DE)
+        CP (HL)
+        RET NZ          ; different
+        OR A
+        RET Z           ; both finished: equal
+        INC HL
+        INC DE
+        JR equal
+</pre>
+
+<p>A subroutine can give its answer in a flag, as this one does: who calls it writes <code>CALL equal</code> and then <code>JR Z,...</code>, as after
+a comparison.</p>
+
+<h2>Tables instead of calculations</h2>
+
+<p>To write a byte in hexadecimal you need the digit for each number from 0 to 15. From 9 to A there is a jump in the ASCII codes, but with a
+table there are no special cases:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD A,0C5h
+        CALL hex
+        RET
+
+; writes A in hexadecimal. Changes A, DE, HL
+hex:    PUSH AF
+        RRCA            ; high digit into the low half
+        RRCA
+        RRCA
+        RRCA
+        CALL digit
+        POP AF
+digit:  AND 15
+        LD E,A
+        LD D,0
+        LD HL,digits
+        ADD HL,DE       ; address of the character
+        LD A,(HL)
+        OUT (CONOUT),A
+        RET
+
+digits: DB "0123456789ABCDEF"
+</pre>
+<pre class="output">
+C5
+</pre>
+
+<p>Note the trick: after POP AF the program doesn't call <code>digit</code>, it simply goes on into it. The RET of <code>digit</code> then
+ends <code>hex</code>.</p>
+
+<p>Tables are everywhere in fast programs: squares, sines, colors, the start of each row of the display. The memory is used in place of the time.</p>
+
+<h2>Tables of addresses</h2>
+
+<p>A table can also contain addresses, of texts or of subroutines. With <code>JP (HL)</code> the program jumps to the address in HL, and a menu
+doesn't need a long list of comparisons:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD A,2          ; choice, from 0
+        ADD A,A         ; an address takes 2 bytes
+        LD E,A
+        LD D,0
+        LD HL,table
+        ADD HL,DE
+        LD E,(HL)       ; address from the table
+        INC HL
+        LD D,(HL)
+        EX DE,HL
+        JP (HL)         ; jumps there
+
+table:  DW first, second, third
+
+first:  LD A,'1'
+        JR write
+second: LD A,'2'
+        JR write
+third:  LD A,'3'
+write:  OUT (CONOUT),A
+        RET
+</pre>
+<pre class="output">
+3
+</pre>
+
+<div class="note"><p>In spite of the parentheses, <code>JP (HL)</code> doesn't read the memory: it jumps to the address that is in HL. It is an old
+oddity of the Z80 notation.</p></div>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Write a subroutine that gives in A the length of the string at HL.</li>
+<li>Write a string backwards. (The stack helps.)</li>
+<li>Write the names of the days of the week, one per line, using a table of addresses.</li>
+</ol>
+</section>

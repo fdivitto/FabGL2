@@ -1,0 +1,96 @@
+<section class="chapter">
+<h1>More about the Z80</h1>
+
+<p class="lead">Part II used a good part of the Z80. Here is what was left out.</p>
+
+<h2>Registers and flags</h2>
+
+<p>AF, BC, DE, HL and their second set AF', BC', DE', HL'; IX, IY; SP, PC; I, the page of the interrupt vectors in mode 2; R, which counts the instructions and is a poor random number.
+In the simulator <b>IM</b> is the interrupt mode and <b>IFF</b> tells whether the interrupts are enabled.</p>
+
+{{flags Z80}}
+
+<h2>The second set</h2>
+
+<p>EXX exchanges BC, DE, HL with their twins in 4 cycles, EX AF,AF' does the same with A and the flags. They are not other registers with which to calculate: they are a place where to put the
+first ones aside, faster than the stack.</p>
+
+<!-- check: HL=1000 -->
+<pre class="asm Z80 trace">
+        LD HL,1000
+        EXX             ; 1000 is now in HL'
+        LD HL,5
+        EXX             ; back
+        RET
+</pre>
+
+<h2>Searching</h2>
+
+<p>CPIR compares A with a block of memory, and stops when it finds it (Z = 1) or when BC is finished (Z = 0). HL is already on the next byte:</p>
+
+<!-- check: position=6 -->
+<pre class="asm Z80">
+; position of a character in a text
+start:  LD HL,text
+        LD BC,LENGTH
+        LD A,'w'
+        CPIR
+        RET NZ          ; not found
+        DEC HL
+        LD DE,text
+        OR A
+        SBC HL,DE       ; distance from the beginning
+        LD A,L
+        LD (position),A
+        RET
+
+text:     DB "hello world"
+LENGTH    EQU $ - text
+position: DB 255
+</pre>
+
+<h2>Halves of IX and IY</h2>
+
+<p>The two halves of IX and IY can be used as registers of 8 bits: IXH, IXL, IYH, IYL. Zilog never documented them, but they work on every Z80 and the programs have always used them. The same is
+true for SLL, a shift to the left that puts a 1 in bit 0.</p>
+
+<!-- check: IX=1238h -->
+<pre class="asm Z80 trace">
+        LD IX,1234h
+        LD A,IXL
+        ADD A,4
+        LD IXL,A
+        RET
+</pre>
+
+<h2>Ports</h2>
+
+<p><code>IN A,(n)</code> and <code>OUT (n),A</code> have the number of the port in the instruction. With <code>IN r,(C)</code> and <code>OUT (C),r</code> it is in the register C, and any
+register can be used. OTIR sends a whole block:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD HL,text
+        LD B,LENGTH
+        LD C,LOW CONOUT ; port 0
+        OTIR            ; B bytes from HL to port C
+        RET
+
+text:   DB "Whole text at once"
+LENGTH  EQU $ - text
+</pre>
+<pre class="output">
+Whole text at once
+</pre>
+
+<p>In <code>OUT (CONOUT),A</code> the assembler knows that a port is needed, and uses the number of the port, 0. Elsewhere <code>CONOUT</code> is the address in
+memory, F000h: its low byte, <code>LOW CONOUT</code>, is the number of the port.</p>
+
+<h2>Interrupt modes</h2>
+
+<ul>
+<li><b>IM 1</b>: always the address 38h. It is the one to use.</li>
+<li><b>IM 0</b>: the device gives the instruction to execute, as on the 8080.</li>
+<li><b>IM 2</b>: I and a byte given by the device form the address of a table, from which the address of the routine is read.</li>
+</ul>
+</section>

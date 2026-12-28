@@ -1,0 +1,127 @@
+<section class="chapter">
+<h1>Lavorare con i bit</h1>
+
+<p class="lead">Un byte è un numero, ma è anche una fila di otto interruttori. Grafica, dispositivi e tastiere sono pieni di interruttori.</p>
+
+<h2>AND, OR, XOR</h2>
+
+<p>Queste tre istruzioni combinano A con un altro byte, bit per bit:</p>
+
+<table class="compact">
+<thead><tr><th>Istruzione</th><th>Il bit del risultato è 1 se</th><th>Uso</th></tr></thead>
+<tbody>
+<tr><td><code>AND</code></td><td>entrambi i bit sono 1</td><td>azzera i bit dove il secondo operando (la <i>maschera</i>) è 0, conserva gli altri</td></tr>
+<tr><td><code>OR</code></td><td>almeno uno dei due è 1</td><td>mette a 1 i bit dove la maschera è 1</td></tr>
+<tr><td><code>XOR</code></td><td>i due bit sono diversi</td><td>inverte i bit dove la maschera è 1</td></tr>
+</tbody></table>
+
+<pre class="asm Z80 trace">
+        LD A,%01011010
+        AND %00001111   ; solo i 4 bit bassi
+        OR %11000000    ; mette a 1 i bit 7 e 6
+        XOR %11111111   ; li inverte tutti
+        XOR A           ; sempre 0
+        RET
+</pre>
+
+<p>Nel simulatore, un clic su A mostra i suoi bit. <code>XOR A</code> è il modo più corto per mettere zero in A. CPL inverte tutti i bit di A, come XOR con FFh.</p>
+
+<p>Qualche esempio d'uso:</p>
+
+<ul>
+<li><code>AND 1</code>: il numero è dispari? Il risultato è 0 se è pari.</li>
+<li><code>AND 15</code>: il resto della divisione per 16; funziona con ogni potenza di due.</li>
+<li><code>OR '0'</code>: dal numero 7 al carattere '7', che ha codice 37h.</li>
+<li><code>AND 0DFh</code>: da minuscolo a maiuscolo, per le lettere.</li>
+</ul>
+
+<h2>Un bit solo</h2>
+
+<p>SET mette a 1 un bit, RES lo azzera, BIT lo controlla: il flag Z diventa 1 se il bit è 0. Funzionano su ogni registro, e in memoria con HL.</p>
+
+<pre class="asm Z80 trace">
+        LD B,0
+        SET 3,B
+        BIT 3,B         ; è 1: Z = 0
+        RES 3,B
+        BIT 3,B         ; è 0: Z = 1
+        RET
+</pre>
+
+<h2>Scorrimenti</h2>
+
+<p>Spostare tutti i bit di un posto a sinistra moltiplica per due, come aggiungere uno zero in fondo a un numero decimale moltiplica per dieci. A destra, divide per due. Il bit che esce finisce nel
+carry.</p>
+
+<pre class="asm Z80 trace">
+        LD B,13
+        SLA B           ; x 2
+        SLA B           ; ancora x 2
+        SRL B           ; / 2
+        LD B,-8
+        SRA B           ; / 2, conserva il segno
+        RET
+</pre>
+
+<p>SRL mette uno zero nel bit 7: è giusta per i numeri senza segno. SRA conserva il segno, per quelli che ce l'hanno.</p>
+
+<h2>Rotazioni</h2>
+
+<p>In una rotazione il bit che esce da un lato rientra dall'altro. In RL e RR anche il carry fa parte del giro, come un nono bit: è ciò che unisce più byte, come si vedrà nel prossimo capitolo.</p>
+
+<pre class="asm Z80 trace">
+        LD A,%10000001
+        RLCA            ; bit 7 nel bit 0 e in C
+        RRCA            ; indietro
+        SCF             ; C = 1
+        RLA             ; C entra a destra
+        RET
+</pre>
+
+<h2>La luce che corre</h2>
+
+<p>I led del simulatore sono i bit del byte <code>LEDS</code>. Una rotazione ci fa correre una luce:</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; da eseguire a 25 istruzioni al secondo
+start:  LD A,1
+loop:   OUT (LEDS),A
+        RLCA            ; al led seguente
+        JR loop
+</pre>
+
+<h2>Un byte in binario</h2>
+
+<p>Dato che uno scorrimento porta i bit nel carry, uno alla volta, scrivere un numero in binario è un ciclo breve:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+start:  LD A,105
+        CALL binary
+        RET
+
+; scrive A in binario
+binary: LD C,A
+        LD B,8          ; 8 bit
+bit7:   LD A,'0'
+        SLA C           ; bit 7 nel carry
+        ADC A,0         ; '0' + carry: '0' o '1'
+        OUT (CONOUT),A
+        DJNZ bit7
+        RET
+</pre>
+<pre class="output">
+01101001
+</pre>
+
+<p>ADC, "add with carry", somma anche il carry: qui trasforma il bit in un carattere senza nessun salto.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Contare quanti bit di un byte sono 1.</li>
+<li>Far correre la luce fino in fondo e poi farla tornare.</li>
+<li>Scambiare la metà alta e la metà bassa di A (12h diventa 21h).</li>
+</ol>
+</section>

@@ -1,0 +1,156 @@
+<section class="chapter">
+<h1>Loops</h1>
+
+<p class="lead">A loop is a jump backwards. It is what makes computers useful: a few instructions, repeated a million times.</p>
+
+<h2>Counting with DJNZ</h2>
+
+<p>The Z80 has an instruction made for this: DJNZ subtracts 1 from B and jumps if B is not zero.</p>
+
+<!-- check: A=55 -->
+<pre class="asm Z80 trace">
+; 1 + 2 + 3 + ... + 10
+        LD A,0          ; the sum
+        LD B,10         ; how many times
+loop:   ADD A,B         ; adds 10, 9, 8... 1
+        DJNZ loop
+        RET             ; A = 55
+</pre>
+
+<p>The column on the right shows only the first pass. Execute it in the simulator at 5 instructions per second and look at A and
+B.</p>
+
+<p>B goes from 10 down to 1, and the loop is executed 10 times. If B is 0 at the start the loop is executed 256 times, because 0 - 1 is 255:
+if the counter can be zero, check it before.</p>
+
+<h2>Any other loop</h2>
+
+<p>With another register, use DEC and a jump. DEC sets the flag Z, so CP isn't needed:</p>
+
+
+<pre class="asm Z80 part">
+        LD C,20
+loop:   ...             ; something to repeat
+        DEC C
+        JR NZ,loop
+</pre>
+
+<p>To count forwards, compare with the end:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+        LD A,'A'
+loop:   OUT (CONOUT),A  ; writes a character on the console
+        INC A
+        CP 'Z'+1        ; after the Z?
+        JR NZ,loop
+        RET
+</pre>
+<pre class="output">
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+</pre>
+
+<p>To repeat an unknown number of times, put the test at the beginning. This program counts how many times 7 fits into 100:</p>
+
+<!-- check: quotient=14, rest=2 -->
+<pre class="asm Z80">
+        LD A,100
+        LD C,0          ; quotient
+again:  CP 7
+        JR C,done       ; less than 7: finished
+        SUB 7
+        INC C
+        JR again
+done:   LD (rest),A
+        LD A,C
+        LD (quotient),A
+        RET
+
+quotient: DB 0
+rest:     DB 0
+</pre>
+
+<p>It is a division, the simplest one: 100 = 7 x 14 + 2.</p>
+
+<h2>Going through a table</h2>
+
+<p>A loop and a pointer are the most frequent couple in assembly. The largest number of a list:</p>
+
+<!-- check: A=91 -->
+<pre class="asm Z80">
+        LD HL,list
+        LD B,LENGTH
+        LD A,0          ; the largest up to now
+next:   CP (HL)
+        JR NC,smaller   ; A is higher or the same
+        LD A,(HL)       ; a new record
+smaller: INC HL
+        DJNZ next
+        RET             ; A = 91
+
+list:   DB 12,64,33,91,7,58
+LENGTH  EQU $ - list
+</pre>
+
+<p><code>$</code> is the address of the line: <code>$ - list</code> is the number of bytes between the label and that point. EQU gives it a name.
+If you add numbers to the list, the length changes by itself.</p>
+
+<h2>Loops inside loops</h2>
+
+<p>A loop can contain another one, with another counter. This one draws a rectangle, 10 rows of 20 pixels:</p>
+
+<!-- check: pixels=200 -->
+<pre class="asm Z80">
+        LD HL,SCREEN + 5*32 + 6 ; row 5, column 6
+        LD C,10         ; rows
+row:    LD B,20         ; pixels of a row
+pixel:  LD (HL),14      ; yellow
+        INC HL
+        DJNZ pixel
+        LD DE,32 - 20   ; to the start of the next row
+        ADD HL,DE
+        DEC C
+        JR NZ,row
+        RET
+</pre>
+
+<p>The assembler does the calculations between constants: <code>SCREEN + 5*32 + 6</code> becomes one number in the machine code. Run it at
+100 instructions per second to see it draw.</p>
+
+<h2>A whole block with one instruction</h2>
+
+<p>Copying memory is so frequent that the Z80 has an instruction that contains the whole loop: LDIR copies BC bytes from the address
+in HL to the address in DE.</p>
+
+<!-- check: BC=0 -->
+<pre class="asm Z80 trace">
+        LD HL,source
+        LD DE,copy
+        LD BC,3         ; how many
+        LDIR
+        RET
+source: DB 1,2,3
+copy:   DS 3            ; reserves 3 bytes
+</pre>
+
+<p>In the simulator each <kbd>F7</kbd> copies one byte: the processor executes LDIR again until BC is zero. It is also a trick to fill memory:
+write the first byte, then copy each byte on the next one. To clear the display:</p>
+
+<!-- check: pixels=1024 -->
+<pre class="asm Z80">
+        LD HL,SCREEN
+        LD DE,SCREEN+1
+        LD BC,1023
+        LD (HL),1       ; blue
+        LDIR
+        RET
+</pre>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Write on the console the digits from 9 to 0.</li>
+<li>Count how many numbers of a list are zero.</li>
+<li>Draw the diagonal of the display, from the top left corner. (From a pixel to the next one of the diagonal there are 33 bytes.)</li>
+</ol>
+</section>

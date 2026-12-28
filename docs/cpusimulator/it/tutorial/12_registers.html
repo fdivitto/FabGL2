@@ -1,0 +1,117 @@
+<section class="chapter">
+<h1>Registri e prime istruzioni</h1>
+
+<p class="lead">I registri sono le mani del processore: poche piccole caselle dove stanno i numeri mentre ci lavora. Quasi ogni istruzione sposta un numero in un registro,
+o ne fa qualcosa.</p>
+
+<h2>I registri dello Z80</h2>
+
+<p>Lo Z80 ha sette registri di 8 bit per i programmi: <b>A</b>, <b>B</b>, <b>C</b>, <b>D</b>, <b>E</b>, <b>H</b>, <b>L</b>.</p>
+
+<p>A, l'<b>accumulatore</b>, è il più importante: i risultati dei calcoli a 8 bit finiscono lì. Gli altri si possono usare anche a coppie, come registri di 16 bit:
+<b>BC</b>, <b>DE</b>, <b>HL</b>. Quando H è 12h e L è 34h, HL è 1234h. Il simulatore mostra le coppie.</p>
+
+<p>Poi ci sono i registri con un compito speciale: <b>PC</b> contiene l'indirizzo della prossima istruzione, <b>SP</b> serve per lo stack (capitolo 11), <b>F</b> contiene i flag
+(capitolo 9), <b>IX</b> e <b>IY</b> sono per gli indirizzi. Quelli con l'apostrofo sono una seconda serie, che si può scambiare con la prima.</p>
+
+<h2>LD: copiare un numero</h2>
+
+<p>LD, "load", copia il secondo operando nel primo. L'ordine è lo stesso di <code>a = 5</code>: prima la destinazione.</p>
+
+<pre class="asm Z80 trace">
+        LD A,5          ; una costante in A
+        LD B,A          ; A in B: A non cambia
+        LD HL,1234h     ; 16 bit in una coppia
+        LD C,H          ; mezza coppia
+        LD DE,1000
+        RET
+</pre>
+
+<p>È una copia, non uno spostamento: dopo <code>LD B,A</code> entrambi i registri contengono 5.</p>
+
+<h2>Sommare e sottrarre</h2>
+
+<pre class="asm Z80 trace">
+        LD A,20
+        LD B,7
+        ADD A,B         ; A = A + B
+        ADD A,100       ; A = A + 100
+        SUB B           ; A = A - B
+        SUB 20
+        RET
+</pre>
+
+<p>ADD e SUB lavorano su A: <code>SUB B</code> vuol dire <code>A = A - B</code>, e non serve nominare A. Il risultato prende il posto del vecchio valore.</p>
+
+<p>Per aggiungere o togliere 1 ci sono due istruzioni più corte, INC e DEC, che funzionano su ogni registro, coppie comprese:</p>
+
+<pre class="asm Z80 trace">
+        LD B,9
+        INC B
+        DEC B
+        LD HL,00FFh
+        INC HL          ; 16 bit: cambia anche H
+        RET
+</pre>
+
+<p>C'è anche una somma a 16 bit, che lavora su HL:</p>
+
+<pre class="asm Z80 trace">
+        LD HL,1000
+        LD DE,500
+        ADD HL,DE       ; HL = HL + DE
+        RET
+</pre>
+
+<h2>Quando il risultato non ci sta</h2>
+
+<p>A ha 8 bit. Che cosa succede se il risultato è più di 255?</p>
+
+<pre class="asm Z80 trace">
+        LD A,200
+        ADD A,100       ; 300 = 256 + 44
+        RET
+</pre>
+
+<p>300 ha bisogno di 9 bit: restano solo gli 8 più bassi, 2Ch, che è 44. Il nono bit non è perso: è il flag C, il <b>carry</b> (riporto), che è diventato 1. Allo stesso modo,
+<code>SUB</code> di un numero più grande va "sotto zero" e riparte da 255, con C = 1. Il capitolo 13 usa il carry per lavorare con numeri di qualsiasi grandezza.</p>
+
+<h2>Non c'è un'istruzione per tutto</h2>
+
+<p>Ogni processore ha un elenco di combinazioni possibili, ed esistono solo quelle. Lo Z80 sa fare <code>ADD A,B</code> ma non <code>ADD B,A</code>: i calcoli si fanno in A. Può caricare una
+costante in BC, ma non copiare BC in DE con una sola istruzione: ne servono due.</p>
+
+<pre class="asm Z80 trace">
+        LD BC,1234h
+        LD D,B          ; DE = BC, una metà alla volta
+        LD E,C
+        RET
+</pre>
+
+<p>Non bisogna imparare l'elenco a memoria. Se una combinazione non esiste, il simulatore lo dice mentre la si scrive. Le forme di ogni istruzione sono nel riferimento, nella
+Parte IV.</p>
+
+<h2>Un calcolo</h2>
+
+<p>Convertiamo 25 gradi Celsius in Fahrenheit: F = C x 9 / 5 + 32. Lo Z80 non sa moltiplicare né dividere, ma C x 9 / 5 è vicino a C x 2 - C / 5: per ora accontentiamoci di C x 2 + 30,
+l'approssimazione dei viaggiatori.</p>
+
+<!-- check: A=80 -->
+<pre class="asm Z80 trace">
+; Fahrenheit approssimati
+start:  LD A,25         ; gradi Celsius
+        ADD A,A         ; x 2
+        ADD A,30        ; + 30
+        RET             ; 80 gradi (esatto: 77)
+</pre>
+
+<p><code>ADD A,A</code> raddoppia A: è un trucco molto comune. Due volte moltiplica per 4, tre volte per 8.</p>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Calcolare 13 x 5 solo con ADD e LD. (13 x 5 = 13 x 4 + 13.)</li>
+<li>Scambiare i contenuti di B e C.</li>
+<li>Mettere 0 in A in tre modi diversi. (Pensare anche a SUB.)</li>
+</ol>
+</section>

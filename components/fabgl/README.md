@@ -13,6 +13,8 @@ with a code editor, and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000). On 
 - Tutorial (PDF): https://github.com/fdivitto/FabGL2/blob/main/docs/tutorial/FabGL2_Tutorial.pdf
 - FabBASIC manual (PDF, tutorial + reference): https://github.com/fdivitto/FabGL2/blob/main/docs/fabbasic/FabBASIC_Manual.pdf
   (Italian: https://github.com/fdivitto/FabGL2/blob/main/docs/fabbasic/FabBASIC_Manuale.pdf)
+- CPU Simulator manual (PDF, assembly course + instruction reference): https://github.com/fdivitto/FabGL2/blob/main/docs/cpusimulator/CPUSimulator_Manual.pdf
+  (Italian: https://github.com/fdivitto/FabGL2/blob/main/docs/cpusimulator/CPUSimulator_Manuale.pdf)
 - Community (Facebook group): https://www.facebook.com/groups/1140890122094049
 
 Requires **ESP-IDF v6.1** or newer. Targets: classic **ESP32** (VGA, composite, PS/2, DAC) and **ESP32-S3** (TFT,

@@ -1,0 +1,143 @@
+<section class="chapter">
+<h1>Il 68000</h1>
+
+<p class="lead">Molti programmatori lo considerano il processore più piacevole mai costruito: tanti registri, tutti uguali, e poche eccezioni da ricordare.</p>
+
+<h2>Registri</h2>
+
+<ul>
+<li><b>D0 - D7</b>, dati: per i calcoli, 32 bit.</li>
+<li><b>A0 - A7</b>, indirizzi: puntatori, 32 bit. <b>A7</b> è lo stack pointer, chiamato anche SP. Ce ne sono due, per i programmi utente e per il sistema.</li>
+<li><b>PC</b> e <b>SR</b>, il registro di stato: la sua metà bassa, CCR, contiene i flag.</li>
+</ul>
+
+{{flags 68000}}
+
+<p>X è un secondo carry, cambiato solo dai calcoli: serve per i numeri più lunghi di 32 bit, così MOVE e CMP nel mezzo non disturbano.</p>
+
+<h2>Dimensioni</h2>
+
+<p>Quasi ogni istruzione lavora su un byte (<code>.B</code>), una word di 16 bit (<code>.W</code>) o una long word di 32 (<code>.L</code>). Senza suffisso è una word. In un registro dati cambia solo la parte usata:</p>
+
+<!-- check: D0=123456ABh -->
+<pre class="asm 68000 trace">
+        MOVE.L #$12345678,D0
+        MOVE.B #$AB,D0
+        MOVE.W #$FFFF,D1
+        EXT.L D1        ; da word a long, con il segno
+        RTS
+</pre>
+
+<p>I registri di indirizzo sono diversi: una word scritta in uno di loro viene sempre estesa a 32 bit, e i flag non cambiano.</p>
+
+<h2>Sorgente, destinazione</h2>
+
+<p>L'ordine è l'opposto dei processori Intel: <code>MOVE.L D0,D1</code> copia D0 in D1. <code>SUB.L D0,D1</code> è D1 = D1 - D0; <code>CMP.L D0,D1</code> confronta D1 con D0, quindi BLT salta se D1 è minore di D0.</p>
+
+<h2>Modi di indirizzamento</h2>
+
+<table class="compact nowrap">
+<thead><tr><th>Forma</th><th>Operando</th></tr></thead>
+<tbody>
+<tr><td><code>D0</code> <code>A0</code></td><td>il registro</td></tr>
+<tr><td><code>#10</code></td><td>il numero 10</td></tr>
+<tr><td><code>name</code></td><td>la memoria a quell'indirizzo</td></tr>
+<tr><td><code>(A0)</code></td><td>la memoria puntata da A0</td></tr>
+<tr><td><code>(A0)+</code></td><td>lo stesso, poi A0 passa all'elemento successivo</td></tr>
+<tr><td><code>-(A0)</code></td><td>prima A0 torna all'elemento precedente</td></tr>
+<tr><td><code>8(A0)</code></td><td>8 byte dopo A0</td></tr>
+<tr><td><code>8(A0,D0.W)</code></td><td>lo stesso, più D0</td></tr>
+<tr><td><code>name(PC)</code></td><td>la memoria, con la distanza dall'istruzione: il programma funziona a qualsiasi indirizzo</td></tr>
+</tbody></table>
+
+<p>L'incremento è 1, 2 o 4 secondo la dimensione. Un ciclo su una tabella diventa brevissimo:</p>
+
+<!-- check: D0=600 -->
+<pre class="asm 68000">
+start   LEA list,A0
+        MOVEQ #0,D0
+        MOVEQ #3-1,D1
+loop    ADD.W (A0)+,D0
+        DBRA D1,loop
+        RTS             ; D0 = 600
+
+        EVEN
+list    DC.W 100,200,300
+</pre>
+
+<p>DBRA toglie 1 dal registro e salta finché non diventa <i>-1</i>: per questo il contatore parte da uno in meno. LEA mette un indirizzo in un registro, senza leggere la memoria.</p>
+
+<h2>Da memoria a memoria</h2>
+
+<p>MOVE è l'unica che può avere entrambi gli operandi in memoria. Per copiare un testo fino allo zero finale:</p>
+
+<!-- check: end=finished -->
+<pre class="asm 68000">
+start   LEA text,A0
+        LEA copy,A1
+next    MOVE.B (A0)+,(A1)+
+        BNE next        ; MOVE cambia i flag
+        LEA copy,A0
+print   MOVE.B (A0)+,D0
+        BEQ done
+        MOVE.B D0,CONOUT
+        BRA print
+done    RTS
+
+text    DC.B "Da memoria a memoria",0
+copy    DS.B 20
+</pre>
+<pre class="output">
+Da memoria a memoria
+</pre>
+
+<h2>Indirizzi pari</h2>
+
+<p>Istruzioni, word e long word devono stare a indirizzi pari, altrimenti il processore si ferma con un "address error". Dopo un numero dispari di byte si scrive EVEN: se lo si dimentica l'assembler avverte. In memoria viene prima il byte alto: $1234 è
+<code>12 34</code>.</p>
+
+<h2>Moltiplicare, dividere</h2>
+
+<!-- check: D0=000405DCh -->
+<pre class="asm 68000 trace">
+        MOVE.W #200,D0
+        MULU #50,D0     ; 16 x 16 = 32 bit
+        ADD.L #504,D0
+        DIVU #7,D0      ; resto, quoziente
+        RTS
+</pre>
+
+<p>Dopo DIVU la word bassa di D0 contiene il quoziente, 1500 = $05DC, e quella alta il resto, 4. SWAP le scambia.</p>
+
+<h2>Sottoprogrammi</h2>
+
+<p>BSR e JSR chiamano, RTS ritorna. PUSH non c'è: lo stack è un puntatore come un altro. MOVEM salva molti registri con un'istruzione:</p>
+
+<!-- check: D0=5, D1=6 -->
+<pre class="asm 68000 trace">
+        MOVEQ #5,D0
+        MOVEQ #6,D1
+        MOVEM.L D0-D1,-(SP)
+        CLR.L D0
+        CLR.L D1
+        MOVEM.L (SP)+,D0-D1
+        RTS
+</pre>
+
+<h2>Eccezioni e interrupt</h2>
+
+<p>I primi 1024 byte di memoria sono una tabella di indirizzi, 4 byte l'uno: errori, interrupt, TRAP. Il timer usa l'interrupt di livello 1, il cui indirizzo è in $64. Gli interrupt si abilitano abbassando il livello in SR; RTE termina la routine.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm 68000">
+start   MOVE.L #tick,$64
+        MOVE.B #25,TIMER
+        MOVE #$2000,SR  ; tutti i livelli
+wait    BRA wait
+
+tick    ADDQ.B #1,LEDS
+        RTE
+</pre>
+
+<p>Nel simulatore la memoria è di 64 KB, e il programma gira nel modo supervisore, così può usare tutte le istruzioni.</p>
+</section>

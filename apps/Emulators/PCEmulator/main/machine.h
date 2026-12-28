@@ -50,8 +50,8 @@
 #define EXT_RAM_SIZE         1048576
 #define VIDEOMEMSIZE         65536
 
-// 80286: instructions between two calls of tick286() (the work of tick() costs as much as several instructions)
-#define TICK286_INTERVAL     32
+// instructions between two calls of tick() (its work costs as much as several instructions)
+#define TICK_INTERVAL        32
 
 // maximum number of serial ports
 #define SERIALPORTS          2
@@ -155,9 +155,8 @@ private:
   void init();
   void reset();
 
-  void tick();
-
-  static bool tick286(void * context);
+  template <class CPUClass>
+  static bool tick(void * context);
   static void A20Changed(void * context, bool value);
   static void CPUShutdown(void * context);
   void CPUResetRequest();

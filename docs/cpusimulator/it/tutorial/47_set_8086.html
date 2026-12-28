@@ -1,0 +1,15 @@
+<table class="compact nowrap"><thead><tr><th>Nelle forme</th><th>Significato</th></tr></thead><tbody>
+<tr><td><code>reg</code> <code>reg2</code></td><td>un registro di 16 bit. Il codice macchina mostrato è quello di BX e CX</td></tr>
+<tr><td><code>r8</code></td><td>un registro di 8 bit. Il codice macchina è quello di BL</td></tr>
+<tr><td><code>mem</code></td><td>memoria, per esempio <code>[1234h]</code> o <code>[bx+si+5]</code></td></tr>
+<tr><td><code>m16</code> <code>m8</code></td><td>una word, o un byte, di memoria: <code>word [bx]</code>, <code>byte [bx]</code></td></tr>
+<tr><td><code>sreg</code></td><td>un registro di segmento</td></tr>
+<tr><td><code>n</code> <code>n8</code></td><td>una costante di 16 bit, di 8 bit</td></tr>
+<tr><td><code>addr</code></td><td>un indirizzo: un'etichetta</td></tr>
+<tr><td><code>seg:n</code></td><td>segmento e offset</td></tr>
+<tr><td><code>port</code></td><td>una porta, 0-255</td></tr>
+</tbody></table>
+<p>I cicli di clock non sono indicati, perché il simulatore conta solo una media.</p>
+<p>Per ogni istruzione: che cosa fa, le sue forme con il codice macchina, la lunghezza in byte, i flag che può cambiare (le caselle accese) e un esempio. Nell'esempio l'ultima
+istruzione eseguita è evidenziata, e accanto c'è quello che ha cambiato. Nel codice macchina i numeri sono
+esempi: 12 per un valore di 8 bit, 1234 per uno di 16.</p>

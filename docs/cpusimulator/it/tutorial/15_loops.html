@@ -1,0 +1,152 @@
+<section class="chapter">
+<h1>Cicli</h1>
+
+<p class="lead">Un ciclo è un salto all'indietro. È quello che rende utili i computer: poche istruzioni, ripetute un milione di volte.</p>
+
+<h2>Contare con DJNZ</h2>
+
+<p>Lo Z80 ha un'istruzione fatta apposta: DJNZ toglie 1 da B e salta se B non è zero.</p>
+
+<!-- check: A=55 -->
+<pre class="asm Z80 trace">
+; 1 + 2 + 3 + ... + 10
+        LD A,0          ; la somma
+        LD B,10         ; quante volte
+loop:   ADD A,B         ; somma 10, 9, 8... 1
+        DJNZ loop
+        RET             ; A = 55
+</pre>
+
+<p>La colonna a destra mostra solo il primo giro. Conviene eseguirlo nel simulatore a 5 istruzioni al secondo e guardare A e B.</p>
+
+<p>B va da 10 a 1, e il ciclo viene eseguito 10 volte. Se all'inizio B è 0 il ciclo viene eseguito 256 volte, perché 0 - 1 fa 255: se il contatore può essere zero, va controllato
+prima.</p>
+
+<h2>Tutti gli altri cicli</h2>
+
+<p>Con un altro registro si usano DEC e un salto. DEC imposta il flag Z, quindi CP non serve:</p>
+
+<pre class="asm Z80 part">
+        LD C,20
+loop:   ...             ; qualcosa da ripetere
+        DEC C
+        JR NZ,loop
+</pre>
+
+<p>Per contare in avanti, si confronta con la fine:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+        LD A,'A'
+loop:   OUT (CONOUT),A  ; scrive un carattere sulla console
+        INC A
+        CP 'Z'+1        ; dopo la Z?
+        JR NZ,loop
+        RET
+</pre>
+<pre class="output">
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+</pre>
+
+<p>Per ripetere un numero di volte sconosciuto, si mette il controllo all'inizio. Questo programma conta quante volte il 7 sta nel 100:</p>
+
+<!-- check: quotient=14, rest=2 -->
+<pre class="asm Z80">
+        LD A,100
+        LD C,0          ; quoziente
+again:  CP 7
+        JR C,done       ; meno di 7: finito
+        SUB 7
+        INC C
+        JR again
+done:   LD (rest),A
+        LD A,C
+        LD (quotient),A
+        RET
+
+quotient: DB 0
+rest:     DB 0
+</pre>
+
+<p>È una divisione, la più semplice: 100 = 7 x 14 + 2.</p>
+
+<h2>Percorrere una tabella</h2>
+
+<p>Un ciclo e un puntatore sono la coppia più frequente in assembly. Il numero più grande di un elenco:</p>
+
+<!-- check: A=91 -->
+<pre class="asm Z80">
+        LD HL,list
+        LD B,LENGTH
+        LD A,0          ; il maggiore finora
+next:   CP (HL)
+        JR NC,smaller   ; A è maggiore o uguale
+        LD A,(HL)       ; un nuovo record
+smaller: INC HL
+        DJNZ next
+        RET             ; A = 91
+
+list:   DB 12,64,33,91,7,58
+LENGTH  EQU $ - list
+</pre>
+
+<p><code>$</code> è l'indirizzo della riga: <code>$ - list</code> è il numero di byte tra l'etichetta e quel punto. EQU gli dà un nome. Se si aggiungono numeri all'elenco, la lunghezza cambia da
+sola.</p>
+
+<h2>Cicli dentro cicli</h2>
+
+<p>Un ciclo può contenerne un altro, con un altro contatore. Questo disegna un rettangolo, 10 righe di 20 pixel:</p>
+
+<!-- check: pixels=200 -->
+<pre class="asm Z80">
+        LD HL,SCREEN + 5*32 + 6 ; riga 5, colonna 6
+        LD C,10         ; righe
+row:    LD B,20         ; pixel di una riga
+pixel:  LD (HL),14      ; giallo
+        INC HL
+        DJNZ pixel
+        LD DE,32 - 20   ; all'inizio della riga dopo
+        ADD HL,DE
+        DEC C
+        JR NZ,row
+        RET
+</pre>
+
+<p>I calcoli tra costanti li fa l'assembler: <code>SCREEN + 5*32 + 6</code> diventa un numero solo nel codice macchina. A 100 istruzioni al secondo lo si vede disegnare.</p>
+
+<h2>Un blocco intero con un'istruzione</h2>
+
+<p>Copiare la memoria è così frequente che lo Z80 ha un'istruzione che contiene tutto il ciclo: LDIR copia BC byte dall'indirizzo in HL all'indirizzo in DE.</p>
+
+<!-- check: BC=0 -->
+<pre class="asm Z80 trace">
+        LD HL,source
+        LD DE,copy
+        LD BC,3         ; quanti
+        LDIR
+        RET
+source: DB 1,2,3
+copy:   DS 3            ; riserva 3 byte
+</pre>
+
+<p>Nel simulatore ogni <kbd>F7</kbd> copia un byte: il processore esegue di nuovo LDIR finché BC non è zero. È anche un trucco per riempire la memoria: si scrive il primo byte, poi si copia ogni byte nel
+successivo. Per colorare tutto il display:</p>
+
+<!-- check: pixels=1024 -->
+<pre class="asm Z80">
+        LD HL,SCREEN
+        LD DE,SCREEN+1
+        LD BC,1023
+        LD (HL),1       ; blu
+        LDIR
+        RET
+</pre>
+
+<h2>Esercizi</h2>
+
+<ol>
+<li>Scrivere sulla console le cifre da 9 a 0.</li>
+<li>Contare quanti numeri di un elenco sono zero.</li>
+<li>Disegnare la diagonale del display, dall'angolo in alto a sinistra. (Da un pixel della diagonale al successivo ci sono 33 byte.)</li>
+</ol>
+</section>

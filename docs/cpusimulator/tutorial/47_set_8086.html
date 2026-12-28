@@ -1,0 +1,15 @@
+<table class="compact nowrap"><thead><tr><th>In the forms</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>reg</code> <code>reg2</code></td><td>a register of 16 bits. The machine code shown is the one of BX and CX</td></tr>
+<tr><td><code>r8</code></td><td>a register of 8 bits. The machine code is the one of BL</td></tr>
+<tr><td><code>mem</code></td><td>memory, for example <code>[1234h]</code> or <code>[bx+si+5]</code></td></tr>
+<tr><td><code>m16</code> <code>m8</code></td><td>a word, or a byte, of memory: <code>word [bx]</code>, <code>byte [bx]</code></td></tr>
+<tr><td><code>sreg</code></td><td>a segment register</td></tr>
+<tr><td><code>n</code> <code>n8</code></td><td>a constant of 16 bits, of 8 bits</td></tr>
+<tr><td><code>addr</code></td><td>an address: a label</td></tr>
+<tr><td><code>seg:n</code></td><td>segment and offset</td></tr>
+<tr><td><code>port</code></td><td>a port, 0-255</td></tr>
+</tbody></table>
+<p>The clock cycles are not shown, because the simulator counts only an average.</p>
+<p>For each instruction: what it does, its forms with the machine code, the length in bytes, the flags it can change (the lit boxes) and an example. In the example the last
+instruction executed is highlighted, and beside it there is what it changed. In the machine code the numbers are
+examples: 12 for a value of 8 bits, 1234 for one of 16.</p>

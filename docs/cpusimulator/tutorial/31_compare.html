@@ -1,0 +1,106 @@
+<section class="chapter">
+<h1>One program, seven processors</h1>
+
+<p class="lead">Who knows one assembly language knows them all, or nearly: the ideas are the same, the words change. This chapter puts them side by side.</p>
+
+<h2>The same loop</h2>
+
+<p>The sum of the numbers from 1 to 10. On the Z80:</p>
+
+<!-- check: sum=55 -->
+<pre class="asm Z80 list">
+start:  LD A,0
+        LD B,10
+loop:   ADD A,B
+        DJNZ loop
+        LD (sum),A
+        RET
+sum:    DB 0
+</pre>
+
+<p>The 8080 is the father of the Z80: the same machine code, but other names and no DJNZ.</p>
+
+<!-- check: sum=55 -->
+<pre class="asm 8080 list">
+start:  MVI A,0
+        MVI B,10
+loop:   ADD B
+        DCR B
+        JNZ loop
+        STA sum
+        RET
+sum:    DB 0
+</pre>
+
+<p>The 6502 has few registers and uses the memory a lot. It can't add X to A: the number goes through a byte of memory.</p>
+
+<!-- check: sum=55 -->
+<pre class="asm 6502 list">
+start   LDA #0
+        LDX #10
+loop    STX value
+        CLC
+        ADC value
+        DEX
+        BNE loop
+        STA sum
+        RTS
+value   DB 0
+sum     DB 0
+</pre>
+
+<p>The 8086 has registers of 16 bits, and its own instruction for the loops:</p>
+
+<!-- check: sum.w=55 -->
+<pre class="asm 8086 list">
+start:  mov ax,0
+        mov cx,10
+again:  add ax,cx
+        loop again
+        mov [sum],ax
+        ret
+sum:    dw 0
+</pre>
+
+<p>The 68000 has registers of 32 bits, all alike. The source comes first, the destination after:</p>
+
+<!-- check: sum.l=55 -->
+<pre class="asm 68000 list">
+start   MOVEQ #0,D0
+        MOVEQ #10,D1
+loop    ADD.L D1,D0
+        SUBQ.L #1,D1
+        BNE loop
+        MOVE.L D0,sum
+        RTS
+        EVEN
+sum     DC.L 0
+</pre>
+
+<h2>The main differences</h2>
+
+<table class="compact">
+<thead><tr><th></th><th>6502</th><th>8080, Z80</th><th>8086, 80286</th><th>68000</th></tr></thead>
+<tbody>
+<tr><td>Registers for the programs</td><td>A, X, Y of 8 bits</td><td>7 of 8 bits, also in pairs</td><td>8 of 16 bits</td><td>8 data and 8 address, 32 bits</td></tr>
+<tr><td>Memory</td><td>64 KB</td><td>64 KB</td><td>1 MB, in segments</td><td>16 MB (64 KB in the simulator)</td></tr>
+<tr><td>Order of the operands</td><td>one only</td><td>destination, source</td><td>destination, source</td><td>source, destination</td></tr>
+<tr><td>A constant</td><td><code>#10</code></td><td><code>10</code></td><td><code>10</code></td><td><code>#10</code></td></tr>
+<tr><td>The memory at an address</td><td><code>name</code></td><td><code>(name)</code> on the Z80</td><td><code>[name]</code></td><td><code>name</code></td></tr>
+<tr><td>Words in memory</td><td>low byte first</td><td>low byte first</td><td>low byte first</td><td>high byte first, even addresses</td></tr>
+<tr><td>Carry after a subtraction</td><td>1 = no borrow</td><td>1 = borrow</td><td>1 = borrow</td><td>1 = borrow</td></tr>
+<tr><td>Copying changes the flags</td><td>yes, loading</td><td>no</td><td>no</td><td>yes</td></tr>
+<tr><td>Stack</td><td>256 bytes, page 1</td><td>anywhere</td><td>anywhere</td><td>anywhere</td></tr>
+<tr><td>Devices</td><td>in memory</td><td>in memory and ports</td><td>in memory and ports</td><td>in memory</td></tr>
+<tr><td>Interrupt of the timer</td><td>vector at $FFFE</td><td>address 38h</td><td>vector 8, at 20h</td><td>vector at $64</td></tr>
+<tr><td>First address of the program</td><td>$0600</td><td>0100h</td><td>0100h</td><td>$1000</td></tr>
+</tbody></table>
+
+<p>Two of these lines cause most of the errors of those who change processor: the constants, <code>LDA 10</code> on the 6502 reads the byte at the address 10; and the carry
+of the 6502, which is upside down in the subtractions.</p>
+
+<h2>From one processor to another</h2>
+
+<p>Appendix C has the table of the equivalent instructions. A good exercise: take a program of Part II and rewrite it for another processor. The examples of
+the simulator (<kbd>F4</kbd>) are for the most part the same programs for all the CPUs: read them side by side.</p>
+</section>

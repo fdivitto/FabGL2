@@ -1,0 +1,175 @@
+<section class="chapter">
+<h1>L'8086 e l'80286</h1>
+
+<p class="lead">Gli antenati dei processori dei PC: molto di quello che si impara qui vale ancora per il computer sulla scrivania.</p>
+
+<h2>Registri</h2>
+
+<table class="compact">
+<thead><tr><th>Registro</th><th>Metà</th><th>Uso speciale</th></tr></thead>
+<tbody>
+<tr><td>AX</td><td>AH, AL</td><td>moltiplicazioni, divisioni, porte</td></tr>
+<tr><td>BX</td><td>BH, BL</td><td>puntatore</td></tr>
+<tr><td>CX</td><td>CH, CL</td><td>contatore dei cicli e delle istruzioni ripetute; CL, numero di scorrimenti</td></tr>
+<tr><td>DX</td><td>DH, DL</td><td>metà alta di prodotti e dividendi, numero di una porta</td></tr>
+<tr><td>SI, DI</td><td></td><td>sorgente e destinazione delle istruzioni su stringhe, puntatori</td></tr>
+<tr><td>BP</td><td></td><td>puntatore nello stack</td></tr>
+<tr><td>SP</td><td></td><td>stack pointer</td></tr>
+<tr><td>IP</td><td></td><td>prossima istruzione</td></tr>
+<tr><td>CS, DS, SS, ES</td><td></td><td>segmenti: codice, dati, stack, extra</td></tr>
+</tbody></table>
+
+{{flags 8086}}
+
+<p>Quasi tutte le istruzioni lavorano con byte e word, con qualsiasi registro, e con un operando in memoria: le combinazioni impossibili sono molte meno che sui processori a 8 bit.</p>
+
+<h2>Segmenti</h2>
+
+<p>L'8086 ha 1 MB di memoria ma registri di 16 bit, che arrivano solo a 64 KB. La soluzione è il <b>segmento</b>: l'indirizzo reale è <i>segmento x 16 + offset</i>. Quando si scrive <code>[sum]</code> il segmento è quello in DS; con BP è SS; le
+istruzioni si leggono da CS.</p>
+
+<p>Nel simulatore i quattro segmenti partono da 0, quindi l'offset è l'indirizzo, e ci si può dimenticare dei segmenti finché non servono più di 64 KB. Questo programma scrive all'indirizzo 20005h:</p>
+
+<!-- check: end=finished -->
+<pre class="asm 8086 trace">
+        mov ax,2000h
+        mov es,ax       ; niente costanti in un segmento
+        mov byte [es:5],42
+        mov bl,[es:5]
+        ret
+</pre>
+
+<h2>Indirizzare la memoria</h2>
+
+<p>La memoria è sempre tra parentesi quadre. Dentro ci possono essere una costante, una base (BX o BP), un indice (SI o DI), sommati insieme:</p>
+
+<!-- check: CX=300 -->
+<pre class="asm 8086 trace">
+        mov bx,table
+        mov si,2        ; secondo elemento: 2 byte l'uno
+        mov cx,[bx+si]
+        mov cx,[table+si]
+        add cx,[bx]
+        ret
+table:  dw 100, 200, 300
+</pre>
+
+<p>Quando nessun registro dice la dimensione, bisogna scriverla: <code>mov byte [bx],1</code>, <code>inc word [sum]</code>.</p>
+
+<h2>Moltiplicare e dividere</h2>
+
+<p>MUL e DIV finalmente ci sono. Con le word il prodotto è in DX:AX, 32 bit; la divisione prende DX:AX e dà il quoziente in AX e il resto in DX.</p>
+
+<!-- check: AX=1428, DX=4 -->
+<pre class="asm 8086 trace">
+        mov ax,200
+        mov bx,50
+        mul bx          ; DX:AX = AX x BX
+        mov bx,7
+        div bx          ; quoziente AX, resto DX
+        ret
+</pre>
+
+<div class="warn"><p>Prima di dividere per una word va impostato DX: con XOR DX,DX se i numeri sono senza segno, con CWD se hanno il segno. Se il quoziente non sta in AX il processore chiama l'interrupt 0: "errore di divisione".</p></div>
+
+<h2>Stringhe</h2>
+
+<p>LODS legge un byte da SI, STOS lo scrive in DI, MOVS copia, CMPS e SCAS confrontano; tutte spostano i puntatori. Con il prefisso REP vengono ripetute CX volte:</p>
+
+<!-- check: pixels=1024 -->
+<pre class="asm 8086">
+; riempie il display
+start:  cld             ; in avanti
+        mov di,SCREEN
+        mov ax,0A0Ah    ; due pixel
+        mov cx,512      ; word
+        rep stosw       ; scrive in ES:DI
+        ret
+</pre>
+
+<h2>Un esempio completo</h2>
+
+<!-- check: end=finished -->
+<pre class="asm 8086">
+; scrive un numero in decimale
+start:  mov ax,54321
+        mov bx,10
+        mov cx,0        ; quante cifre
+next:   xor dx,dx
+        div bx          ; il resto è la cifra
+        push dx
+        inc cx
+        or ax,ax
+        jnz next
+print:  pop ax          ; dall'ultima alla prima
+        add al,'0'
+        out CONOUT,al
+        loop print
+        ret
+</pre>
+<pre class="output">
+54321
+</pre>
+
+<p>Da confrontare con quello del capitolo 13: con DIV è un terzo.</p>
+
+<h2>Salti condizionati</h2>
+
+<p>Dopo <code>cmp a,b</code> ci sono due famiglie di salti, ed è la fonte di errori più comune:</p>
+
+<table class="compact">
+<thead><tr><th>Salta se</th><th>Senza segno</th><th>Con segno</th></tr></thead>
+<tbody>
+<tr><td>a = b</td><td>JE</td><td>JE</td></tr>
+<tr><td>a &ne; b</td><td>JNE</td><td>JNE</td></tr>
+<tr><td>a &lt; b</td><td>JB</td><td>JL</td></tr>
+<tr><td>a &le; b</td><td>JBE</td><td>JLE</td></tr>
+<tr><td>a &gt; b</td><td>JA</td><td>JG</td></tr>
+<tr><td>a &ge; b</td><td>JAE</td><td>JGE</td></tr>
+</tbody></table>
+
+<p><i>Above</i> e <i>below</i> (sopra, sotto) sono per i numeri senza segno, <i>greater</i> e <i>less</i> (maggiore, minore) per quelli con segno. Questi salti arrivano a 128 byte; se la destinazione è più lontana, si scavalca un JMP con la condizione
+opposta.</p>
+
+<h2>Interrupt</h2>
+
+<p>All'inizio della memoria c'è una tabella con un indirizzo, offset e segmento, per ognuno dei 256 interrupt. Il timer è il numero 8, all'indirizzo 20h. INT ne chiama uno dal programma, IRET termina la routine.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm 8086">
+start:  mov word [8*4],tick
+        mov word [8*4+2],0
+        mov al,25
+        out TIMER,al
+        sti
+wait1:  jmp wait1
+
+tick:   push ax
+        in al,LEDS
+        inc al
+        out LEDS,al
+        pop ax
+        iret
+</pre>
+
+<div class="note"><p>Dopo STI, e dopo un'istruzione che carica SS, il processore non accetta interrupt finché non è stata eseguita l'istruzione successiva. Così le due istruzioni che cambiano SS e SP non vengono mai separate da un interrupt.</p></div>
+
+<h2>L'80286</h2>
+
+<p>Il simulatore usa l'80286 nel modo reale, quello del DOS: è un 8086 con più istruzioni.</p>
+
+<!-- check: AX=1600 -->
+<pre class="asm 80286 trace">
+        push 1234h      ; costante sullo stack
+        pop bx
+        imul ax,bx,0    ; qualsiasi registro, con una costante
+        mov ax,100
+        shl ax,4        ; scorrimento di una costante
+        pusha           ; tutti i registri
+        popa
+        ret
+</pre>
+
+<p>Ci sono anche ENTER e LEAVE per i sottoprogrammi dei linguaggi ad alto livello, BOUND per controllare un indice, INS e OUTS per le porte. I cicli di clock mostrati per questi due processori sono una media, 10 e 4 per istruzione: il simulatore non
+conosce quelli veri.</p>
+</section>

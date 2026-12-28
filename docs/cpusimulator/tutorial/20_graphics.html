@@ -1,0 +1,169 @@
+<section class="chapter">
+<h1>Graphics</h1>
+
+<p class="lead">The display is a piece of memory: writing a number there lights up a pixel. All the graphics of the computers of the past, and much of
+today's, starts from here.</p>
+
+<h2>The display</h2>
+
+<p>The display has 32 rows of 32 pixels, and starts at the address <code>SCREEN</code>, E000h. Each byte is a pixel and holds its color:</p>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>Color</th><th>Number</th><th>Color</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>black</td><td>8</td><td>dark gray</td></tr>
+<tr><td>1</td><td>blue</td><td>9</td><td>light blue</td></tr>
+<tr><td>2</td><td>green</td><td>10</td><td>light green</td></tr>
+<tr><td>3</td><td>cyan</td><td>11</td><td>light cyan</td></tr>
+<tr><td>4</td><td>red</td><td>12</td><td>light red</td></tr>
+<tr><td>5</td><td>magenta</td><td>13</td><td>light magenta</td></tr>
+<tr><td>6</td><td>brown</td><td>14</td><td>yellow</td></tr>
+<tr><td>7</td><td>gray</td><td>15</td><td>white</td></tr>
+</tbody></table>
+
+<p>The pixel at row <i>r</i> and column <i>c</i> is at the address <code>SCREEN + r x 32 + c</code>.</p>
+
+<h2>A pixel anywhere</h2>
+
+<p>Multiplying by 32 means shifting five times to the left. This subroutine calculates the address of a pixel; it will be useful in many
+programs with graphics:</p>
+
+<!-- check: HL=E265h, pixels=1 -->
+<pre class="asm Z80">
+start:  LD D,19         ; row
+        LD E,5          ; column
+        CALL address
+        LD (HL),15
+        RET
+
+; HL = address of the pixel at row D, column E. Changes A
+address:
+        LD L,D
+        LD H,0
+        ADD HL,HL       ; x 2
+        ADD HL,HL       ; x 4
+        ADD HL,HL       ; x 8
+        ADD HL,HL       ; x 16
+        ADD HL,HL       ; x 32
+        LD A,L
+        ADD A,E         ; + column: it fits in L
+        LD L,A
+        LD A,H
+        ADD A,SCREEN / 256
+        LD H,A
+        RET
+</pre>
+
+<h2>Lines</h2>
+
+<p>From one pixel to the next one on its right the address increases by 1; to the one below, by 32. A horizontal line and a vertical
+line differ only for this number:</p>
+
+<!-- check: pixels=63 -->
+<pre class="asm Z80">
+; a cross
+start:  LD HL,SCREEN + 16*32
+        LD DE,1         ; to the right
+        CALL line
+        LD HL,SCREEN + 16
+        LD DE,32        ; down
+        CALL line
+        RET
+
+; 32 pixels from HL, at distance DE. Changes B, HL
+line:   LD B,32
+pixel:  LD (HL),11
+        ADD HL,DE
+        DJNZ pixel
+        RET
+</pre>
+
+<p>With DE = 33 the line is a diagonal; with -32 it goes up.</p>
+
+<h2>Drawings</h2>
+
+<p>A small drawing, a <b>sprite</b>, is a table of colors copied on the display, one row at a time. Here each row is written with one bit for each
+pixel, so that an 8 x 8 drawing takes only 8 bytes, and you can see it in the program:</p>
+
+<!-- check: pixels=46 -->
+<pre class="asm Z80">
+start:  LD HL,SCREEN + 12*32 + 12
+        LD IX,alien
+        LD C,8          ; 8 rows
+row:    LD A,(IX+0)     ; bits of the row
+        INC IX
+        LD B,8
+pixel:  RLCA            ; next bit into the carry
+        JR NC,empty
+        LD (HL),10
+empty:  INC HL
+        DJNZ pixel
+        LD DE,32 - 8
+        ADD HL,DE       ; next row
+        DEC C
+        JR NZ,row
+        RET
+
+alien:  DB %00111100
+        DB %01111110
+        DB %11111111
+        DB %11011011
+        DB %11111111
+        DB %01111110
+        DB %01100110
+        DB %11000011
+</pre>
+
+<p>Where the bit is 0 the program writes nothing: the background remains visible. Change the bits and draw your own.</p>
+
+<h2>Movement</h2>
+
+<p>To move an object: draw it, wait, delete it, move it, and start again.</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; a ball that bounces between the borders. Run it at REAL
+start:  LD HL,SCREEN + 15*32
+        LD DE,1         ; direction
+        LD C,0          ; column
+frame:  LD (HL),14      ; draws
+        CALL wait
+        LD (HL),0       ; deletes
+        ADD HL,DE       ; moves
+        LD A,C
+        ADD A,E         ; column + direction
+        LD C,A
+        JR Z,turn       ; left border
+        CP 31
+        JR NZ,frame     ; not the right one either
+turn:   XOR A           ; DE = 0 - DE
+        SUB E
+        LD E,A
+        LD A,0          ; LD keeps the carry
+        SBC A,D
+        LD D,A
+        JR frame
+
+; waits 1/50 of a second
+wait:   IN A,(TICKS)
+        LD B,A
+same:   IN A,(TICKS)
+        CP B
+        JR Z,same
+        RET
+</pre>
+
+<p>The direction is a number to add to the address: 1 to the right, -1 to the left. At the borders it changes sign; since it has 16 bits, the
+subtraction is done in two halves, with the carry.</p>
+
+<p>The subroutine <code>wait</code> looks at the clock of the computer, described in the next chapter: without it the ball would be too fast to
+be seen.</p>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Draw a chessboard: 8 x 8 squares of 4 x 4 pixels. (The color depends on one bit of the row and one of the column: use XOR.)</li>
+<li>Make the alien walk from left to right.</li>
+<li>Make the ball bounce on all four sides.</li>
+</ol>
+</section>

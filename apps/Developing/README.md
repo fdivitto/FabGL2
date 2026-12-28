@@ -12,4 +12,6 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 
 FabBASIC is part of the library (`FabBasic` interpreter, `BasicRuntime` commands, `uiCodeEditor` control): any application can use it as its scripting language (see "Scripting with FabBASIC" in the User Guide). The [FabBASIC Manual](../../docs/fabbasic/FabBASIC_Manual.pdf) teaches the language and describes every command (Italian translation: [Manuale FabBASIC](../../docs/fabbasic/FabBASIC_Manuale.pdf)).
 
+The [CPU Simulator Manual](../../docs/cpusimulator/CPUSimulator_Manual.pdf) is a guide to the simulator, an assembly course and the reference of the instructions of its CPUs (Italian translation: [Manuale CPU Simulator](../../docs/cpusimulator/CPUSimulator_Manuale.pdf)).
+
 See [the list of all the apps](../README.md) and [Building the apps](../../README.md#building-the-apps) in the main README.

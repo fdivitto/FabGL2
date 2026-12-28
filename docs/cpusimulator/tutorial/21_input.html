@@ -1,0 +1,121 @@
+<section class="chapter">
+<h1>Keyboard, time and chance</h1>
+
+<p class="lead">A game needs three things: to know which key has been pressed, to go at the right speed, and to be a little unpredictable. Three devices
+of the simulator are made for this.</p>
+
+<h2>The keyboard</h2>
+
+<p>The byte <code>KEY</code> holds the code of the last key pressed, 0 if there is none. The code stays there until the program writes 0: this
+means "I have read it, give me the next one". The keys pressed in the meantime are not lost: up to 16 wait in a queue.</p>
+
+<!-- check: end=finished, keys=72;105;13 -->
+<pre class="asm Z80">
+; writes what is typed, up to Enter
+start:  CALL getkey
+        CP 13           ; Enter
+        RET Z
+        OUT (CONOUT),A
+        JR start
+
+; waits for a key: code in A
+getkey: IN A,(KEY)
+        OR A
+        JR Z,getkey     ; nothing yet
+        PUSH AF
+        XOR A
+        OUT (KEY),A     ; ready for the next one
+        POP AF
+        RET
+</pre>
+<pre class="output">
+Hi
+</pre>
+
+<p>The keys go to the program only when the display is selected: <kbd>F5</kbd> selects it by itself. If you go step by step, click on the
+display, type, then go on with <kbd>F7</kbd>.</p>
+
+<p>The cursor keys have special codes: 128 up, 129 down, 130 left, 131 right.</p>
+
+<h2>Without waiting</h2>
+
+<p>In a game the program can't stop and wait: if no key has been pressed, it must go on. It is enough to read <code>KEY</code> once for each
+turn:</p>
+
+<!-- check: end=timeout -->
+<pre class="asm Z80">
+; a snail that never stops. Cursor keys, REAL speed
+start:  LD HL,SCREEN + 16*32 + 16
+        LD DE,1         ; goes to the right
+turn:   LD (HL),10
+        CALL wait
+        IN A,(KEY)
+        OR A
+        JR Z,move       ; no key: same direction
+        LD B,A
+        XOR A
+        OUT (KEY),A
+        LD A,B
+        LD DE,-32
+        CP 128          ; up
+        JR Z,move
+        LD DE,32
+        CP 129          ; down
+        JR Z,move
+        LD DE,-1
+        CP 130          ; left
+        JR Z,move
+        LD DE,1
+move:   ADD HL,DE
+        LD A,H
+        AND 3           ; always inside the display
+        OR SCREEN / 256
+        LD H,A
+        JR turn
+
+; waits 5/50 of a second
+wait:   IN A,(TICKS)
+        ADD A,5
+        LD B,A
+same:   IN A,(TICKS)
+        CP B
+        JR NZ,same
+        RET
+</pre>
+
+<p>The two lines after <code>LD A,H</code> are a mask at work: the addresses of the display go from E000h to E3FFh, so in the high byte only
+the bits 0 and 1 can change. A snail that goes out at the bottom comes back in at the top.</p>
+
+<h2>Time</h2>
+
+<p><code>TICKS</code> increases 50 times per second and, after 255, starts again from 0. To wait, calculate the value it will have, and wait for it:
+the addition can go over 255, but the clock does it too, and everything works.</p>
+
+<p>Don't measure time with an empty loop: it would depend on the processor and on its speed. At the REAL speed 50 ticks are a second; at the slow speeds the
+time of the simulated computer slows down with it.</p>
+
+<h2>Chance</h2>
+
+<p>Each time it is read, <code>RND</code> gives a random byte. To have a number from 0 to 31 use <code>AND 31</code>; for a limit that is not a power of two,
+throw away the numbers that are too big:</p>
+
+<!-- check: end=finished -->
+<pre class="asm Z80">
+; throws a die
+start:  IN A,(RND)
+        AND 7           ; 0..7
+        CP 6
+        JR NC,start     ; 6 and 7: again
+        ADD A,'1'       ; '1'..'6'
+        OUT (CONOUT),A
+        RET
+</pre>
+
+<h2>Exercises</h2>
+
+<ol>
+<li>Fill the display with pixels of random colors at random positions.</li>
+<li>Write a program that thinks of a digit and answers "higher" or "lower" until you guess it.</li>
+<li>Measure how quick you are: wait a random time, turn the leds on, and count the ticks until a key is pressed.</li>
+</ol>
+</section>
