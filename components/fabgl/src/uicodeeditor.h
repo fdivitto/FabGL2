@@ -92,6 +92,7 @@ struct uiCodeEditorProps {
   uint8_t indentSize      : 4;   /**< Spaces inserted by TAB (TAB characters in the text are converted to spaces) */
   uint8_t showHScrollBar  : 1;   /**< If false, there is no horizontal scroll bar and long lines are cut (for example an output pane) */
   uiCaretShape caretShape = uiCaretShape::VerticalBar;   /**< Shape of the cursor */
+  uint16_t marginWidth    = 0;   /**< Width in pixels of the margin on the left of the line numbers, painted by uiCodeEditor::onPaintMargin (0 = none) */
 
   uiCodeEditorProps()
     : showLineNumbers(true),
@@ -293,6 +294,30 @@ public:
   int markedLine()                       { return m_markedLine; }
 
   /**
+   * @brief Associates a value with a line, for example a breakpoint
+   *
+   * The value follows the line when other lines are inserted or removed above it. New lines have 0.
+   *
+   * @param line The line
+   * @param value The value
+   */
+  void setLineTag(int line, uint8_t value);
+
+  /** @brief The value set by setLineTag() */
+  uint8_t lineTag(int line)              { return m_lines[line].tag; }
+
+  /** @brief First visible line */
+  int topLine()                          { return m_topLine; }
+
+  /**
+   * @brief Repaints the margin (see uiCodeEditorProps::marginWidth and onPaintMargin)
+   *
+   * @param first First line
+   * @param last Last line, -1 = up to the end of the editor
+   */
+  void repaintMargin(int first = 0, int last = -1);
+
+  /**
    * @brief Sets the clipboard shared by all the code editors
    *
    * @param text The text (copied)
@@ -323,6 +348,19 @@ public:
    */
   Delegate<> onCursorMove;
 
+  /**
+   * @brief Paints the margin of a line (see uiCodeEditorProps::marginWidth)
+   *
+   * Parameters: the line (it can be beyond the last one) and its rectangle in the coordinates of the canvas of the
+   * editor. The background is already painted with uiCodeEditorStyle::gutterColor.
+   */
+  Delegate<int, Rect const &> onPaintMargin;
+
+  /**
+   * @brief Called when the margin of a line is clicked with the left button
+   */
+  Delegate<int> onMarginClick;
+
 
 protected:
 
@@ -334,6 +372,7 @@ private:
     char * text;
     int    length;
     int    capacity;
+    uint8_t tag = 0;      // see setLineTag()
   };
 
   struct UndoItem {

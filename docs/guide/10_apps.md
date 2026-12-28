@@ -18,7 +18,7 @@ images run on the Freenove ESP32-S3 Display boards (FNK0104S, FNK0115Q).
 | @ref apps_music "Music" | `apps/Music` | @ref app_ChordFinder "ChordFinder", @ref app_DrumMachine "DrumMachine", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_SoundScope "SoundScope", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
 | @ref apps_libraryfeatures "Library features" | `apps/LibraryFeatures` | @ref app_Audio "Audio", @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes", @ref app_BTMouseStudio "BTMouseStudio", @ref app_CollisionDetection "CollisionDetection", @ref app_CompositeBaseExample "CompositeBaseExample", @ref app_DirectVGA "DirectVGA", @ref app_DoubleBuffer "DoubleBuffer", @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_HardwareTest "HardwareTest", @ref app_InputBox "InputBox", @ref app_KeyboardScanCodes "KeyboardScanCodes", @ref app_KeyboardVirtualKeys "KeyboardVirtualKeys", @ref app_LoopbackTerminal "LoopbackTerminal", @ref app_ModelineStudio "ModelineStudio", @ref app_MouseOnScreen "MouseOnScreen", @ref app_MouseStudio "MouseStudio", @ref app_SimpleTerminalOut "SimpleTerminalOut", @ref app_SimpleTextTerminalOut "SimpleTextTerminalOut", @ref app_Sprites "Sprites", @ref app_TerminalCharSet "TerminalCharSet", @ref app_TFTTest "TFTTest" |
-| @ref apps_developing "Developing" | `apps/Developing` | @ref app_FabBASIC "FabBASIC", @ref app_FabBASICRunner "FabBASICRunner" |
+| @ref apps_developing "Developing" | `apps/Developing` | @ref app_CPUSimulator "CPUSimulator", @ref app_FabBASIC "FabBASIC", @ref app_FabBASICRunner "FabBASICRunner" |
 
 
 # Building the apps {#apps_build}
@@ -175,9 +175,10 @@ Small programs focused on one part of the library (display controllers, graphics
 
 # Developing {#apps_developing}
 
-Programming on the board: FabBASIC, a structured BASIC with its IDE (code editor, Immediate pane, help, examples), and a runner that starts a BASIC program at power on. Folder `apps/Developing`.
+Programming on the board: a CPU simulator to learn assembly, FabBASIC, a structured BASIC with its IDE (code editor, Immediate pane, help, examples), and a runner that starts a BASIC program at power on. Folder `apps/Developing`.
 
 | App | Description |
 |---|---|
+| @subpage app_CPUSimulator "CPUSimulator" | CPU simulator to learn assembly: 6502, 65C02, 8080, Z80, 8086, 80286 and 68000 programs assembled while you type, run step by step (also backwards) or at any speed, with registers, flags, stack and memory always on the screen |
 | @subpage app_FabBASIC "FabBASIC" | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network |
 | @subpage app_FabBASICRunner "FabBASICRunner" | Runs a FabBASIC program at power on, without the editor (Snaker, the snake game); shows how to load it from the SD card and give the program the SD card and WiFi |

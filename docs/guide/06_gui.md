@@ -507,8 +507,8 @@ uiDarkTheme styles the bar and its menus. The @ref app_FabBASIC IDE uses one (Fi
 
 fabgl::uiCodeEditor (`uicodeeditor.h`, included by fabgl.h) is a multi-line text editor for source code: line
 numbers, syntax coloring supplied by the application, selection with keyboard and mouse, clipboard, undo/redo,
-auto-indent, block indent, find, go to line, a marked line (errors). The @ref app_FabBASIC IDE is
-built on it.
+auto-indent, block indent, find, go to line, a marked line (errors), a margin painted by the application. The
+@ref app_FabBASIC IDE and the @ref app_CPUSimulator are built on it.
 
 ```cpp
 auto editor = new uiCodeEditor(frame, "PRINT \"Hello\"\n", Point(4, 30), Size(500, 300));
@@ -532,6 +532,24 @@ editor->styleChanged();
 output->codeEditorProps().readOnly       = true;
 output->codeEditorProps().showHScrollBar = false;
 output->appendText("1024\n", 200);
+```
+
+A margin on the left of the lines can show what the application knows about them, like the breakpoints, the addresses
+and the machine code of the @ref app_CPUSimulator. Every line has a tag, a number that moves with the line when the text
+above it changes (a new line has 0):
+
+```cpp
+editor->codeEditorProps().marginWidth = 16;                       // before showing it, or call styleChanged()
+editor->onPaintMargin = [&](int line, Rect const & rect) {        // rect is in canvas coordinates
+  if (line < editor->lineCount() && editor->lineTag(line)) {
+    editor->canvas()->setBrushColor(Color::BrightRed);
+    editor->canvas()->fillEllipse(rect.X1 + 7, (rect.Y1 + rect.Y2) / 2, 7, 7);
+  }
+};
+editor->onMarginClick = [&](int line) {
+  editor->setLineTag(line, !editor->lineTag(line));
+  editor->repaintMargin(line, line);
+};
 ```
 
 | Keys | Action |

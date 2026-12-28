@@ -48,6 +48,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_FabBASIC "FabBASIC"</b><br>A structured BASIC with its IDE: code editor, Immediate pane, help and examples
 </div>
 <div class="fabgl-shot">
+@image html cpusimulator_1.webp
+<b>@ref app_CPUSimulator "CPU Simulator"</b><br>Learn assembly by watching the CPU: 6502, 65C02, 8080, Z80, 8086, 80286 and 68000, step by step
+</div>
+<div class="fabgl-shot">
 @image html pcemulator_4.webp
 <b>@ref app_PCEmulator "IBM PC/XT emulator"</b><br>8086 or 80286, optional 8087/80287, with CGA, Hercules or VGA graphics: MS-DOS, Windows 3.0 and 3.1, GEM, GEOS, ELKS
 </div>
@@ -131,8 +135,8 @@ Small programs, one feature each: GUI, dialogs, terminal, sprites, sound, video 
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_developing "Developing"</b><br>
-Programming on the board: FabBASIC, a structured BASIC with an IDE, and a runner that starts a BASIC program at power on.<br>
-@ref app_FabBASIC "FabBASIC IDE" &middot; @ref app_FabBASICRunner "FabBASIC runner" &middot; @ref guide_basic "Scripting"
+Programming on the board: a CPU simulator to learn assembly, FabBASIC, a structured BASIC with an IDE, and a runner that starts a BASIC program at power on.<br>
+@ref app_CPUSimulator "CPU Simulator" &middot; @ref app_FabBASIC "FabBASIC IDE" &middot; @ref app_FabBASICRunner "FabBASIC runner" &middot; @ref guide_basic "Scripting"
 </div>
 </div>
 

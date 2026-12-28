@@ -126,6 +126,10 @@ public:
   static bool flagAF();
   static bool flagPF();
 
+  // whole flags register, as stored by PUSHF
+  static uint16_t flags();
+  static void setFlags(uint16_t value);
+
   static void setFlagZF(bool value);
   static void setFlagCF(bool value);
 

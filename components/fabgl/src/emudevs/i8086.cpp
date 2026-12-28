@@ -534,6 +534,10 @@ static I8086_INLINE void setFlags(uint16_t f)
 }
 
 
+uint16_t i8086::flags()                     { return makeFlags(); }
+void i8086::setFlags(uint16_t value)        { fabgl::setFlags(value); }
+
+
 template <int N>
 static I8086_INLINE void setSZP(uint32_t r)
 {

@@ -80,5 +80,6 @@ examples:
   - path: ../../apps/LibraryFeatures/TerminalCharSet
   - path: ../../apps/LibraryFeatures/TFTTest
   # Developing
+  - path: ../../apps/Developing/CPUSimulator
   - path: ../../apps/Developing/FabBASIC
   - path: ../../apps/Developing/FabBASICRunner

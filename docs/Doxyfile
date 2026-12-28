@@ -835,6 +835,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/LibraryFeatures/Sprites/README.md \
                          ../apps/LibraryFeatures/TerminalCharSet/README.md \
                          ../apps/LibraryFeatures/TFTTest/README.md \
+                         ../apps/Developing/CPUSimulator/README.md \
                          ../apps/Developing/FabBASIC/README.md \
                          ../apps/Developing/FabBASICRunner/README.md
 
@@ -1006,6 +1007,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/LibraryFeatures/SimpleTerminalOut/screenshots \
                          ../apps/LibraryFeatures/Sprites/screenshots \
                          ../apps/LibraryFeatures/TerminalCharSet/screenshots \
+                         ../apps/Developing/CPUSimulator/screenshots \
                          ../apps/Developing/FabBASIC/screenshots \
                          ../apps/Developing/FabBASICRunner/screenshots
 

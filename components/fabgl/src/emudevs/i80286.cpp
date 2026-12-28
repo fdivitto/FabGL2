@@ -1013,6 +1013,7 @@ uint32_t i80286::SSBase()                    { return g.s[SSi].base; }
 uint16_t i80286::IP()                        { return g.ip; }
 
 uint16_t i80286::flags()                     { return makeFlags(); }
+void i80286::setFlags(uint16_t value)        { setFlagsAll(value); }
 uint16_t i80286::MSW()                       { return 0xfff0 | g.msw; }
 bool i80286::protectedMode()                 { return g.pe; }
 int i80286::CPL()                            { return g.cpl; }

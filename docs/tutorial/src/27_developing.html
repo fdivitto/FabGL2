@@ -2,9 +2,41 @@
 <section class="chapter">
 <h1>Developing</h1>
 
-<p class="lead">The apps in <code>apps/Developing</code> turn the board into a programming environment: FabBASIC is
-a structured BASIC with its own IDE, a computer you program without a PC, and FabBASICRunner starts a BASIC program at
+<p class="lead">The apps in <code>apps/Developing</code> turn the board into a programming environment: the
+CPU Simulator shows what every assembly instruction does, FabBASIC is a structured BASIC with its own IDE, a computer you program without a PC, and FabBASICRunner starts a BASIC program at
 power on, as a standalone application.</p>
+
+<h2>CPUSimulator</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/Developing/CPUSimulator/screenshots/cpusimulator_1.webp"><figcaption>A Z80 program
+  stopped inside a subroutine</figcaption></figure>
+  <figure class="shot"><img src="apps/Developing/CPUSimulator/screenshots/cpusimulator_3.webp"><figcaption>A 68000 program,
+  with the amber screen</figcaption></figure>
+</div>
+
+<p>Assembly is easier to learn when you can see the CPU at work. Write a program in the editor: each line is
+assembled while you type, and its address and machine code appear on its left. Then press <kbd>F7</kbd>: one
+instruction is executed and everything it changed lights up, in the registers, in the flags, on the stack and in
+memory. A line under the editor explains the next instruction, another one tells what the last one did.
+<kbd>SHIFT</kbd>+<kbd>F7</kbd> goes back, to look at it again.</p>
+
+<pre class="text">
+; Sum of the numbers from 1 to 10
+        CPU Z80
+start:  XOR A         ; A = 0: the sum
+        LD B,10
+loop:   ADD A,B       ; A = A + B
+        DJNZ loop     ; B - 1, until B = 0
+        RET
+</pre>
+
+<p><kbd>F5</kbd> runs the program, from one instruction per second to the maximum speed, <kbd>F9</kbd> sets a
+breakpoint, <kbd>F8</kbd> executes a whole subroutine. The CPUs are the ones of the library: 6502, 65C02, 8080, Z80,
+8086, 80286 and 68000, chosen in the CPU menu. Around each of them there is the same small computer, with a display of
+32 &times; 32 pixels, a console, a keyboard, eight leds and a timer that generates interrupts. <kbd>F4</kbd> opens the
+examples of the selected CPU: they are the same programs for all, so the CPUs can be compared. <kbd>F1</kbd> opens the help, with the list of
+the instructions. The app needs a board with PSRAM.</p>
 
 <h2>FabBASIC</h2>
 

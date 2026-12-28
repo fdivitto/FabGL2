@@ -129,6 +129,21 @@ public:
   int regs_e()   { return cpu.de.b.l;  }
   int regs_h()   { return cpu.hl.b.h;  }
   int regs_l()   { return cpu.hl.b.l;  }
+
+  // flags register: S Z 0 H 0 P 1 C (the byte stored by PUSH PSW)
+  int regs_f()   { store_flags(); return cpu.af.b.l; }
+
+  // interrupts enabled (EI)
+  bool getIFF()  { return cpu.iff != 0; }
+
+  // used to load and save the CPU state (e.g. debuggers)
+  void setA(int value)     { cpu.af.b.h = value; }
+  void setF(int value)     { cpu.af.b.l = value; retrieve_flags(); store_flags(); }
+  void setBC(int value)    { cpu.bc.w = value; }
+  void setDE(int value)    { cpu.de.w = value; }
+  void setHL(int value)    { cpu.hl.w = value; }
+  void setSP(int value)    { cpu.sp.w = value; }
+  void setIFF(bool value)  { cpu.iff = value; }
   
   int interruptRST(int nRST);
 

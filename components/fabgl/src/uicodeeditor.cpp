@@ -236,6 +236,12 @@ void uiCodeEditor::rawInsert(int line, int col, char const * text, int length, i
   *endLine = line;
   *endCol  = m_lines[line].length;
 
+  // lines inserted above a line: its tag moves down with the text
+  if (col == 0 && line > startLine && tailLength > 0) {
+    m_lines[line].tag      = m_lines[startLine].tag;
+    m_lines[startLine].tag = 0;
+  }
+
   // reattach the tail
   if (tailLength > 0) {
     cur = &m_lines[line];
@@ -298,6 +304,8 @@ char * uiCodeEditor::rawDelete(int line1, int col1, int line2, int col2, int * l
     ensureCapacity(l1, col1 + tail);
     memcpy(l1.text + col1, l2.text + col2, tail);
     l1.length = col1 + tail;
+    if (col1 == 0)
+      l1.tag = l2.tag;      // the whole line1 has been removed
     for (int i = line1 + 1; i <= line2; ++i)
       free(m_lines[i].text);
     m_lines.erase(m_lines.begin() + line1 + 1, m_lines.begin() + line2 + 1);
@@ -859,13 +867,14 @@ void uiCodeEditor::moveVertically(int line, bool select)
 
 int uiCodeEditor::gutterWidth()
 {
+  int const margin = m_codeEditorProps.marginWidth;
   if (!m_codeEditorProps.showLineNumbers)
-    return 2;
+    return margin + 2;
   int digits = 1;
   for (int n = lineCount(); n >= 10; n /= 10)
     ++digits;
   digits = imax(3, digits);
-  return (digits + 1) * digitWidth() + 2;
+  return margin + (digits + 1) * digitWidth() + 2;
 }
 
 
@@ -993,6 +1002,29 @@ void uiCodeEditor::repaintLines(int first, int last)
   }
   if (y1 <= y2)
     repaint(Rect(area.X1, y1, area.X2, y2));
+}
+
+
+void uiCodeEditor::repaintMargin(int first, int last)
+{
+  int const margin = m_codeEditorProps.marginWidth;
+  if (margin == 0)
+    return;
+  Rect area = textArea();
+  int fh = m_codeEditorStyle.textFont->height;
+  int y1 = area.Y1 + imax(0, first - m_topLine) * fh;
+  int y2 = last < 0 ? area.Y2 : imin(area.Y2, area.Y1 + (last - m_topLine + 1) * fh - 1);
+  if (y1 <= y2)
+    repaint(Rect(area.X1, y1, area.X1 + margin - 1, y2));
+}
+
+
+void uiCodeEditor::setLineTag(int line, uint8_t value)
+{
+  if (line >= 0 && line < lineCount() && m_lines[line].tag != value) {
+    m_lines[line].tag = value;
+    repaintMargin(line, line);
+  }
 }
 
 
@@ -1169,6 +1201,11 @@ void uiCodeEditor::handleMouseDown(int x, int y)
     return;
   int line, col;
   positionAt(x, y, &line, &col);
+  if (x < area.X1 + m_codeEditorProps.marginWidth) {
+    if (m_topLine + (y - area.Y1) / m_codeEditorStyle.textFont->height < lineCount())
+      onMarginClick(line);
+    return;
+  }
   if (x < area.X1 + gutterWidth()) {
     // gutter: select the whole line
     m_selecting = true;
@@ -1566,26 +1603,32 @@ void uiCodeEditor::paintEditor()
   int r2 = imin(rows(), (clip.Y2 - area.Y1) / fh);
 
   // gutter
+  int const margin = m_codeEditorProps.marginWidth;
   if (clip.X1 < area.X1 + gw) {
     canvas()->setBrushColor(m_codeEditorStyle.gutterColor);
     canvas()->fillRectangle(area.X1, area.Y1 + r1 * fh, area.X1 + gw - 1, imin(area.Y2, area.Y1 + (r2 + 1) * fh - 1));
     if (m_codeEditorProps.showLineNumbers) {
       canvas()->setGlyphOptions(GlyphOptions().FillBackground(false));
       int dw = digitWidth();
-      int digits = (gw - 2) / dw - 1;
+      int digits = (gw - margin - 2) / dw - 1;
       for (int r = r1; r <= r2; ++r) {
         int line = m_topLine + r;
         if (line >= lineCount())
           break;
         canvas()->setPenColor(line == m_curLine ? m_codeEditorStyle.currentLineNumberColor : m_codeEditorStyle.lineNumberColor);
         char num[16];
-        snprintf(num, sizeof(num), "%*d", imin(digits, 10), line + 1);
+        snprintf(num, sizeof(num), "%*d", fabgl::iclamp(digits, 1, 10), line + 1);
         int y = area.Y1 + r * fh;
         for (int i = 0; num[i]; ++i)
           if (num[i] != ' ')
-            drawChar(area.X1 + i * dw + dw - charWidth(num[i]), y, num[i]);
+            drawChar(area.X1 + margin + i * dw + dw - charWidth(num[i]), y, num[i]);
       }
     }
+    if (margin > 0 && clip.X1 < area.X1 + margin)
+      for (int r = r1; r <= r2; ++r) {
+        int y = area.Y1 + r * fh;
+        onPaintMargin(m_topLine + r, Rect(area.X1, y, area.X1 + margin - 1, y + fh - 1));
+      }
   }
 
   // text

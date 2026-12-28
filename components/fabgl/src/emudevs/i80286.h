@@ -186,6 +186,7 @@ public:
   static uint16_t IP();
 
   static uint16_t flags();
+  static void setFlags(uint16_t value);
   static uint16_t MSW();
   static bool protectedMode();
   static int CPL();

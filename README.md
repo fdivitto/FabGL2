@@ -47,6 +47,7 @@ All the pictures are taken from the apps included in this repository, running on
 | [![Commodore VIC-20 emulator: configuration screen](apps/Emulators/VIC20/screenshots/vic20_1.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: configuration screen | [![Commodore VIC-20 emulator: Popeye](apps/Emulators/VIC20/screenshots/vic20_2.webp)](apps/Emulators/VIC20)<br>Commodore VIC-20 emulator: Popeye |
 | [![Graphical user interface with the dark theme](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_3.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Graphical user interface with the dark theme | [![Standard GUI controls](apps/LibraryFeatures/GraphicalUserInterface/screenshots/graphicaluserinterface_2.webp)](apps/LibraryFeatures/GraphicalUserInterface)<br>Standard GUI controls |
 | [![FabBASIC: the IDE with menus, code editor and Immediate pane](apps/Developing/FabBASIC/screenshots/fabbasic_1.webp)](apps/Developing/FabBASIC)<br>FabBASIC: the IDE with menus, code editor and Immediate pane | [![FabBASIC: Mandelbrot set](apps/Developing/FabBASIC/screenshots/fabbasic_3.webp)](apps/Developing/FabBASIC)<br>FabBASIC: the Mandelbrot set example |
+| [![CPU Simulator: a Z80 program step by step](apps/Developing/CPUSimulator/screenshots/cpusimulator_1.webp)](apps/Developing/CPUSimulator)<br>CPU Simulator: a Z80 program step by step | [![CPU Simulator: 68000, amber screen](apps/Developing/CPUSimulator/screenshots/cpusimulator_3.webp)](apps/Developing/CPUSimulator)<br>CPU Simulator: 68000, amber screen |
 | [![Altair 8800 emulator running CP/M 2.2](apps/Emulators/Altair8800/screenshots/altair8800_3.webp)](apps/Emulators/Altair8800)<br>Altair 8800 emulator running CP/M 2.2 | [![Serial VT/ANSI terminal: configuration dialog](apps/InputOutput/AnsiTerminal/screenshots/ansiterminal_2.webp)](apps/InputOutput/AnsiTerminal)<br>Serial VT/ANSI terminal: configuration dialog |
 
 
@@ -333,10 +334,11 @@ Small programs focused on one part of the library (display controllers, graphics
 
 ### [Developing](apps/Developing)
 
-Programming on the board: FabBASIC, a structured BASIC with its IDE (code editor, Immediate pane, help, examples), and a runner that starts a BASIC program at power on.
+Programming on the board: a CPU simulator to learn assembly, FabBASIC, a structured BASIC with its IDE (code editor, Immediate pane, help, examples), and a runner that starts a BASIC program at power on.
 
 | App | Description |
 |---|---|
+| [CPUSimulator](apps/Developing/CPUSimulator) | CPU simulator to learn assembly: 6502, 65C02, 8080, Z80, 8086, 80286 and 68000 programs assembled while you type, run step by step (also backwards) or at any speed, with registers, flags, stack and memory always on the screen |
 | [FabBASIC](apps/Developing/FabBASIC) | IDE with a code editor with syntax coloring and a structured BASIC (no line numbers): graphics, sprites, sound, SD card, network |
 | [FabBASICRunner](apps/Developing/FabBASICRunner) | Runs a FabBASIC program at power on, without the editor (Snaker, the snake game); shows how to load it from the SD card and give the program the SD card and WiFi |
 
