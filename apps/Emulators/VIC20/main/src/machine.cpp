@@ -59,6 +59,8 @@ Machine::Machine(fabgl::VGAController * displayController)
   m_expRAM[0] = m_expRAM[1] = m_expRAM[2] = m_expRAM[3] = m_expRAM[4] = nullptr;
   m_expROM[0] = m_expROM[1] = m_expROM[2] = m_expROM[3] = nullptr;
 
+  updatePages();
+
   m_CPU.setCallbacks(this, busRead, busWrite, page0Read, page0Write, page1Read, page1Write);
 
   m_VIA1.setCallbacks(this, VIA1PortIn, VIA1PortOut);
@@ -136,6 +138,7 @@ void Machine::setRAMExpansion(RAMExpansionOption value)
                                                };
   for (int i = 0; i < 5; ++i)
     enableRAMBlock(i, CONFS[value][i]);
+  updatePages();
   m_RAMExpansion = value;
 }
 
@@ -240,17 +243,19 @@ void Machine::handleMouse()
 }
 
 
-// delay number of cycles elapsed since last call to syncTime()
+// waits until the time the VIC-20 takes to run the cycles elapsed since last call to syncTime()
 void Machine::syncTime()
 {
-  int diffNS = (int) (esp_timer_get_time() - m_lastSyncTime) * 1000;
-  int delayNS = (m_cycle - m_lastSyncCycle) * 900/*1108*/ - diffNS;
-  if (delayNS > 0 && delayNS < 30000000) {
-    esp_rom_delay_us(delayNS / 1000);
-  }
-
+  // the CPU clock is PHI2 / 4 (1.108 MHz, 902 ns per cycle)
+  m_lastSyncTime += (uint64_t)(m_cycle - m_lastSyncCycle) * 4000000 / MOS6561::PHI2;
   m_lastSyncCycle = m_cycle;
-  m_lastSyncTime  = esp_timer_get_time();
+
+  int64_t now     = esp_timer_get_time();
+  int64_t delayUS = (int64_t)m_lastSyncTime - now;
+  if (delayUS > 0 && delayUS < 30000)
+    esp_rom_delay_us(delayUS);
+  else if (delayUS < -20000 || delayUS > 0)
+    m_lastSyncTime = now; // just started, or paused: a delay below one frame is recovered by the next frames
 }
 
 
@@ -291,87 +296,68 @@ uint8_t const * Machine::busReadColorP(int addr)
 }
 
 
-uint8_t Machine::busRead(int addr)
+// to call when RAM expansions or cartridges change
+void Machine::updatePages()
 {
-  switch ((addr >> 12) & 0xf) { // 4K blocks
+  for (int i = 0; i < 64; ++i) {
+    m_readPage[i]  = nullptr;
+    m_writePage[i] = nullptr;
+  }
 
-    case 0:
-      // 1K RAM (0000-03FF)
-      if (addr < 0x400)
-        return m_RAM1K[addr];
-      // 3K RAM Expansion (0400-0FFF)
-      else if (m_expRAM[0])
-        return m_expRAM[0][addr - 0x400];
-      break;
+  // 1K RAM (0000-03FF)
+  m_readPage[0] = m_writePage[0] = m_RAM1K;
 
-    case 1:
-      // 4K RAM (1000-1FFF)
-      return m_RAM4K[addr & 0xFFF];
+  // 3K RAM Expansion (0400-0FFF)
+  if (m_expRAM[0])
+    for (int i = 0; i < 3; ++i)
+      m_readPage[1 + i] = m_writePage[1 + i] = m_expRAM[0] + i * 0x400;
 
-    case 2 ... 3:
-      // 8K RAM Expansion or Cartridge (2000-3FFF)
-      if (m_expROM[0])
-        return m_expROM[0][addr & 0x1fff];
-      else if (m_expRAM[1])
-        return m_expRAM[1][addr & 0x1fff];
-      break;
+  for (int i = 0; i < 4; ++i) {
+    m_readPage[0x1000 / 0x400 + i] = m_writePage[0x1000 / 0x400 + i] = m_RAM4K + i * 0x400; // 4K RAM (1000-1FFF)
+    m_readPage[0x8000 / 0x400 + i] = char_rom + i * 0x400;                                  // 4K ROM (8000-8FFF)
+  }
 
-    case 4 ... 5:
-      // 8K RAM expansion or Cartridge (4000-5fff)
-      if (m_expROM[1])
-        return m_expROM[1][addr & 0x1fff];
-      else if (m_expRAM[2])
-        return m_expRAM[2][addr & 0x1fff];
-      break;
+  // 1Kx4 RAM (9400-97FF), read by readIO()
+  m_writePage[0x9400 / 0x400] = m_RAMColor;
 
-    case 6 ... 7:
-      // 8K RAM expansion or Cartridge (6000-7fff)
-      if (m_expROM[2])
-        return m_expROM[2][addr & 0x1fff];
-      else if (m_expRAM[3])
-        return m_expRAM[3][addr & 0x1fff];
-      break;
-
-    case 8:
-      // 4K ROM (8000-8FFF)
-      return char_rom[addr & 0xfff];
-
-    case 9:
-    {
-      // VIC (9000-90FF)
-      switch ((addr >> 8) & 0xf) {
-        case 0:
-          return m_VIC.readReg(addr & 0xf);
-        case 1 ... 3:
-          // VIAs (9100-93FF)
-          if (addr & 0x10)
-            return m_VIA1.readReg(addr & 0xf);
-          else if (addr & 0x20)
-            return m_VIA2.readReg(addr & 0xf);
-          break;
-        case 4 ... 7:
-          // 1Kx4 RAM (9400-97FF)
-          return m_RAMColor[addr & 0x3ff] & 0x0f;
-      }
-      break;
+  // 8K RAM expansions or cartridges (2000-3FFF, 4000-5FFF, 6000-7FFF, A000-BFFF)
+  static const uint16_t ADDR[4] = { 0x2000, 0x4000, 0x6000, 0xa000 };
+  for (int block = 0; block < 4; ++block)
+    for (int i = 0; i < 8; ++i) {
+      int page = ADDR[block] / 0x400 + i;
+      if (m_expRAM[block + 1])
+        m_readPage[page] = m_writePage[page] = m_expRAM[block + 1] + i * 0x400;
+      if (m_expROM[block])
+        m_readPage[page] = m_expROM[block] + i * 0x400;
     }
 
-    case 0xa ... 0xb:
-      // 8K Cartridge or RAM expansion (A000-BFFF)
-      if (m_expROM[3])
-        return m_expROM[3][addr & 0x1fff];
-      else if (m_expRAM[4])
-        return m_expRAM[4][addr & 0x1fff];
-      break;
+  // 8K ROMs (C000-DFFF, E000-FFFF)
+  for (int i = 0; i < 8; ++i) {
+    m_readPage[0xc000 / 0x400 + i] = basic_rom + i * 0x400;
+    m_readPage[0xe000 / 0x400 + i] = kernal_rom + i * 0x400;
+  }
+}
 
-    case 0xc ... 0xd:
-      // 8K ROM (C000-DFFF)
-      return basic_rom[addr & 0x1fff];
 
-    case 0xe ... 0xf:
-      // 8K ROM (E000-FFFF)
-      return kernal_rom[addr & 0x1fff];
-
+// addresses without a page in m_readPage
+uint8_t Machine::readIO(int addr)
+{
+  if ((addr & 0xf000) == 0x9000) {
+    switch ((addr >> 8) & 0xf) {
+      case 0:
+        // VIC (9000-90FF)
+        return m_VIC.readReg(addr & 0xf);
+      case 1 ... 3:
+        // VIAs (9100-93FF)
+        if (addr & 0x10)
+          return m_VIA1.readReg(addr & 0xf);
+        else if (addr & 0x20)
+          return m_VIA2.readReg(addr & 0xf);
+        break;
+      case 4 ... 7:
+        // 1Kx4 RAM (9400-97FF)
+        return m_RAMColor[addr & 0x3ff] & 0x0f;
+    }
   }
 
   // unwired address returns high byte of the address
@@ -379,74 +365,23 @@ uint8_t Machine::busRead(int addr)
 }
 
 
-void Machine::busWrite(int addr, uint8_t value)
+// addresses without a page in m_writePage
+void Machine::writeIO(int addr, uint8_t value)
 {
-  // optimization for zero page, stack... (from tests this is useful just on write!)
-  // 1K RAM (0000-03FF)
-  if (addr < 0x400) {
-    m_RAM1K[addr] = value;
-    return;
-  }
-
-  switch ((addr >> 12) & 0xf) { // 4K blocks
-
-    case 0:
-      // 3K RAM Expansion (0400-0FFF)
-      if (m_expRAM[0])
-        m_expRAM[0][addr - 0x400] = value;
-      break;
-
-    case 1:
-      // 4K RAM (1000-1FFF)
-      m_RAM4K[addr & 0xFFF] = value;
-      break;
-
-    case 2 ... 3:
-      // 8K RAM Expansion (2000-3FFF)
-      if (m_expRAM[1])
-        m_expRAM[1][addr & 0x1fff] = value;
-      break;
-
-    case 4 ... 5:
-      // 8K RAM expansion (4000-5fff)
-      if (m_expRAM[2])
-        m_expRAM[2][addr & 0x1fff] = value;
-      break;
-
-    case 6 ... 7:
-      // 8K RAM expansion (6000-7fff)
-      if (m_expRAM[3])
-        m_expRAM[3][addr & 0x1fff] = value;
-      break;
-
-    case 9:
-    {
-      switch ((addr >> 8) & 0xf) {
-        case 0:
-          // VIC (9000-90FF)
-          m_VIC.writeReg(addr & 0xf, value);
-          break;
-        case 1 ...3:
-          // VIAs (9100-93FF)
-          if (addr & 0x10)
-            m_VIA1.writeReg(addr & 0xf, value);
-          else if (addr & 0x20)
-            m_VIA2.writeReg(addr & 0xf, value);
-          break;
-        case 4 ... 7:
-          // 1Kx4 RAM (9400-97FF)
-          m_RAMColor[addr & 0x3ff] = value;
-          break;
-      }
-      break;
+  if ((addr & 0xf000) == 0x9000) {
+    switch ((addr >> 8) & 0xf) {
+      case 0:
+        // VIC (9000-90FF)
+        m_VIC.writeReg(addr & 0xf, value);
+        break;
+      case 1 ... 3:
+        // VIAs (9100-93FF)
+        if (addr & 0x10)
+          m_VIA1.writeReg(addr & 0xf, value);
+        else if (addr & 0x20)
+          m_VIA2.writeReg(addr & 0xf, value);
+        break;
     }
-
-    case 0xa ... 0xb:
-      // RAM expansion (A000-BFFF)
-      if (m_expRAM[4])
-        m_expRAM[4][addr & 0x1fff] = value;
-      break;
-
   }
 }
 
@@ -915,6 +850,7 @@ int Machine::loadCRT(char const * filename, bool reset, int address)
       fgetc(f); // bypass
     m_expROM[block] = (uint8_t*) malloc(size);
     fread(m_expROM[block], 1, size, f);
+    updatePages();
 
     if (reset)
       this->reset();
@@ -932,6 +868,7 @@ void Machine::removeCRT()
     free(m_expROM[i]);
     m_expROM[i] = nullptr;
   }
+  updatePages();
 }
 
 

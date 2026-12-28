@@ -59,6 +59,15 @@ static const RGB222 COLORS[16] = { {0, 0, 0},   // black
 static uint8_t RAWCOLORS[16];
 
 
+// 4 hi-res pixels (bit 3 = leftmost) -> mask of the foreground pixels, in the byte order of the frame buffer (2, 3, 0, 1)
+#define PIXELSMASK(n) (((n) & 8 ? 0x00ff0000 : 0) | ((n) & 4 ? 0xff000000 : 0) | ((n) & 2 ? 0x000000ff : 0) | ((n) & 1 ? 0x0000ff00 : 0))
+
+static const uint32_t PIXELS2MASK[16] = { PIXELSMASK(0),  PIXELSMASK(1),  PIXELSMASK(2),  PIXELSMASK(3),
+                                          PIXELSMASK(4),  PIXELSMASK(5),  PIXELSMASK(6),  PIXELSMASK(7),
+                                          PIXELSMASK(8),  PIXELSMASK(9),  PIXELSMASK(10), PIXELSMASK(11),
+                                          PIXELSMASK(12), PIXELSMASK(13), PIXELSMASK(14), PIXELSMASK(15) };
+
+
 MOS6561::MOS6561(VGAController * displayController)
   : m_context(nullptr),
     m_readVideo(nullptr),
@@ -100,6 +109,7 @@ void MOS6561::reset()
   m_topPos          = 0;
   m_leftPos         = 0;
   m_isVBorder       = false;
+  m_drawLine        = false;
   m_colorLine       = nullptr;
   m_videoLine       = nullptr;
   m_charInvertMask  = 0x00;
@@ -120,131 +130,131 @@ inline int CHARTABLE_VIC2CPU(int addr)
 }
 
 
-void MOS6561::tick(int cycles)
+// called by tick() when there are pixels to draw or the line ends
+// prevX = horizontal position before the last CPU instruction
+void MOS6561::advance(int prevX)
 {
-  for (int c = 0; c < cycles; ++c) {
+  // the pixels drawn are at the positions multiple of 4 from FirstX to FrameWidth - 4
+  constexpr int FirstX = (HorizontalBlanking + 3) & ~3;
 
-    m_scanX += 4;
-
-    if (m_scanX == FrameWidth) {
-      m_scanX = 0;
-      ++m_scanY;
-
-      if (m_scanY == FrameHeight) {
-        // starting from invisible area (vertical blanking)
-        m_scanY = 0;
-        m_isVBorder = false;
-        m_videoLine = nullptr;
-      } else if (m_scanY >= VerticalBlanking) {
-        // visible area, including vertical borders
-        m_Y            = m_scanY - VerticalBlanking;
-        m_destScanline = (uint32_t*) (m_displayController->getScanline(ScreenOffsetY + m_Y) + ScreenOffsetX);
-        m_isVBorder    = (m_Y < m_topPos || m_Y >= m_topPos + m_charAreaHeight);
-        if (!m_isVBorder) {
-          // char area, including horizontal borders
-          m_charColumn = m_leftPos < 0 ? -m_leftPos / 8 : 0;
-          m_charRow    = (m_Y - m_topPos) / m_charHeight;
-          m_inCharRow  = (m_Y - m_topPos) % m_charHeight;
-          int vaddr    = m_videoMatrixAddr + m_charRow * m_colCount;
-          m_videoLine  = m_readVideo(m_context, vaddr);
-          m_colorLine  = m_readColor(m_context, 0x9400 + (vaddr & 0x3ff));
-          m_loadChar   = true;
-        }
-      }
+  while (true) {
+    if (m_drawLine) {
+      int first = fabgl::imax(prevX + 4, FirstX);
+      int last  = fabgl::imin(m_scanX, FrameWidth - 4);
+      if (last >= first)
+        drawPixels(first - FirstX, (last - first) / 4 + 1);
     }
-
-    if ((m_videoLine || m_isVBorder) && m_scanX >= HorizontalBlanking)
-      drawNextPixels();
-
+    if (m_scanX < FrameWidth)
+      break;
+    // next line
+    m_scanX -= FrameWidth;
+    prevX    = 0;
+    beginLine();
   }
 }
 
 
-// draw next 4 pixels
-void MOS6561::drawNextPixels()
+void MOS6561::beginLine()
 {
-  // column to draw relative to frame buffer
-  // (HorizontalBlanking & 3) to align2 to 32 bit
-  int x = m_scanX - HorizontalBlanking - (4 - (HorizontalBlanking & 3));
+  ++m_scanY;
 
-  if (m_isVBorder || x < m_leftPos || x >= m_rightPos) {
+  if (m_scanY == FrameHeight) {
+    // starting from invisible area (vertical blanking)
+    m_scanY     = 0;
+    m_isVBorder = false;
+    m_videoLine = nullptr;
+  } else if (m_scanY >= VerticalBlanking) {
+    // visible area, including vertical borders
+    m_Y            = m_scanY - VerticalBlanking;
+    m_destScanline = (uint32_t*) (m_displayController->getScanline(ScreenOffsetY + m_Y) + ScreenOffsetX);
+    m_isVBorder    = (m_Y < m_topPos || m_Y >= m_topPos + m_charAreaHeight);
+    if (!m_isVBorder) {
+      // char area, including horizontal borders
+      m_charColumn = m_leftPos < 0 ? -m_leftPos / 8 : 0;
+      m_charRow    = (m_Y - m_topPos) / m_charHeight;
+      m_inCharRow  = (m_Y - m_topPos) % m_charHeight;
+      int vaddr    = m_videoMatrixAddr + m_charRow * m_colCount;
+      m_videoLine  = m_readVideo(m_context, vaddr);
+      m_colorLine  = m_readColor(m_context, 0x9400 + (vaddr & 0x3ff));
+      m_loadChar   = true;
+    }
+  }
 
-    //// top/bottom/left/right borders
+  m_drawLine = m_videoLine || m_isVBorder;
+}
 
-    *m_destScanline++ = m_borderColor4;
 
-  } else {
+// draw the next count * 4 pixels
+// x = column to draw relative to frame buffer (multiple of 4)
+void MOS6561::drawPixels(int x, int count)
+{
+  uint32_t * dest = m_destScanline;
 
-    //// chars area
+  for (; count > 0; --count, x += 4) {
 
-    // which nibble to draw?
-    if (m_loadChar) {
-      m_loadChar = false;
+    if (m_isVBorder || x < m_leftPos || x >= m_rightPos) {
 
-      // character pixels from char table
-      int charIndex = m_videoLine[m_charColumn];
-      m_charData = m_readCharDefs(m_context, CHARTABLE_VIC2CPU(m_charTableAddr + charIndex * m_charHeight + m_inCharRow));
+      //// top/bottom/left/right borders
 
-      // character foreground color from color RAM
-      m_foregroundColorCode = m_colorLine[m_charColumn];
+      *dest++ = m_borderColor4;
 
-      if (m_foregroundColorCode & 0x8) {
+    } else {
 
-        // Multicolor
+      //// chars area
 
-        m_mcolors[2] = RAWCOLORS[m_foregroundColorCode & 7];
+      // which nibble to draw?
+      if (m_loadChar) {
+        m_loadChar = false;
 
-        int cv = m_charData;
+        // character pixels from char table
+        int charIndex = m_videoLine[m_charColumn];
+        int cv = m_readCharDefs(m_context, CHARTABLE_VIC2CPU(m_charTableAddr + charIndex * m_charHeight + m_inCharRow));
 
-        // pack high 4 pixels in raw 32 bit word
-        m_hiNibble        =  (m_mcolors[(cv >> 6) & 3] << 16)
-                           | (m_mcolors[(cv >> 6) & 3] << 24)
-                           | (m_mcolors[(cv >> 4) & 3]      )
-                           | (m_mcolors[(cv >> 4) & 3] << 8 );
+        // character foreground color from color RAM
+        int foregroundColorCode = m_colorLine[m_charColumn];
+        uint32_t foregroundColor = RAWCOLORS[foregroundColorCode & 7];
 
-        // pack low 4 pixels in raw 32 bit word
-        m_loNibble        =  (m_mcolors[(cv >> 2) & 3] << 16)
-                           | (m_mcolors[(cv >> 2) & 3] << 24)
-                           | (m_mcolors[(cv     ) & 3]      )
-                           | (m_mcolors[(cv     ) & 3] << 8 );
+        if (foregroundColorCode & 0x8) {
 
-      } else {
+          // Multicolor
 
-        // HI-RES
+          m_mcolors[2] = foregroundColor;
 
-        m_hcolors[1] = RAWCOLORS[m_foregroundColorCode & 7];
+          // pack high and low 4 pixels (2 pairs) in raw 32 bit words
+          m_hiNibble = ((m_mcolors[(cv >> 6) & 3] << 16) | m_mcolors[(cv >> 4) & 3]) * 0x0101u;
+          m_loNibble = ((m_mcolors[(cv >> 2) & 3] << 16) | m_mcolors[(cv     ) & 3]) * 0x0101u;
 
-        // invert foreground and background colors?
-        int cv = m_charData ^ m_charInvertMask;
+        } else {
 
-        // pack high 4 pixels in raw 32 bit word
-        m_hiNibble        =  (m_hcolors[(cv >> 7) & 1] << 16)
-                           | (m_hcolors[(cv >> 6) & 1] << 24)
-                           | (m_hcolors[(cv >> 5) & 1]      )
-                           | (m_hcolors[(cv >> 4) & 1] << 8 );
+          // HI-RES
 
-        // pack low 4 pixels in raw 32 bit word
-        m_loNibble        =  (m_hcolors[(cv >> 3) & 1] << 16)
-                           | (m_hcolors[(cv >> 2) & 1] << 24)
-                           | (m_hcolors[(cv >> 1) & 1]      )
-                           | (m_hcolors[(cv)      & 1] << 8 );
+          // invert foreground and background colors?
+          cv ^= m_charInvertMask;
+
+          // pack high and low 4 pixels in raw 32 bit words
+          uint32_t diff = m_backColor4 ^ (foregroundColor * 0x01010101u);
+          m_hiNibble = m_backColor4 ^ (diff & PIXELS2MASK[(cv >> 4) & 0xf]);
+          m_loNibble = m_backColor4 ^ (diff & PIXELS2MASK[cv & 0xf]);
+
+        }
 
       }
 
-    }
+      if (~(m_leftPos + x) & 0x4) {
+        // draw high nibble (left part of the char)
+        *dest++ = m_hiNibble;
+      } else {
+        // draw low nibble (right part of the char)
+        *dest++ = m_loNibble;
+        // advance to the next column
+        ++m_charColumn;
+        m_loadChar = true;
+      }
 
-    if (~(m_leftPos + x) & 0x4) {
-      // draw high nibble (left part of the char)
-      *m_destScanline++ = m_hiNibble;
-    } else {
-      // draw low nibble (right part of the char)
-      *m_destScanline++ = m_loNibble;
-      // advance to the next column
-      ++m_charColumn;
-      m_loadChar = true;
     }
-
   }
+
+  m_destScanline = dest;
 }
 
 
@@ -302,7 +312,8 @@ void MOS6561::writeReg(int reg, int value)
         uint8_t borderColor = RAWCOLORS[m_regs[0xf] & 7];
         m_borderColor4      = borderColor | (borderColor << 8) | (borderColor << 16) | (borderColor << 24);
         m_mcolors[1]        = borderColor;
-        m_mcolors[0]        = m_hcolors[0] = RAWCOLORS[backColorCode];
+        m_mcolors[0]        = RAWCOLORS[backColorCode];
+        m_backColor4        = RAWCOLORS[backColorCode] * 0x01010101u;
         break;
       }
     }

@@ -63,6 +63,7 @@ void VIA6522::reset()
   m_CB1_prev        = 0;
   m_CB2             = 0;
   m_CB2_prev        = 0;
+  m_inputChanged    = false;
   m_IFR             = 0;
   m_IER             = 0;
   m_ACR             = 0;
@@ -389,15 +390,10 @@ int VIA6522::readReg(int reg)
 }
 
 
-// ret. true on interrupt
-bool VIA6522::tick(int cycles)
+// a timer expired or CA1/CB1 changed (the counters are already updated by tick())
+void VIA6522::handleEvents()
 {
-  #if DEBUG6522
-  m_tick += cycles;
-  #endif
-
   // handle Timer 1
-  m_timer1Counter -= cycles;
   if (m_timer1Counter <= 0) {
     if (m_ACR & VIA_ACR_T1_FREERUN) {
       // free run, reload from latch
@@ -414,11 +410,13 @@ bool VIA6522::tick(int cycles)
 
   // handle Timer 2
   if ((m_ACR & VIA_ACR_T2_COUNTPULSES) == 0) {
-    m_timer2Counter -= cycles;
-    if (m_timer2Counter <= 0 && !m_timer2Triggered) {
-      m_timer2Counter += 0xFFFF;
-      m_timer2Triggered = true;
-      m_IFR |= VIA_IER_T2;  // set interrupt flag
+    if (m_timer2Counter <= 0) {
+      if (!m_timer2Triggered) {
+        m_timer2Counter += 0xFFFF;
+        m_timer2Triggered = true;
+        m_IFR |= VIA_IER_T2;  // set interrupt flag
+      } else
+        m_timer2Counter = (uint16_t)m_timer2Counter;  // continue from 0xffff
     }
   }
 
@@ -440,8 +438,7 @@ bool VIA6522::tick(int cycles)
     m_CB1_prev = m_CB1;
   }
 
-  return m_IER & m_IFR & 0x7f;
-
+  m_inputChanged = false;
 }
 
 

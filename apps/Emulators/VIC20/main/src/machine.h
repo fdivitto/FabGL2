@@ -117,8 +117,20 @@ public:
   uint8_t const * busReadVideoP(int addr);
   uint8_t const * busReadColorP(int addr);
 
-  uint8_t busRead(int addr);
-  void busWrite(int addr, uint8_t value);
+  uint8_t busRead(int addr)
+  {
+    uint8_t const * page = m_readPage[(addr >> 10) & 0x3f];
+    return page ? page[addr & 0x3ff] : readIO(addr);
+  }
+
+  void busWrite(int addr, uint8_t value)
+  {
+    uint8_t * page = m_writePage[(addr >> 10) & 0x3f];
+    if (page)
+      page[addr & 0x3ff] = value;
+    else
+      writeIO(addr, value);
+  }
 
   void type(char const * str) { m_typingString = str; }   // TODO: multiple type() calls not possible!!
 
@@ -168,6 +180,10 @@ private:
   // 4: 8K RAM expansion (0xA000 - 0xBfff)
   void enableRAMBlock(int block, bool enabled);
 
+  void updatePages();
+  uint8_t readIO(int addr);
+  void writeIO(int addr, uint8_t value);
+
 
   MOS6502               m_CPU;
 
@@ -191,6 +207,10 @@ private:
   //   block 2 : 0x6000 - 0x7fff
   //   block 3 : 0xA000 - 0xbfff
   uint8_t *             m_expROM[4];
+
+  // memory map in pages of 1K, nullptr = VIC, VIAs, color RAM (read, only 4 bits) or nothing there (see updatePages())
+  uint8_t const *       m_readPage[64];
+  uint8_t *             m_writePage[64];
 
   // ** VIA1 **
   // IRQ      -> NMI
@@ -240,7 +260,7 @@ private:
   char const *          m_typingString;
 
   uint32_t              m_lastSyncCycle;
-  uint64_t              m_lastSyncTime;   // uS
+  uint64_t              m_lastSyncTime;   // uS, when m_lastSyncCycle should have been reached
 
   IECDrive              m_IECDrive;
   FileBrowser           m_fileBrowser;

@@ -120,15 +120,28 @@ public:
   void writeReg(int reg, int value);
   int readReg(int reg);
 
-  /** @brief Advances the chip by the CPU cycles */
-  void tick(int cycles);
+  /**
+   * @brief Advances the chip by the CPU cycles
+   *
+   * Called after every CPU instruction: each cycle is 4 pixels
+   */
+  void tick(int cycles)
+  {
+    int prevX = m_scanX;
+    m_scanX += cycles * 4;
+    // nothing to do in the horizontal blanking and in the lines not visible
+    if (m_scanX >= FrameWidth || (m_drawLine && m_scanX >= HorizontalBlanking))
+      advance(prevX);
+  }
 
   void enableAudio(bool value) { m_soundGen.play(value); }
 
 
 private:
 
-  void drawNextPixels();
+  void advance(int prevX);
+  void beginLine();
+  void drawPixels(int x, int count);
 
   void *                  m_context;
   MOS6561ReadPtr          m_readVideo;
@@ -147,11 +160,10 @@ private:
   int                     m_inCharRow; // row inside character tab
   int                     m_Y;
   int                     m_charAreaHeight;
-  int                     m_foregroundColorCode;
   int                     m_charColumn;
   bool                    m_loadChar;
   bool                    m_isVBorder;
-  uint8_t                 m_charData;
+  bool                    m_drawLine;  // false = line not visible (vertical blanking)
   uint8_t                 m_auxColor;
   uint8_t                 m_charInvertMask;  // 0x00 = no invert, 0xff = invert
   uint32_t                m_borderColor4;    // 4 times border color
@@ -164,7 +176,7 @@ private:
   uint16_t                m_charTableAddr;   // in the CPU address space
   uint8_t                 m_regs[16];
   uint8_t                 m_mcolors[4];
-  uint8_t                 m_hcolors[2];
+  uint32_t                m_backColor4;      // 4 times background color
 
   SquareWaveformGenerator m_sqGen1;
   SquareWaveformGenerator m_sqGen2;

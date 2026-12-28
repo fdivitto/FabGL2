@@ -128,7 +128,25 @@ public:
   void writeReg(int reg, int value);
   int readReg(int reg);
 
-  bool tick(int cycles);
+  /**
+   * @brief Advances the timers by the CPU cycles
+   *
+   * Called after every CPU instruction: inline, the rest of the work is done only when a timer expires or CA1/CB1 change
+   *
+   * @return True on interrupt request
+   */
+  bool tick(int cycles)
+  {
+    m_timer1Counter -= cycles;
+    if ((m_ACR & VIA_ACR_T2_COUNTPULSES) == 0)
+      m_timer2Counter -= cycles;
+    if (m_timer1Counter <= 0 || m_timer2Counter <= 0 || m_inputChanged)
+      handleEvents();
+    #if DEBUG6522
+    m_tick += cycles;
+    #endif
+    return m_IER & m_IFR & 0x7f;
+  }
 
   // set/get "external" state of PA
   uint8_t PA()                       { return m_PA; }
@@ -143,13 +161,13 @@ public:
   void openBitPB(int bit);
 
   uint8_t CA1()                      { return m_CA1; }
-  void setCA1(int value)             { m_CA1_prev = m_CA1; m_CA1 = value; }
+  void setCA1(int value)             { m_CA1_prev = m_CA1; m_CA1 = value; m_inputChanged = true; }
 
   uint8_t CA2()                      { return m_CA2; }
   void setCA2(int value)             { m_CA2_prev = m_CA2; m_CA2 = value; }
 
   uint8_t CB1()                      { return m_CB1; }
-  void setCB1(int value)             { m_CB1_prev = m_CB1; m_CB1 = value; }
+  void setCB1(int value)             { m_CB1_prev = m_CB1; m_CB1 = value; m_inputChanged = true; }
 
   uint8_t CB2()                      { return m_CB2; }
   void setCB2(int value)             { m_CB2_prev = m_CB2; m_CB2 = value; }
@@ -167,6 +185,8 @@ public:
 
 
 private:
+
+  void handleEvents();
 
   uint8_t       m_tag;
 
@@ -189,6 +209,8 @@ private:
   uint8_t       m_CB1_prev;
   uint8_t       m_CB2;
   uint8_t       m_CB2_prev;
+
+  bool          m_inputChanged;    // CA1 or CB1 set, not yet checked by tick()
 
   // PA, PB
   uint8_t       m_DDRA;
