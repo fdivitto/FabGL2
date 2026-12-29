@@ -147,6 +147,9 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     { false,    nullptr,  0,  0, 2,             drawScanline_AppleII,  VGA_640x480_60Hz, 576, 384, 576, 384 },
 #endif
 
+    // Emulation::AmstradCPC (sizes set below)
+    { false,    nullptr,  0,  0, 2,          drawScanline_AmstradCPC, SVGA_800x600_60Hz, 800, 600, 800, 600 },
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1, 720, 540 },
@@ -158,6 +161,33 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
 
     m_VGADCtrl.setDrawScanlineCallback(info->scanlineCallback, this);
     m_VGADCtrl.setScanlinesPerCallBack(info->scanlinesPerCallback);
+    if (emulation == Emulation::AmstradCPC) {
+      // part of the captured picture (50 characters x 280 lines, each line doubled)
+      constexpr int LINES = AmstradCPCVideo::Lines * 2;
+      #if FABGL_HAS_VGA
+      int width  = m_CPCFullBorder ? 800 : 640;
+      int height = m_CPCFullBorder ? 600 : 480;
+      m_CPCSharpLines = true;
+      m_VGADCtrl.setResolution(m_CPCFullBorder ? SVGA_800x600_60Hz : VGA_640x480_60Hz, width, height);
+      #else
+      auto display = m_VGADCtrl.display();
+      int dispW  = display ? display->getViewPortWidth()  : 480;
+      int dispH  = display ? display->getViewPortHeight() : 320;
+      int width  = m_CPCFullBorder ? 800 : 640;
+      int height = 480;
+      m_CPCSharpLines = dispW >= width && dispH >= height;
+      if (!m_CPCSharpLines && dispW * height > dispH * width) {
+        // reduced picture that fills the display: 480x320
+        width  = m_CPCFullBorder ? 768 : 640;
+        height = (width * dispH / dispW) & ~3;
+      }
+      m_VGADCtrl.setResolution(width, height);
+      #endif
+      m_CPCColumns = width / 16;
+      m_CPCColumn  = (AmstradCPCVideo::Columns - m_CPCColumns) / 2;
+      m_CPCTop     = (height - LINES) / 2;
+      return;
+    }
     #if FABGL_HAS_VGA
     m_VGADCtrl.setResolution(info->modeline, info->viewportWidth, info->viewportHeight);
     if (emulation == Emulation::CHIP8) {
@@ -256,7 +286,16 @@ GraphicsAdapter::GraphicsAdapter()
     m_A2Screen(AppleIIScreen::Clean),
     m_A2ScanLines(true),
     m_A2Frame(nullptr),
-    m_A2FrameRaw()
+    m_A2FrameRaw(),
+    m_CPCVideo(nullptr),
+    m_CPCFrame(nullptr),
+    m_CPCMonitor(AmstradCPCMonitor::Color),
+    m_CPCScanLines(false),
+    m_CPCSharpLines(true),
+    m_CPCFullBorder(true),
+    m_CPCColumn(0),
+    m_CPCColumns(AmstradCPCVideo::Columns),
+    m_CPCTop(0)
 {
   m_font.data = nullptr;
   #if FABGL_HAS_VGA
@@ -490,6 +529,49 @@ void GraphicsAdapter::setupLUT()
       break;
     }
 
+    case Emulation::AmstradCPC:
+    {
+      // 33 x 2 words: raw pixels of each color of the Gate Array, for the first and for the second line of each pair (four
+      // pixels with the same color: they differ only on the green monitor, where the 27 levels are dithered).
+      // 4 x 256 bytes: for each mode, a byte of video memory -> pens of its eight dots, four dots in each nibble (index of
+      // the table built by drawScanline_AmstradCPC())
+      if (!m_rawLUT)
+        m_rawLUT = (uint8_t*) heap_caps_malloc(33 * 8 + 4 * 256, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      static const uint8_t Greens[6][3] = { { 0, 0, 0 }, { 0, 1, 0 }, { 0, 2, 0 }, { 0, 3, 0 }, { 1, 3, 1 }, { 1, 3, 1 } };
+      static const uint8_t Dither[2][2] = { { 0, 2 }, { 3, 1 } };
+      for (int i = 0; i < 33; ++i)
+        for (int y = 0; y < 2; ++y)
+          for (int x = 0; x < 4; ++x) {
+            RGB222 c;
+            if (m_CPCMonitor == AmstradCPCMonitor::Green) {
+              int level = (AmstradCPCVideo::BASICColor(i) * 16 + 13) / 26;
+              auto g    = Greens[(level >> 2) + ((level & 3) > Dither[y][x & 1] ? 1 : 0)];
+              c = RGB222(g[0], g[1], g[2]);
+            } else {
+              uint8_t rgb[3];
+              AmstradCPCVideo::colorLevels(i, rgb);
+              // the half level is a bit brighter than half
+              c = RGB222(rgb[0] ? rgb[0] + 1 : 0, rgb[1] ? rgb[1] + 1 : 0, rgb[2] ? rgb[2] + 1 : 0);
+            }
+            m_rawLUT[i * 8 + y * 4 + (x ^ 2)] = m_VGADCtrl.createRawPixel(c);
+          }
+      auto dots = m_rawLUT + 33 * 8;
+      for (int b = 0; b < 256; ++b) {
+        auto bit = [b](int n) { return (b >> n) & 1; };
+        // mode 0: two pixels, 16 colors
+        dots[b] = ((bit(7) | (bit(3) << 1) | (bit(5) << 2) | (bit(1) << 3)) << 4) |
+                   (bit(6) | (bit(2) << 1) | (bit(4) << 2) | (bit(0) << 3));
+        // mode 1: four pixels, 4 colors (left pixel in the high bits)
+        dots[256 + b] = (bit(7) << 6) | (bit(3) << 7) | (bit(6) << 4) | (bit(2) << 5) |
+                        (bit(5) << 2) | (bit(1) << 3) | (bit(4) << 0) | (bit(0) << 1);
+        // mode 2: eight pixels, 2 colors
+        dots[512 + b] = b;
+        // mode 3: two pixels, 4 colors
+        dots[768 + b] = ((bit(7) | (bit(3) << 1)) << 4) | (bit(6) | (bit(2) << 1));
+      }
+      break;
+    }
+
     case Emulation::CHIP8:
       // the four colors and the border color as raw pixels
       if (!m_rawLUT)
@@ -565,6 +647,35 @@ void GraphicsAdapter::setAppleIIScreen(AppleIIScreen screen)
   if (videoWasEnabled)
     enableVideo(true);
   #endif
+}
+
+
+void GraphicsAdapter::setAmstradCPCVideo(AmstradCPCVideo const * video)
+{
+  m_CPCVideo = video;
+}
+
+
+void GraphicsAdapter::setAmstradCPCMonitor(AmstradCPCMonitor monitor)
+{
+  m_CPCMonitor = monitor;
+  if (m_emulation == Emulation::AmstradCPC && m_rawLUT)
+    setupLUT();
+}
+
+
+void GraphicsAdapter::setAmstradCPCBorder(bool full)
+{
+  if (full == m_CPCFullBorder)
+    return;
+  // the size of the picture changes
+  bool active = m_emulation == Emulation::AmstradCPC && m_rawLUT;
+  bool videoWasEnabled = active && m_videoEnabled;
+  if (videoWasEnabled)
+    enableVideo(false);
+  m_CPCFullBorder = full;
+  if (videoWasEnabled)
+    enableVideo(true);
 }
 
 
@@ -1129,6 +1240,159 @@ void GraphicsAdapter::drawScanline_TMS9918(void * arg, uint8_t * dest, int scanL
   }
   // second output line: the same
   memcpy(dest32 + LINE_WORDS, dest32, LINE_WORDS * 4);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Amstrad CPC: the lines captured by AmstradCPCVideo, each one shown twice. A byte of video memory is eight dots: two
+// words of raw pixels, taken from a table of 16 words (four dots) that depends on the mode and on the colors of the line.
+// Not IRAM_ATTR (see drawScanline_ZX_Spectrum): the app maps it to IRAM with a linker fragment
+void GraphicsAdapter::drawScanline_AmstradCPC(void * arg, uint8_t * dest, int scanLine)
+{
+  auto ga         = (GraphicsAdapter*) arg;
+  auto raw        = (uint32_t const *) ga->m_rawLUT;
+  auto dest32     = (uint32_t*) dest;
+  const int WORDS = ga->m_CPCColumns * 4;     // 32 bit words of an output line
+
+  if (scanLine == 0) {
+    auto video     = ga->m_CPCVideo;
+    ga->m_CPCFrame = video ? video->frame() : nullptr;
+  }
+
+  auto frame = ga->m_CPCFrame;
+  int  row   = (scanLine - ga->m_CPCTop) >> 1;
+  if (row < 0 || row >= AmstradCPCVideo::Lines || !frame) {
+    uint32_t black = raw[AmstradCPCVideo::Black * 2];
+    for (int i = 0; i < WORDS * 2; ++i)
+      dest32[i] = black;
+    return;
+  }
+
+  auto & line = frame->line[row];
+  const int mode     = line.mode & 3;
+  const int pens     = mode == 0 ? 16 : mode == 2 ? 2 : 4;
+  const bool dark    = ga->m_CPCScanLines && ga->m_CPCSharpLines;
+  const bool dither  = !dark && ga->m_CPCMonitor == AmstradCPCMonitor::Green;   // the two lines are different
+
+  uint32_t ink[16][2];
+  uint32_t border[2];
+  uint32_t lut[16][2];
+  for (int i = 0; i < pens; ++i) {
+    auto r = raw + line.ink[i] * 2;
+    ink[i][0] = r[0];
+    ink[i][1] = r[1];
+  }
+  border[0] = raw[line.ink[AmstradCPCVideo::BorderPen] * 2];
+  border[1] = raw[line.ink[AmstradCPCVideo::BorderPen] * 2 + 1];
+
+  // pixel x is at byte x ^ 2: the left half of a word is the high one
+  auto setupLines = [&]() __attribute__((always_inline)) {
+    if (mode == 1) {
+      for (int i = 0; i < 16; ++i) {
+        auto l = ink[i >> 2], r = ink[i & 3];
+        lut[i][0] = (l[0] & 0xffff0000) | (r[0] & 0x0000ffff);
+        lut[i][1] = (l[1] & 0xffff0000) | (r[1] & 0x0000ffff);
+      }
+    } else if (mode == 2) {
+      for (int i = 0; i < 16; ++i) {
+        uint32_t mask = ((i & 8) ? 0x00ff0000 : 0) | ((i & 4) ? 0xff000000 : 0) | ((i & 2) ? 0x000000ff : 0) | ((i & 1) ? 0x0000ff00 : 0);
+        lut[i][0] = (ink[1][0] & mask) | (ink[0][0] & ~mask);
+        lut[i][1] = (ink[1][1] & mask) | (ink[0][1] & ~mask);
+      }
+    } else {
+      for (int i = 0; i < pens; ++i) {
+        lut[i][0] = ink[i][0];
+        lut[i][1] = ink[i][1];
+      }
+    }
+  };
+  setupLines();
+
+  auto dots   = ga->m_rawLUT + 33 * 8 + mode * 256;
+  auto data   = frame->data[row];
+  auto event  = frame->event + line.firstEvent;
+  auto events = event + line.eventCount;
+  auto last   = frame->event + AmstradCPCVideo::MaxEvents;
+  if (events > last)
+    events = last;
+
+  int column = 0;
+  const int first = ga->m_CPCColumn;
+  const int end   = first + ga->m_CPCColumns;
+  auto d1 = dest32;
+  auto d2 = dest32 + WORDS;
+
+  while (column < end) {
+    // the colors that change here, and the characters up to the next change
+    bool changed = false;
+    while (event < events && event->column <= column) {
+      auto r = raw + event->color * 2;
+      if (event->pen == AmstradCPCVideo::BorderPen) {
+        border[0] = r[0];
+        border[1] = r[1];
+      } else if (event->pen < pens) {
+        ink[event->pen][0] = r[0];
+        ink[event->pen][1] = r[1];
+        changed = true;
+      }
+      ++event;
+    }
+    if (changed)
+      setupLines();
+    int stop = event < events && event->column < end ? event->column : end;
+    if (column < first)
+      column = first < stop ? first : stop;
+
+    while (column < stop) {
+      // a run of characters of the same kind (video memory or border)
+      uint32_t bits = line.shown[column >> 5] >> (column & 31);
+      int  limit    = (column | 31) + 1;
+      if (limit > stop)
+        limit = stop;
+      if (bits & 1) {
+        do {
+          uint32_t v = data[column];
+          int a = dots[v & 0xff];
+          int b = dots[v >> 8];
+          d1[0] = lut[a >> 4][0];
+          d1[1] = lut[a & 15][0];
+          d1[2] = lut[b >> 4][0];
+          d1[3] = lut[b & 15][0];
+          d1 += 4;
+          if (dither) {
+            d2[0] = lut[a >> 4][1];
+            d2[1] = lut[a & 15][1];
+            d2[2] = lut[b >> 4][1];
+            d2[3] = lut[b & 15][1];
+            d2 += 4;
+          }
+          bits >>= 1;
+          ++column;
+        } while (column < limit && (bits & 1));
+      } else {
+        do {
+          d1[0] = d1[1] = d1[2] = d1[3] = border[0];
+          d1 += 4;
+          if (dither) {
+            d2[0] = d2[1] = d2[2] = d2[3] = border[1];
+            d2 += 4;
+          }
+          bits >>= 1;
+          ++column;
+        } while (column < limit && !(bits & 1));
+      }
+    }
+  }
+
+  // second output line: darker (each color component not zero is decreased by one level) or the same
+  if (dark) {
+    auto second = dest32 + WORDS;
+    for (int i = 0; i < WORDS; ++i) {
+      uint32_t p = dest32[i];
+      second[i] = p - ((p | (p >> 1)) & 0x15151515);
+    }
+  } else if (!dither)
+    memcpy(dest32 + WORDS, dest32, WORDS * 4);
 }
 
 

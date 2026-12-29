@@ -27,29 +27,43 @@
 #pragma once
 
 
+/**
+ * @file
+ *
+ * @brief This file contains the fabgl::TapeImage definition.
+ */
+
+
 #include <stdint.h>
 #include <stdio.h>
 #include <vector>
 
 
-namespace zx {
+namespace fabgl {
 
 
-// Tape image: TAP (standard speed blocks only) or TZX (every pulse based block: standard, turbo, pure tone, pulse
-// sequence, pure data, direct recording, and the control blocks: pause/stop, loops, jumps, stop if 48K, level).
-// Unsupported blocks (CSW, generalized data, call sequences, select) are skipped.
-//
-// Two ways to read it:
-//   - instant: the machine traps the ROM loader (LD-BYTES) and takes the next standard speed block at once
-//     (beginTrapBlock/trapByte/endTrapBlock)
-//   - real time: advance() moves along the signal in CPU T-states (3.5 MHz units), earLevel() is the EAR input.
-//     Custom loaders, turbo blocks and loading screens need it.
-class Tape {
+/**
+ * @brief Tape image of the home computers with a Z80 (ZX Spectrum, Amstrad CPC...)
+ *
+ * TAP files (standard speed blocks only) and TZX / CDT files (the same format), with every pulse based block: standard,
+ * turbo, pure tone, pulse sequence, pure data, direct recording, and the control blocks (pause or stop, loops, jumps, stop
+ * if 48K, level). Unsupported blocks (CSW, generalized data, call sequences, select) are skipped.
+ *
+ * Two ways to read it:
+ *   - instant: the emulator traps the tape routine of the ROM and takes the next block at once (beginTrapBlock(),
+ *     trapByte(), endTrapBlock())
+ *   - real time: advance() moves along the signal, earLevel() is the input of the computer. Custom loaders, turbo blocks
+ *     and loading screens need it. The times are in units of 1/3500000 of a second (T-states of the ZX Spectrum), also
+ *     for the other computers
+ *
+ * @ingroup emulation
+ */
+class TapeImage {
 
 public:
 
-  Tape();
-  ~Tape();
+  TapeImage();
+  ~TapeImage();
 
   bool open(char const * path);
   bool open(void const * data, size_t size);   // tape image in memory (flash), not copied
@@ -75,8 +89,9 @@ public:
   bool betweenBlocks();
 
   // instant loading. beginTrapBlock() returns false if the next data block (control blocks skipped) is not a
-  // standard speed block or the tape is in the middle of a block; otherwise gives its length (flag + data + checksum)
-  bool beginTrapBlock(int * length);
+  // standard speed block (anySpeed = true: also the turbo blocks, ID 0x11) or the tape is in the middle of a block;
+  // otherwise gives its length (every byte: on the ZX Spectrum flag + data + checksum)
+  bool beginTrapBlock(int * length, bool anySpeed = false);
   int trapByte();
   void endTrapBlock();
 
@@ -87,8 +102,15 @@ public:
   void advance(int tstates);
   int earLevel()                   { return m_level; }
 
+  // T-states to the next event of the signal: the level can't change before
+  int timeToEvent()                { return m_remaining; }
+
   // appends a standard block (flag + data + checksum) to a TAP file (the SAVE command)
   static bool appendTAPBlock(char const * path, uint8_t const * data, int length);
+
+  // appends a block of any speed to a TZX / CDT file, created when missing. halfZero = duration of each of the two pulses of
+  // a 0 (T-states): a 1 and the pilot tone last twice, the sync pulses the same. pause = ms after the block
+  static bool appendTZXBlock(char const * path, uint8_t const * data, int length, int halfZero, int pilotPulses, int pause);
 
 private:
 
@@ -170,4 +192,4 @@ private:
 };
 
 
-}   // namespace zx
+}   // namespace fabgl

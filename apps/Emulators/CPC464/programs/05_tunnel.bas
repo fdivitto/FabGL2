@@ -1,0 +1,23 @@
+#title: Tunnel
+#desc: movement made only with the INK command
+10 ' Tunnel - (c) 2026 Fabrizio Di Vittorio - FabGL2
+20 MODE 0:BORDER 0:PAPER 0:DEFINT a-z
+30 FOR i=0 TO 15:INK i,0:NEXT:CLS
+40 FOR i=0 TO 47
+50 x=i*i\8+i:y=(i*i\8+i)*5\8
+60 ORIGIN 0,0,x,639-x,399-y,y:CLG 1+i MOD 14
+70 IF x>300 THEN i=47
+80 NEXT
+90 ORIGIN 0,0,0,639,399,0
+100 DIM c(13):FOR i=0 TO 13:READ c(i):NEXT
+110 DATA 0,1,2,11,20,23,26,23,20,11,2,1,0,0
+120 PAPER 0:PEN 15:LOCATE 1,1:PRINT "Fabrizio Di Vittorio";:LOCATE 8,25:PRINT "FabGL2";:INK 15,24
+130 s=0
+140 FOR i=0 TO 13:INK 1+i,c((i+s) MOD 14):NEXT
+150 CALL &BD19:CALL &BD19
+160 IF INKEY(1)=0 THEN d=1
+170 IF INKEY(8)=0 THEN d=13
+180 IF d=0 THEN d=1
+190 s=(s+d) MOD 14
+200 IF s=0 THEN FOR i=0 TO 11:c(i)=c(i):NEXT
+210 GOTO 140

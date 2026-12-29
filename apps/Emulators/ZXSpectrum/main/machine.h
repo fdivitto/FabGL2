@@ -31,8 +31,7 @@
 
 #include "emudevs/Z80.h"
 #include "emudevs/AY38910.h"
-
-#include "tape.h"
+#include "emudevs/TapeImage.h"
 
 
 namespace zx {
@@ -124,7 +123,7 @@ public:
   void setSoundCallback(void * context, SoundCallback callback) { m_soundContext = context; m_soundCallback = callback; }
 
   // tape
-  Tape * tape()                         { return &m_tape; }
+  fabgl::TapeImage * tape()             { return &m_tape; }
   void enableTapeTraps(bool value)      { m_tapeTraps = value; }
   // SAVE command: blocks are appended to this TAP file (nullptr = SAVE runs normally, no file)
   void setSaveFile(char const * path)   { m_saveFile = path; }
@@ -171,7 +170,7 @@ private:
 
   fabgl::Z80        m_Z80;
   fabgl::AY38910    m_AY;
-  Tape              m_tape;
+  fabgl::TapeImage  m_tape;
 
   Model             m_model;
   int               m_clock;

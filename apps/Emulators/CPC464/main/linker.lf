@@ -1,0 +1,13 @@
+# The VGA scanline function of the CPC screen runs in the video interrupt, also while the flash cache is disabled (NVS
+# writes): it must be in IRAM. The library leaves it in flash (the other emulators don't need it)
+[mapping:cpcvideo]
+archive: libfabgl.a
+entries:
+  graphicsadapter:_ZN5fabgl15GraphicsAdapter23drawScanline_AmstradCPCEPvPhi (noflash)
+
+# The CPU core and the CRTC, executed continuously: in IRAM they don't compete for the flash cache with the ROM
+[mapping:cpccore]
+archive: libfabgl.a
+entries:
+  Z80:_ZN5fabgl3Z8010intemulateEii (noflash_text)
+  AmstradCPCVideo (noflash_text)

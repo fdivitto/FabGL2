@@ -43,6 +43,7 @@
   #include "dispdrivers/scanlineview.h"
 #endif
 #include "emudevs/TMS9918.h"
+#include "emudevs/AmstradCPCVideo.h"
 
 
 
@@ -110,6 +111,11 @@ public:
     // The colors are not in the picture: they are decoded from the position of the dots, like a NTSC monitor does.
     // Monitor: setAppleIIMonitor(). VGA: 640x480, lines doubled. TFT: 576x384 (dots 32..607)
     AppleII,
+
+    // Amstrad CPC (fabgl::AmstradCPCVideo): the picture captured from the CRTC and the Gate Array, with any mixture of
+    // screen modes (160, 320 or 640 pixels), 27 colors and the border (setAmstradCPCVideo()). Lines doubled.
+    // VGA: 800x600 with the whole border or 640x480 (setAmstradCPCBorder()). TFT: the size depends on the display
+    AmstradCPC,
   };
 
 
@@ -132,6 +138,15 @@ public:
     Clean,      /**< Only the picture */
     ScanLines,  /**< The second line of each pair is darker, like the lines of a cathode ray tube */
     Vintage,    /**< Scan lines and the curved frame of an old monitor around the picture */
+  };
+
+
+  /** \ingroup Enumerations
+   * @brief Monitor connected to the Amstrad CPC emulation
+   */
+  enum class AmstradCPCMonitor : uint8_t {
+    Color,    /**< CTM644, color */
+    Green,    /**< GT65, green phosphors: the colors are 27 levels of brightness */
   };
 
 
@@ -262,6 +277,44 @@ public:
   AppleIIScreen AppleIIScreenType() const                  { return m_A2Screen; }
 
 
+  // Amstrad CPC (Emulation::AmstradCPC)
+
+  /**
+   * @brief Sets the video hardware shown by the Amstrad CPC emulation
+   *
+   * @param video The CRTC and the Gate Array: the video interrupt reads the captured frames
+   */
+  void setAmstradCPCVideo(AmstradCPCVideo const * video);
+
+  /** @brief Sets the monitor of the Amstrad CPC emulation */
+  void setAmstradCPCMonitor(AmstradCPCMonitor monitor);
+
+  /** @brief Gets the monitor of the Amstrad CPC emulation */
+  AmstradCPCMonitor AmstradCPCMonitorType() const          { return m_CPCMonitor; }
+
+  /**
+   * @brief Enables or disables the scan lines of the Amstrad CPC emulation
+   *
+   * The second line of each pair is darker, like the lines of a cathode ray tube. They are not drawn on TFT displays
+   * smaller than the picture (reduced picture).
+   */
+  void setAmstradCPCScanLines(bool value)                  { m_CPCScanLines = value; }
+
+  /** @brief True when the scan lines of the Amstrad CPC emulation are enabled */
+  bool AmstradCPCScanLines() const                         { return m_CPCScanLines; }
+
+  /**
+   * @brief Selects how much border is shown by the Amstrad CPC emulation
+   *
+   * @param full True (default): the whole border, 800x600. False: a bigger picture, 640x480, without border on the sides
+   *             (programs with an overscan screen are cut)
+   */
+  void setAmstradCPCBorder(bool full);
+
+  /** @brief True when the whole border is shown by the Amstrad CPC emulation */
+  bool AmstradCPCBorder() const                            { return m_CPCFullBorder; }
+
+
   // VGA (Emulation::PC_VGA)
 
   /**
@@ -323,6 +376,7 @@ private:
   static void drawScanline_CHIP8(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_TMS9918(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_AppleII(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_AmstradCPC(void * arg, uint8_t * dest, int scanLine);
 
   // VGA
   uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
@@ -474,6 +528,17 @@ private:
   bool                m_A2ScanLines;  // false when the lines are not shown 1:1 (reduced on a small TFT)
   uint16_t * volatile m_A2Frame;      // frame of the monitor: for each of the first 240 rows, half width of the hole of the frame and of the glass
   uint32_t            m_A2FrameRaw[4][2]; // raw pixels of the frame (top, bottom, sides, inner edge), for even and odd rows
+
+  // Amstrad CPC
+  AmstradCPCVideo const * volatile m_CPCVideo;
+  AmstradCPCVideo::Frame const *   m_CPCFrame;   // being shown
+  AmstradCPCMonitor   m_CPCMonitor;
+  volatile bool       m_CPCScanLines;
+  bool                m_CPCSharpLines;  // false when the lines are not shown 1:1 (reduced on a small TFT)
+  bool                m_CPCFullBorder;
+  int16_t             m_CPCColumn;      // part of the captured frame: first character
+  int16_t             m_CPCColumns;
+  int16_t             m_CPCTop;         // output line of the first line of the captured frame (may be negative)
 
 };
 

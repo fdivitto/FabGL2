@@ -549,7 +549,7 @@ bool Machine::trapSave()
     parity ^= b;
   }
   block[DE + 1] = parity;
-  bool ok = Tape::appendTAPBlock(m_saveFile, block, DE + 2);
+  bool ok = fabgl::TapeImage::appendTAPBlock(m_saveFile, block, DE + 2);
   free(block);
   m_Z80.writeRegWord(Z80_IX, (IX + DE) & 0xffff);
   m_Z80.writeRegWord(Z80_DE, 0);

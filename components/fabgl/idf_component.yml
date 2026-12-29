@@ -34,6 +34,7 @@ examples:
   # Emulators
   - path: ../../apps/Emulators/Altair8800
   - path: ../../apps/Emulators/AppleII
+  - path: ../../apps/Emulators/CPC464
   - path: ../../apps/Emulators/CHIP8
   - path: ../../apps/Emulators/MacEmulator
   - path: ../../apps/Emulators/MSX

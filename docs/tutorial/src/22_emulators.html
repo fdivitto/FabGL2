@@ -155,6 +155,44 @@ images in <code>main/programs.h</code>, which the tape player opens from memory.
   <li>ROM traps: the tape loading routine is replaced by a C++ function when the program uses it.</li>
 </ul>
 
+<h2>Amstrad CPC 464</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/Emulators/CPC464/screenshots/cpc464_1.webp"><figcaption>Locomotive
+  BASIC</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/CPC464/screenshots/cpc464_3.webp"><figcaption>Sorcerers, a free game
+  by Salva Cantero</figcaption></figure>
+</div>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Emulators/CPC464</code></dd>
+  <dt>Emulates</dt><dd>Amstrad CPC 464: Z80A CPU, Gate Array, CRTC 6845, AY-3-8912 sound chip, 64 KB of RAM, cassette
+  recorder, joystick, printer port</dd>
+  <dt>Video</dt><dd>GraphicsAdapter (Amstrad CPC emulation): 800x600 with the whole border, or 640x480 with a larger
+  picture</dd>
+</dl>
+
+<p>The emulator starts in Locomotive BASIC, as the real computer. The ROM is copyrighted and not included: at the
+first start the emulator asks to download it (WiFi, 32 KB) and keeps it in the internal flash, or reads
+<code>cpc464.rom</code> from the SD card. <kbd>F12</kbd> opens the emulator menu: tapes (<code>.cdt</code>,
+<code>.tzx</code>), snapshots (<code>.sna</code>), colour or green monitor, border, joystick, keyboard layout. A selected
+tape loads by itself: the emulator resets the CPC and types <code>RUN"</code>. The programs saved by the CPC are
+appended to <code>CPCSAVE.CDT</code> on the SD card, the printed text to <code>CPCPRINT.TXT</code>.</p>
+
+<p>The menu item <b>Included Programs</b> lists four free games (Red Planet, Sorcerers, Red Sea, The Wrath of the
+MCPC), the Amstrad Diagnostics, and twelve BASIC demos and games written for the app, whose listings are in
+<code>programs/*.bas</code>.</p>
+
+<h3>What it teaches</h3>
+<ul>
+  <li>Video chips emulated with a resolution of one microsecond: colours, screen mode and scroll changed in the middle
+    of the picture (<code>AmstradCPCVideo</code>).</li>
+  <li>A picture stored as the bytes fetched by the Gate Array plus the changes of colour, about 40 KB instead of a
+    frame buffer, converted to pixels by the video interrupt.</li>
+  <li>A download that asks before starting and checks the received file.</li>
+  <li>Typing for a machine that reads its keyboard 50 times per second without losing keys.</li>
+</ul>
+
 <h2>MSX</h2>
 
 <div class="shots2">

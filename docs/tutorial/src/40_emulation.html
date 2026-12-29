@@ -91,7 +91,7 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <thead><tr><th style="width:24%">Class</th><th>What it emulates</th><th style="width:22%">Used by</th></tr></thead>
 <tbody>
 <tr><td><code>i8080</code></td><td>Intel 8080</td><td>Altair8800</td></tr>
-<tr><td><code>Z80</code></td><td>Zilog Z80</td><td>Altair8800, MultitaskingCPM, ZXSpectrum, MSX</td></tr>
+<tr><td><code>Z80</code></td><td>Zilog Z80</td><td>Altair8800, MultitaskingCPM, ZXSpectrum, CPC464, MSX</td></tr>
 <tr><td><code>MOS6502</code></td><td>MOS 6502</td><td>VIC20</td></tr>
 <tr><td><code>MOS65C02</code></td><td>MOS 6502 and 65C02 with every bus cycle, for hardware that depends on the exact time of an access</td><td>AppleII</td></tr>
 <tr><td><code>DiskII</code></td><td>Apple Disk II controller with two drives (dsk, do, po, 2mg, nib, woz images), emulated at the level of the bits on the surface</td><td>AppleII</td></tr>
@@ -107,9 +107,11 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <tr><td><code>i8237</code></td><td>DMA controller (registers and memory refresh, no transfers)</td><td>PCEmulator</td></tr>
 <tr><td><code>PC8250</code>, <code>i8042</code>, <code>MC146818</code></td><td>Serial port, keyboard controller, real-time clock</td><td>PCEmulator</td></tr>
 <tr><td><code>CHIP8</code>, <code>CHIP8Sound</code></td><td>CHIP-8, SUPER-CHIP 1.1 and XO-CHIP interpreter (with the quirks of the different interpreters), XO-CHIP audio patterns</td><td>CHIP8</td></tr>
-<tr><td><code>AY38910</code></td><td>General Instrument AY-3-8910/8912 sound chip (three tone channels, noise, envelope)</td><td>ZXSpectrum, MSX</td></tr>
+<tr><td><code>AY38910</code></td><td>General Instrument AY-3-8910/8912 sound chip (three tone channels, noise, envelope)</td><td>ZXSpectrum, CPC464, MSX</td></tr>
+<tr><td><code>AmstradCPCVideo</code></td><td>Amstrad CPC video hardware: CRTC 6845 (types 0 and 1) and Gate Array, with a resolution of one microsecond</td><td>CPC464</td></tr>
+<tr><td><code>TapeImage</code></td><td>Tape images of the Z80 home computers (TAP, TZX, CDT), read at once or as the real signal</td><td>ZXSpectrum, CPC464</td></tr>
 <tr><td><code>TMS9918</code></td><td>Texas Instruments TMS9918A video display processor (MSX1, ColecoVision, SG-1000): 16 KB video RAM, text, graphics and multicolor modes, 32 sprites</td><td>MSX</td></tr>
-<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum, CHIP-8, TMS9918 and Apple II video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8, MSX, AppleII</td></tr>
+<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum, CHIP-8, TMS9918, Apple II and Amstrad CPC video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8, MSX, AppleII, CPC464</td></tr>
 </tbody>
 </table>
 

@@ -27,10 +27,10 @@
 #include <string.h>
 #include <limits.h>
 
-#include "tape.h"
+#include "TapeImage.h"
 
 
-namespace zx {
+namespace fabgl {
 
 
 // standard speed timings (T-states at 3.5 MHz)
@@ -44,7 +44,7 @@ static constexpr int STD_DATAPULSES  = 3223;
 static constexpr int TSTATES_PER_MS  = 3500;
 
 
-Tape::Tape()
+TapeImage::TapeImage()
   : m_file(nullptr),
     m_TZX(false),
     m_bufStart(0),
@@ -63,13 +63,13 @@ Tape::Tape()
 }
 
 
-Tape::~Tape()
+TapeImage::~TapeImage()
 {
   close();
 }
 
 
-bool Tape::open(char const * path)
+bool TapeImage::open(char const * path)
 {
   close();
   m_file = fopen(path, "rb");
@@ -77,7 +77,7 @@ bool Tape::open(char const * path)
 }
 
 
-bool Tape::open(void const * data, size_t size)
+bool TapeImage::open(void const * data, size_t size)
 {
   close();
   m_file = fmemopen(const_cast<void *>(data), size, "rb");
@@ -85,7 +85,7 @@ bool Tape::open(void const * data, size_t size)
 }
 
 
-bool Tape::openFile()
+bool TapeImage::openFile()
 {
   if (!m_file)
     return false;
@@ -107,7 +107,7 @@ bool Tape::openFile()
 }
 
 
-void Tape::close()
+void TapeImage::close()
 {
   if (m_file)
     fclose(m_file);
@@ -119,7 +119,7 @@ void Tape::close()
 }
 
 
-bool Tape::indexTAP(long size)
+bool TapeImage::indexTAP(long size)
 {
   uint32_t pos = 0;
   while (pos + 2 <= (uint32_t) size) {
@@ -134,7 +134,7 @@ bool Tape::indexTAP(long size)
 }
 
 
-bool Tape::indexTZX(long size)
+bool TapeImage::indexTZX(long size)
 {
   uint32_t pos = 10;   // signature + version
   while (pos < (uint32_t) size) {
@@ -177,13 +177,13 @@ bool Tape::indexTZX(long size)
 }
 
 
-void Tape::seek(uint32_t pos)
+void TapeImage::seek(uint32_t pos)
 {
   m_pos = pos;
 }
 
 
-int Tape::rd8()
+int TapeImage::rd8()
 {
   if (m_pos < m_bufStart || m_pos >= m_bufStart + m_bufLen) {
     m_bufStart = m_pos;
@@ -199,7 +199,7 @@ int Tape::rd8()
 }
 
 
-void Tape::rewind()
+void TapeImage::rewind()
 {
   m_playing   = false;
   m_block     = 0;
@@ -210,19 +210,19 @@ void Tape::rewind()
 }
 
 
-void Tape::play()
+void TapeImage::play()
 {
   if (!m_file || atEnd())
     return;
   if (!m_playing) {
     m_playing = true;
-    if (m_state == State::BlockStart)
+    if (m_state == State::BlockStart && m_remaining == INT_MAX)
       m_remaining = TSTATES_PER_MS;    // the first pulse 1 ms after the start
   }
 }
 
 
-bool Tape::betweenBlocks()
+bool TapeImage::betweenBlocks()
 {
   return m_state == State::BlockStart || m_state == State::PauseStart || m_state == State::PauseLow || m_state == State::BlockEnd;
 }
@@ -230,7 +230,7 @@ bool Tape::betweenBlocks()
 
 // control blocks (TZX) at the current position are processed (loops, jumps, stops...) until a block with a signal.
 // forTrap: instant loading, pauses and stops are skipped too
-void Tape::processControlBlocks(bool forTrap)
+void TapeImage::processControlBlocks(bool forTrap)
 {
   while (m_file && m_block < blockCount()) {
     if (!m_TZX)
@@ -293,7 +293,7 @@ void Tape::processControlBlocks(bool forTrap)
 
 
 // the block m_block begins (control blocks already processed)
-void Tape::startBlock()
+void TapeImage::startBlock()
 {
   uint32_t off = m_blocks[m_block];
   m_bitsLeft = 0;
@@ -381,7 +381,7 @@ void Tape::startBlock()
 
 
 // the current event (pulse, pause) is over: schedules the next one
-void Tape::nextEvent()
+void TapeImage::nextEvent()
 {
   while (true) {
     switch (m_state) {
@@ -514,7 +514,7 @@ void Tape::nextEvent()
 }
 
 
-void Tape::advance(int tstates)
+void TapeImage::advance(int tstates)
 {
   if (!m_playing)
     return;
@@ -528,7 +528,7 @@ void Tape::advance(int tstates)
 }
 
 
-bool Tape::beginTrapBlock(int * length)
+bool TapeImage::beginTrapBlock(int * length, bool anySpeed)
 {
   if (!m_file)
     return false;
@@ -539,6 +539,7 @@ bool Tape::beginTrapBlock(int * length)
     ++m_block;
     m_state = State::BlockStart;
   }
+  m_remaining = INT_MAX;
   processControlBlocks(true);
   if (atEnd())
     return false;
@@ -548,7 +549,13 @@ bool Tape::beginTrapBlock(int * length)
     m_trapPos = off + 2;
     return true;
   }
-  if (rd8At(off) != 0x10)
+  int id = rd8At(off);
+  if (id == 0x11 && anySpeed) {
+    *length   = rd24At(off + 0x10);
+    m_trapPos = off + 0x13;
+    return true;
+  }
+  if (id != 0x10)
     return false;
   *length   = rd16At(off + 3);
   m_trapPos = off + 5;
@@ -556,13 +563,13 @@ bool Tape::beginTrapBlock(int * length)
 }
 
 
-int Tape::trapByte()
+int TapeImage::trapByte()
 {
   return rd8At(m_trapPos++);
 }
 
 
-void Tape::endTrapBlock()
+void TapeImage::endTrapBlock()
 {
   ++m_block;
   m_state = State::BlockStart;
@@ -570,7 +577,7 @@ void Tape::endTrapBlock()
 }
 
 
-bool Tape::nextIsStandard()
+bool TapeImage::nextIsStandard()
 {
   if (!m_file)
     return true;
@@ -588,7 +595,7 @@ bool Tape::nextIsStandard()
 }
 
 
-bool Tape::appendTAPBlock(char const * path, uint8_t const * data, int length)
+bool TapeImage::appendTAPBlock(char const * path, uint8_t const * data, int length)
 {
   auto f = fopen(path, "ab");
   if (!f)
@@ -600,4 +607,30 @@ bool Tape::appendTAPBlock(char const * path, uint8_t const * data, int length)
 }
 
 
-}   // namespace zx
+bool TapeImage::appendTZXBlock(char const * path, uint8_t const * data, int length, int halfZero, int pilotPulses, int pause)
+{
+  auto f = fopen(path, "ab");
+  if (!f)
+    return false;
+  bool ok = true;
+  fseek(f, 0, SEEK_END);
+  if (ftell(f) == 0)
+    ok = fwrite("ZXTape!\x1a\x01\x14", 1, 10, f) == 10;
+  int const words[6] = { halfZero * 2, halfZero, halfZero, halfZero, halfZero * 2, pilotPulses };
+  uint8_t head[19] = { 0x11 };
+  for (int i = 0; i < 6; ++i) {
+    head[1 + i * 2] = words[i];
+    head[2 + i * 2] = words[i] >> 8;
+  }
+  head[13] = 8;
+  head[14] = pause;
+  head[15] = pause >> 8;
+  head[16] = length;
+  head[17] = length >> 8;
+  head[18] = length >> 16;
+  ok = ok && fwrite(head, 1, sizeof(head), f) == sizeof(head) && fwrite(data, 1, length, f) == (size_t) length;
+  return fclose(f) == 0 && ok;
+}
+
+
+}   // namespace fabgl

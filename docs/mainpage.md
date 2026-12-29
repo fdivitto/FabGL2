@@ -72,6 +72,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_ZXSpectrum "ZX Spectrum emulator"</b><br>Spectrum 48K and 128K with AY sound, tapes (TAP, TZX), snapshots (SNA, Z80) and 19 included demos and games
 </div>
 <div class="fabgl-shot">
+@image html cpc464_3.webp
+<b>@ref app_CPC464 "Amstrad CPC 464 emulator"</b><br>Locomotive BASIC, tapes (CDT, TZX), snapshots (SNA) and 17 included games and programs. In the picture: Sorcerers by Salva Cantero
+</div>
+<div class="fabgl-shot">
 @image html appleii_1.webp
 <b>@ref app_AppleII "Apple II emulator"</b><br>Apple II Plus, IIe and IIe Enhanced with a free ROM and 12 included programs, disk images from the SD card or the Internet
 </div>
@@ -110,8 +114,8 @@ Each one has a page with its purpose, how to use it and its source code (@ref gu
 <div class="fabgl-features">
 <div class="fabgl-feature">
 <b>@ref apps_emulators "Emulators"</b><br>
-IBM PC/XT with DOS and Windows 3.x, Macintosh, Apple II, Commodore VIC-20, ZX Spectrum, Altair 8800, multitasking CP/M, CHIP-8.<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M" &middot; @ref app_CHIP8 "CHIP-8"
+IBM PC/XT with DOS and Windows 3.x, Macintosh, Apple II, Commodore VIC-20, ZX Spectrum, Amstrad CPC 464, Altair 8800, multitasking CP/M, CHIP-8.<br>
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_CPC464 "Amstrad CPC 464" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M" &middot; @ref app_CHIP8 "CHIP-8"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_games "Games"</b><br>
@@ -192,7 +196,7 @@ sound, files, web server, MQTT and language models (LLM), a code editor control 
 Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 (with the 8087/80287 coprocessor) and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, 8237 DMA, MC146818 RTC...). The CPU Simulator teaches assembly with the same cores:
 <a href="CPUSimulator_Manual.pdf">Manual (PDF)</a> (<a href="CPUSimulator_Manuale.pdf">Italiano</a>).<br>
-@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair" &middot; @ref app_CPUSimulator "CPU Simulator"
+@ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_CPC464 "Amstrad CPC 464" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair" &middot; @ref app_CPUSimulator "CPU Simulator"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>
