@@ -41,9 +41,9 @@
 #define SSH_AVAILABLE 1
 #endif
 
+#include <string>
 #if SSH_AVAILABLE
 #include <memory>
-#include <string>
 #include "mbedtls/platform_util.h"
 #include "fabssh.h"
 #endif
@@ -98,6 +98,52 @@ fabgl::Terminal          Terminal;
 fabgl::LineEditor        LineEditor(&Terminal);
 
 
+// Shows a text, that may come from a server: control characters are removed
+void writeText(std::string const & text)
+{
+  for (char c : text) {
+    if (c == '\n')
+      Terminal.write("\r\n");
+    else if ((uint8_t) c >= ' ' && c != 0x7F)
+      Terminal.write((uint8_t) c);
+  }
+}
+
+
+// Reads a line, without showing it when echo is false (passwords). Returns false when CTRL-C is pressed
+bool readLine(char const * prompt, std::string & line, bool echo)
+{
+  writeText(prompt);
+  line.clear();
+  line.reserve(128);    // the line isn't moved in memory (it may be a password)
+  while (true) {
+    int c = Terminal.read(-1);
+    if (c == '\r') {
+      Terminal.write("\r\n");
+      return true;
+    } else if (c == 0x03) {
+      Terminal.write("^C\r\n");
+      return false;
+    } else if (c == 0x7F || c == 0x08) {
+      if (!line.empty()) {
+        line.pop_back();
+        if (echo)
+          Terminal.write("\b \b");
+      }
+    } else if (c == 0x1B) {
+      // cursor and function keys: ignored
+      vTaskDelay(pdMS_TO_TICKS(20));
+      while (Terminal.available())
+        Terminal.read();
+    } else if (c >= ' ' && line.size() < 127) {
+      line += (char) c;
+      if (echo)
+        Terminal.write((uint8_t) c);
+    }
+  }
+}
+
+
 void exe_info()
 {
   Terminal.write("\e[97m* * FabGL - Network VT/ANSI Terminal\r\n");
@@ -127,8 +173,9 @@ void exe_help()
   Terminal.write("\e[97m  Shows system info.\r\n");
   Terminal.write("\e[93mscan\r\n");
   Terminal.write("\e[97m  Scan for WiFi networks.\r\n");
-  Terminal.write("\e[93mwifi [SSID PASSWORD]\r\n");
+  Terminal.write("\e[93mwifi [SSID [PASSWORD]]\r\n");
   Terminal.write("\e[97m  Connect to SSID using PASSWORD (saved for the next times).\r\n");
+  Terminal.write("\e[97m  Without PASSWORD asks for it, without showing it.\r\n");
   Terminal.write("\e[97m  Without parameters connects to the saved network.\r\n");
   Terminal.write("\e[97m  Example: wifi MyWifi MyPassword\r\n");
   Terminal.write("\e[93mtelnet HOST [PORT]\r\n");
@@ -237,9 +284,19 @@ void exe_wifi()
   char psw[MAX_PSW_SIZE + 1] = {0};
   error = true;
   auto inputLine = LineEditor.get();
-  bool newNetwork = sscanf(inputLine, "wifi %32s %63s", ssid, psw) >= 1;
+  int  pCount     = sscanf(inputLine, "wifi %32s %63s", ssid, psw);
+  bool newNetwork = pCount >= 1;
+  if (pCount == 1) {
+    // password not specified
+    std::string line;
+    if (!readLine("Password (just Enter for an open network): ", line, false)) {
+      state = State::Prompt;
+      return;
+    }
+    snprintf(psw, sizeof(psw), "%s", line.c_str());
+  }
   if (!newNetwork && !wifi.hasCredentials()) {
-    Terminal.write("No saved network. Use: wifi SSID PASSWORD\r\n");
+    Terminal.write("No saved network. Use: wifi SSID [PASSWORD]\r\n");
   } else {
     Terminal.write("Connecting WiFi...");
     Terminal.flush();
@@ -395,52 +452,6 @@ void sshLoadKey()
 }
 
 
-// Shows a text coming from the server before the login: control characters are removed
-void sshWriteText(std::string const & text)
-{
-  for (char c : text) {
-    if (c == '\n')
-      Terminal.write("\r\n");
-    else if ((uint8_t) c >= ' ' && c != 0x7F)
-      Terminal.write((uint8_t) c);
-  }
-}
-
-
-// Reads a line. Returns false when CTRL-C is pressed
-bool sshReadLine(char const * prompt, std::string & line, bool echo)
-{
-  sshWriteText(prompt);
-  line.clear();
-  line.reserve(128);    // the line isn't moved in memory (it may be a password)
-  while (true) {
-    int c = Terminal.read(-1);
-    if (c == '\r') {
-      Terminal.write("\r\n");
-      return true;
-    } else if (c == 0x03) {
-      Terminal.write("^C\r\n");
-      return false;
-    } else if (c == 0x7F || c == 0x08) {
-      if (!line.empty()) {
-        line.pop_back();
-        if (echo)
-          Terminal.write("\b \b");
-      }
-    } else if (c == 0x1B) {
-      // cursor and function keys: ignored
-      vTaskDelay(pdMS_TO_TICKS(20));
-      while (Terminal.available())
-        Terminal.read();
-    } else if (c >= ' ' && line.size() < 127) {
-      line += (char) c;
-      if (echo)
-        Terminal.write((uint8_t) c);
-    }
-  }
-}
-
-
 // Asks whether to trust a server never seen before, or whose key has changed
 bool sshAcceptHostKey(fabssh::HostKey const & key, fabssh::HostKeyStatus status)
 {
@@ -450,7 +461,7 @@ bool sshAcceptHostKey(fabssh::HostKey const & key, fabssh::HostKeyStatus status)
     Terminal.write("This host is not known.\r\n");
   Terminal.printf("%s key fingerprint:\r\n\e[93m%s\e[92m\r\n", key.typeName(), key.fingerprint().c_str());
   std::string answer;
-  while (sshReadLine("Continue connecting (yes/no)? ", answer, true)) {
+  while (readLine("Continue connecting (yes/no)? ", answer, true)) {
     if (answer == "yes")
       return true;
     if (answer == "no")
@@ -476,14 +487,14 @@ bool sshAuthenticate(fabssh::Session & session, char const * user)
     } else if (methods & fabssh::AuthPassword) {
       ++attempts;
       std::string password;
-      canceled = !sshReadLine("Password: ", password, false);
+      canceled = !readLine("Password: ", password, false);
       ok = !canceled && session.authPassword(user, password.c_str());
       mbedtls_platform_zeroize(&password[0], password.size());
     } else if (methods & fabssh::AuthKeyboardInteractive) {
       ++attempts;
       ok = session.authKeyboardInteractive(user, [&](fabssh::AuthPrompt const & prompt, std::string & answer) {
-        sshWriteText(prompt.instruction);
-        canceled = !sshReadLine(prompt.prompt.c_str(), answer, prompt.echo);
+        writeText(prompt.instruction);
+        canceled = !readLine(prompt.prompt.c_str(), answer, prompt.echo);
         return !canceled;
       });
     } else {
@@ -563,12 +574,12 @@ void exe_ssh()
     host.erase(0, at + 1);
   }
 
-  if (!user.empty() || (sshReadLine("User: ", user, true) && !user.empty())) {
+  if (!user.empty() || (readLine("User: ", user, true) && !user.empty())) {
     sshLoadKey();
     auto session = std::make_unique<fabssh::Session>();
     session->setKnownHosts(&sshKnownHosts);
     session->onHostKey(sshAcceptHostKey);
-    session->onBanner(sshWriteText);
+    session->onBanner(writeText);
     session->setKeepAlive(30);    // a lost connection is closed after about two minutes
     Terminal.printf("Trying %s...\r\n", host.c_str());
     Terminal.flush();

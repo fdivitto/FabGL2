@@ -20,7 +20,7 @@ At startup it runs `info`, `keyb us` and `scan` automatically, then shows the `>
 | `help` | Shows the list of commands |
 | `info` | Shows screen and terminal size, free memory, WiFi SSID and IP address |
 | `scan` | Scans the WiFi networks: SSID, signal strength (dBm), channel and encryption |
-| `wifi SSID [PASSWORD]` | Connects to a WiFi network (omit the password for open networks) and saves it. Example: `wifi MyWifi MyPassword` |
+| `wifi SSID [PASSWORD]` | Connects to a WiFi network and saves it. Without the password asks for it, without showing it: press just `Enter` for open networks, `Ctrl+C` to cancel. Example: `wifi MyWifi` |
 | `wifi` | Connects to the saved network, also when it was configured in another FabGL app |
 | `telnet HOST [PORT]` | Opens a telnet session with HOST (IP address or host name), default port 23. Example: `telnet towel.blinkenlights.nl` |
 | `ssh [USER@]HOST [PORT]` | Opens a secure shell with HOST, default port 22. Example: `ssh pi@192.168.1.10` |
