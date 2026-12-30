@@ -65,6 +65,8 @@ private:
   void paintButton(ToolButton b);
   void paintSpeed();
   void paintState();
+  Rect speedRect();
+  Rect stateRect();
   CPUType    m_cpu;
   bool       m_running;
   bool       m_canBack;
@@ -93,10 +95,11 @@ protected:
   void mouseLeave() override;
   void doubleClick(int x, int y) override;
 private:
-  static constexpr int RegistersY = 14;
-  static constexpr int RegistersH = 120;
-  static constexpr int FlagsY     = 138;
-  static constexpr int BitsY      = 168;
+  // compact: no title (there are the tabs), flags without their digits
+  int const RegistersY = compactLayout ? 1 : 14;
+  int const RegistersH = compactLayout ? 98 : 120;
+  int const FlagsY     = compactLayout ? 100 : 138;
+  int const BitsY      = compactLayout ? 117 : 168;
   void select(int index);
   int  rows() const                                { return (m_count + 1) / 2; }
   int  rowHeight() const                           { return std::min(20, RegistersH / rows()); }
@@ -129,7 +132,9 @@ public:
 protected:
   void paint(Rect const & clip) override;
 private:
-  static constexpr int Rows = 6;
+  static constexpr int MaxRows = 7;
+  int const Rows      = compactLayout ? 7 : 6;
+  int const RowHeight = compactLayout ? 9 : 10;
   struct Row {
     uint32_t address;
     uint32_t value;
@@ -139,7 +144,7 @@ private:
   };
   CPUType m_cpu;
   bool    m_valid;
-  Row     m_rows[Rows];
+  Row     m_rows[MaxRows];
 };
 
 
@@ -149,6 +154,8 @@ public:
   MonitorPanel(uiWindow * parent, Rect const & rect);
   ~MonitorPanel();
   void update(Engine & engine);
+  bool drawn() const                               { return m_drawn; }     // the program wrote to the display
+  void clearDrawn()                                { m_drawn = false; }
 protected:
   void paint(Rect const & clip) override;
   void mouseDown(int x, int y, int button) override;
@@ -169,6 +176,23 @@ private:
   uint32_t   m_kHz;              // measured
   uint64_t   m_measureCycles;
   int64_t    m_measureTime;
+  bool       m_drawn;
+};
+
+
+// Compact layout: selects what is shown on the right, registers or simulated display
+class SideTabs : public View {
+public:
+  SideTabs(uiWindow * parent, Rect const & rect) : View(parent, rect), m_selected(0), m_new(false) { }
+  std::function<void(int)> onSelect;
+  void set(int selected, bool newPicture);
+  int  selected() const                            { return m_selected; }
+protected:
+  void paint(Rect const & clip) override;
+  void mouseDown(int x, int y, int button) override;
+private:
+  int  m_selected;
+  bool m_new;            // the display has something new
 };
 
 
@@ -201,11 +225,12 @@ protected:
   void mouseDown(int x, int y, int button) override;
   void wheel(int delta) override;
 private:
-  static constexpr int Rows      = 12;
+  static constexpr int MaxRows   = 12;
   static constexpr int RowHeight = 9;
   static constexpr int Top       = 14;
   static constexpr int BytesX    = 40;
   static constexpr int ASCIIX    = BytesX + 16 * 17 + 10;
+  int Rows;                                        // the ones that fit
   static int byteX(int column)                     { return BytesX + column * 17 + (column >= 8 ? 4 : 0); }
   static int charX(int column)                     { return ASCIIX + column * 6; }
   int  memoryCell(int x, int y);                   // -1 = none
@@ -231,8 +256,8 @@ private:
   bool                 m_highNibble;
   bool                 m_follow;
   bool                 m_reload;
-  uint8_t              m_bytes[Rows * 16];
-  uint8_t              m_marks[Rows * 16];         // bit 0 = changed, 1 = next instruction, 2 = top of the stack
+  uint8_t              m_bytes[MaxRows * 16];
+  uint8_t              m_marks[MaxRows * 16];         // bit 0 = changed, 1 = next instruction, 2 = top of the stack
   BigVector<uint32_t> m_changed;                 // sorted addresses
   // console
   std::string          m_console;
@@ -244,7 +269,7 @@ private:
   std::vector<Label>   m_labels;
   int                  m_firstLabel;
   // trace
-  uint32_t             m_trace[Rows];
+  uint32_t             m_trace[MaxRows];
   int                  m_traceCount;
   uint64_t             m_traceInstructions;
 };

@@ -121,6 +121,21 @@ local label. Numbers: `100`, `1Fh`, `$1F`, `0x1F`, `%1010`, `1010b`, `'A'`. Dire
 - SD card (FAT, optional) to save the programs. Default connections (TTGO VGA32 slot): MISO = GPIO16 (2 on PICO-D4 boards),
   MOSI = GPIO17 (12 on PICO-D4), CLK = GPIO14, CS = GPIO13
 
+### ESP32-S3
+
+On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S, 480x320; same build for the FNK0115Q, 800x480) the app
+uses the whole TFT display (frame buffer in PSRAM) and a Bluetooth LE keyboard and mouse. Select the target in the build
+command (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)); `sdkconfig.defaults.esp32s3` is then applied
+automatically:
+
+```bash
+idf.py set-target esp32s3 build flash
+```
+
+The 480x320 screen has a smaller layout: the registers and the display share the right side, as two pages. A click on their
+names, `F12` or `Display` in the menu `View` changes page; the display comes up by itself when a running program draws, the
+registers come back at the next step.
+
 ## Build
 
 The app ships a `partitions.csv` (one 4 MB flash application partition).

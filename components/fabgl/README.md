@@ -85,7 +85,7 @@ this component to `SDKCONFIG_DEFAULTS` (NimBLE central with bonding, `CONFIG_FAB
 
 The apps with a `sdkconfig.defaults.esp32s3` file also build for ESP32-S3 (`idf.py set-target esp32s3 build flash`):
 TFTTest, ChordFinder, SoundScope, GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth,
-DrumMachine, FabBASIC, FabBASICRunner, AppleII and CPC464.
+DrumMachine, FabBASIC, FabBASICRunner, CPUSimulator, AppleII and CPC464.
 
 
 ## License

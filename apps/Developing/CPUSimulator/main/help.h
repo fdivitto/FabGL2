@@ -37,6 +37,7 @@ F9          Breakpoint on this line
 F10, ALT+letter   Menu
 F11         Next panel: MEMORY, CONSOLE, LABELS, TRACE
 F12         Next window: editor, memory, display
+            (small screens: REGISTERS or DISPLAY on the right)
 CTRL +/-    Speed
 
 CTRL+N  New       CTRL+O  Open      CTRL+S  Save

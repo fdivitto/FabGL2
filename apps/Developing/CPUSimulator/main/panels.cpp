@@ -53,13 +53,25 @@ void hexNumber(CPUType cpu, char * buffer, int size, uint32_t value, int digits)
 enum { StateReady, StateRunning, StateWaiting, StateBreak, StateDone, StateHalted, StateError, StatePaused };
 static char const * const StateNames[] = { "READY", "RUN", "WAIT INT", "BREAK", "DONE", "HALTED", "ERROR", "PAUSE" };
 
-static struct { int x, w; char const * name; } const Buttons[] = {
-  { 2, 82, "" }, { 88, 40, "RESET" }, { 130, 40, "BACK" }, { 172, 40, "STEP" }, { 214, 40, "OVER" }, { 256, 40, "OUT" }, { 298, 50, "RUN" },
-  { 354, 16, "" }, { 506, 16, "" }
+static constexpr int ButtonsCount = 9;
+static char const * const ButtonNames[ButtonsCount] = { "", "RESET", "BACK", "STEP", "OVER", "OUT", "RUN", "", "" };
+
+struct ToolBarLayout {
+  struct { int x, w; } buttons[ButtonsCount];
+  int speedX, speedStep, speedEnd;      // bars
+  int stateX;
 };
-static constexpr int ButtonsCount = sizeof(Buttons) / sizeof(Buttons[0]);
-static constexpr int SpeedX = 374;
-static constexpr int SpeedStep = 13;
+
+static ToolBarLayout const ToolBarFull = {
+  { { 2, 82 }, { 88, 40 }, { 130, 40 }, { 172, 40 }, { 214, 40 }, { 256, 40 }, { 298, 50 }, { 354, 16 }, { 506, 16 } },
+  374, 13, 505, 526
+};
+static ToolBarLayout const ToolBarCompact = {
+  { { 1, 72 }, { 75, 35 }, { 112, 35 }, { 149, 35 }, { 186, 35 }, { 223, 35 }, { 260, 37 }, { 300, 13 }, { 398, 13 } },
+  316, 8, 397, 412
+};
+
+static ToolBarLayout const & toolBarLayout()   { return compactLayout ? ToolBarCompact : ToolBarFull; }
 
 
 ToolBar::ToolBar(uiWindow * parent, Rect const & rect)
@@ -77,9 +89,13 @@ ToolBar::ToolBar(uiWindow * parent, Rect const & rect)
 
 Rect ToolBar::rectOf(ToolButton b)
 {
-  auto const & t = Buttons[(int) b];
+  auto const & t = toolBarLayout().buttons[(int) b];
   return Rect(t.x, 2, t.x + t.w - 1, height() - 4);
 }
+
+
+Rect ToolBar::speedRect()    { return Rect(toolBarLayout().speedX, 0, toolBarLayout().speedEnd, height() - 1); }
+Rect ToolBar::stateRect()    { return Rect(toolBarLayout().stateX, 0, width() - 1, height() - 1); }
 
 
 ToolButton ToolBar::at(int x, int y)
@@ -108,6 +124,7 @@ void ToolBar::mouseDown(int x, int y, int button)
   if (button != 1)
     return;
   m_down = at(x, y);
+  int const SpeedX = toolBarLayout().speedX, SpeedStep = toolBarLayout().speedStep;
   if (m_down != ToolButton::None)
     repaint(rectOf(m_down));
   else if (x >= SpeedX && x < SpeedX + SpeedsCount * SpeedStep)
@@ -166,11 +183,11 @@ void ToolBar::update(Engine & engine, bool ended)
   }
   if (engine.speed() != m_speed) {
     m_speed = engine.speed();
-    repaint(Rect(SpeedX, 0, 505, height() - 1));
+    repaint(speedRect());
   }
   if (state != m_state) {
     m_state = state;
-    repaint(Rect(526, 0, width() - 1, height() - 1));
+    repaint(stateRect());
   }
 }
 
@@ -187,7 +204,7 @@ void ToolBar::paintButton(ToolButton b)
   fill(r.X1 + 1, r.Y1 + 1, r.X2 - 1, r.Y2 - 1, back);
   box(r.X1, r.Y1, r.X2, r.Y2, hover ? Ink::Accent : Ink::Border);
   int const cx = (r.X1 + r.X2) / 2;
-  int const y  = r.Y1 + 4;
+  int const y  = r.Y1 + (compactLayout ? 2 : 4);
   auto tri = [&](int x, int dir) {     // filled triangle, 11 pixels tall
     for (int i = 0; i < 6; ++i)
       line(x + dir * i, y + i, x + dir * i, y + 10 - i, fore);
@@ -197,18 +214,19 @@ void ToolBar::paintButton(ToolButton b)
     {
       // a chip with its pins
       box(r.X1 + 6, r.Y1 + 7, r.X1 + 15, r.Y2 - 7, fore);
-      for (int i = 0; i < 4; ++i) {
+      for (int i = 0; i < (compactLayout ? 2 : 4); ++i) {
         line(r.X1 + 3, r.Y1 + 9 + i * 4, r.X1 + 5, r.Y1 + 9 + i * 4, fore);
         line(r.X1 + 16, r.Y1 + 9 + i * 4, r.X1 + 18, r.Y1 + 9 + i * 4, fore);
       }
-      text(&FONT_8x14, r.X1 + 23, r.Y1 + 8, cpuInfo(m_cpu).id, down ? Ink::White : theme.strong, back);
+      text(&FONT_8x14, r.X1 + (compactLayout ? 21 : 23), r.Y1 + (compactLayout ? 5 : 8), cpuInfo(m_cpu).id, down ? Ink::White : theme.strong, back);
+      int const x = r.X2 - (compactLayout ? 7 : 9), cy = (r.Y1 + r.Y2) / 2;
       for (int i = 0; i < 3; ++i)
-        line(r.X2 - 9 + i, r.Y1 + 13 + i, r.X2 - 5 - i, r.Y1 + 13 + i, fore);
+        line(x + i, cy - 1 + i, x + 4 - i, cy - 1 + i, fore);
       return;
     }
     case ToolButton::Slower:
     case ToolButton::Faster:
-      text(&FONT_8x14, r.X1 + 4, r.Y1 + 7, b == ToolButton::Slower ? "-" : "+", fore, back);
+      text(&FONT_8x14, r.X1 + (r.X2 - r.X1 - 7) / 2, r.Y1 + (r.Y2 - r.Y1 - 13) / 2, b == ToolButton::Slower ? "-" : "+", fore, back);
       return;
     case ToolButton::Reset:
       tri(cx + 4, -1);
@@ -247,60 +265,75 @@ void ToolBar::paintButton(ToolButton b)
     default:
       break;
   }
-  char const * name = b == ToolButton::Run && m_running ? "PAUSE" : Buttons[(int) b].name;
-  text(&FONT_6x8, cx - (int) strlen(name) * 3 + 1, r.Y2 - 10, name, disabled ? Ink::Border : (down ? Ink::White : (hover ? theme.strong : Ink::Text)), back);
+  char const * name = b == ToolButton::Run && m_running ? "PAUSE" : ButtonNames[(int) b];
+  text(&FONT_6x8, cx - (int) strlen(name) * 3 + 1, r.Y2 - (compactLayout ? 8 : 10), name, disabled ? Ink::Border : (down ? Ink::White : (hover ? theme.strong : Ink::Text)), back);
 }
 
 
 void ToolBar::paintSpeed()
 {
+  auto const & l = toolBarLayout();
+  int const base = compactLayout ? 13 : 16;           // bottom of the bars
+  int const textY = compactLayout ? 16 : 21;
   // a bar for each speed, taller and taller
   for (int i = 0; i < SpeedsCount; ++i) {
-    int const h = 5 + i;
-    int const x = SpeedX + i * SpeedStep;
-    fill(x, 2, x + SpeedStep - 1, 20, Ink::Window);
-    fill(x, 17 - h, x + SpeedStep - 4, 16, i <= m_speed ? (i >= SpeedRealTime ? Ink::Amber : Ink::Accent) : Ink::Border);
+    int const h = (compactLayout ? 3 : 5) + i;
+    int const x = l.speedX + i * l.speedStep;
+    fill(x, 2, x + l.speedStep - 1, textY - 1, Ink::Window);
+    fill(x, base + 1 - h, x + l.speedStep - (compactLayout ? 3 : 4), base, i <= m_speed ? (i >= SpeedRealTime ? Ink::Amber : Ink::Accent) : Ink::Border);
   }
   char b[24];
-  fill(SpeedX, 29, 505, height() - 4, Ink::Window);
-  fill(SpeedX + 128, 2, 505, 28, Ink::Window);
-  snprintf(b, sizeof(b), "SPEED %s", Speeds[m_speed].name);
-  textPad(&FONT_8x8, SpeedX, 21, 16, b, Ink::Text);
+  fill(l.speedX, textY + 8, l.speedEnd, height() - 4, Ink::Window);
+  fill(l.speedX + SpeedsCount * l.speedStep - 2, 2, l.speedEnd, textY + 7, Ink::Window);
+  snprintf(b, sizeof(b), "%s %s", compactLayout ? "SPD" : "SPEED", Speeds[m_speed].name);
+  if (compactLayout)
+    textPad(&FONT_6x8, l.speedX, textY, 13, b, Ink::Text);
+  else
+    textPad(&FONT_8x8, l.speedX, textY, 16, b, Ink::Text);
 }
 
 
 void ToolBar::paintState()
 {
   static Ink const colors[] = { Ink::TextDim, Ink::Green, Ink::Amber, Ink::Red, Ink::Accent, Ink::Amber, Ink::Red, Ink::Accent };
-  int const x = 528;
-  fill(526, 2, width() - 1, height() - 4, Ink::Window);
-  box(x, 2, width() - 3, height() - 4, Ink::Border);
+  int const x0 = toolBarLayout().stateX;
+  Ink const color = m_state == StateReady ? Ink::TextDim : theme.strong;
+  fill(x0, 2, width() - 1, height() - 4, Ink::Window);
   // lamp
   canvas()->setBrushColor(ink(colors[m_state]));
-  canvas()->fillEllipse(x + 15, height() / 2 - 1, 13, 13);
-  textPad(&FONT_8x14, x + 28, height() / 2 - 8, 9, StateNames[m_state], m_state == StateReady ? Ink::TextDim : theme.strong);
+  if (compactLayout) {
+    box(x0, 2, width() - 1, height() - 4, Ink::Border);
+    canvas()->fillEllipse(x0 + 9, height() / 2 - 1, 9, 9);
+    textPad(&FONT_6x8, x0 + 17, height() / 2 - 5, 8, StateNames[m_state], color);
+  } else {
+    int const x = x0 + 2;
+    box(x, 2, width() - 3, height() - 4, Ink::Border);
+    canvas()->fillEllipse(x + 15, height() / 2 - 1, 13, 13);
+    textPad(&FONT_8x14, x + 28, height() / 2 - 8, 9, StateNames[m_state], color);
+  }
 }
 
 
 void ToolBar::paint(Rect const & clip)
 {
+  auto const & l = toolBarLayout();
   // around the buttons, when something was over them (menus, dialogs)
   fill(0, 0, width() - 1, 1, Ink::Window);
   fill(0, height() - 3, width() - 1, height() - 1, Ink::Window);
   line(0, height() - 2, width() - 1, height() - 2, Ink::Border);
   fill(0, 2, 1, height() - 4, Ink::Window);
   for (int i = 0; i < ButtonsCount; ++i) {
-    int const x = Buttons[i].x + Buttons[i].w;
-    int const next = i == ButtonsCount - 2 ? SpeedX : (i == ButtonsCount - 1 ? 526 : Buttons[i + 1].x);
+    int const x = l.buttons[i].x + l.buttons[i].w;
+    int const next = i == ButtonsCount - 2 ? l.speedX : (i == ButtonsCount - 1 ? l.stateX : l.buttons[i + 1].x);
     if (clip.X1 < next && clip.X2 >= x)
       fill(x, 2, next - 1, height() - 4, Ink::Window);
   }
   for (int i = 0; i < ButtonsCount; ++i)
     if (overlap(clip, rectOf((ToolButton) i)))
       paintButton((ToolButton) i);
-  if (overlap(clip, Rect(SpeedX, 0, 505, height() - 1)))
+  if (overlap(clip, speedRect()))
     paintSpeed();
-  if (overlap(clip, Rect(526, 0, width() - 1, height() - 1)))
+  if (overlap(clip, stateRect()))
     paintState();
 }
 
@@ -315,6 +348,7 @@ RegistersPanel::RegistersPanel(uiWindow * parent, Rect const & rect)
     m_changedFlags(0)
 {
   memset(m_values, 0, sizeof(m_values));
+  windowProps().focusable = compactLayout;    // it takes the focus of the display when the program runs
   setCPU(CPUType::MOS6502);
 }
 
@@ -345,17 +379,17 @@ Rect RegistersPanel::registerRect(int index)
 Rect RegistersPanel::flagRect(int index)
 {
   int const w = width() / m_flagsCount;
-  return Rect(index * w, FlagsY, index * w + w - 3, FlagsY + 24);
+  return Rect(index * w, FlagsY, index * w + w - 3, FlagsY + (compactLayout ? 15 : 24));
 }
 
 
 Rect RegistersPanel::bitRect(int bit)
 {
   int const bits = Machine::registerInfo(m_cpu, m_selected).bits;
-  int const step = bits > 16 ? 6 : 12;
+  int const step = compactLayout ? (bits > 16 ? 5 : 11) : (bits > 16 ? 6 : 12);
   int const pos  = bits - 1 - bit;
   int const x    = 2 + pos * step + pos / 8 * 3;
-  return Rect(x, BitsY + 14, x + step - 2, BitsY + 24);
+  return Rect(x, BitsY + (compactLayout ? 11 : 14), x + step - 2, BitsY + (compactLayout ? 20 : 24));
 }
 
 
@@ -431,7 +465,8 @@ void RegistersPanel::paintRegister(int index)
   auto const & info = Machine::registerInfo(m_cpu, index);
   Rect const r = registerRect(index);
   bool const changed = m_changed >> index & 1;
-  auto const font = rowHeight() >= 15 ? &FONT_8x14 : &FONT_8x8;
+  bool const narrow = compactLayout && m_cpu == CPUType::MC68000;       // 8 digits
+  auto const font = narrow ? &FONT_6x8 : (rowHeight() >= 15 ? &FONT_8x14 : &FONT_8x8);
   int const y = r.Y1 + (rowHeight() - font->height) / 2;
   int const digits = (info.bits + 3) / 4;
   char b[16];
@@ -440,10 +475,10 @@ void RegistersPanel::paintRegister(int index)
   text(font, r.X1 + 4, y, info.name, index == m_selected ? Ink::Accent : Ink::TextDim);
   if (index == m_selected)
     fill(r.X1, r.Y1 + 1, r.X1 + 1, r.Y2 - 1, Ink::Accent);
-  int const nameW = m_cpu == CPUType::MC68000 ? 32 : 48;
+  int const nameW = narrow ? 28 : (m_cpu == CPUType::MC68000 ? 32 : 48);
   int const x = r.X1 + nameW;
   if (changed)
-    fill(x - 2, y - 1, x + digits * 8 + 1, y + font->height - 1, Ink::AccentDark);
+    fill(x - 2, y - 1, x + digits * font->width + 1, y + font->height - 1, Ink::AccentDark);
   text(font, x, y, b, changed ? Ink::White : Ink::Text, changed ? Ink::AccentDark : Ink::Window);
 }
 
@@ -459,7 +494,8 @@ void RegistersPanel::paintFlag(int index)
   box(r.X1, r.Y1, r.X2, r.Y1 + 15, changed ? theme.strong : Ink::Border);
   char const s[2] = { info.letter, 0 };
   text(&FONT_8x8, (r.X1 + r.X2) / 2 - 3, r.Y1 + 4, s, on ? Ink::Window : Ink::TextDim, back);
-  text(&FONT_6x8, (r.X1 + r.X2) / 2 - 2, r.Y1 + 17, on ? "1" : "0", changed ? theme.strong : Ink::TextDim);
+  if (!compactLayout)
+    text(&FONT_6x8, (r.X1 + r.X2) / 2 - 2, r.Y1 + 17, on ? "1" : "0", changed ? theme.strong : Ink::TextDim);
 }
 
 
@@ -479,7 +515,7 @@ void RegistersPanel::paintBits()
     int const n = strlen(b);
     snprintf(b + n, sizeof(b) - n, " '%c'", (char) v);
   }
-  text(&FONT_6x10, 2, BitsY + 1, b, Ink::Text);
+  text(compactLayout ? &FONT_6x8 : &FONT_6x10, 2, BitsY + 1, b, Ink::Text);
   for (int i = 0; i < info.bits; ++i) {
     Rect const r = bitRect(i);
     led(r.X1, r.Y1, r.X2 - r.X1 + 1, r.Y2 - r.Y1 + 1, v >> i & 1);
@@ -489,7 +525,9 @@ void RegistersPanel::paintBits()
 
 void RegistersPanel::paint(Rect const & clip)
 {
-  if (clip.Y1 < RegistersY)
+  if (compactLayout)
+    fill(0, 0, width() - 1, RegistersY - 1, Ink::Window);
+  else if (clip.Y1 < RegistersY)
     title(RegistersY, "REGISTERS");
   if (clip.Y2 >= RegistersY && clip.Y1 < FlagsY) {
     for (int i = 0; i < m_count; ++i)
@@ -622,7 +660,7 @@ void StackPanel::update(Machine & machine, Assembler const & program)
     }
     if (!m_valid || !(r == m_rows[i])) {
       m_rows[i] = r;
-      repaint(Rect(0, 13 + i * 10, width() - 1, 22 + i * 10));
+      repaint(Rect(0, 13 + i * RowHeight, width() - 1, 12 + (i + 1) * RowHeight));
     }
   }
   m_valid = true;
@@ -635,12 +673,20 @@ void StackPanel::paint(Rect const & clip)
     title(13, "STACK");
   bool const m6502 = m_cpu == CPUType::MOS6502 || m_cpu == CPUType::MOS65C02;
   for (int i = 0; i < Rows; ++i) {
-    int const y = 13 + i * 10;
-    if (clip.Y1 > y + 9 || clip.Y2 < y)
+    int const y = 13 + i * RowHeight;
+    if (clip.Y1 > y + RowHeight - 1 || clip.Y2 < y)
       continue;
     auto const & r = m_rows[i];
-    fill(0, y, width() - 1, y + 9, Ink::Window);
-    if (r.used) {
+    fill(0, y, width() - 1, y + RowHeight - 1, Ink::Window);
+    if (compactLayout && r.used) {
+      // address and value only: a return address has another color
+      char b[24];
+      bool const x86 = m_cpu == CPUType::I8086 || m_cpu == CPUType::I80286;
+      snprintf(b, sizeof(b), "%0*X", x86 ? 5 : 4, (unsigned) r.address);
+      text(&FONT_6x8, 0, y, b, Ink::TextDim);
+      snprintf(b, sizeof(b), "%0*X", m6502 ? 2 : 4, (unsigned) r.value);
+      text(&FONT_6x8, 35, y, b, r.label[0] ? Ink::Amber : (i == 0 ? theme.strong : Ink::Text));
+    } else if (r.used) {
       char b[24];
       snprintf(b, sizeof(b), "%0*X", m_cpu == CPUType::I8086 || m_cpu == CPUType::I80286 ? 5 : 4, (unsigned) r.address);
       text(&FONT_8x8, 4, y + 1, b, Ink::TextDim);
@@ -651,9 +697,9 @@ void StackPanel::paint(Rect const & clip)
       if (i == 0)
         text(&FONT_6x8, 98, y + 1, "< SP", Ink::Accent);
     } else if (i == 0 || m_rows[i - 1].used)
-      text(&FONT_6x8, 4, y + 1, "(empty)", Ink::Border);
+      text(&FONT_6x8, 4, y + (compactLayout ? 0 : 1), "(empty)", Ink::Border);
   }
-  fill(0, 13 + Rows * 10, width() - 1, height() - 1, Ink::Window);
+  fill(0, 13 + Rows * RowHeight, width() - 1, height() - 1, Ink::Window);
 }
 
 
@@ -670,7 +716,8 @@ MonitorPanel::MonitorPanel(uiWindow * parent, Rect const & rect)
     m_cycles(0),
     m_kHz(0),
     m_measureCycles(0),
-    m_measureTime(0)
+    m_measureTime(0),
+    m_drawn(false)
 {
   windowProps().focusable = true;
   memset(m_screen, 0, sizeof(m_screen));
@@ -715,6 +762,7 @@ void MonitorPanel::update(Engine & engine)
     if (memcmp(m_screen + i * ScreenSize, mem + ScreenAddress + i * ScreenSize, ScreenSize) != 0) {
       memcpy(m_screen + i * ScreenSize, mem + ScreenAddress + i * ScreenSize, ScreenSize);
       renderRow(i);
+      m_drawn = m_drawn || machine.instructions() > 0;
       repaint(Rect(2, 2 + i * Scale, 1 + Side, 1 + i * Scale + Scale));
     }
   // measured speed, twice per second
@@ -752,8 +800,9 @@ void MonitorPanel::mouseDown(int x, int y, int button)
 
 void MonitorPanel::paintInfo()
 {
-  int const x = Side + 8;
+  int const x = Side + (compactLayout ? 7 : 8);
   int const cols = (width() - x) / 6;
+  auto const font = compactLayout ? &FONT_6x8 : &FONT_8x8;
   char b[32];
   auto number = [&](int y, char const * label, uint64_t v) {
     textPad(&FONT_6x8, x, y, cols, label, Ink::TextDim);
@@ -761,28 +810,28 @@ void MonitorPanel::paintInfo()
       snprintf(b, sizeof(b), "%uM", (unsigned) (v / 1000000));
     else
       snprintf(b, sizeof(b), "%u", (unsigned) v);
-    textPad(&FONT_8x8, x, y + 9, (width() - x) / 8, b, Ink::Text);
+    textPad(font, x, y + 9, (width() - x) / font->width, b, Ink::Text);
   };
   text(&FONT_6x8, x, 2, "LEDS", Ink::TextDim);
   snprintf(b, sizeof(b), "%02X", m_leds);
-  text(&FONT_6x8, x + 60, 2, b, Ink::Text);
+  text(&FONT_6x8, x + (compactLayout ? 36 : 60), 2, b, Ink::Text);
   for (int i = 0; i < 8; ++i)
-    led(x + i * 9, 12, 8, 9, m_leds >> (7 - i) & 1, Ink::Red);
-  number(27, "INSTRUCTIONS", m_instructions);
-  number(48, "CLOCK CYCLES", m_cycles);
+    led(x + i * (compactLayout ? 6 : 9), 12, compactLayout ? 5 : 8, 9, m_leds >> (7 - i) & 1, Ink::Red);
+  number(27, compactLayout ? "INSTRUCT" : "INSTRUCTIONS", m_instructions);
+  number(48, compactLayout ? "CYCLES" : "CLOCK CYCLES", m_cycles);
   textPad(&FONT_6x8, x, 69, cols, "SPEED", Ink::TextDim);
   if (m_kHz >= 1000)
-    snprintf(b, sizeof(b), "%u.%02u MHz", (unsigned) (m_kHz / 1000), (unsigned) (m_kHz % 1000 / 10));
+    snprintf(b, sizeof(b), compactLayout ? "%u.%02uM" : "%u.%02u MHz", (unsigned) (m_kHz / 1000), (unsigned) (m_kHz % 1000 / 10));
   else if (m_kHz > 0)
     snprintf(b, sizeof(b), "%u kHz", (unsigned) m_kHz);
   else
     strcpy(b, "-");
-  textPad(&FONT_8x8, x, 78, (width() - x) / 8, b, Ink::Text);
-  snprintf(b, sizeof(b), "KEY   %02X %c", m_key, m_key >= 32 && m_key < 127 ? m_key : ' ');
+  textPad(font, x, 78, (width() - x) / font->width, b, Ink::Text);
+  snprintf(b, sizeof(b), compactLayout ? "KEY %02X %c" : "KEY   %02X %c", m_key, m_key >= 32 && m_key < 127 ? m_key : ' ');
   textPad(&FONT_6x8, x, 93, cols, b, Ink::TextDim);
   snprintf(b, sizeof(b), "TIMER %02X", m_timer);
   textPad(&FONT_6x8, x, 103, cols, b, Ink::TextDim);
-  textPad(&FONT_6x8, x, 119, cols, hasFocus() ? "KEYS > KEY" : "", Ink::Accent);
+  textPad(&FONT_6x8, x, 119, cols, hasFocus() ? (compactLayout ? "KEYS>KEY" : "KEYS > KEY") : "", Ink::Accent);
 }
 
 
@@ -803,6 +852,46 @@ void MonitorPanel::paint(Rect const & clip)
       fill(Side + 4, 0, width() - 1, height() - 1, Ink::Window);
     paintInfo();
   }
+  if (Side + 4 < height())
+    fill(0, Side + 4, Side + 3, height() - 1, Ink::Window);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// SideTabs
+
+static struct { int x, w; char const * name; } const SideNames[] = { { 0, 84, "REGISTERS" }, { 88, 68, "DISPLAY" } };
+
+
+void SideTabs::set(int selected, bool newPicture)
+{
+  if (selected != m_selected || newPicture != m_new) {
+    m_selected = selected;
+    m_new      = newPicture;
+    repaint();
+  }
+}
+
+
+void SideTabs::paint(Rect const & clip)
+{
+  fill(0, 0, width() - 1, height() - 1, Ink::Window);
+  line(0, height() - 1, width() - 1, height() - 1, Ink::Border);
+  for (int i = 0; i < 2; ++i) {
+    auto const & t = SideNames[i];
+    bool const sel = i == m_selected;
+    Ink const back = sel ? Ink::AccentDark : Ink::Window;
+    fill(t.x, 0, t.x + t.w - 1, height() - 2, back);
+    text(&FONT_8x8, t.x + 6, 2, t.name, sel ? Ink::White : (i == 1 && m_new ? Ink::Amber : Ink::TextDim), back);
+  }
+}
+
+
+void SideTabs::mouseDown(int x, int y, int button)
+{
+  for (int i = 0; i < 2; ++i)
+    if (x >= SideNames[i].x && x < SideNames[i].x + SideNames[i].w)
+      onSelect(i);
 }
 
 
@@ -815,6 +904,7 @@ static constexpr int TabsCount = 4;
 
 BottomPanel::BottomPanel(uiWindow * parent, Rect const & rect, ProgramText const & program)
   : View(parent, rect),
+    Rows(std::min(MaxRows, (rect.height() - Top) / RowHeight)),
     m_program(program),
     m_cpu(CPUType::MOS6502),
     m_tab(Tab::Memory),
@@ -1154,6 +1244,11 @@ void BottomPanel::paint(Rect const & clip)
     return;
   if (m_tab != Tab::Memory || clip.X1 < 2)
     fill(0, Top + Rows * RowHeight, width() - 1, height() - 1, Ink::Window);
+  if (m_tab == Tab::Console || m_tab == Tab::Trace) {
+    // on the left and on the right of the text
+    fill(0, Top, 1, height() - 1, Ink::Window);
+    fill(2 + (width() - 4) / 6 * 6, Top, width() - 1, height() - 1, Ink::Window);
+  }
   switch (m_tab) {
     case Tab::Memory:
       if (clip.X1 < 2)
@@ -1331,6 +1426,11 @@ void HeaderPanel::set(char const * name, bool modified)
 void HeaderPanel::paint(Rect const & clip)
 {
   fill(0, 0, width() - 1, height() - 1, Ink::Window);
+  if (compactLayout) {
+    // the name of the application is in the About window
+    text(&FONT_6x8, width() - (int) strlen(m_name) * 6 - 4, 6, m_name, Ink::Accent);
+    return;
+  }
   char const * s = "FabGL CPU SIMULATOR";
   int const x = width() - (int) strlen(s) * 8 - 6;
   fill(x - 6, 3, width() - 1, height() - 4, Ink::AccentDark);
@@ -1347,11 +1447,23 @@ void HeaderPanel::paint(Rect const & clip)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // KeysPanel
 
-static struct { char const * key; char const * name; VirtualKey vk; } const Keys[] = {
+struct KeyName { char const * key; char const * name; VirtualKey vk; };
+
+static KeyName const KeysFull[] = {
   { "F1", "Help",  fabgl::VK_F1 }, { "F2", "Reset", fabgl::VK_F2 }, { "F4", "Examples", fabgl::VK_F4 }, { "F5", "Run  ", fabgl::VK_F5 },
   { "F6", "To cursor", fabgl::VK_F6 }, { "F7", "Step", fabgl::VK_F7 }, { "F8", "Over", fabgl::VK_F8 }, { "F9", "Breakpoint", fabgl::VK_F9 },
-  { "F10", "Menu", fabgl::VK_F10 }
+  { "F10", "Menu", fabgl::VK_F10 }, { }
 };
+static KeyName const KeysCompact[] = {
+  { "F1", "Help",  fabgl::VK_F1 }, { "F2", "Reset", fabgl::VK_F2 }, { "F4", "Examples", fabgl::VK_F4 }, { "F5", "Run  ", fabgl::VK_F5 },
+  { "F7", "Step", fabgl::VK_F7 }, { "F8", "Over", fabgl::VK_F8 }, { "F9", "Break", fabgl::VK_F9 }, { "F10", "Menu", fabgl::VK_F10 },
+  { "F12", "Panel", fabgl::VK_F12 }, { }
+};
+
+static KeyName const * keyNames()       { return compactLayout ? KeysCompact : KeysFull; }
+static int keyWidth(KeyName const & k)  { return strlen(k.key) * (compactLayout ? 6 : 8) + (compactLayout ? 3 : 4); }
+static int nameWidth(KeyName const & k) { return strlen(k.name) * 6 + (compactLayout ? 7 : 13); }
+static int firstKeyX()                  { return compactLayout ? 3 : 6; }
 
 
 void KeysPanel::update(bool running)
@@ -1366,24 +1478,25 @@ void KeysPanel::update(bool running)
 void KeysPanel::paint(Rect const & clip)
 {
   fill(0, 0, width() - 1, height() - 1, Ink::AccentDark);
-  int x = 6;
-  for (auto const & k : Keys) {
-    text(&FONT_8x8, x, 3, k.key, theme.accentBar, Ink::AccentDark);
-    x += strlen(k.key) * 8 + 4;
-    char const * name = k.vk == fabgl::VK_F5 && m_running ? "Pause" : k.name;
-    text(&FONT_6x8, x, 3, name, Ink::White, Ink::AccentDark);
-    x += strlen(k.name) * 6 + 13;
+  int x = firstKeyX();
+  int const y = compactLayout ? 2 : 3;
+  for (auto k = keyNames(); k->key; ++k) {
+    text(compactLayout ? &FONT_6x8 : &FONT_8x8, x, y, k->key, theme.accentBar, Ink::AccentDark);
+    x += keyWidth(*k);
+    char const * name = k->vk == fabgl::VK_F5 && m_running ? "Pause" : k->name;
+    text(&FONT_6x8, x, y, name, Ink::White, Ink::AccentDark);
+    x += nameWidth(*k);
   }
 }
 
 
 void KeysPanel::mouseDown(int mx, int my, int button)
 {
-  int x = 6;
-  for (auto const & k : Keys) {
-    int const w = strlen(k.key) * 8 + 4 + strlen(k.name) * 6 + 13;
-    if (mx >= x - 4 && mx < x + w - 10) {
-      onKey(k.vk);
+  int x = firstKeyX();
+  for (auto k = keyNames(); k->key; ++k) {
+    int const w = keyWidth(*k) + nameWidth(*k);
+    if (mx >= x - 3 && mx < x + w - 5) {
+      onKey(k->vk);
       return;
     }
     x += w;

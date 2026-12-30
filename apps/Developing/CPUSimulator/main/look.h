@@ -67,6 +67,11 @@ struct DisplayColor { Ink a, b; };
 extern DisplayColor const DisplayColors[16];
 
 
+// Screens narrower than 640 pixels (480x320 TFT displays): smaller panels, the registers and the simulated display share
+// the same place. Set before the panels are created
+extern bool compactLayout;
+
+
 // Panel painted by the application. It repaints only what changes: repaint(Rect) + a paint() that skips what is outside
 // of the clipping rectangle
 class View : public fabgl::uiControl {
@@ -89,6 +94,10 @@ protected:
 
   int width()                                        { return size().width; }
   int height()                                       { return size().height; }
+
+  // a hidden panel would repaint the one that is in its place
+  void repaint()                                     { if (state().visible) fabgl::uiControl::repaint(); }
+  void repaint(fabgl::Rect const & rect)             { if (state().visible) fabgl::uiControl::repaint(rect); }
 
   static bool hit(fabgl::Rect const & r, int x, int y)  { return r.contains(x, y); }
   static bool overlap(fabgl::Rect const & a, fabgl::Rect const & b) { return a.X1 <= b.X2 && a.X2 >= b.X1 && a.Y1 <= b.Y2 && a.Y2 >= b.Y1; }

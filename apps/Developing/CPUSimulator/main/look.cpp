@@ -36,6 +36,8 @@ using fabgl::uiThemeStyle;
 
 RetroTheme theme;
 
+bool compactLayout = false;
+
 
 // Colors on the grid of the VGA output (0, 85, 170, 255). Black and White are used by the mouse pointer. Desktop, Bloom1 and
 // Bloom2 are not used by the controls: here they are blue, magenta and cyan for the simulated display
@@ -123,7 +125,7 @@ void RetroTheme::setStyle(fabgl::uiObject * object, uint32_t styleClassID)
     }
   }
   if (t.uiMenuBar)
-    ((fabgl::uiMenuBar *) object)->menuBarStyle().textFont = font;
+    ((fabgl::uiMenuBar *) object)->menuBarStyle().textFont = compactLayout ? &fabgl::FONT_6x12 : font;
   if (t.uiCodeEditor) {
     auto & s = ((fabgl::uiCodeEditor *) object)->codeEditorStyle();
     s.selectionColor  = ink(Ink::Hover);

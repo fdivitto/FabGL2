@@ -31,6 +31,8 @@
  *
  * ESP32 with PSRAM, VGA output, PS/2 keyboard and mouse. SD card for the programs: MISO 16 (2 for PICO-D4), MOSI 17 (12
  * for PICO-D4), CLK 14, CS 13.
+ * ESP32-S3 with PSRAM (Freenove ESP32-S3 Display FNK0104 / FNK0115): TFT display, Bluetooth LE keyboard and mouse. The
+ * panels are arranged for 480x320 (compactLayout) or for the whole larger display.
  */
 
 
@@ -114,13 +116,37 @@ struct Settings {
 
 class SimulatorApp : public uiApp {
 
-  static constexpr int LeftWidth  = 428;
-  static constexpr int ToolBarY   = 22;
-  static constexpr int EditorY    = 56;
-  static constexpr int InfoY      = 306;
-  static constexpr int BottomY    = 342;
-  static constexpr int KeysY      = 466;
   static constexpr int RefreshMS  = 50;
+
+  // 640x480 and larger: the column on the right (registers, stack, display) is 210 pixels wide.
+  // Compact (480x320): registers or display on the right of the editor, the stack on the right of the memory
+  int  LeftWidth;
+  int  ToolBarY;
+  int  EditorY;
+  int  InfoY;
+  int  BottomY;
+  int  KeysY;
+
+  static constexpr int SideTabsH    = 12;
+  static constexpr int StackCompact = 60;
+
+  void setupLayout(Size const & ss) {
+    if (compactLayout) {
+      LeftWidth = ss.width - 186;
+      ToolBarY  = 20;
+      EditorY   = ToolBarY + 28;
+      KeysY     = ss.height - 12;
+      BottomY   = KeysY - 77;
+      InfoY     = BottomY - 33;
+    } else {
+      LeftWidth = ss.width - 212;
+      ToolBarY  = 22;
+      EditorY   = 56;
+      KeysY     = ss.height - 14;
+      BottomY   = KeysY - 124;
+      InfoY     = BottomY - 36;
+    }
+  }
 
   uiFrame *        m_frame;
   uiMenuBar *      m_menu;
@@ -133,6 +159,9 @@ class SimulatorApp : public uiApp {
   StackPanel *     m_stack;
   MonitorPanel *   m_monitor;
   KeysPanel *      m_keys;
+  SideTabs *       m_sideTabs      = nullptr;   // compact layout
+  bool             m_autoSide      = true;      // shows the display when the program draws
+  bool             m_sideChanged   = false;     // the display has been shown by the program, not by the user
 
   CPUType          m_cpu;
   char             m_fileName[160];
@@ -167,6 +196,7 @@ class SimulatorApp : public uiApp {
     rootWindow()->frameStyle().backgroundColor = ink(Ink::Window);
 
     Size const ss = rootWindow()->size();
+    setupLayout(ss);
     m_frame = new uiFrame(rootWindow(), "", Point(0, 0), ss, true, fabgl::uiThemeStyle::Taskbar);
     m_frame->frameProps().resizeable = false;
     m_frame->frameProps().moveable   = false;
@@ -194,7 +224,7 @@ class SimulatorApp : public uiApp {
     m_editor->codeEditorProps().showHScrollBar = false;
     m_editor->codeEditorProps().caretShape     = fabgl::uiCaretShape::Block;
 
-    m_info = new InfoPanel(m_frame, Rect(0, InfoY, LeftWidth - 1, BottomY - 1));
+    m_info = new InfoPanel(m_frame, Rect(0, InfoY, (compactLayout ? ss.width : LeftWidth) - 1, BottomY - 1));
 
     ProgramText program;
     program.assembler = &assembler;
@@ -202,7 +232,7 @@ class SimulatorApp : public uiApp {
       *length = m_editor->lineLength(line);
       return m_editor->line(line);
     };
-    m_bottom = new BottomPanel(m_frame, Rect(0, BottomY, LeftWidth - 1, KeysY - 1), program);
+    m_bottom = new BottomPanel(m_frame, Rect(0, BottomY, (compactLayout ? ss.width - StackCompact - 2 : LeftWidth) - 1, KeysY - 1), program);
     m_bottom->onPoke = [&](uint32_t address, uint8_t value) {
       engine.lock();
       engine.machine.poke(address, value);
@@ -212,12 +242,21 @@ class SimulatorApp : public uiApp {
     m_bottom->setFollow(settings.follow);
 
     int const x = LeftWidth + 2;
-    m_registers = new RegistersPanel(m_frame, Rect(x, EditorY, ss.width - 1, 251));
+    // the side column: from the tabs to the info panel (compact), or registers, stack and display
+    Rect const side(x, EditorY + SideTabsH, ss.width - 1, InfoY - 1);
+    int const stackY = EditorY + 196, monitorY = stackY + 79;
+    m_registers = new RegistersPanel(m_frame, compactLayout ? side : Rect(x, EditorY, ss.width - 1, stackY - 1));
     m_registers->onChange = [&](int index, uint32_t value) { setRegister(index, value); };
     m_registers->onEdit   = [&](int index) { editRegister(index); };
     m_registers->onHint   = [&](char const * text) { setHint(text); };
-    m_stack   = new StackPanel(m_frame, Rect(x, 252, ss.width - 1, 330));
-    m_monitor = new MonitorPanel(m_frame, Rect(x, 331, ss.width - 1, KeysY - 1));
+    m_stack   = new StackPanel(m_frame, compactLayout ? Rect(ss.width - StackCompact, BottomY, ss.width - 1, KeysY - 1)
+                                                      : Rect(x, stackY, ss.width - 1, monitorY - 1));
+    m_monitor = new MonitorPanel(m_frame, compactLayout ? side : Rect(x, monitorY, ss.width - 1, KeysY - 1));
+    if (compactLayout) {
+      m_sideTabs = new SideTabs(m_frame, Rect(x, EditorY, ss.width - 1, EditorY + SideTabsH - 1));
+      m_sideTabs->onSelect = [&](int index) { selectSide(index); };
+      showWindow(m_monitor, false);
+    }
 
     m_keys = new KeysPanel(m_frame, Rect(0, KeysY, ss.width - 1, ss.height - 1));
     m_keys->onKey = [&](VirtualKey vk) {
@@ -257,7 +296,7 @@ class SimulatorApp : public uiApp {
     CmdNew, CmdOpen, CmdSave, CmdSaveAs, CmdExamples,
     CmdUndo, CmdRedo, CmdCut, CmdCopy, CmdPaste, CmdSelectAll, CmdFind, CmdFindNext,
     CmdRun, CmdStep, CmdOver, CmdOut, CmdBack, CmdToCursor, CmdReset, CmdBreakpoint, CmdClearBreakpoints, CmdSlower, CmdFaster,
-    CmdMemory, CmdConsole, CmdLabels, CmdTrace, CmdLineNumbers, CmdLargeText, CmdKeyboard,
+    CmdMemory, CmdConsole, CmdLabels, CmdTrace, CmdLineNumbers, CmdLargeText, CmdKeyboard, CmdDisplay,
     CmdHelp, CmdInstructions, CmdAbout,
     CmdCPU     = 100,     // + CPUType
     CmdScheme  = 120,     // + index
@@ -312,6 +351,8 @@ class SimulatorApp : public uiApp {
     m_menu->addItem(MenuView, CmdConsole, "&Console");
     m_menu->addItem(MenuView, CmdLabels,  "&Labels");
     m_menu->addItem(MenuView, CmdTrace,   "&Trace");
+    if (compactLayout)
+      m_menu->addItem(MenuView, CmdDisplay, "&Display");
     m_menu->addSeparator(MenuView);
     m_menu->addItem(MenuView, CmdLineNumbers, "Line &Numbers");
     m_menu->addItem(MenuView, CmdLargeText,   "Large Te&xt");
@@ -347,6 +388,8 @@ class SimulatorApp : public uiApp {
         m_menu->setItemChecked(CmdScheme + i, i == settings.scheme);
       for (int i = 0; i < 4; ++i)
         m_menu->setItemChecked(CmdMemory + i, i == (int) m_bottom->tab());
+      if (compactLayout)
+        m_menu->setItemChecked(CmdDisplay, m_sideTabs->selected() == 1);
       m_menu->setItemChecked(CmdLineNumbers, settings.lineNumbers);
       m_menu->setItemChecked(CmdLargeText, settings.largeText);
     };
@@ -400,6 +443,7 @@ class SimulatorApp : public uiApp {
       case CmdConsole:
       case CmdLabels:
       case CmdTrace:            m_bottom->setTab((Tab) (id - CmdMemory)); break;
+      case CmdDisplay:          selectSide(1 - m_sideTabs->selected()); break;
       case CmdLineNumbers:
       case CmdLargeText:
         if (id == CmdLineNumbers)
@@ -608,6 +652,60 @@ class SimulatorApp : public uiApp {
   }
 
   ////////////////////////////////////////////////////////////////////////////////////
+  // compact layout: registers (0) or simulated display (1)
+
+  void showSide(int index) {
+    if (!compactLayout || index == m_sideTabs->selected())
+      return;
+    bool const focus = programFocused();
+    showWindow(index ? (uiWindow *) m_registers : m_monitor, false);
+    showWindow(index ? (uiWindow *) m_monitor : m_registers, true);
+    m_sideTabs->set(index, false);
+    m_monitor->clearDrawn();
+    if (focus)
+      focusProgram();
+  }
+
+  // chosen by the user
+  void selectSide(int index) {
+    m_autoSide    = false;
+    m_sideChanged = false;
+    showSide(index);
+  }
+
+  // the keys go to the simulated keyboard
+  void focusProgram() {
+    setFocusedWindow(compactLayout && m_sideTabs->selected() == 0 ? (uiWindow *) m_registers : m_monitor);
+  }
+
+  bool programFocused() {
+    auto const w = focusedWindow();
+    return w == m_monitor || (compactLayout && w == m_registers);
+  }
+
+  // a running program that draws shows the display, the next step shows the registers again
+  void updateSide(bool running) {
+    if (!m_monitor->drawn())
+      return;
+    m_monitor->clearDrawn();
+    if (m_sideTabs->selected() == 1)
+      return;
+    if (running && m_autoSide) {
+      showSide(1);
+      m_autoSide    = false;
+      m_sideChanged = true;
+    } else
+      m_sideTabs->set(0, true);
+  }
+
+  void restoreSide() {
+    if (m_sideChanged) {
+      m_sideChanged = false;
+      showSide(0);
+    }
+  }
+
+  ////////////////////////////////////////////////////////////////////////////////////
   // execution
 
   // false = it can't start
@@ -631,7 +729,7 @@ class SimulatorApp : public uiApp {
     m_wasRunning = true;
     m_message.clear();
     m_editor->codeEditorProps().readOnly = true;
-    setFocusedWindow(m_monitor);
+    focusProgram();
   }
 
   void runOrPause() {
@@ -652,6 +750,7 @@ class SimulatorApp : public uiApp {
   }
 
   void step() {
+    restoreSide();
     engine.lock();
     if (engine.running())
       engine.pause();
@@ -724,6 +823,12 @@ class SimulatorApp : public uiApp {
     updateBreakpointsLocked();
     engine.unlock();
     m_bottom->consoleReset();
+    if (compactLayout) {
+      restoreSide();
+      m_autoSide = true;
+      m_monitor->clearDrawn();
+      m_sideTabs->set(m_sideTabs->selected(), false);
+    }
     m_message.clear();
     refresh();
     markNext(m_wasRunning);
@@ -795,6 +900,8 @@ class SimulatorApp : public uiApp {
     m_keys->update(running);
     uint64_t const instructions = machine.instructions();
     engine.unlock();
+    if (compactLayout)
+      updateSide(running);
 
     if (m_bottom->follow() != settings.follow) {
       settings.follow = m_bottom->follow();
@@ -804,7 +911,7 @@ class SimulatorApp : public uiApp {
     if (stop) {
       m_wasRunning = false;
       m_editor->codeEditorProps().readOnly = false;
-      if (focusedWindow() == m_monitor)
+      if (programFocused())
         setFocusedWindow(m_editor);
     }
     if (instructions != m_shown || stop) {
@@ -1088,6 +1195,13 @@ class SimulatorApp : public uiApp {
       case fabgl::VK_F12:
       {
         auto w = focusedWindow();
+        if (compactLayout) {
+          // editor, memory, display, registers with the editor
+          if (w == m_bottom)
+            selectSide(1);
+          else if (w != m_editor)
+            selectSide(0);
+        }
         setFocusedWindow(w == m_editor ? (uiWindow *) m_bottom : (w == m_bottom ? (uiWindow *) m_monitor : (uiWindow *) m_editor));
         return;
       }
@@ -1095,7 +1209,7 @@ class SimulatorApp : public uiApp {
     }
     if (focusedWindow() == m_bottom)
       m_bottom->key(key);
-    else if (focusedWindow() == m_monitor && !key.CTRL) {
+    else if (programFocused() && !key.CTRL) {
       int code = key.ASCII;
       switch (key.VK) {
         case fabgl::VK_UP:    code = 128; break;
@@ -1200,6 +1314,8 @@ class SimulatorApp : public uiApp {
     }
   }
 
+  int dialogHeight(int height)          { return imin(height, rootWindow()->size().height - 8); }
+
   bool saveFile(bool ask) {
     // a program not on the SD card yet (example, new): the name must be confirmed
     char saved[160] = "";
@@ -1208,7 +1324,7 @@ class SimulatorApp : public uiApp {
       return writeFile(m_fileName);
     char dir[128], name[64];
     splitPath(dir, sizeof(dir), name, sizeof(name));
-    auto r = fileDialog("Save program", dir, sizeof(dir), name, sizeof(name), "Save", "Cancel", 320, 320, ProgramExtension);
+    auto r = fileDialog("Save program", dir, sizeof(dir), name, sizeof(name), "Save", "Cancel", 320, dialogHeight(320), ProgramExtension);
     setFocusedWindow(m_editor);
     if (r != uiMessageBoxResult::ButtonOK || !name[0])
       return false;
@@ -1224,7 +1340,7 @@ class SimulatorApp : public uiApp {
       return;
     char dir[128], name[64];
     splitPath(dir, sizeof(dir), name, sizeof(name));
-    auto r = fileDialog("Open program", dir, sizeof(dir), name, sizeof(name), "Open", "Cancel", 320, 320, ProgramExtension);
+    auto r = fileDialog("Open program", dir, sizeof(dir), name, sizeof(name), "Open", "Cancel", 320, dialogHeight(320), ProgramExtension);
     setFocusedWindow(m_editor);
     if (r != uiMessageBoxResult::ButtonOK || !name[0])
       return;
@@ -1266,8 +1382,8 @@ class SimulatorApp : public uiApp {
   // list with OK and Cancel, returns the item or -1
   int choose(char const * title, std::vector<std::string> const & items, std::function<char const *(int)> describe, int selected) {
     int const descH = describe ? 24 : 0;
-    int const listH = imin(320, (int) items.size() * 18 + 4);
     constexpr int BW = 80, BH = 24, PanelH = 38;
+    int const listH = imin(dialogHeight(456) - descH - PanelH - 50, (int) items.size() * 18 + 4);
     auto frame = new uiFrame(rootWindow(), title, UIWINDOW_PARENTCENTER, Size(420, listH + descH + PanelH + 50), false, fabgl::uiThemeStyle::Dialog);
     frame->frameProps().resizeable        = false;
     frame->frameProps().hasMaximizeButton = false;
@@ -1384,7 +1500,7 @@ class SimulatorApp : public uiApp {
     frame->frameProps().hasMinimizeButton = false;
     Point const cp = frame->clientPos();
     Size  const cs = frame->clientSize();
-    constexpr int ListH = 6 * 18 + 4;
+    int const ListH = (compactLayout ? 3 : 6) * 18 + 4;
     auto list = new uiListBox(frame, Point(cp.X + 6, cp.Y + 6), Size(cs.width - 12, ListH));
     for (auto const & t : titles)
       list->items().append(t.c_str());
@@ -1392,7 +1508,7 @@ class SimulatorApp : public uiApp {
     text->codeEditorStyle().textFont        = &fabgl::FONT_6x12;
     text->codeEditorProps().readOnly        = true;
     text->codeEditorProps().showLineNumbers = false;
-    text->codeEditorProps().showHScrollBar  = false;
+    text->codeEditorProps().showHScrollBar  = compactLayout;
     int const setIndex = (int) titles.size() - 1;
     text->onHighlight = [&](char const * line, int length, uint8_t * classes) {
       if (list->firstSelectedItem() == setIndex) {
@@ -1451,7 +1567,12 @@ extern "C" void app_main()
   FileBrowser::mountSDCard(false, SDCARD_MOUNT_PATH);
   if (psram)
     DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  #if FABGL_DISPLAY16_IS_TFT
+  fabgl::beginDisplay16(&DisplayController, nullptr);      // the whole panel
+  #else
   fabgl::beginDisplay16(&DisplayController, psram ? VGA_640x480_60Hz : VGA_400x300_60Hz);
+  #endif
+  compactLayout = DisplayController.getViewPortWidth() < 640;
   theme.setupPalette(&DisplayController);
 
   if (!psram || !assembler.begin() || !engine.begin()) {
