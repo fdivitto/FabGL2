@@ -32,7 +32,7 @@ written for this app (see *Included programs* below).
 The emulator needs the 32 KB ROM of the CPC 464 (operating system and Locomotive BASIC). It is copyrighted by Amstrad
 and Locomotive Software, so it is **not** part of this repository nor of the firmware. There are two ways to get it:
 
-- **Download**: when no ROM is found the emulator asks if you want to download it from www.fabglib.org. Nothing is
+- **Download**: when no ROM is found the emulator asks if you want to download it. Nothing is
   downloaded without your confirmation. The WiFi network is asked the first time. The file is saved in the internal
   flash, so no SD card is needed, and the emulator restarts in BASIC.
 - **SD card**: answer **No** and copy the file, named `cpc464.rom` (32768 bytes: 16 KB of operating system followed by

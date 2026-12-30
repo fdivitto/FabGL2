@@ -71,6 +71,7 @@
 #include "emudevs/graphicsadapter.h"
 #include "network/downloader.h"
 
+#include "romurl.h"
 #include "machine.h"
 #include "programs.h"
 
@@ -91,7 +92,6 @@ using AmstradCPCMonitor = fabgl::GraphicsAdapter::AmstradCPCMonitor;
 #define SPIFFS_MOUNT_PATH "/spiffs"
 
 #define ROM_NAME          "cpc464.rom"
-#define ROM_URL           "https://www.fabglib.org/downloads/cpc464/cpc464.rom"
 
 // programs saved by the CPC and text sent to its printer
 #define SAVE_TAPE         SD_MOUNT_PATH "/CPCSAVE.CDT"
@@ -1176,7 +1176,7 @@ static void downloadROM(bool wrong)
   beginUI();
   while (true) {
     if (ibox.message(wrong ? "The ROM file is not valid" : "Amstrad CPC 464 ROM not found",
-                     "Download it from www.fabglib.org (32 KB, WiFi)?", "No", "Download") == InputResult::Enter) {
+                     "Do you want to download it (32 KB, WiFi)?", "No", "Download") == InputResult::Enter) {
       if (wifi->check(&ibox)) {
         // internal flash: no SD card needed
         char const * path = SPIFFS_MOUNT_PATH "/" ROM_NAME;
