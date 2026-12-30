@@ -26,6 +26,7 @@
 
 #include <string.h>
 
+#include "esp_netif.h"
 #include "lwip/netdb.h"
 #include "lwip/inet.h"
 #include "ping/ping_sock.h"
@@ -59,6 +60,8 @@ ICMP::~ICMP()
 // -2 = cannot resolve name
 int ICMP::ping(char const * host)
 {
+  esp_netif_init();   // starts the TCP/IP stack, if not done yet (no WiFi connection so far)
+
   addrinfo hints = { };
   hints.ai_family = AF_INET;
   addrinfo * res = nullptr;
@@ -74,6 +77,8 @@ int ICMP::ping(char const * host)
 // -1 = timeout
 int ICMP::ping(esp_ip4_addr_t const & dest)
 {
+  esp_netif_init();   // starts the TCP/IP stack, if not done yet (no WiFi connection so far)
+
   m_destIP  = dest;
   m_success = false;
 

@@ -1,7 +1,8 @@
 # NetworkTerminal
 
 A **WiFi network terminal** with a small command shell: scan and connect to WiFi networks, ping hosts and open
-**telnet** sessions to remote computers, BBSes and servers. It runs in the VGA text mode (80x34, 16 colors).
+**telnet** sessions to remote computers, BBSes and servers. It runs in the VGA text mode (80x34, 16 colors), or on the
+TFT display of the ESP32-S3 boards with 65536 colors.
 
 At startup it runs `info`, `keyb us` and `scan` automatically, then shows the `>` prompt.
 
@@ -29,7 +30,8 @@ The command line supports editing with the arrow keys, `Home`, `End`, `Backspace
 (`fabgl::LineEditor`).
 
 During a telnet session every key is sent to the remote host. The session ends (and the prompt comes back) when the
-remote host closes the connection. The terminal reports itself as `wsvt25` with a 80x34 window size.
+remote host closes the connection. The terminal reports itself as `wsvt25` with a 80x34 window size
+(as `xterm-256color` on ESP32-S3).
 
 ## What it demonstrates
 
@@ -42,6 +44,18 @@ remote host closes the connection. The terminal reports itself as `wsvt25` with 
 
 - VGA output (default pins)
 - PS/2 keyboard on port 0 (CLK = GPIO33, DATA = GPIO32)
+
+## ESP32-S3
+
+The app also runs on ESP32-S3 boards with a TFT display. It is tested on the Freenove ESP32-S3 Display FNK0104S
+(480x320); the Freenove FNK0115 (800x480) uses the same firmware, but it is not tested yet.
+
+- The terminal has 80x26 characters on 480x320 (font 6x12), and the largest font with at least 80x25 characters on
+  bigger displays.
+- `fabgl::TFTController` shows 65536 colors: the programs of the remote computer can use the 256 color and 24 bit color
+  sequences. The terminal reports itself as `xterm-256color`.
+- The keyboard is a Bluetooth LE one: put it in pairing mode the first time.
+- Select the target in the build command (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)).
 
 ## Build
 

@@ -31,6 +31,7 @@
 #include <ctype.h>
 
 #include "esp_timer.h"
+#include "esp_netif.h"
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
 
@@ -64,6 +65,7 @@ WebServer::~WebServer()
 bool WebServer::begin(int port)
 {
   end();
+  esp_netif_init();   // starts the TCP/IP stack, if not done yet (no WiFi connection so far)
   int s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
   if (s < 0)
     return false;

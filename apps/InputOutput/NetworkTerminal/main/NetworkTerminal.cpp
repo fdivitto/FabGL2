@@ -41,6 +41,14 @@ char const * AUTOEXEC = "info\r"
                         "scan\r";
 
 
+// Terminal type sent to the telnet server
+#if FABGL_HAS_VGA
+char const * TERMINALTYPE = "wsvt25";
+#else
+char const * TERMINALTYPE = "xterm-256color";
+#endif
+
+
 enum class State { Prompt,
                    PromptInput,
                    UnknownCommand,
@@ -63,7 +71,11 @@ char const * currentScript = nullptr;
 bool         error = false;
 
 
-fabgl::VGATextController DisplayController;
+#if FABGL_HAS_VGA
+fabgl::VGATextController DisplayController;   // text mode, 16 colors
+#else
+fabgl::TFTController     DisplayController;   // TFT display, 65536 colors
+#endif
 fabgl::PS2Controller     PS2Controller;
 fabgl::Terminal          Terminal;
 fabgl::LineEditor        LineEditor(&Terminal);
@@ -74,6 +86,9 @@ void exe_info()
   Terminal.write("\e[97m* * FabGL - Network VT/ANSI Terminal\r\n");
   Terminal.write("\e[94m* * 2019-2026 by Fabrizio Di Vittorio - www.fabgl.com\e[92m\r\n\n");
   Terminal.printf("\e[92mScreen Size        :\e[93m %d x %d\r\n", DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight());
+  #if !FABGL_HAS_VGA
+  Terminal.printf("\e[92mColors             :\e[93m %d\r\n", DisplayController.colorsCount());
+  #endif
   Terminal.printf("\e[92mTerminal Size      :\e[93m %d x %d\r\n", Terminal.getColumns(), Terminal.getRows());
   Terminal.printf("\e[92mFree DMA Memory    :\e[93m %d\r\n", heap_caps_get_free_size(MALLOC_CAP_DMA));
   Terminal.printf("\e[92mFree 32 bit Memory :\e[93m %d\r\n", heap_caps_get_free_size(MALLOC_CAP_32BIT));
@@ -220,6 +235,34 @@ void exe_wifi()
 }
 
 
+// data received from the remote host: read in blocks, one byte at a time would be much slower
+uint8_t telnetBuffer[512];
+int     telnetLength   = 0;
+int     telnetPosition = 0;
+
+
+// returns number of bytes ready to be processed
+int telnetAvailable()
+{
+  if (telnetPosition == telnetLength) {
+    telnetPosition = 0;
+    telnetLength   = client.available() ? client.read(telnetBuffer, sizeof(telnetBuffer)) : 0;
+  }
+  return telnetLength - telnetPosition;
+}
+
+
+int telnetWaitForChar()
+{
+  while (!telnetAvailable()) {
+    if (!client.connected())
+      return -1;
+    vTaskDelay(1);
+  }
+  return telnetBuffer[telnetPosition++];
+}
+
+
 void exe_telnetInit()
 {
   static const int MAX_HOST_SIZE = 32;
@@ -234,6 +277,7 @@ void exe_telnetInit()
     Terminal.printf("Trying %s...\r\n", host);
     if (client.connect(host, port)) {
       Terminal.printf("Connected to %s\r\n", host);
+      telnetLength = telnetPosition = 0;
       error = false;
       state = State::Telnet;
     } else {
@@ -247,23 +291,31 @@ void exe_telnetInit()
 }
 
 
-int clientWaitForChar()
-{
-  while (!client.available() && client.connected())
-    vTaskDelay(1);
-  return client.read();
-}
-
-
 void exe_telnet()
 {
   // process data from remote host (up to 1024 codes at the time)
-  for (int i = 0; client.available() && i < 1024; ++i) {
-    int c = client.read();
-    if (c == 0xFF) {
+  for (int i = 0; i < 1024 && telnetAvailable() > 0; ++i) {
+    // text up to the next command
+    int len = 0;
+    while (telnetPosition + len < telnetLength && telnetBuffer[telnetPosition + len] != 0xFF)
+      ++len;
+    if (len > 0) {
+      Terminal.write(telnetBuffer + telnetPosition, len);
+      telnetPosition += len;
+      i += len - 1;
+    } else {
+      ++telnetPosition;
       // IAC (Interpret As Command)
-      uint8_t cmd = clientWaitForChar();
-      uint8_t opt = clientWaitForChar();
+      int cmd = telnetWaitForChar();
+      if (cmd < 0xFA) {
+        // connection closed, or command without option
+        continue;
+      } else if (cmd == 0xFF) {
+        // character 0xFF
+        Terminal.write((uint8_t) 0xFF);
+        continue;
+      }
+      uint8_t opt = telnetWaitForChar();
       if (cmd == 0xFD && opt == 0x1F) {
         // DO WINDOWSIZE
         client.write("\xFF\xFB\x1F", 3); // IAC WILL WINDOWSIZE
@@ -276,10 +328,12 @@ void exe_telnet()
         client.write("\xFF\xFB\x18", 3); // IAC WILL TERMINALTYPE
       } else if (cmd == 0xFA && opt == 0x18) {
         // SB TERMINALTYPE
-        c = clientWaitForChar();  // bypass '1'
-        c = clientWaitForChar();  // bypass IAC
-        c = clientWaitForChar();  // bypass SE
-        client.write("\xFF\xFA\x18\x00" "wsvt25" "\xFF\xF0", 12); // IAC SB TERMINALTYPE 0 "...." IAC SE
+        telnetWaitForChar();  // bypass '1'
+        telnetWaitForChar();  // bypass IAC
+        telnetWaitForChar();  // bypass SE
+        client.write("\xFF\xFA\x18\x00", 4);               // IAC SB TERMINALTYPE 0
+        client.write(TERMINALTYPE, strlen(TERMINALTYPE));   // "...."
+        client.write("\xFF\xF0", 2);                       // IAC SE
       } else {
         uint8_t pck[3] = {0xFF, 0, opt};
         if (cmd == 0xFD)  // DO -> WONT
@@ -288,8 +342,6 @@ void exe_telnet()
           pck[1] = 0xFD;
         client.write(pck, 3);
       }
-    } else {
-      Terminal.write(c);
     }
   }
   // process data from terminal (keyboard)
@@ -297,7 +349,7 @@ void exe_telnet()
     client.write( Terminal.read() );
   }
   // return to prompt?
-  if (!client.connected()) {
+  if (!client.connected() && !telnetAvailable()) {
     client.stop();
     state = State::Prompt;
   }
@@ -343,7 +395,8 @@ void exe_ping()
 
 void exe_keyb()
 {
-  if (PS2Controller.keyboard()->isKeyboardAvailable()) {
+  // Bluetooth keyboards (no PS/2 ports) may connect at any moment
+  if (!FABGL_HAS_PS2_PORTS || PS2Controller.keyboard()->isKeyboardAvailable()) {
     char layout[3];
     auto inputLine = LineEditor.get();
     if (sscanf(inputLine, "keyb %2s", layout) == 1) {
@@ -383,9 +436,18 @@ void setup()
   PS2Controller.begin(PS2Preset::KeyboardPort0);
 
   DisplayController.begin();
+  #if FABGL_HAS_VGA
   DisplayController.setResolution();
-
   Terminal.begin(&DisplayController);
+  #else
+  DisplayController.setResolution(nullptr);   // the whole panel
+  Terminal.begin(&DisplayController);
+  // the largest font with at least 80 columns and 25 rows
+  if (DisplayController.getViewPortWidth() < 640)
+    Terminal.loadFont(&fabgl::FONT_6x12);     // 480x320: 80x26
+  else
+    Terminal.loadFont(fabgl::getPresetFontInfo(DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(), 80, 25));
+  #endif
   Terminal.connectLocally();      // to use Terminal.read(), available(), etc..
   //Terminal.setLogStream(Console);  // DEBUG ONLY (requires "fabgl::UARTStream Console; Console.begin();")
 
@@ -394,6 +456,17 @@ void setup()
   Terminal.clear();
 
   Terminal.enableCursor(true);
+
+  #if !FABGL_HAS_VGA
+  // telnet session: Home and End as expected from an xterm
+  Terminal.onVirtualKey = [&](fabgl::VirtualKey * vk, bool down) {
+    if (state == State::Telnet && (*vk == fabgl::VK_HOME || *vk == fabgl::VK_END)) {
+      if (down)
+        Terminal.localWrite(*vk == fabgl::VK_HOME ? "\eOH" : "\eOF");
+      *vk = fabgl::VK_NONE;
+    }
+  };
+  #endif
 
   currentScript = AUTOEXEC;
 }

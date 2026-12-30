@@ -507,6 +507,7 @@ int HTTPRequest::GET(char const * URL)
     config.buffer_size_tx    = 1024;
     config.timeout_ms        = m_timeoutMS;
     tlsRecordPoolAcquire();
+    esp_netif_init();   // see TCPClient::connect()
     m_client = esp_http_client_init(&config);
     if (!m_client) {
       tlsRecordPoolRelease();
@@ -530,6 +531,7 @@ int HTTPRequest::open(char const * URL, int64_t rangeStart)
   config.buffer_size_tx        = 1024;
   config.timeout_ms            = m_timeoutMS;
   tlsRecordPoolAcquire();
+  esp_netif_init();   // see TCPClient::connect()
   m_client = esp_http_client_init(&config);
   if (!m_client) {
     tlsRecordPoolRelease();
@@ -574,6 +576,7 @@ bool HTTPRequest::beginPOST(char const * URL, char const * contentType, int cont
   config.buffer_size_tx        = 1024;
   config.timeout_ms            = m_timeoutMS;
   tlsRecordPoolAcquire();
+  esp_netif_init();   // see TCPClient::connect()
   m_client = esp_http_client_init(&config);
   if (!m_client) {
     tlsRecordPoolRelease();
@@ -659,6 +662,8 @@ TCPClient::~TCPClient()
 bool TCPClient::connect(char const * host, int port, int timeOutMS)
 {
   stop();
+
+  esp_netif_init();   // starts the TCP/IP stack, if not done yet (no WiFi connection so far)
 
   addrinfo hints = { };
   hints.ai_family   = AF_INET;
