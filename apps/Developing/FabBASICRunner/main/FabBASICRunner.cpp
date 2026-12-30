@@ -333,8 +333,9 @@ extern "C" void app_main()
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::CreateVirtualKeysQueue);
 
   // display. VGA: 640x480 with the frame buffer in PSRAM (sdkconfig.defaults.esp32), else 400x300 in internal RAM
-  // (room for WiFi and HTTPS). TFT: the whole panel (480x320, 800x480)
+  // (room for WiFi and HTTPS). TFT: the whole panel (480x320, 800x480), frame buffer in PSRAM for the same reason
   #if FABGL_DISPLAY16_IS_TFT
+  DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   fabgl::beginDisplay16(&DisplayController, nullptr);
   #else
   bool const psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > 256 * 1024;

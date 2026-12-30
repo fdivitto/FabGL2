@@ -63,8 +63,8 @@ The language, its commands and many examples are in the
 
 ### ESP32-S3
 
-On ESP32-S3 (for example the Freenove ESP32-S3 Display FNK0104S, 480x320, and FNK0115Q, 800x480; same build) the app
-uses the whole TFT display, I2S audio and a Bluetooth LE keyboard. Select the target in the build command (see
+On ESP32-S3 (tested on the Freenove ESP32-S3 Display FNK0104S, 480x320; same build for the FNK0115Q, 800x480) the app
+uses the whole TFT display (frame buffer in PSRAM), I2S audio and a Bluetooth LE keyboard. Select the target in the build command (see
 [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)); `sdkconfig.defaults.esp32s3` is then applied
 automatically:
 

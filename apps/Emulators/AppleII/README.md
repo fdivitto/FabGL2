@@ -166,8 +166,8 @@ by Paul Wasson (MIT license), from its repository.
 
 ## ESP32-S3
 
-The app builds for an ESP32-S3 with a TFT display, I2S audio and Bluetooth (BLE) keyboard, mouse and gamepad (pins of the
-Freenove ESP32-S3 Display FNK0104S and FNK0115Q): select the target in the build command (see
+The app also runs on an ESP32-S3 with a TFT display, I2S audio and Bluetooth (BLE) keyboard, mouse and gamepad (tested on the
+Freenove ESP32-S3 Display FNK0104S; same build for the FNK0115Q): select the target in the build command (see
 [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)). A BLE gamepad works as the joystick with its two buttons.
 
 ## Licenses
