@@ -42,6 +42,7 @@
 #endif
 
 #include <string>
+#include <vector>
 #if SSH_AVAILABLE
 #include <memory>
 #include "mbedtls/platform_util.h"
@@ -96,6 +97,36 @@ fabgl::TFTController     DisplayController;   // TFT display, 65536 colors
 fabgl::PS2Controller     PS2Controller;
 fabgl::Terminal          Terminal;
 fabgl::LineEditor        LineEditor(&Terminal);
+
+
+// Commands typed at the prompt, recalled with the up and down arrow keys (not saved: lost at power off)
+const int                MAX_HISTORY = 32;
+std::vector<std::string> history;           // from the oldest to the newest
+int                      historyPos = 0;    // command shown, history.size() = the line being typed
+std::string              historyDraft;      // the line being typed, while an old command is shown
+
+
+void addToHistory(char const * line)
+{
+  if (*line && (history.empty() || history.back() != line)) {
+    if (history.size() == MAX_HISTORY)
+      history.erase(history.begin());
+    history.push_back(line);
+  }
+}
+
+
+// Replaces the line being edited with the previous or next command
+void recallHistory(fabgl::LineEditorSpecialChar key)
+{
+  int newPos = historyPos + (key == fabgl::LineEditorSpecialChar::CursorUp ? -1 : 1);
+  if (newPos < 0 || newPos > (int) history.size())
+    return;
+  if (historyPos == (int) history.size())
+    historyDraft = LineEditor.get() ? LineEditor.get() : "";
+  historyPos = newPos;
+  LineEditor.setText(newPos == (int) history.size() ? historyDraft.c_str() : history[newPos].c_str());
+}
 
 
 // Shows a text, that may come from a server: control characters are removed
@@ -193,6 +224,7 @@ void exe_help()
   Terminal.write("\e[93mkeyb LAYOUT\r\n");
   Terminal.write("\e[97m  Set keyboard layout: us, uk, de, it, es, fr, be or no.\r\n");
   Terminal.write("\e[97m  Example: keyb de\e[92m\r\n");
+  Terminal.write("Up and down arrow keys recall the previous commands.\r\n");
   error = false;
   state = State::Prompt;
 }
@@ -253,8 +285,10 @@ void exe_prompt()
 
 void exe_promptInput()
 {
+  historyPos = history.size();
   LineEditor.setText("");
   LineEditor.edit();
+  addToHistory(LineEditor.get());
   decode_command();
 }
 
@@ -427,6 +461,7 @@ void exe_telnet()
   // return to prompt?
   if (!client.connected() && !telnetAvailable()) {
     client.stop();
+    Terminal.write("\e[?1l");    // normal cursor keys (LineEditor needs them), the remote program may have changed them
     state = State::Prompt;
   }
 }
@@ -737,6 +772,8 @@ void setup()
   Terminal.clear();
 
   Terminal.enableCursor(true);
+
+  LineEditor.onSpecialChar = recallHistory;
 
   #if !FABGL_HAS_VGA
   // telnet and SSH sessions: Home and End as expected from an xterm

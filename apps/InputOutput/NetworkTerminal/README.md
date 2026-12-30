@@ -30,7 +30,8 @@ At startup it runs `info`, `keyb us` and `scan` automatically, then shows the `>
 | `reboot` | Restarts the board |
 
 The command line supports editing with the arrow keys, `Home`, `End`, `Backspace` and `Delete`
-(`fabgl::LineEditor`).
+(`fabgl::LineEditor`). The up and down arrow keys recall the previous commands, like in a Unix shell: the last 32 are kept
+until the board is switched off or restarted.
 
 During a telnet session every key is sent to the remote host. The session ends (and the prompt comes back) when the
 remote host closes the connection. The terminal reports itself as `wsvt25` with a 80x34 window size
