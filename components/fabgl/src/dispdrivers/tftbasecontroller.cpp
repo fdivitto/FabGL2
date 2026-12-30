@@ -152,6 +152,9 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_backlightReady(false),
     m_viewPortX(0),
     m_viewPortY(0),
+    m_autoZoom(false),
+    m_zoom(2),
+    m_zoomRow(nullptr),
     m_transQueued(0),
     m_transRetired(0),
     m_bounce { },
@@ -220,7 +223,8 @@ bool TFTBaseController::RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buff
   auto rows = ctrl->m_viewPortVisible;
   auto ext  = ctrl->m_extRows;
   int vpX   = ctrl->m_viewPortX, vpY = ctrl->m_viewPortY;
-  int vpW   = ctrl->m_viewPortWidth, vpH = ctrl->m_viewPortHeight;
+  int zoom  = ctrl->m_zoom;
+  int vpW   = ctrl->m_viewPortWidth * zoom / 2, vpH = ctrl->m_viewPortHeight * zoom / 2;
   for (int i = 0; i < lines; ++i, ++y, dest += W) {
     int ry = y - vpY;
     if (!rows || ry < 0 || ry >= vpH) {
@@ -231,7 +235,13 @@ bool TFTBaseController::RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buff
       memset(dest, 0, vpX * 2);
       memset(dest + vpX + vpW, 0, (W - vpX - vpW) * 2);
     }
-    if (ext)
+    if (zoom != 2) {
+      int factor = zoom / 2;
+      if (!(zoom & 1) && i > 0 && ry % factor)
+        memcpy(dest + vpX, dest + vpX - W, vpW * 2);    // same source row of the previous line
+      else
+        ctrl->convertZoomedRow(ry, 0, ctrl->m_viewPortWidth - 1, dest + vpX);
+    } else if (ext)
       ctrl->m_extConverter(ctrl->m_extContext, ext[ry], 0, vpW - 1, dest + vpX);
     else
       ctrl->convertRow(rows[ry], 0, vpW - 1, dest + vpX);
@@ -570,8 +580,22 @@ void TFTBaseController::setResolution(char const * modeline, int viewPortWidth, 
   setScreenSize(width, height);
   m_viewPortWidth  = (viewPortWidth  < 0 ? width  : imin(viewPortWidth,  width)) & ~1;
   m_viewPortHeight =  viewPortHeight < 0 ? height : imin(viewPortHeight, height);
-  m_viewPortX      = (width  - m_viewPortWidth)  / 2;
-  m_viewPortY      = (height - m_viewPortHeight) / 2;
+  m_zoom           = 2;
+  if (m_autoZoom) {
+    // 1.5x works on groups of 2 pixels (converted as 32 bit words) and 2 rows
+    static const uint8_t ZOOMS[] = { 8, 6, 4, 3 };
+    for (int z : ZOOMS)
+      if (m_viewPortWidth * z / 2 <= width && m_viewPortHeight * z / 2 <= height && (z != 3 || (!(m_viewPortWidth & 3) && !(m_viewPortHeight & 1)))) {
+        m_zoom = z;
+        break;
+      }
+    if (m_zoom == 3)
+      m_zoomRow = (uint16_t*) heap_caps_malloc(m_viewPortWidth * 2, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    if (m_zoom == 3 && !m_zoomRow)
+      m_zoom = 2;
+  }
+  m_viewPortX      = (width  - m_viewPortWidth  * m_zoom / 2) / 2;
+  m_viewPortY      = (height - m_viewPortHeight * m_zoom / 2) / 2;
 
   setDoubleBuffered(doubleBuffered);
   allocateViewPort(doubleBuffered);
@@ -710,6 +734,8 @@ void TFTBaseController::freeViewPort()
     m_viewPorts[b] = nullptr;
   }
   m_viewPort = m_viewPortVisible = nullptr;
+  heap_caps_free(m_zoomRow);
+  m_zoomRow = nullptr;
   heap_caps_free(m_dirtyMask);
   m_dirtyMask = m_sendMask = nullptr;
 }
@@ -734,13 +760,73 @@ void TFTBaseController::markDirty(Rect const & rect)
 
 
 // a row of the external frame or of the visible frame buffer
-void TFTBaseController::convertVisibleRow(int y, int x1, int x2, uint16_t * dest)
+void IRAM_ATTR TFTBaseController::convertVisibleRow(int y, int x1, int x2, uint16_t * dest)
 {
   auto ext = m_extRows;
   if (ext)
     m_extConverter(m_extContext, ext[y], x1, x2, dest);
   else
     convertRow(m_viewPortVisible[y], x1, x2, dest);
+}
+
+
+// mean color of two pairs of RGB565 pixels
+static inline __attribute__((always_inline)) uint32_t meanRGB565(uint32_t a, uint32_t b, bool bigEndian)
+{
+  if (a == b)
+    return a;
+  if (bigEndian) {
+    a = ((a >> 8) & 0x00ff00ff) | ((a & 0x00ff00ff) << 8);
+    b = ((b >> 8) & 0x00ff00ff) | ((b & 0x00ff00ff) << 8);
+  }
+  uint32_t m = (a & b) + (((a ^ b) & 0xf7def7de) >> 1);
+  return bigEndian ? ((m >> 8) & 0x00ff00ff) | ((m & 0x00ff00ff) << 8) : m;
+}
+
+
+// converts pixels x1..x2 (viewport coordinates) of a row of the enlarged picture (y = 0..viewport height * zoom - 1)
+void IRAM_ATTR TFTBaseController::convertZoomedRow(int y, int x1, int x2, uint16_t * dest)
+{
+  int count = x2 - x1 + 1;
+
+  if (m_zoom == 2) {
+
+    convertVisibleRow(y, x1, x2, dest);
+
+  } else if (m_zoom == 3) {
+
+    // 2x2 pixels become 3x3: the middle row and column have the mean color of the others
+    bool bigEndian = rgb565BigEndian();
+    int  row       = y / 3 * 2;
+    int  phase     = y % 3;
+    auto src = dest + count / 2;    // converted at the end of the destination, then expanded in place
+    convertVisibleRow(phase == 2 ? row + 1 : row, x1, x2, src);
+    if (phase == 1) {
+      convertVisibleRow(row + 1, x1, x2, m_zoomRow);
+      auto s1 = (uint32_t *) src;
+      auto s2 = (uint32_t const *) m_zoomRow;
+      for (int i = 0; i < count / 2; ++i)
+        s1[i] = meanRGB565(s1[i], s2[i], bigEndian);
+    }
+    for (int i = 0; i < count; i += 2) {
+      uint16_t a = *src++, b = *src++;
+      *dest++ = a;
+      *dest++ = meanRGB565(a, b, bigEndian);
+      *dest++ = b;
+    }
+
+  } else {
+
+    int factor = m_zoom / 2;
+    auto src = dest + count * (factor - 1);
+    convertVisibleRow(y / factor, x1, x2, src);
+    for (int i = 0; i < count; ++i) {
+      uint16_t p = *src++;
+      for (int j = 0; j < factor; ++j)
+        *dest++ = p;
+    }
+
+  }
 }
 
 
@@ -807,6 +893,20 @@ void TFTBaseController::sendColor(uint16_t * buf, int bytes)
 }
 
 
+// marks the areas of the sprites on the screen one by one: their bounding box may be most of the screen
+void TFTBaseController::markSpritesDirty()
+{
+  auto mark = [&] (Sprite * s) {
+    if (s->savedBackgroundWidth > 0)
+      markDirty(Rect(s->savedX, s->savedY, s->savedX + s->savedBackgroundWidth - 1, s->savedY + s->savedBackgroundHeight - 1));
+  };
+  if (!isDoubleBuffered())
+    for (int i = 0; i < spritesCount(); ++i)
+      mark(getSprite(i));
+  mark(mouseCursor());
+}
+
+
 // draws the queued primitives for about budgetUS microseconds (at least one), then shows the sprites
 // returns true if something has been drawn
 bool TFTBaseController::drawPrimitives(int64_t budgetUS)
@@ -818,11 +918,15 @@ bool TFTBaseController::drawPrimitives(int64_t budgetUS)
     // hide the sprites here: inside execPrimitive() their area would be merged with the primitive area (a mouse
     // pointer far from a small primitive would mark the whole rectangle between them)
     Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+    if (!drawn)
+      markSpritesDirty();
     hideSprites(updateRect);
-    markDirty(updateRect);
-    updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
-    execPrimitive(prim, updateRect, false);
-    markDirty(updateRect);
+    // RefreshSprites: they are shown again below
+    if (prim.cmd != PrimitiveCmd::RefreshSprites) {
+      updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
+      execPrimitive(prim, updateRect, false);
+      markDirty(updateRect);
+    }
     drawn = true;
     if (esp_timer_get_time() - t0 >= budgetUS)
       break;
@@ -830,7 +934,7 @@ bool TFTBaseController::drawPrimitives(int64_t budgetUS)
   if (drawn) {
     Rect updateRect = Rect(SHRT_MAX, SHRT_MAX, SHRT_MIN, SHRT_MIN);
     showSprites(updateRect);
-    markDirty(updateRect);
+    markSpritesDirty();
     m_stats.drawTimeUS += esp_timer_get_time() - t0;
   }
   return drawn;
@@ -920,23 +1024,27 @@ void TFTBaseController::sendDirtyRows(bool drawWhileSending)
       int x2 = imin(((b2 + 1) << m_dirtyShift) - 1, m_viewPortWidth - 1) | 1;   // x1 even, x2 odd (pixel pairs)
       if (x2 >= m_viewPortWidth)
         x2 = m_viewPortWidth - 1;
-      int w = x2 - x1 + 1;
+      // area of the panel (1.5x: whole groups of 2 rows)
+      int w  = (x2 - x1 + 1) * m_zoom / 2;
+      int px = x1 * m_zoom / 2;
+      int p1 = (m_zoom == 3 ? y & ~1 : y) * m_zoom / 2;
+      int p2 = ((m_zoom == 3 ? y2 | 1 : y2) + 1) * m_zoom / 2 - 1;
 
       // all transactions are queued: the window commands follow the previous pixels without waiting
       int rowsPerBuffer = m_bouncePixels / w;
-      for (int ry = y; ry <= y2; ry += rowsPerBuffer) {
-        int rows = imin(rowsPerBuffer, y2 - ry + 1);
+      for (int ry = p1; ry <= p2; ry += rowsPerBuffer) {
+        int rows = imin(rowsPerBuffer, p2 - ry + 1);
         auto buf  = takeBounceBuffer(drawWhileSending);
         auto dest = buf;
         for (int r = 0; r < rows; ++r, dest += w)
-          convertVisibleRow(ry + r, x1, x2, dest);
-        if (ry == y) {
-          sendWindow(offX + x1, offY + y, offX + x2, offY + y2);
+          convertZoomedRow(ry + r, x1, x2, dest);
+        if (ry == p1) {
+          sendWindow(offX + px, offY + p1, offX + px + w - 1, offY + p2);
           sendCommand(TFT_RAMWR);
         }
         sendColor(buf, rows * w * 2);
       }
-      pixels += w * (y2 - y + 1);
+      pixels += w * (p2 - p1 + 1);
       ++windows;
     }
   }

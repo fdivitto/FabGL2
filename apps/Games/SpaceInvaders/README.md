@@ -50,6 +50,18 @@ After *GAME OVER* press `Space` (or click) to return to the intro.
 - Audio output on GPIO25
 - PS/2 keyboard on port 0 and/or PS/2 mouse on port 1
 
+## ESP32-S3
+
+The game also runs on ESP32-S3 boards with a TFT display. It is tested on the Freenove ESP32-S3 Display FNK0104S
+(480x320); the Freenove FNK0115 (800x480) uses the same firmware, but it is not tested yet.
+
+- The 320x200 picture is enlarged to fill the display: 480x300 on 480x320, 640x400 on 800x480
+  (`fabgl::TFTBaseController::setAutoZoom()`).
+- Keyboard and mouse are Bluetooth LE ones: put them in pairing mode the first time. The intro screen always proposes
+  both.
+- The sounds come from the speaker of the board.
+- Select the target in the build command (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)).
+
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.

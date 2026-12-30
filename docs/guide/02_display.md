@@ -271,6 +271,18 @@ so the frame buffer is four times larger (in PSRAM by default) and full screen f
 given as RGB888 are drawn with all their bits; bitmaps of the RGBA2222 format keep their 64 colors. fabgl::Terminal shows
 the 256 color and 24 bit color sequences with their real colors on it (@ref terminal_colors).
 
+A game written for a small VGA resolution can keep its layout: with TFTBaseController::setAutoZoom() a viewport smaller than
+the panel is enlarged 1.5, 2, 3 or 4 times (the largest that fits). At 1.5 the added pixels have the mean color of their
+neighbors. @ref app_SpaceInvaders uses it:
+
+```cpp
+fabgl::TFTController DisplayController;
+
+DisplayController.begin();
+DisplayController.setAutoZoom(true);
+DisplayController.setResolution(nullptr, 320, 200);   // 480x300 on 480x320, 640x400 on 800x480
+```
+
 See @ref app_TFTTest and, for fabgl::TFTController, @ref app_AnsiTerminal.
 
 ## One source for VGA and TFT {#display_16}

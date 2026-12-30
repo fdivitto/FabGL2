@@ -44,7 +44,11 @@ static inline int randomInt(int min, int max) { return max > min ? min + (int) (
 using fabgl::iclamp;
 
 
+#if FABGL_HAS_VGA
 fabgl::VGAController DisplayController;
+#else
+fabgl::TFTController DisplayController;   // ESP32-S3 boards with TFT display
+#endif
 fabgl::Canvas        canvas(&DisplayController);
 fabgl::PS2Controller PS2Controller;
 SoundGenerator       soundGenerator;
@@ -671,7 +675,13 @@ void setup()
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::GenerateVirtualKeys);
 
   DisplayController.begin();
+  #if FABGL_HAS_VGA
   DisplayController.setResolution(VGA_320x200_75Hz);
+  #else
+  // 320x200 enlarged to fill the panel: 480x300 on 480x320, 640x400 on 800x480
+  DisplayController.setAutoZoom(true);
+  DisplayController.setResolution(nullptr, 320, 200);
+  #endif
 
   // adjust this to center screen in your monitor
   //DisplayController.moveScreen(20, -2);

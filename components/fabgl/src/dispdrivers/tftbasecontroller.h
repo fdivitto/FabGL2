@@ -227,6 +227,33 @@ public:
   void setResolution(char const * modeline, int viewPortWidth = -1, int viewPortHeight = -1, bool doubleBuffered = false);
 
   /**
+   * @brief Enlarges the viewport to fill the panel
+   *
+   * Must be called before setResolution(). A viewport smaller than the panel is shown with the largest enlargement that fits:
+   * 1.5 (the added pixels have the mean color of their neighbors), 2, 3 or 4 times, centered. For example 320x200
+   * becomes 480x300 on a 480x320 panel and 640x400 on a 800x480 one. The application draws in the coordinates of the
+   * viewport and the frame buffer keeps its size: games written for a VGA resolution can keep their layout.
+   * The touch screen coordinates (fabgl::TouchScreen) are not adapted.
+   *
+   * @param value True = enlarge, false = one pixel of the panel for each pixel of the viewport (default)
+   *
+   * Example:
+   *
+   *     fabgl::TFTController DisplayController;
+   *     DisplayController.begin();
+   *     DisplayController.setAutoZoom(true);
+   *     DisplayController.setResolution(nullptr, 320, 200);
+   */
+  void setAutoZoom(bool value)                  { m_autoZoom = value; }
+
+  /**
+   * @brief Returns the enlargement of the viewport (see setAutoZoom())
+   *
+   * @return 1, 1.5, 2, 3 or 4
+   */
+  float zoom()                                  { return m_zoom / 2.0f; }
+
+  /**
    * @brief Rotates the screen by 180 degrees
    *
    * @param value True = upside down
@@ -404,6 +431,8 @@ private:
   static void preTransfer(spi_transaction_t * t);
   void createRenderTask();
   void convertVisibleRow(int y, int x1, int x2, uint16_t * dest);
+  void convertZoomedRow(int y, int x1, int x2, uint16_t * dest);
+  void markSpritesDirty();
   #if FABGL_HAS_RGB_PANEL
   static bool RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buffer, int posPixels, int bytes, void * ctx);
   static bool RGBVSync(esp_lcd_panel_handle_t panel, esp_lcd_rgb_panel_event_data_t const * edata, void * ctx);
@@ -422,6 +451,11 @@ private:
   // viewport position on the screen
   int16_t                    m_viewPortX;
   int16_t                    m_viewPortY;
+
+  // enlargement of the viewport, in halves (2 = 1x, 3 = 1.5x, 4 = 2x...)
+  bool                       m_autoZoom;
+  int                        m_zoom;
+  uint16_t *                 m_zoomRow;    // work buffer of convertZoomedRow() (1.5x)
 
   // SPI transactions, all queued (commands too: no wait for the pending transfers), retired in order
   static constexpr int       TRANSACTIONS = 16;
