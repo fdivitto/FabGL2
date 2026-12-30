@@ -180,6 +180,7 @@ Terminal::Terminal()
   : m_canvas(nullptr),
     m_mutex(nullptr),
     m_soundGenerator(nullptr),
+    m_ownSoundGenerator(false),
     m_sprites(nullptr),
     m_spritesCount(0)
 {
@@ -196,7 +197,7 @@ Terminal::~Terminal()
   else if (isActive())
     s_activeTerminal = nullptr;
 
-  if (m_soundGenerator)
+  if (m_ownSoundGenerator)
     delete m_soundGenerator;
 
   freeSprites();
@@ -3451,9 +3452,20 @@ void Terminal::consumeOSC()
 
 SoundGenerator * Terminal::soundGenerator()
 {
-  if (!m_soundGenerator)
-    m_soundGenerator = new SoundGenerator;
+  if (!m_soundGenerator) {
+    m_soundGenerator    = new SoundGenerator;
+    m_ownSoundGenerator = true;
+  }
   return m_soundGenerator;
+}
+
+
+void Terminal::setSoundGenerator(SoundGenerator * value)
+{
+  if (m_ownSoundGenerator)
+    delete m_soundGenerator;
+  m_soundGenerator    = value;
+  m_ownSoundGenerator = false;
 }
 
 

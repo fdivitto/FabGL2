@@ -26,15 +26,25 @@
 
 
 #include "driver/gpio.h"
+#include "fabgl.h"
+#if FABGL_HAS_DAC
 #include "driver/dac_oneshot.h"
+#endif
 #include "network/netutils.h"
 
 
 #include "HAL.h"
+#include "directsound.h"
 
 
+#if FABGL_HAS_DAC
 // DAC used for sound output
 static dac_oneshot_handle_t s_DAC = nullptr;
+#endif
+
+
+// free internal memory left to WiFi, Bluetooth and tasks: over this limit the memory of the sessions goes to PSRAM
+#define INTERNAL_RESERVE 110000
 
 
 #pragma GCC optimize ("O2")
@@ -55,12 +65,16 @@ HAL::HAL()
   m_serialStream[0] = nullptr;
   m_serialStream[1] = nullptr;
 
+  #if FABGL_HAS_DAC
   // DAC1 (GPIO25) used as sound output
   if (s_DAC == nullptr) {
     dac_oneshot_config_t DACConfig = { };
     DACConfig.chan_id = DAC_CHAN_0;
     dac_oneshot_new_channel(&DACConfig, &s_DAC);
   }
+  #else
+  m_cycles = 0;
+  #endif
 
   m_Z80.setCallbacks(this, readByte, writeByte, readWord, writeWord, readIO, writeIO);
   CPU_reset();
@@ -94,7 +108,14 @@ bool HAL::checkMem(uint16_t addr)
 {
   int block = addr >> 10;
   if (m_memBlock[block] == nullptr) {
+    #if FABGL_HAS_VGA
     m_memBlock[block] = (uint32_t*) heap_caps_malloc(1024, MALLOC_CAP_32BIT);
+    #else
+    if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) > INTERNAL_RESERVE)
+      m_memBlock[block] = (uint32_t*) heap_caps_malloc(1024, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!m_memBlock[block])
+      m_memBlock[block] = (uint32_t*) heap_caps_malloc(1024, MALLOC_CAP_SPIRAM);
+    #endif
     #if MSGDEBUG & DEBUG_HAL
     logf("Allocated block %d\r\n", block);
     #endif
@@ -303,7 +324,11 @@ void HAL::CPU_exec(uint16_t addr, uint16_t exitAddr)
     if (!m_execMainLoop)
       break;
 
+    #if FABGL_HAS_DAC
     /*int cycles = */m_Z80.step();
+    #else
+    m_cycles += m_Z80.step();
+    #endif
 
     /*
     if (m_CPUSpeed != 0) {
@@ -408,8 +433,12 @@ void HAL::writeIO(uint16_t addr, uint8_t value)
   logf("writeIO(%04x, %02x)\r\n", addr, value);
   #endif
   if ((addr & 0xFF) == 0x50) {   // 8 bit port (Z80 puts A or B on the high byte)
+    #if FABGL_HAS_DAC
     if (s_DAC)
       dac_oneshot_output_voltage(s_DAC, value);
+    #else
+    sharedDirectSound()->write(value, m_cycles);
+    #endif
   }
 }
 

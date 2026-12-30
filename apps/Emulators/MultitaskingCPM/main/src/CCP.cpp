@@ -1466,12 +1466,44 @@ bool CCP::cmd_PING(uint16_t paramsAddr)
 
 
 #ifdef HAS_WIFI
-static int clientWaitForChar(fabgl::TCPClient & client)
-{
-  while (!client.available() && client.connected())
-    vTaskDelay(1);
-  return client.read();
-}
+
+// Terminal type sent to the telnet server
+#if FABGL_HAS_VGA
+#define TELNET_TERMINALTYPE "wsvt25"
+#else
+#define TELNET_TERMINALTYPE "xterm-256color"
+#endif
+
+
+// Data received from the telnet server: read in blocks, one byte at a time would be much slower
+struct TelnetInput {
+  fabgl::TCPClient * client;
+  uint8_t            buffer[256];
+  int                length   = 0;
+  int                position = 0;
+
+  // returns number of bytes ready to be processed
+  int available() {
+    if (position == length) {
+      position = 0;
+      length   = client->available() ? client->read(buffer, sizeof(buffer)) : 0;
+      if (length < 0)
+        length = 0;
+    }
+    return length - position;
+  }
+
+  // returns -1 when the connection has been closed
+  int waitForChar() {
+    while (!available()) {
+      if (!client->connected())
+        return -1;
+      vTaskDelay(1);
+    }
+    return buffer[position++];
+  }
+};
+
 #endif
 
 
@@ -1514,33 +1546,43 @@ bool CCP::cmd_TELNET(uint16_t paramsAddr)
     return true;
   }
 
+  TelnetInput input;
+  input.client = &client;
+
   while (true) {
 
     // CTRL-C ?
     if (m_BDOS->SCB_getWord(SCB_PROGRAMRETCODE_W) == 0xFFFE)
       break;
 
-    // process data from remote host (up to 1024 codes at the time)
-    //for (int i = 0; client.available() && i < 1024; ++i) {
-    if (client.available()) {
-      int c = client.read();
+    // process data from remote host (up to 256 codes at the time)
+    for (int i = 0; i < 256 && input.available() > 0; ++i) {
+      int c = input.waitForChar();
       if (c == 0xFF) {
         // IAC (Interpret As Command)
-        uint8_t cmd = clientWaitForChar(client);
-        uint8_t opt = clientWaitForChar(client);
+        int cmd = input.waitForChar();
+        if (cmd < 0xFA)
+          continue;             // connection closed, or command without option
+        if (cmd == 0xFF) {
+          consoleOutChar(0xFF); // character 0xFF
+          continue;
+        }
+        uint8_t opt = input.waitForChar();
         if (cmd == 0xFD && opt == 0x1F) {
           // DO WINDOWSIZE
           client.write("\xFF\xFB\x1F", 3); // IAC WILL WINDOWSIZE
-          client.write("\xFF\xFA\x1F" "\x00\x50\x00\x19" "\xFF\xF0", 9);  // IAC SB WINDOWSIZE 0 80 0 25 IAC SE
+          // IAC SB WINDOWSIZE 0 columns 0 rows IAC SE
+          uint8_t size[9] = { 0xFF, 0xFA, 0x1F, 0, (uint8_t) m_HAL->getTerminalColumns(), 0, (uint8_t) m_HAL->getTerminalRows(), 0xFF, 0xF0 };
+          client.write(size, sizeof(size));
         } else if (cmd == 0xFD && opt == 0x18) {
           // DO TERMINALTYPE
           client.write("\xFF\xFB\x18", 3); // IAC WILL TERMINALTYPE
         } else if (cmd == 0xFA && opt == 0x18) {
           // SB TERMINALTYPE
-          c = clientWaitForChar(client);  // bypass '1'
-          c = clientWaitForChar(client);  // bypass IAC
-          c = clientWaitForChar(client);  // bypass SE
-          client.write("\xFF\xFA\x18\x00" "wsvt25" "\xFF\xF0", 12); // IAC SB TERMINALTYPE 0 "...." IAC SE
+          input.waitForChar();  // bypass '1'
+          input.waitForChar();  // bypass IAC
+          input.waitForChar();  // bypass SE
+          client.write("\xFF\xFA\x18\x00" TELNET_TERMINALTYPE "\xFF\xF0", 6 + strlen(TELNET_TERMINALTYPE)); // IAC SB TERMINALTYPE 0 "...." IAC SE
         } else {
           uint8_t pck[3] = {0xFF, 0, opt};
           if (cmd == 0xFD)  // DO -> WONT
@@ -1558,7 +1600,7 @@ bool CCP::cmd_TELNET(uint16_t paramsAddr)
       client.write( m_BDOS->BDOS_callDirectConsoleIO(0xFF) );
     }
     // return to prompt?
-    if (!client.connected()) {
+    if (!client.connected() && !input.available()) {
       client.stop();
       break;
     }

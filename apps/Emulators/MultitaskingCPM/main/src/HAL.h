@@ -228,6 +228,10 @@ private:
 
   bool               m_execMainLoop;
 
+  #if !FABGL_HAS_DAC
+  uint32_t           m_cycles;    // clock cycles executed (timing of the sound port)
+  #endif
+
   char *             m_mounts[MAXDRIVERS];
 
   Terminal *         m_terminal;

@@ -1295,6 +1295,16 @@ public:
    */
   SoundGenerator * soundGenerator();
 
+  /**
+   * @brief Uses an existing sound generator instead of the embedded one
+   *
+   * Useful when several terminals (or a terminal and the application) play sounds on the same output: without it every
+   * terminal creates its own generator. Call it before the first sound.
+   *
+   * @param value SoundGenerator object. It is not owned by the terminal: it must live longer than it
+   */
+  void setSoundGenerator(SoundGenerator * value);
+
 
 
   //// Delegates ////
@@ -1622,6 +1632,7 @@ private:
   int                       m_extNextCode; // -1 = no code
 
   SoundGenerator *          m_soundGenerator;
+  bool                      m_ownSoundGenerator;
 
   Sprite *                  m_sprites;
   int                       m_spritesCount;

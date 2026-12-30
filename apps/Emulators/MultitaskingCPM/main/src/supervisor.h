@@ -63,6 +63,9 @@ public:
 
   static Supervisor * instance() { return s_singleton; }
 
+  // initializes a terminal on the specified display
+  static bool beginTerminal(Terminal * term, BaseDisplayController * displayController);
+
   void activateSession(int id);
 
   void abortSession(int id, AbortReason abortReason);

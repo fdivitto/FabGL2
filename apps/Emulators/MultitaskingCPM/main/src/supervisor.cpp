@@ -26,14 +26,20 @@
 
 
 #include "supervisor.h"
+#include "directsound.h"
+
+#include "esp_log.h"
 
 
 #pragma GCC optimize ("O2")
 
 
-#define SESSIONTHREAD_STACK_SIZE    4500
 #define SESSIONTHREAD_TASK_PRIORITY 5
 #define SESSION_MIN_MEM             20000
+
+#if FABGL_HAS_VGA
+
+#define SESSIONTHREAD_STACK_SIZE    4500
 
 // UART Pins for normal serial
 #define UART_RX 34
@@ -42,6 +48,25 @@
 // UART Pins for USB serial
 #define UART_URX 3
 #define UART_UTX 1
+
+#define UART_INDEX 2
+
+#else
+
+// ESP32-S3 boards with TFT display
+
+#define SESSIONTHREAD_STACK_SIZE    6144
+
+// internal memory needed by the tasks of a new session (its RAM can be in PSRAM)
+#define SESSION_MIN_INTERNAL_MEM    40000
+
+// UART Pins for normal serial (FNK0115: connected to its USB-UART chip)
+#define UART_RX 44
+#define UART_TX 43
+
+#define UART_INDEX 1
+
+#endif
 
 #define UART_BAUD     115200
 #define UART_DATALEN  8
@@ -79,10 +104,30 @@ Supervisor::~Supervisor()
 }
 
 
+bool Supervisor::beginTerminal(Terminal * term, BaseDisplayController * displayController)
+{
+  if (!term->begin(displayController))
+    return false;
+  #if !FABGL_HAS_VGA
+  // the largest font that gives at least 80 columns and 25 rows
+  int width  = term->canvas()->getWidth();
+  int height = term->canvas()->getHeight();
+  term->loadFont(width < 640 ? &fabgl::FONT_6x12 : fabgl::getPresetFontInfo(width, height, 80, 25));  // 480x320: 80x26
+  // one sound output for all the sessions
+  term->setSoundGenerator(sharedSoundGenerator());
+  #endif
+  return true;
+}
+
+
 Terminal * Supervisor::createTerminal()
 {
+  #if !FABGL_HAS_VGA
+  if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < SESSION_MIN_INTERNAL_MEM)
+    return nullptr;
+  #endif
   Terminal * term = new Terminal;
-  if (!term->begin(m_displayController)) {
+  if (!beginTerminal(term, m_displayController)) {
     // failed to initialize terminal
     delete term;
     return nullptr;
@@ -100,7 +145,8 @@ void Supervisor::activateSession(int id)
       return; // failed
   }
 
-  auto trans = (m_activeSessionID == -1 ? TerminalTransition::None : (id < m_activeSessionID ? TerminalTransition::LeftToRight : TerminalTransition::RightToLeft));
+  // TFT: no animation, scrolling the whole screen column by column takes seconds
+  auto trans = (!FABGL_HAS_VGA || m_activeSessionID == -1 ? TerminalTransition::None : (id < m_activeSessionID ? TerminalTransition::LeftToRight : TerminalTransition::RightToLeft));
   m_sessions[id].terminal->activate(trans);
   m_activeSessionID = id;
 
@@ -108,7 +154,7 @@ void Supervisor::activateSession(int id)
     if (CoreUsage::busiestCore() == -1)
       xTaskCreate(&sessionThread, "", SESSIONTHREAD_STACK_SIZE, &m_sessions[id], SESSIONTHREAD_TASK_PRIORITY, &m_sessions[id].thread);
     else
-      xTaskCreatePinnedToCore(&sessionThread, "", SESSIONTHREAD_STACK_SIZE, &m_sessions[id], SESSIONTHREAD_TASK_PRIORITY, &m_sessions[id].thread, CoreUsage::quietCore());
+      xTaskCreatePinnedToCore(&sessionThread, "", SESSIONTHREAD_STACK_SIZE, &m_sessions[id], SESSIONTHREAD_TASK_PRIORITY, &m_sessions[id].thread, FABGL_HAS_VGA ? CoreUsage::quietCore() : CoreUsage::busiestCore()); // TFT: the display, WiFi and Bluetooth use the quiet core
   }
 }
 
@@ -216,11 +262,21 @@ void Supervisor::sessionThread(void * arg)
       term->disconnectLocally();
       session->serialPort = new SerialPort;
       session->serialPortTerminalConnector = new SerialPortTerminalConnector(session->serialPort, term);
+      #if FABGL_HAS_VGA
       if (abortReason == AbortReason::AuxTerm)
         session->serialPort->setSignals(UART_RX, UART_TX);
       else
         session->serialPort->setSignals(UART_URX, UART_UTX);
-      session->serialPort->setup(2, UART_BAUD, UART_DATALEN, UART_PARITY, UART_STOPBITS, UART_FLOWCTRL);
+      #else
+      // the log messages use the same ports
+      esp_log_level_set("*", ESP_LOG_NONE);
+      if (abortReason == AbortReason::USBTerm && fabgl::Board::model() != fabgl::BoardModel::FreenoveFNK0115) {
+        session->serialPort->setupUSB();
+        vTaskDelete(NULL);
+      }
+      session->serialPort->setSignals(UART_RX, UART_TX);
+      #endif
+      session->serialPort->setup(UART_INDEX, UART_BAUD, UART_DATALEN, UART_PARITY, UART_STOPBITS, UART_FLOWCTRL);
       vTaskDelete(NULL);
       break;
     case AbortReason::SessionClosed:

@@ -31,6 +31,8 @@
  *   CS   => GPIO 13
  *
  * To change above assignment fill other paramaters of FileBrowser::mountSDCard().
+ *
+ * ESP32-S3 (Freenove ESP32-S3 Display): TFT display, Bluetooth LE keyboard and mouse, SD card slot of the board.
  */
 
 
@@ -59,8 +61,12 @@ using std::string;
 
 // globals
 
+#if FABGL_HAS_VGA
 fabgl::VGA16Controller   DisplayController; // unsupported on ESP32 core 2.0.0!!
 //fabgl::VGATextController DisplayController;
+#else
+fabgl::TFTController     DisplayController; // 65536 colors
+#endif
 fabgl::PS2Controller     PS2Controller;
 
 Supervisor supervisor(&DisplayController);
@@ -75,6 +81,55 @@ string driveA_path;
 string driveB_path;
 
 
+// writes an included program. In the BASIC demos replaces the pins and the size of the screen (see programs.h)
+void writeProgram(FILE * f, Program const & program)
+{
+  auto ext = strrchr(program.filename, '.');
+  if (!ext || strcmp(ext, ".BAS") != 0) {
+    fwrite(program.data, 1, program.size, f);
+    return;
+  }
+  #if FABGL_HAS_VGA
+  constexpr int pinOut = 12, pinIn = 36;
+  #else
+  // FNK0104: pins of the expansion header, FNK0115: pins of the SD card slot
+  bool fnk0115 = fabgl::Board::model() == fabgl::BoardModel::FreenoveFNK0115;
+  int pinOut = fnk0115 ? 12 : 2, pinIn = fnk0115 ? 10 : 3;
+  #endif
+  int width  = DisplayController.getViewPortWidth();
+  int height = DisplayController.getViewPortHeight();
+  for (int i = 0; i < program.size; ++i) {
+    char c = program.data[i];
+    switch (c) {
+      case PINOUT[0]:
+        fprintf(f, "%d", pinOut);
+        break;
+      case PININ[0]:
+        fprintf(f, "%d", pinIn);
+        break;
+      case SCRWIDTH[0]:
+        fprintf(f, "%d", width);
+        break;
+      case SCRHEIGHT[0]:
+        fprintf(f, "%d", height);
+        break;
+      case SPRITEY0[0]:
+        fprintf(f, "%d", height * 2 / 3);
+        break;
+      case SPRITEX1[0]:
+        fprintf(f, "%d", width / 2);
+        break;
+      case SPRITEY1[0]:
+        fprintf(f, "%d", height * 5 / 12);
+        break;
+      default:
+        fputc(c, f);
+        break;
+    }
+  }
+}
+
+
 
 void setup()
 {
@@ -82,12 +137,14 @@ void setup()
 
 
 
+  #if FABGL_HAS_VGA
   // Reduces some defaults to save RAM...
   fabgl::VGAController::queueSize                    = 128;
   fabgl::Terminal::inputQueueSize                    = 32;
   fabgl::Terminal::inputConsumerTaskStackSize        = 1300;
   fabgl::Terminal::keyboardReaderTaskStackSize       = 800;
   fabgl::Keyboard::scancodeToVirtualKeyTaskStackSize = 1500;
+  #endif
 
   // because mouse is optional, don't re-try if it is not found (to speed-up boot)
   fabgl::Mouse::quickCheckHardware();
@@ -95,19 +152,24 @@ void setup()
   // keyboard configured on port 0, and optionally mouse on port 1
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1);
 
-  // setup VGA (default configuration with 64 colors)
+  // setup display
 
   DisplayController.begin();
+  #if FABGL_HAS_VGA
   DisplayController.setResolution(VGA_640x480_60Hz);      // good when using VGA16Controller
+  #else
+  DisplayController.setResolution(nullptr);               // the whole panel
+  #endif
 
   auto term = new fabgl::Terminal;
-  term->begin(&DisplayController);
+  Supervisor::beginTerminal(term, &DisplayController);
   term->connectLocally();      // to use Terminal.read(), available(), etc..
   term->clear();
   term->write("Initializing...\r");
   term->flush();
 
-  if (FileBrowser::mountSDCard(FORMAT_ON_FAIL, SDCARD_MOUNT_PATH, MAXFILES))
+  // ESP32-S3: an SD card that can't be read is not formatted (the internal flash is used)
+  if (FileBrowser::mountSDCard(FORMAT_ON_FAIL && !FABGL_HAS_SDMMC, SDCARD_MOUNT_PATH, MAXFILES))
     basepath = SDCARD_MOUNT_PATH;
   else if (FileBrowser::mountSPIFFS(FORMAT_ON_FAIL, SPIFFS_MOUNT_PATH, MAXFILES))
     basepath = SPIFFS_MOUNT_PATH;
@@ -147,7 +209,7 @@ void setup()
       // copy file
       FILE * f = fb.openFile(programs[i].filename, "wb");
       if (f) {
-        fwrite(programs[i].data, 1, programs[i].size, f);
+        writeProgram(f, programs[i]);
         fclose(f);
       } else {
         term->write("  FAILED!\r\n");

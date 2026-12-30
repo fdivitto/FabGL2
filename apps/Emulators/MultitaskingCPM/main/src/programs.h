@@ -22,24 +22,34 @@
 #define TXTEND "\x1a" // <<-- text file terminator
 
 
+// values of the BASIC demos that depend on the board: replaced by writeProgram()
+#define PINOUT    "\x01"    // output pin
+#define PININ     "\x02"    // input pin (digital and analog)
+#define SCRWIDTH  "\x03"    // screen size
+#define SCRHEIGHT "\x04"
+#define SPRITEY0  "\x05"    // positions of the sprites
+#define SPRITEX1  "\x06"
+#define SPRITEY1  "\x0e"
+
+
 static const char PROFILE_SUB[] =     "path A:BIN;A:SDK"                            NL
                                       "setdef A,B,* [TEMPORARY=A:,ORDER=(SUB,COM)]" NL
                                       "info"                                        NL
                                       TXTEND;
 
 
-static const char BLINK_BAS[] =       "1 PRINT \"Sets GPIO-12 as output pin and turns it On and Off\"" NL
+static const char BLINK_BAS[] =       "1 PRINT \"Sets GPIO-" PINOUT " as output pin and turns it On and Off\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL      // required to avoid PRINT to add New Line after reaching column 80!
-                                      "110 REM Sets (_D) digital output (O) on GPIO-12" NL
-                                      "120 PRINT CHR$(27);\"_DO12$\";" NL
+                                      "110 REM Sets (_D) digital output (O) on GPIO-" PINOUT "" NL
+                                      "120 PRINT CHR$(27);\"_DO" PINOUT "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Write (_W) logic High (H) to GPIO-12" NL
-                                      "150     PRINT CHR$(27);\"_WH12$\";" NL
+                                      "140     REM Write (_W) logic High (H) to GPIO-" PINOUT "" NL
+                                      "150     PRINT CHR$(27);\"_WH" PINOUT "$\";" NL
                                       "160     GOSUB 1000: REM DELAY" NL
                                       "165     REM" NL
-                                      "170     REM Write (_W) logic Low (L) to GPIO-12" NL
-                                      "180     PRINT CHR$(27);\"_WL12$\";" NL
+                                      "170     REM Write (_W) logic Low (L) to GPIO-" PINOUT "" NL
+                                      "180     PRINT CHR$(27);\"_WL" PINOUT "$\";" NL
                                       "190     GOSUB 1000: REM DELAY" NL
                                       "200 WEND" NL
                                       "1000 REM" NL
@@ -49,14 +59,14 @@ static const char BLINK_BAS[] =       "1 PRINT \"Sets GPIO-12 as output pin and 
                                       TXTEND;
 
 
-static const char GPIOREAD_BAS[] =    "1 PRINT \"Sets GPIO-36 as digital input and continuously prints its value\"" NL
+static const char GPIOREAD_BAS[] =    "1 PRINT \"Sets GPIO-" PININ " as digital input and continuously prints its value\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL
-                                      "110 REM Sets (_D) digital input (I) on GPIO-36" NL
-                                      "120 PRINT CHR$(27);\"_DI36$\";" NL
+                                      "110 REM Sets (_D) digital input (I) on GPIO-" PININ "" NL
+                                      "120 PRINT CHR$(27);\"_DI" PININ "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Read digital value (_R) from GPIO-36" NL
-                                      "150     PRINT CHR$(27);\"_R36$\";" NL
+                                      "140     REM Read digital value (_R) from GPIO-" PININ "" NL
+                                      "150     PRINT CHR$(27);\"_R" PININ "$\";" NL
                                       "160     RECV$ = INPUT$(2)" NL
                                       "170     V$ = RIGHT$(RECV$, 1)" NL
                                       "180     PRINT \"GPIO-0 = \"; V$; CHR$(13);" NL
@@ -64,15 +74,15 @@ static const char GPIOREAD_BAS[] =    "1 PRINT \"Sets GPIO-36 as digital input a
                                       TXTEND;
 
 
-static const char ADC_BAS[] =         "1 PRINT \"Sets GPIO-36 as analog input and draws its value\"" NL
+static const char ADC_BAS[] =         "1 PRINT \"Sets GPIO-" PININ " as analog input and draws its value\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL
                                       "110 REM Sets (_A) analog input, 12 bit resolution (12)," NL
-                                      "120 REM with 11dB attenuation (3) on GPIO-36" NL
-                                      "120 PRINT CHR$(27);\"_A12;3;36$\";" NL
+                                      "120 REM with 11dB attenuation (3) on GPIO-" PININ "" NL
+                                      "120 PRINT CHR$(27);\"_A12;3;" PININ "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Read (_G) analog value from GPIO-36" NL
-                                      "150     PRINT CHR$(27);\"_C36$\";" NL
+                                      "140     REM Read (_G) analog value from GPIO-" PININ "" NL
+                                      "150     PRINT CHR$(27);\"_C" PININ "$\";" NL
                                       "160     RECV$ = INPUT$(4)" NL
                                       "170     V = VAL(\"&H\" + RIGHT$(RECV$, 3))" NL
                                       "180     PRINT V TAB(8 + V / 53) \"*\"" NL
@@ -80,15 +90,15 @@ static const char ADC_BAS[] =         "1 PRINT \"Sets GPIO-36 as analog input an
                                       TXTEND;
 
 
-static const char ADCVOLTS_BAS[] =    "1 PRINT \"Sets GPIO-36 as analog input and prints its value in Volts\"" NL
+static const char ADCVOLTS_BAS[] =    "1 PRINT \"Sets GPIO-" PININ " as analog input and prints its value in Volts\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL
                                       "110 REM Sets (_A) analog input, 12 bit resolution (12)," NL
-                                      "120 REM with 11dB attenuation (3) on GPIO-36" NL
-                                      "120 PRINT CHR$(27);\"_A12;3;36$\";" NL
+                                      "120 REM with 11dB attenuation (3) on GPIO-" PININ "" NL
+                                      "120 PRINT CHR$(27);\"_A12;3;" PININ "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Read (_G) analog value from GPIO-36" NL
-                                      "150     PRINT CHR$(27);\"_C36$\";" NL
+                                      "140     REM Read (_G) analog value from GPIO-" PININ "" NL
+                                      "150     PRINT CHR$(27);\"_C" PININ "$\";" NL
                                       "160     RECV$ = INPUT$(4)" NL
                                       "170     V = VAL(\"&H\" + RIGHT$(RECV$, 3))" NL
                                       "180     PRINT V / 4096 * 3.9; \"V          \"; CHR$(13);" NL
@@ -143,7 +153,7 @@ static const char GRAPH_BAS[] =       "1 REM Draws some graphics" NL
                                       "140     REM Set random pen color" NL
                                       "150     PRINT FNPEN$(RND*255, RND*255, RND*255);" NL
                                       "160     REM Draw a pixel at random position" NL
-                                      "170     PRINT FNPIXEL$(RND*640, RND*480);" NL
+                                      "170     PRINT FNPIXEL$(RND*" SCRWIDTH ", RND*" SCRHEIGHT ");" NL
                                       "180 NEXT I" NL
                                       "190 FOR I = 0 TO 120: PRINT FNSCROLL$(4, 4);: NEXT I" NL
                                       "200 REM" NL
@@ -152,7 +162,7 @@ static const char GRAPH_BAS[] =       "1 REM Draws some graphics" NL
                                       "230     REM Set random pen color" NL
                                       "240     PRINT FNPEN$(RND*255, RND*255, RND*255);" NL
                                       "250     REM Draw a line" NL
-                                      "260     PRINT FNDRAW$(RND*640, RND*480, RND*640, RND*480);" NL
+                                      "260     PRINT FNDRAW$(RND*" SCRWIDTH ", RND*" SCRHEIGHT ", RND*" SCRWIDTH ", RND*" SCRHEIGHT ");" NL
                                       "270 NEXT I" NL
                                       "280 FOR I = 0 TO 120: PRINT FNSCROLL$(-4, 4);: NEXT I" NL
                                       "290 REM" NL
@@ -163,7 +173,7 @@ static const char GRAPH_BAS[] =       "1 REM Draws some graphics" NL
                                       "340     REM Set random pen color" NL
                                       "350     PRINT FNPEN$(RND*255, RND*255, RND*255);" NL
                                       "360     REM Fill and draw rectangle" NL
-                                      "370     X1 = RND*640: Y1 = RND*480: X2 = RND*640: Y2 = RND*480" NL
+                                      "370     X1 = RND*" SCRWIDTH ": Y1 = RND*" SCRHEIGHT ": X2 = RND*" SCRWIDTH ": Y2 = RND*" SCRHEIGHT "" NL
                                       "380     PRINT FNFILLRECT$(X1, Y1, X2, Y2);" NL
                                       "390     PRINT FNRECT$(X1, Y1, X2, Y2);" NL
                                       "400 NEXT I" NL
@@ -176,7 +186,7 @@ static const char GRAPH_BAS[] =       "1 REM Draws some graphics" NL
                                       "470     REM Set random pen color" NL
                                       "480     PRINT FNPEN$(RND*255, RND*255, RND*255);" NL
                                       "490     REM Fill and draw ellipse" NL
-                                      "500     X = RND*640: Y = RND*480: W = RND*320: H = RND*240" NL
+                                      "500     X = RND*" SCRWIDTH ": Y = RND*" SCRHEIGHT ": W = RND*320: H = RND*240" NL
                                       "510     PRINT FNFILLELLIPSE$(X, Y, W, H);" NL
                                       "520     PRINT FNELLIPSE$(X, Y, W, H);" NL
                                       "530 NEXT I" NL
@@ -192,7 +202,7 @@ static const char GRAPH_BAS[] =       "1 REM Draws some graphics" NL
                                       "630     C = 3 + INT(RND*4): REM Number of points" NL
                                       "640     P$ = \"\"" NL
                                       "650     FOR J = 1 TO C" NL
-                                      "660         X = INT(RND*640): Y = INT(RND*480)" NL
+                                      "660         X = INT(RND*" SCRWIDTH "): Y = INT(RND*" SCRHEIGHT ")" NL
                                       "670         P$ = P$ + STR$(X) + \";\" + STR$(Y)" NL
                                       "680         IF J < C THEN P$ = P$ + \";\"" NL
                                       "690     NEXT J" NL
@@ -241,18 +251,18 @@ static const char SPRITE_BAS[] =      "1 REM Sprites demo" NL
                                       "200 PRINT FNSPRITEDEFMONO$(1, 64, 64, 0, 255, 255);" NL
                                       "210 GOSUB 20200: REM Sprite 1 data" NL
                                       "220 REM move sprites" NL
-                                      "230 X0 = 0: Y0 = 320" NL
+                                      "230 X0 = 0: Y0 = " SPRITEY0 "" NL
                                       "240 O0 = 1" NL
                                       "260 FOR I = 0 TO 900" NL
                                       "270     REM Move sprites" NL
                                       "280     PRINT FNSPRITESET$(0, \"V\", 0, X0, Y0);" NL
-                                      "290     PRINT FNSPRITESET$(1, \"V\", 0, 320 + SIN(I / 25) * 100, 200 + COS(I / 25) * 100);" NL
+                                      "290     PRINT FNSPRITESET$(1, \"V\", 0, " SPRITEX1 " + SIN(I / 25) * 100, " SPRITEY1 " + COS(I / 25) * 100);" NL
                                       "300     X0 = X0 + O0" NL
                                       "310     IF X0 > 400 THEN O0 = -1" NL
                                       "320     IF X0 < 200 THEN O0 = 1" NL
                                       "350     REM Draw starts and scroll down" NL
                                       "360     PRINT FNPEN$(255,255,255);" NL
-                                      "370     IF (I MOD 2) = 0 THEN PRINT FNPIXEL$(640*RND, 0);FNSCROLL$(0, 1);" NL
+                                      "370     IF (I MOD 2) = 0 THEN PRINT FNPIXEL$(" SCRWIDTH "*RND, 0);FNSCROLL$(0, 1);" NL
                                       "410 NEXT I" NL
                                       "420 PRINT FNSPRITESET$(0, \"H\", 0, 0, 0);" NL
                                       "430 PRINT FNSPRITESET$(1, \"H\", 0, 0, 0);" NL

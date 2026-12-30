@@ -116,6 +116,25 @@ PC: the `driveA` and `driveB` directories are normal FAT directories.
   CS = GPIO13)
 - Optional audio on GPIO25 (`SOUND.BAS`, `SAY.COM`)
 
+## ESP32-S3
+
+The app also runs on ESP32-S3 boards with a TFT display. It is tested on the Freenove ESP32-S3 Display FNK0104S
+(480x320); the Freenove FNK0115 (800x480) uses the same firmware, but it is not tested yet.
+
+- Each session has 80x26 characters on 480x320 (font 6x12), and the largest font with at least 80x25 characters on
+  bigger displays. The graphics commands of the terminal have 65536 colors, `TELNET` announces `xterm-256color`.
+- The keyboard (and the mouse) are Bluetooth LE ones: put them in pairing mode the first time.
+- The RAM of the sessions that doesn't fit in the internal memory goes to PSRAM (slower). About five or six sessions
+  can be open.
+- The sounds and the voice of `SAY.COM` come from the speaker of the board.
+- `TERM USB` uses the USB port of the board, `TERM AUX` the UART connector (TX = GPIO43, RX = GPIO44). The log messages
+  are turned off from that moment. On the FNK0115 both are the USB serial port.
+- The BASIC demos are adapted to the size of the screen and to the pins of the board (output GPIO2, input GPIO3) when
+  they are copied to drive A:. An SD card already used with an ESP32 board keeps the old ones: rename its `driveA`
+  directory to have them copied again.
+- An SD card that can't be read is not formatted: the drives are created in SPIFFS.
+- Select the target in the build command (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)).
+
 ## Build
 
 The app ships a `partitions.csv` (2 MB application + SPIFFS).
