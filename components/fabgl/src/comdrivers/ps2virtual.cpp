@@ -335,8 +335,10 @@ void PS2VirtualKeyboard::setKeys(uint8_t modifiers, uint8_t const * keys, int co
     }
   }
 
-  // then presses
-  for (int u = 0; u < 256; ++u) {
+  // then presses. Modifiers (usages 0xE0..0xE7) first: a report may contain a modifier and a key pressed together (for
+  // example the symbol keys of the small keyboards), and SHIFT must come before its key
+  for (int i = 0; i < 256; ++i) {
+    int     u    = (i + 0xE0) & 0xFF;
     uint8_t mask = 1 << (u & 7);
     if (!(m_state[u >> 3] & mask) && (newState[u >> 3] & mask)) {
       sendKey(u, true);

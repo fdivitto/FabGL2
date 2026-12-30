@@ -99,7 +99,8 @@ using fabgl::Preferences;
 #define INTERNAL_RESERVE 162000
 #define INTERNAL_BLOCK    92000
 #else
-#define INTERNAL_RESERVE  60000
+// TFT: the buffers of the view (allocated later, when the video starts), the connection of the Bluetooth keyboard, the menu
+#define INTERNAL_RESERVE (60000 + fabgl::ScanlineView::INTERNAL_RAM_NEEDED)
 #define INTERNAL_BLOCK    20000
 #endif
 
