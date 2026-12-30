@@ -33,11 +33,14 @@
   *   CS   => GPIO 13
   *
   * To change above assignment fill other paramaters of FileBrowser::mountSDCard().
+  *
+  * ESP32-S3 (Freenove ESP32-S3 Display): TFT display, Bluetooth LE keyboard, SD card slot of the board.
   */
 
 
 
 #include "esp_system.h"
+#include "esp_log.h"
 #include <string>
 
 
@@ -58,8 +61,10 @@ fabgl::UARTStream Console;
 #define SDCARD_MOUNT_PATH  "/SD"
 
 
-// Display controller (textual or bitmapped)
+// Display controller (textual or bitmapped), only for VGA
+#if FABGL_HAS_VGA
 #define USE_TEXTUAL_DISPLAYCONTROLLER
+#endif
 
 
 //////////////////////////////////////////////////////////////////////////////////
@@ -165,7 +170,9 @@ constexpr int MaxColorsIndex     = 5;
 
 // globals
 
-#ifdef USE_TEXTUAL_DISPLAYCONTROLLER
+#if !FABGL_HAS_VGA
+fabgl::TFTController     DisplayController;
+#elif defined(USE_TEXTUAL_DISPLAYCONTROLLER)
 fabgl::VGATextController DisplayController;
 #else
 fabgl::VGA16Controller   DisplayController;
@@ -290,7 +297,7 @@ void emulator_menu()
     Terminal.write("\e[6A");  // cursor UP
     Terminal.printf("\t\t\t\t\t\e[93m T \e[37m Terminal: \e[33m%s\e[K\n\r", SupportedTerminals::names()[(int)getTerminalEmu()] );
     Terminal.printf("\t\t\t\t\t\e[93m K \e[37m Keyboard Layout: \e[33m%s\e[K\n\r", SupportedLayouts::names()[getKbdLayoutIndex()] );
-    #ifndef USE_TEXTUAL_DISPLAYCONTROLLER
+    #if FABGL_HAS_VGA && !defined(USE_TEXTUAL_DISPLAYCONTROLLER)
     Terminal.printf("\t\t\t\t\t\e[93m G \e[37m CRT Mode: \e[33m%s\e[K\n\r", getEmuCRT() ? "YES" : "NO");
     #endif
     Terminal.printf("\t\t\t\t\t\e[93m C \e[37m Colors: \e[33m%s\e[K\n\r", ColorsStr[getColorsIndex()] );
@@ -444,15 +451,25 @@ void setup()
   // setup Keyboard (default configuration)
   PS2Controller.begin(PS2Preset::KeyboardPort0);
 
-  // setup VGA (default configuration with 64 colors)
+  // setup display (default configuration)
   DisplayController.begin();
 
+  #if FABGL_HAS_VGA
   if (getEmuCRT())
     DisplayController.setResolution(VGA_640x200_70HzRetro);
   else
     DisplayController.setResolution(VGA_640x200_70Hz);
 
   Terminal.begin(&DisplayController);
+  #else
+  // TFT: the whole panel, with the largest font that gives at least 80 columns and 25 rows
+  DisplayController.setResolution(nullptr);
+  Terminal.begin(&DisplayController);
+  if (DisplayController.getViewPortWidth() < 640)
+    Terminal.loadFont(&fabgl::FONT_6x12);   // 480x320: 80x26
+  else
+    Terminal.loadFont(fabgl::getPresetFontInfo(DisplayController.getViewPortWidth(), DisplayController.getViewPortHeight(), 80, 25));
+  #endif
   Terminal.connectLocally();      // to use Terminal.read(), available(), etc..
 
   Terminal.setBackgroundColor(Color::Black);
@@ -500,7 +517,8 @@ void attachDisk(int drive, void const * data)
 
 void loop()
 {
-  if (FileBrowser::mountSDCard(FORMAT_ON_FAIL, SDCARD_MOUNT_PATH))
+  // ESP32-S3: an SD card that can't be read is not formatted (the internal flash is used)
+  if (FileBrowser::mountSDCard(FORMAT_ON_FAIL && !FABGL_HAS_SDMMC, SDCARD_MOUNT_PATH))
     basepath = SDCARD_MOUNT_PATH;
   else if (FileBrowser::mountSPIFFS(FORMAT_ON_FAIL, SPIFFS_MOUNT_PATH))
     basepath = SPIFFS_MOUNT_PATH;
@@ -575,6 +593,11 @@ void loop()
 
   // CPU speed
   setupRealCPUSpeed();
+
+  #if !FABGL_HAS_VGA
+  // the log messages (Bluetooth connections...) would mix with the data of the Altair serial port
+  esp_log_level_set("*", ESP_LOG_NONE);
+  #endif
 
   CPU cpu = (getCPU() == 1 ? CPU::Z80 : CPU::i8080);
   altair.run(cpu, fabgl::MITS88Disk::BootROMAddress);

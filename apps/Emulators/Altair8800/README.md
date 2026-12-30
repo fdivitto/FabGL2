@@ -5,6 +5,7 @@ Emulator of the **MITS Altair 8800** computer with Intel 8080 or Zilog Z80 CPU, 
 Altair DOS from the disk images included in the firmware.
 
 The video output is a 80x25 text terminal (ADM-31 emulation by default) on VGA; the keyboard is a PS/2 keyboard.
+On ESP32-S3 boards the terminal is shown on a TFT display and the keyboard is a Bluetooth LE one (see ESP32-S3 below).
 
 ## Screenshots
 
@@ -116,13 +117,14 @@ The Altair has three serial boards: SIO at port 00h (TTY) and 10h (CRT) are conn
 SIO at port 12h is connected to the **USB serial port** (115200 baud). The scripts in [tools](tools) use it
 (they need Python 3 with `pyserial`, and `xmodem` for `transfile.py`: `pip3 install pyserial xmodem`):
 
-**Single files (XMODEM)**: run `PCGET` (receive) or `PCPUT` (send) on the Altair, then on the PC:
+**Single files (XMODEM)**: run `PCGET` (receive) or `PCPUT` (send) on the Altair with the option `B` (port 12h; without it
+the programs use the port of the keyboard and nothing is transferred), then on the PC:
 
 ```
-A>PCGET MYFILE.COM                                   (on the Altair)
+A>PCGET MYFILE.COM B                                 (on the Altair)
 python3 tools/transfile.py MYFILE.COM to /dev/ttyUSB0      (on the PC)
 
-A>PCPUT MBASIC.COM                                   (on the Altair)
+A>PCPUT MBASIC.COM B                                 (on the Altair)
 python3 tools/transfile.py MBASIC.COM from /dev/ttyUSB0    (on the PC)
 ```
 
@@ -134,7 +136,8 @@ python3 tools/transdisk.py mydisk.dsk to /dev/ttyUSB0      (PC -> Altair, after 
 python3 tools/transdisk.py mydisk.dsk from /dev/ttyUSB0    (Altair -> PC, start this before "S")
 ```
 
-Close any serial monitor before running the scripts.
+Close any serial monitor before running the scripts. After receiving a disk image press `CTRL` + `C` at the CP/M prompt,
+so that CP/M reads the directory of the new disk.
 
 ## What it demonstrates
 
@@ -153,6 +156,19 @@ Close any serial monitor before running the scripts.
 - PS/2 keyboard on port 0 (CLK = GPIO33, DATA = GPIO32)
 - Optional SD card (TTGO VGA32 slot: MISO = GPIO16 (2 on PICO-D4), MOSI = GPIO17 (12 on PICO-D4), CLK = GPIO14,
   CS = GPIO13)
+
+## ESP32-S3
+
+The app also runs on ESP32-S3 boards with a TFT display. It is tested on the Freenove ESP32-S3 Display FNK0104S
+(480x320); the Freenove FNK0115 (800x480) uses the same firmware, but it is not tested yet.
+
+- The terminal has 80x26 characters on 480x320 (font 6x12), and the largest font with at least 80x25 characters on
+  bigger displays. "Rows: max" in the emulator menu means 26 rows on 480x320.
+- The keyboard is a Bluetooth LE one: put it in pairing mode the first time.
+- The disk files are on the SD card of the board, otherwise in SPIFFS. An SD card that can't be read is not formatted.
+- The files are transferred through the USB port of the board, with the same scripts. The log messages are turned off
+  while the Altair is running, because they would mix with the data.
+- Select the target in the build command (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)).
 
 ## Build
 

@@ -205,8 +205,20 @@ public:
 
 private:
 
+  struct DiskState {
+    int8_t  drive;
+    bool    enabled;
+    uint8_t track;
+    int8_t  sector;
+    uint8_t pos;
+    int8_t  headLoaded;
+  };
+
   int  readByteFromDisk();
   void writeByteToDisk(int value);
+
+  void beginImageTransfer(int drive, DiskState * prevState);
+  void endImageTransfer(DiskState const & prevState);
 
   void fileFlush(FILE * file = nullptr);
   void fetchFileData(FILE * file, int position, int size);

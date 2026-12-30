@@ -42,6 +42,7 @@
 Machine::Machine()
   : m_devices(nullptr),
     m_realSpeed(false),
+    m_RAM(nullptr),
     m_menuCallback(nullptr)
 {
   m_Z80.setCallbacks(this, readByte, writeByte, readWord, writeWord, readIO, writeIO);
@@ -51,7 +52,7 @@ Machine::Machine()
 
 Machine::~Machine()
 {
-  delete [] m_RAM;
+  heap_caps_free(m_RAM);
 }
 
 
@@ -71,7 +72,10 @@ void Machine::load(int address, uint8_t const * data, int length)
 
 void Machine::attachRAM(int RAMSize)
 {
-  m_RAM = new uint8_t[RAMSize];
+  // internal RAM: with PSRAM enabled malloc() would put it there, slower
+  m_RAM = (uint8_t*) heap_caps_malloc(RAMSize, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!m_RAM)
+    m_RAM = (uint8_t*) malloc(RAMSize);
 }
 
 
@@ -91,21 +95,21 @@ void Machine::run(CPU cpu, int address)
     m_Z80.setPC(address);
   }
 
-  constexpr int timeToCheckKeyboardReset = 200000;
+  constexpr int timeToCheckKeyboardReset = 50000;  // 25ms at 2MHz
   int timeToCheckKeyboard = timeToCheckKeyboardReset;
 
+  int64_t halfMicros = 0;  // real speed: end time of the current instruction, in half microseconds
+
   while (true) {
-    int cycles = 0;
+    int cycles = nextStep(cpu);
     if (m_realSpeed) {
-      int64_t t = esp_timer_get_time();  // time in microseconds
-      cycles = nextStep(cpu);
-      if (m_realSpeed) {
-        t += cycles / 2;                 // at 2MHz each cycle last 0.5us, so instruction time is cycles*0.5, that is cycles/2
-        while (esp_timer_get_time() < t)
-          ;
-      }
-    } else {
-      cycles = nextStep(cpu);
+      // at 2MHz each cycle lasts 0.5us
+      halfMicros += cycles;
+      int64_t now = esp_timer_get_time() * 2;
+      if (now - halfMicros > 20000)
+        halfMicros = now;                // more than 10ms late (menu, disk access, just enabled...): don't recover
+      while (now < halfMicros)
+        now = esp_timer_get_time() * 2;
     }
     for (auto d = m_devices; d; d = d->next)
       d->tick(cycles);

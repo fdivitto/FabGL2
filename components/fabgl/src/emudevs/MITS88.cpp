@@ -538,12 +538,37 @@ void MITS88Disk::setDrive(int value)
 
 
 
+// selects the drive, enabled and with the head loaded (else nothing is read nor written), saving its state
+void MITS88Disk::beginImageTransfer(int drive, DiskState * prevState)
+{
+  prevState->drive   = m_drive;
+  prevState->enabled = m_enabled;
+  setDrive(drive);
+  prevState->track      = m_track[m_drive];
+  prevState->sector     = m_sector[m_drive];
+  prevState->pos        = m_pos[m_drive];
+  prevState->headLoaded = m_headLoaded[m_drive];
+  m_enabled             = true;
+  m_headLoaded[m_drive] = 0;  // 0 = loaded
+}
+
+
+void MITS88Disk::endImageTransfer(DiskState const & prevState)
+{
+  flush();
+  m_track[m_drive]      = prevState.track;
+  m_sector[m_drive]     = prevState.sector;
+  m_pos[m_drive]        = prevState.pos;
+  m_headLoaded[m_drive] = prevState.headLoaded;
+  m_enabled             = prevState.enabled;
+  m_drive               = prevState.drive;
+}
+
+
 void MITS88Disk::sendDiskImageToStream(int drive, Stream * stream)
 {
-  const int prevDrive = m_drive;
-  const int prevTrack = m_track[m_drive];
-
-  setDrive(drive);
+  DiskState prevState;
+  beginImageTransfer(drive, &prevState);
 
   for (int t = 0; t < m_tracksCount; ++t) {
     m_track[m_drive] = t;
@@ -557,18 +582,15 @@ void MITS88Disk::sendDiskImageToStream(int drive, Stream * stream)
     }
   }
 
-  setDrive(prevDrive);
-  m_track[m_drive] = prevTrack;
+  endImageTransfer(prevState);
 }
 
 
 
 void MITS88Disk::receiveDiskImageFromStream(int drive, Stream * stream)
 {
-  const int prevDrive = m_drive;
-  const int prevTrack = m_track[m_drive];
-
-  setDrive(drive);
+  DiskState prevState;
+  beginImageTransfer(drive, &prevState);
 
   for (int t = 0; t < m_tracksCount; ++t) {
     m_track[m_drive] = t;
@@ -586,8 +608,7 @@ void MITS88Disk::receiveDiskImageFromStream(int drive, Stream * stream)
     }
   }
 
-  setDrive(prevDrive);
-  m_track[m_drive] = prevTrack;
+  endImageTransfer(prevState);
 }
 
 
