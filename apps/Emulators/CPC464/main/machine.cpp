@@ -150,12 +150,16 @@ Machine::~Machine()
 }
 
 
-bool Machine::begin(uint8_t const * ROM)
+bool Machine::begin(uint8_t const * ROM, int internalReserve)
 {
   m_ROM = ROM;
   for (auto & p : m_RAM)
     if (!p) {
-      p = (uint8_t *) heap_caps_malloc(16384, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      constexpr uint32_t INTERNAL = MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL;
+      if (internalReserve && (int) heap_caps_get_free_size(INTERNAL) < internalReserve + 16384)
+        p = (uint8_t *) heap_caps_malloc(16384, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+      if (!p)
+        p = (uint8_t *) heap_caps_malloc(16384, INTERNAL);
       if (!p)
         return false;
     }

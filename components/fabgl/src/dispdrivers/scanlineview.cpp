@@ -349,6 +349,8 @@ void ScanlineView::setupMapping()
     for (int x = 0; x < m_outW; ++x)
       for (int i = 0; i < MAXTAPS; ++i)
         m_colTaps[x].index[i] ^= 2;   // DMA byte order of the raw pixels
+    for (auto & v : m_hsumValid)
+      v = false;
     for (int y = 0; y < m_outH; ++y) {
       int last = 0;
       for (int i = 0; i < MAXTAPS; ++i)
@@ -577,15 +579,49 @@ void ScanlineView::boxRows(int lastLine)
     if (!changed)
       continue;
 
-    // horizontal sums of each line of the row (fields 0..3 * WEIGHTSUM)
+    // horizontal sums of each line of the row (fields 0..3 * WEIGHTSUM). The sums of the last lines are kept: a line may be
+    // used by two rows, and many emulated screens show each line twice (equal lines, same hash: their weights are added)
     int taps = 0;
     uint32_t * hs[MAXTAPS];
     uint8_t    wv[MAXTAPS];
+    int8_t     slotTap[MAXTAPS] = { -1, -1, -1, -1 };   // item of hs that uses each block of m_hsum
     for (int i = 0; i < MAXTAPS; ++i) {
       if (!rt.weight[i])
         continue;
+      uint32_t hash = m_lineHash[rt.index[i]];
+      int slot = 0;
+      while (slot < MAXTAPS && !(m_hsumValid[slot] && m_hsumHash[slot] == hash))
+        ++slot;
+      if (slot < MAXTAPS) {
+        if (slotTap[slot] >= 0) {
+          wv[slotTap[slot]] += rt.weight[i];
+        } else {
+          slotTap[slot] = taps;
+          hs[taps] = m_hsum + slot * outW;
+          wv[taps] = rt.weight[i];
+          ++taps;
+        }
+        continue;
+      }
+      // a block not used by this row, preferably without a line needed by its next items
+      int best = -1;
+      for (slot = 0; slot < MAXTAPS; ++slot) {
+        if (slotTap[slot] >= 0)
+          continue;
+        bool needed = false;
+        for (int j = i + 1; j < MAXTAPS; ++j)
+          needed = needed || (rt.weight[j] && m_hsumValid[slot] && m_hsumHash[slot] == m_lineHash[rt.index[j]]);
+        if (best < 0 || !needed)
+          best = slot;
+        if (!needed)
+          break;
+      }
+      slot = best;
+      slotTap[slot]     = taps;
+      m_hsumHash[slot]  = hash;
+      m_hsumValid[slot] = true;
       uint8_t const * line = m_lineBuf + (rt.index[i] % RINGLINES) * m_srcW;
-      uint32_t * h = m_hsum + taps * outW;
+      uint32_t * h = m_hsum + slot * outW;
       auto packed = m_packed;
       auto ct = m_colTaps;
       for (int x = 0; x < outW; ++x, ++ct) {
@@ -599,34 +635,56 @@ void ScanlineView::boxRows(int lastLine)
       ++taps;
     }
 
-    // vertical sums (fields 0..3 * WEIGHTSUM * WEIGHTSUM) and conversion
+    // vertical sums (fields 0..3 * WEIGHTSUM * WEIGHTSUM) and conversion (pixels like the one on the left aren't converted again)
     int fy = m_outY + y;
     int x1 = m_frameW, x2 = -1;
-    for (int x = 0; x < outW; ++x) {
-      uint32_t acc = 0;
-      for (int t = 0; t < taps; ++t)
-        acc += wv[t] * hs[t][x];
-      int r = acc & 0x3ff, g = (acc >> 10) & 0x3ff, b = (acc >> 20) & 0x3ff;
-      if (m_format == Format::RGB222) {
-        uint8_t v = m_level2[r] | (m_level2[g] << 2) | (m_level2[b] << 4);
-        uint8_t * dst = m_frameRows[fy] + m_outX + x;
-        if (*dst != v) {
-          *dst = v;
-          x1 = imin(x1, x);
-          x2 = x;
+    const bool bigEndian = m_display->RGB565BigEndian();
+    auto writeRow = [&](auto dst, auto sum) __attribute__((always_inline)) {
+      uint32_t last = sum(0) + 1;
+      uint32_t c    = 0;
+      for (int x = 0; x < outW; ++x) {
+        uint32_t acc = sum(x);
+        if (acc != last) {
+          last = acc;
+          int r = acc & 0x3ff, g = (acc >> 10) & 0x3ff, b = (acc >> 20) & 0x3ff;
+          if (sizeof(*dst) == 1) {
+            c = m_level2[r] | (m_level2[g] << 2) | (m_level2[b] << 4);
+          } else {
+            c = (m_level5[r] << 11) | (m_level6[g] << 5) | m_level5[b];
+            if (bigEndian)
+              c = ((c >> 8) | (c << 8)) & 0xffff;
+          }
         }
-      } else {
-        uint16_t c = (m_level5[r] << 11) | (m_level6[g] << 5) | m_level5[b];
-        if (m_display->RGB565BigEndian())
-          c = (c >> 8) | (c << 8);
-        uint16_t * dst = (uint16_t *) m_frameRows[fy] + m_outX + x;
-        if (*dst != c) {
-          *dst = c;
-          x1 = imin(x1, x);
+        if (dst[x] != c) {
+          dst[x] = c;
+          if (x2 < 0)
+            x1 = x;
           x2 = x;
         }
       }
-    }
+    };
+    auto writePixels = [&](auto dst) __attribute__((always_inline)) {
+      uint32_t const * h0 = hs[0];
+      const uint32_t w0 = wv[0];
+      if (taps == 1) {
+        writeRow(dst, [=](int x) { return w0 * h0[x]; });
+      } else if (taps == 2) {
+        uint32_t const * h1 = hs[1];
+        const uint32_t w1 = wv[1];
+        writeRow(dst, [=](int x) { return w0 * h0[x] + w1 * h1[x]; });
+      } else {
+        writeRow(dst, [&](int x) {
+          uint32_t acc = 0;
+          for (int t = 0; t < taps; ++t)
+            acc += wv[t] * hs[t][x];
+          return acc;
+        });
+      }
+    };
+    if (m_format == Format::RGB222)
+      writePixels(m_frameRows[fy] + m_outX);
+    else
+      writePixels((uint16_t *) m_frameRows[fy] + m_outX);
     if (x2 >= 0)
       markDirty(m_outX + x1, fy, m_outX + x2, fy);
   }

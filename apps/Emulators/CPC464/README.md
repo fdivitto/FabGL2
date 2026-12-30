@@ -138,7 +138,8 @@ build command (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)); `
 automatically. The screen is shown by `fabgl::ScanlineView`, reduced when the panel is smaller than the picture. A BLE
 gamepad drives the joystick (D-pad or left stick, buttons A and B = fire).
 
-The ESP32-S3 version has been built but not tried on a board yet.
+Tested on the Freenove ESP32-S3 Display FNK0104S (480x320): the included programs run at full speed. The picture is reduced to
+480x288, or 480x318 with the small border (`F12` menu). Not tried on the FNK0115Q (800x480) yet.
 
 ## Building
 

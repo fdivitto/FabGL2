@@ -101,7 +101,8 @@ public:
 
   // allocates the RAM and the frames of the picture; false if there isn't enough memory.
   // ROM: ROM_SIZE bytes, not copied
-  bool begin(uint8_t const * ROM);
+  // internalReserve: internal RAM to leave free, the 16 KB banks that don't fit go to PSRAM (0 = only internal RAM)
+  bool begin(uint8_t const * ROM, int internalReserve = 0);
 
   // true when a file of ROM_SIZE bytes looks like the ROM of a CPC 464
   static bool validROM(uint8_t const * ROM);

@@ -288,6 +288,8 @@ private:
   uint32_t *               m_lineHash;     // hash of every source line in the previous frame
   bool                     m_ringChanged[RINGLINES];
   uint32_t *               m_hsum;         // horizontal sums of the source lines of an output row (box filter)
+  uint32_t                 m_hsumHash[MAXTAPS];   // hash of the source line of each block of m_hsum
+  bool                     m_hsumValid[MAXTAPS];
   bool                     m_forceAll;
 
   // packed channels (10 bits each) of the raw pixels, and the final conversion (see boxRows())

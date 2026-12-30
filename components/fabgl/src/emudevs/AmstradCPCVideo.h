@@ -106,7 +106,18 @@ public:
   ~AmstradCPCVideo();
 
   /**
-   * @brief Allocates the frames (internal RAM: they are read by the video interrupt)
+   * @brief Selects the memory of the frames
+   *
+   * Call it before begin(). The default is the internal RAM: with a VGA output the frames are read by the video interrupt.
+   * On TFT displays they are read by a task and PSRAM is fast enough. When there isn't enough memory of this kind the
+   * internal RAM is used.
+   *
+   * @param caps Capabilities of the memory (heap_caps_malloc()), for example MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM
+   */
+  void setFrameCaps(uint32_t caps)             { m_frameCaps = caps; }
+
+  /**
+   * @brief Allocates the frames (80 KB, see setFrameCaps())
    *
    * With little memory only one frame is allocated: the picture may show the previous and the next frame together.
    *
@@ -271,6 +282,7 @@ private:
   Line *           m_line;          // line being captured, nullptr outside the picture
   uint16_t *       m_data;
   Frame *          m_frames[2];
+  uint32_t         m_frameCaps;     // memory of the frames
   Frame *          m_back;
   Frame * volatile m_front;
   volatile uint32_t m_frameCount;

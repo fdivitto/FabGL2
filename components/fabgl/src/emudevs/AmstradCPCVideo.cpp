@@ -83,6 +83,7 @@ AmstradCPCVideo::AmstradCPCVideo()
     m_line(nullptr),
     m_data(nullptr),
     m_frames(),
+    m_frameCaps(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
     m_back(nullptr),
     m_front(nullptr),
     m_frameCount(0),
@@ -102,8 +103,11 @@ AmstradCPCVideo::~AmstradCPCVideo()
 bool AmstradCPCVideo::begin()
 {
   if (!m_frames[0]) {
-    for (int i = 0; i < 2; ++i)
-      m_frames[i] = (Frame *) heap_caps_calloc(1, sizeof(Frame), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    for (auto & f : m_frames) {
+      f = (Frame *) heap_caps_calloc(1, sizeof(Frame), m_frameCaps);
+      if (!f)
+        f = (Frame *) heap_caps_calloc(1, sizeof(Frame), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    }
     if (!m_frames[0]) {
       m_frames[0] = m_frames[1];
       m_frames[1] = nullptr;

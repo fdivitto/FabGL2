@@ -103,6 +103,13 @@ using AmstradCPCMonitor = fabgl::GraphicsAdapter::AmstradCPCMonitor;
 
 #define INTERNAL_CAPS     (MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL)
 
+#if FABGL_HAS_VGA
+#define INTERNAL_RESERVE  0        // RAM of the CPC and captured pictures always in internal RAM
+#else
+// TFT: internal RAM left to the view and the sound (allocated when the video starts), the Bluetooth keyboard and the menu
+#define INTERNAL_RESERVE  (60000 + fabgl::ScanlineView::INTERNAL_RAM_NEEDED)
+#endif
+
 
 Preferences            preferences;
 InputBox               ibox;
@@ -992,7 +999,7 @@ static void emulatorMenu()
     auto tape = machine->tape();
     char tapeState[96] = "empty";
     if (tape->isOpen())
-      snprintf(tapeState, sizeof(tapeState), "%.36s, block %d of %d", tapeName, tape->currentBlock() + 1, tape->blockCount());
+      snprintf(tapeState, sizeof(tapeState), "%.36s, block %d of %d", tapeName, fabgl::imin(tape->currentBlock() + 1, tape->blockCount()), tape->blockCount());
     char items[1000];
     snprintf(items, sizeof(items),
              "Continue;"
@@ -1218,7 +1225,11 @@ static void emulationTask(void * arg)
   auto ROM = (uint8_t const *) arg;
 
   machine = new Machine;
-  if (!machine->begin(ROM)) {
+#if !FABGL_HAS_VGA
+  // the captured pictures (80 KB) are read by the view task, not by an interrupt
+  machine->video()->setFrameCaps(MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+#endif
+  if (!machine->begin(ROM, INTERNAL_RESERVE)) {
     printf("Not enough memory\n");
     vTaskDelete(nullptr);
   }
@@ -1345,6 +1356,6 @@ extern "C" void app_main()
   // TFT: the emulation on the core without the view task (and the LCD interrupt of RGB panels)
   int core = graphicsAdapter.scanlineView()->taskCore() ^ 1;
 #endif
-  xTaskCreatePinnedToCore(emulationTask, "cpc464", 6144, ROM, 5, nullptr, core);
+  xTaskCreatePinnedToCore(emulationTask, "cpc464", 8192, ROM, 5, nullptr, core);
   vTaskDelete(nullptr);
 }
