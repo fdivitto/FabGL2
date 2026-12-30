@@ -88,6 +88,10 @@ SerialPort::SerialPort()
 }
 
 
+// the interrupt handler suspends the reception while the application, on the other core, may be resuming it
+static portMUX_TYPE s_flowControlMux = portMUX_INITIALIZER_UNLOCKED;
+
+
 void SerialPort::setCallbacks(void * args, RXReadyCallback rxReadyCallback, RXCallback rxCallback, LineStatusCallback lineStatusCallback)
 {
   m_callbackArgs       = args;
@@ -320,6 +324,12 @@ void SerialPort::setFrame(int dataLength, char parity, float stopBits)
 // enable/disable RX sending XON/XOFF and/or setting RTS
 void SerialPort::flowControl(bool enableRX)
 {
+  // room for XON, before disabling the interrupts
+  if (enableRX && m_sentXOFF && (m_flowControl == FlowControl::Software || m_flowControl == FlowControl::Hardsoft))
+    while (m_dev->status.txfifo_cnt == 0x7F)
+      ;
+
+  portENTER_CRITICAL_SAFE(&s_flowControlMux);
   bool isrEnabled = m_dev->int_ena.rxfifo_full;
   CLEAR_PERI_REG_MASK(UART_INT_ENA_REG(m_idx), UART_RXFIFO_FULL_INT_ENA_M);
   
@@ -347,6 +357,7 @@ void SerialPort::flowControl(bool enableRX)
   
   if (isrEnabled)
     SET_PERI_REG_MASK(UART_INT_ENA_REG(m_idx), UART_RXFIFO_FULL_INT_ENA_M); // enable RX FIFO full interrupt
+  portEXIT_CRITICAL_SAFE(&s_flowControlMux);
 }
 
 
@@ -419,11 +430,17 @@ void IRAM_ATTR SerialPort::uart_isr(void * arg)
   // main receive loop
   while (ser->uartGetRXFIFOCount() != 0 || dev->mem_rx_status.wr_addr != dev->mem_rx_status.rd_addr) {
     // look for enough room in input queue
-    if (ser->m_flowControl != FlowControl::None && !ser->m_rxReadyCallback(ser->m_callbackArgs, true)) {
-      ser->flowControl(false);  // suspend RX
-      // block further interrupts
-      CLEAR_PERI_REG_MASK(UART_INT_ENA_REG(idx), UART_RXFIFO_FULL_INT_ENA_M);
-      break;
+    if (ser->m_flowControl != FlowControl::None) {
+      portENTER_CRITICAL_ISR(&s_flowControlMux);
+      bool ready = ser->m_rxReadyCallback(ser->m_callbackArgs, true);
+      if (!ready) {
+        ser->flowControl(false);  // suspend RX
+        // block further interrupts, the flag stays set: the interrupt comes back as soon as flowControl(true) enables it
+        CLEAR_PERI_REG_MASK(UART_INT_ENA_REG(idx), UART_RXFIFO_FULL_INT_ENA_M);
+      }
+      portEXIT_CRITICAL_ISR(&s_flowControlMux);
+      if (!ready)
+        return;
     }
     // get char
     uint8_t r = READ_PERI_REG(UART_FIFO_REG(idx));
@@ -457,9 +474,6 @@ constexpr int RXFIFO_THRESHOLD = 16;
 // characters in the RX FIFO (128 bytes) that suspend and resume the other side (flow control)
 constexpr int RXFIFO_SUSPEND = 80;
 constexpr int RXFIFO_RESUME  = 20;
-
-// the interrupt handler suspends the reception while the application, on the other core, may be resuming it
-static portMUX_TYPE s_flowControlMux = portMUX_INITIALIZER_UNLOCKED;
 
 
 int SerialPort::uartGetRXFIFOCount()
@@ -571,6 +585,12 @@ void SerialPort::flowControl(bool enableRX)
     return;
   #endif
   auto dev = (uart_dev_t *) m_dev;
+
+  // room for XON, before disabling the interrupts
+  if (enableRX && m_sentXOFF && (m_flowControl == FlowControl::Software || m_flowControl == FlowControl::Hardsoft))
+    while (uart_ll_get_txfifo_len(dev) == 0)
+      ;
+
   portENTER_CRITICAL_SAFE(&s_flowControlMux);
   bool isrEnabled = uart_ll_get_intr_ena_status(dev) & UART_INTR_RXFIFO_FULL;
   uart_ll_disable_intr_mask(dev, RXINTR);
