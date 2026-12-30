@@ -312,6 +312,7 @@ static void R_InitTextureMapping (void)
 
 static void R_InitLightTables (void)
 {
+#ifndef FG_TRUECOLOR   // FabGL2: with the light tables R_MapPlane() computes the light of each row
   int i;
 
   // killough 4/4/98: dynamic colormaps
@@ -341,6 +342,7 @@ static void R_InitLightTables (void)
             c_zlight[t][i][j] = colormaps[t] + level;
         }
     }
+#endif
 }
 
 //
@@ -528,12 +530,18 @@ static void R_SetupFrame (player_t *player)
     cm = 0;
 
   fullcolormap = colormaps[cm];
+#ifndef FG_TRUECOLOR
   zlight = c_zlight[cm];
+#endif
 
   if (player->fixedcolormap)
     {
+#ifdef FG_TRUECOLOR
+      fixedcolormap = fullcolormap + player->fixedcolormap*LIGHTSTEPS*256;
+#else
       fixedcolormap = fullcolormap   // killough 3/20/98: use fullcolormap
         + player->fixedcolormap*256*sizeof(lighttable_t);
+#endif
     }
   else
     fixedcolormap = 0;

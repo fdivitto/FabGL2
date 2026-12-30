@@ -102,10 +102,24 @@ extern int          usegamma;
 extern void *V_Palette;
 
 #define VID_PAL15(color, weight) ((uint16_t *)V_Palette)[ (color)*VID_NUMCOLORWEIGHTS + (weight) ]
+#ifdef FG_TRUECOLOR
+#define VID_PAL16(color, weight) ((uint16_t *)V_Palette)[ (color) ]
+#else
 #define VID_PAL16(color, weight) ((uint16_t *)V_Palette)[ (color)*VID_NUMCOLORWEIGHTS + (weight) ]
+#endif
 #define VID_PAL32(color, weight) ((uint32_t *)V_Palette)[ (color)*VID_NUMCOLORWEIGHTS + (weight) ]
 
 // The available bit-depth modes
+#ifdef FG_TRUECOLOR
+// FabGL2: only the 16 bit mode is compiled
+typedef enum {
+  VID_MODE16,
+  VID_MODEMAX,
+  VID_MODE8,
+  VID_MODE15,
+  VID_MODE32,
+} video_mode_t;
+#else
 typedef enum {
   VID_MODE8,
 #ifndef NOTRUECOLOR
@@ -115,6 +129,7 @@ typedef enum {
 #endif
   VID_MODEMAX
 } video_mode_t;
+#endif
 
 extern video_mode_t default_videomode;
 extern video_mode_t current_videomode;
@@ -128,6 +143,9 @@ video_mode_t V_GetMode(void);
 int V_GetModePixelDepth(video_mode_t mode);
 int V_GetNumPixelBits(void);
 int V_GetPixelDepth(void);
+#ifdef FG_TRUECOLOR
+void V_BuildLightTables(int paletteNum);
+#endif
 
 // V_CopyRect
 typedef void (*V_CopyRect_f)(int srcx,  int srcy,  int srcscrn,

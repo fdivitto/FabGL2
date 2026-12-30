@@ -22,6 +22,7 @@
 
 // Freedoom: the PrBoom engine (prboom-go of Retro-Go, main/src) playing the Freedoom IWAD from the SD card.
 // This file connects PrBoom to FabGL: VGA output, PS/2 keyboard and mouse, sound effects, SD card.
+// ESP32-S3 (FG_TRUECOLOR): TFT output with 65536 colors, Bluetooth LE keyboard and mouse, I2S sound.
 
 
 #include <stdio.h>
@@ -56,6 +57,25 @@ static void multi_heap_free(multi_heap_handle_t, void *) { }
 extern "C" void doom_main(char const * iwad);
 
 
+#ifndef FG_TRUECOLOR
+#define FG_TRUECOLOR 0
+#endif
+
+
+// prboom-go runs with 8 KB of stack in Retro-Go. The clipping arrays on the stack grow with the screen width
+#if FG_TRUECOLOR
+#define DOOM_TASK_STACK  16384
+#else
+#define DOOM_TASK_STACK  12288
+#endif
+
+// core of the Doom task. ESP32: core 1 has the VGA interrupt. ESP32-S3: core 0 has the display and Bluetooth tasks
+#define DOOM_CORE   (FG_TRUECOLOR ? 1 : 0)
+#define MUSIC_CORE  (DOOM_CORE ^ 1)
+
+
+#if !FG_TRUECOLOR
+
 // Doom 320x200 is shown inside a 320x240 screen, each Doom pixel is drawn as two VGA pixels (640x240): the two pixels
 // get different colors when the Doom color is between two RGB222 levels (horizontal dithering)
 // 640x480 timing (accepted by every monitor), each line shown twice
@@ -64,11 +84,14 @@ extern "C" void doom_main(char const * iwad);
 #define SCREEN_LINES  240
 #define TOP_LINE      ((SCREEN_LINES - FG_SCREEN_HEIGHT) / 2)
 
-// prboom-go runs with 8 KB of stack in Retro-Go
-#define DOOM_TASK_STACK  12288
-
-
 fabgl::VGADirectController DisplayController;
+
+#else
+
+fabgl::Display16Controller DisplayController;
+
+#endif
+
 fabgl::PS2Controller       PS2Controller;
 fabgl::SoundGenerator      SoundGenerator;
 
@@ -76,6 +99,15 @@ fabgl::SoundGenerator      SoundGenerator;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
 // video
+
+
+#if !FG_TRUECOLOR
+
+
+int fg_screenWidth()    { return FG_SCREEN_WIDTH; }
+int fg_screenHeight()   { return FG_SCREEN_HEIGHT; }
+
+void * fg_lightTableMalloc(size_t size)   { return nullptr; }
 
 
 // frame buffer Doom draws into
@@ -119,44 +151,16 @@ static void IRAM_ATTR drawScanlines(void * arg, uint8_t * dest, int scanLine)
 }
 
 
-// CPU time used by the music rendering (microseconds since the last statistics)
-static volatile uint32_t  s_musicTimeUS;
-
-
 uint8_t * fg_frameBuffer()
 {
   return s_drawBuffer;
 }
 
-static void printStaticAreaInfo();
 
-
-void fg_present()
+static void showFrame(int redrawnRows)
 {
   for (int i = 0; i < SHOW_CHUNKS; ++i)
     memcpy(s_showChunks[i], s_drawBuffer + i * SHOW_CHUNK_LINES * FG_SCREEN_WIDTH, SHOW_CHUNK_LINES * FG_SCREEN_WIDTH);
-
-  // statistics on the serial console every 5 seconds
-  static int64_t  statStart  = 0;
-  static int      statFrames = 0;
-  int64_t now = esp_timer_get_time();
-  ++statFrames;
-  if (statStart == 0) {
-    statStart  = now;
-    statFrames = 0;
-  } else if (now - statStart >= 5000000) {
-    printf("Freedoom: %.1f fps, music %.1f%% of core 1, internal free %d KB (largest %d KB), PSRAM free %d KB (largest %d KB)\n",
-           statFrames * 1000000.0 / (now - statStart),
-           s_musicTimeUS * 100.0 / (now - statStart),
-           (int)(heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024),
-           (int)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024),
-           (int)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
-           (int)(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
-    printStaticAreaInfo();
-    statStart  = now;
-    statFrames = 0;
-    s_musicTimeUS = 0;
-  }
 }
 
 
@@ -230,16 +234,173 @@ static void initVideo()
 }
 
 
+static void clearScreen()
+{
+  // gray scale palette: 255 = white
+  uint8_t pal[768];
+  for (int i = 0; i < 256; ++i)
+    pal[i * 3] = pal[i * 3 + 1] = pal[i * 3 + 2] = i;
+  fg_setPalette(pal);
+  for (int i = 0; i < SHOW_CHUNKS; ++i)
+    memset(s_showChunks[i], 0, SHOW_CHUNK_LINES * FG_SCREEN_WIDTH);
+}
+
+
+static inline void setPixel(int x, int y, bool on)
+{
+  s_showRows[y][x] = on ? 255 : 0;
+}
+
+
+static void messageDrawn() { }
+
+
+#else  // FG_TRUECOLOR
+
+
+// RGB565 frame buffers in PSRAM: Doom draws into the first, the display shows the second (they may be swapped)
+static uint16_t *    s_drawBuffer;
+static uint16_t *    s_showBuffer;
+static uint8_t * *   s_showRows;      // for each display row the row of s_showBuffer
+static int           s_width;         // resolution of Doom
+static int           s_height;
+static int           s_scale;         // display pixels for each Doom pixel
+
+
+int fg_screenWidth()    { return s_width; }
+int fg_screenHeight()   { return s_height; }
+
+
+uint8_t * fg_frameBuffer()
+{
+  return (uint8_t *) s_drawBuffer;
+}
+
+
+// RGB565 light tables: the most accessed memory of the renderer. Taken at the start, later there is no internal block so big
+#define LIGHT_TABLE_SIZE  ((32 * 2 + 1) * 256 * sizeof(uint16_t))    // LIGHTROWS (r_main.h) rows of 256 colors
+static void * s_lightTable;
+
+
+void * fg_lightTableMalloc(size_t size)
+{
+  if (s_lightTable && size <= LIGHT_TABLE_SIZE)
+    return s_lightTable;
+  void * ptr = heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!ptr)
+    ptr = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!ptr)
+    fg_fatal("Not enough memory");
+  return ptr;
+}
+
+
+// SPI panels (big endian pixels), one Doom pixel = one display pixel
+static void IRAM_ATTR convertRowSwap(void * context, uint8_t const * row, int x1, int x2, uint16_t * dest)
+{
+  uint16_t const * src = (uint16_t const *) row + x1;
+  int count = x2 - x1 + 1;
+  if (((uintptr_t) src & 2) && count) {
+    *dest++ = __builtin_bswap16(*src++);
+    --count;
+  }
+  for (; count >= 2; count -= 2, src += 2, dest += 2) {
+    uint32_t v = *(uint32_t const *) src;
+    dest[0] = __builtin_bswap16(v);
+    dest[1] = __builtin_bswap16(v >> 16);
+  }
+  if (count)
+    *dest = __builtin_bswap16(*src);
+}
+
+
+// RGB panels, one Doom pixel = two display pixels (called by the LCD interrupt)
+static void IRAM_ATTR convertRowDouble(void * context, uint8_t const * row, int x1, int x2, uint16_t * dest)
+{
+  uint16_t const * src = (uint16_t const *) row;
+  for (int x = x1; x <= x2; ++x)
+    *dest++ = src[x >> 1];
+}
+
+
+static void setShownRows()
+{
+  for (int y = 0; y < s_height * s_scale; ++y)
+    s_showRows[y] = (uint8_t *) (s_showBuffer + y / s_scale * s_width);
+}
+
+
+static void showFrame(int redrawnRows)
+{
+  // the previous frame must be completely sent, Doom draws while it is transferred
+  DisplayController.waitUpdate();
+  if (redrawnRows > 0) {
+    std::swap(s_drawBuffer, s_showBuffer);
+    setShownRows();
+    int offset = redrawnRows * s_width;
+    memcpy(s_drawBuffer + offset, s_showBuffer + offset, (s_height - redrawnRows) * s_width * sizeof(uint16_t));
+  } else
+    memcpy(s_showBuffer, s_drawBuffer, s_width * s_height * sizeof(uint16_t));
+  // marks the whole screen as changed and wakes up the display task at once (markAllDirty() is seen within 10 ms)
+  fabgl::Primitive p(fabgl::PrimitiveCmd::Refresh, fabgl::Rect(0, 0, s_width * s_scale - 1, s_height * s_scale - 1));
+  DisplayController.addPrimitive(p);
+}
+
+
+static void initVideo()
+{
+  // 480x320: one Doom pixel for each display pixel. 800x480: 400x240, doubled
+  s_scale  = DisplayController.isRGBPanel() ? 2 : 1;
+  s_width  = DisplayController.getViewPortWidth()  / s_scale;
+  s_height = DisplayController.getViewPortHeight() / s_scale;
+
+  size_t size  = s_width * s_height * sizeof(uint16_t);
+  s_drawBuffer = (uint16_t *) heap_caps_aligned_calloc(64, 1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  s_showBuffer = (uint16_t *) heap_caps_aligned_calloc(64, 1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  // read by the LCD interrupt
+  s_showRows   = (uint8_t * *) heap_caps_malloc(s_height * s_scale * sizeof(uint8_t *), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!s_drawBuffer || !s_showBuffer || !s_showRows) {
+    printf("Freedoom: not enough memory for the frame buffers\n");
+    abort();
+  }
+  setShownRows();
+
+  DisplayController.setExternalFrame(s_showRows, s_scale == 1 ? convertRowSwap : convertRowDouble, nullptr);
+  printf("Freedoom: %d x %d, 65536 colors\n", s_width, s_height);
+}
+
+
+static void clearScreen()
+{
+  memset(s_showBuffer, 0, s_width * s_height * sizeof(uint16_t));
+}
+
+
+static inline void setPixel(int x, int y, bool on)
+{
+  s_showBuffer[y * s_width + x] = on ? 0xffff : 0;
+}
+
+
+static void messageDrawn()
+{
+  DisplayController.markAllDirty();
+}
+
+
+#endif  // FG_TRUECOLOR
+
+
 // draws a text in the shown frame buffer (before Doom starts or on fatal errors)
 // long lines are wrapped at the spaces (the screen has room for 40 characters)
-static void drawText(int x, int y, char const * text, uint8_t color)
+static void drawText(int x, int y, char const * text)
 {
   auto font = &fabgl::FONT_8x8;
   int const left = x;
   for (; *text; ++text, x += 8) {
     if (*text == ' ' && x > left) {
       int wordLen = strcspn(text + 1, " \n");
-      if (x + 8 + wordLen * 8 > FG_SCREEN_WIDTH - left) {
+      if (x + 8 + wordLen * 8 > fg_screenWidth() - left) {
         x = left - 8;
         y += 10;
         continue;
@@ -253,22 +414,51 @@ static void drawText(int x, int y, char const * text, uint8_t color)
     uint8_t const * glyph = font->data + (uint8_t)(*text) * 8;
     for (int gy = 0; gy < 8; ++gy)
       for (int gx = 0; gx < 8; ++gx)
-        if (x + gx >= 0 && x + gx < FG_SCREEN_WIDTH && y + gy >= 0 && y + gy < FG_SCREEN_HEIGHT)
-          s_showRows[y + gy][x + gx] = (glyph[gy] & (0x80 >> gx)) ? color : 0;
+        if (x + gx >= 0 && x + gx < fg_screenWidth() && y + gy >= 0 && y + gy < fg_screenHeight())
+          setPixel(x + gx, y + gy, glyph[gy] & (0x80 >> gx));
   }
 }
 
 
 static void showMessage(char const * text)
 {
-  // gray scale palette: 255 = white
-  uint8_t pal[768];
-  for (int i = 0; i < 256; ++i)
-    pal[i * 3] = pal[i * 3 + 1] = pal[i * 3 + 2] = i;
-  fg_setPalette(pal);
-  for (int i = 0; i < SHOW_CHUNKS; ++i)
-    memset(s_showChunks[i], 0, SHOW_CHUNK_LINES * FG_SCREEN_WIDTH);
-  drawText(8, 8, text, 255);
+  clearScreen();
+  drawText(8, 8, text);
+  messageDrawn();
+}
+
+
+// CPU time used by the music rendering (microseconds since the last statistics)
+static volatile uint32_t  s_musicTimeUS;
+
+static void printStaticAreaInfo();
+
+
+void fg_present(int redrawnRows)
+{
+  showFrame(redrawnRows);
+
+  // statistics on the serial console every 5 seconds
+  static int64_t  statStart  = 0;
+  static int      statFrames = 0;
+  int64_t now = esp_timer_get_time();
+  ++statFrames;
+  if (statStart == 0) {
+    statStart  = now;
+    statFrames = 0;
+  } else if (now - statStart >= 5000000) {
+    printf("Freedoom: %.1f fps, music %.1f%% of core %d, internal free %d KB (largest %d KB), PSRAM free %d KB (largest %d KB)\n",
+           statFrames * 1000000.0 / (now - statStart),
+           s_musicTimeUS * 100.0 / (now - statStart), MUSIC_CORE,
+           (int)(heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024),
+           (int)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024),
+           (int)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+           (int)(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024));
+    printStaticAreaInfo();
+    statStart  = now;
+    statFrames = 0;
+    s_musicTimeUS = 0;
+  }
 }
 
 
@@ -416,9 +606,14 @@ bool fg_nextEvent(fg_event_t * event)
 // sound effects
 
 
-// music samples (8 bit) rendered by musicTask (producer) and read by DoomSfxGenerator::getSample() (consumer)
+// music samples (8 bit, 16 bit with the I2S output) rendered by musicTask (producer) and read by DoomSfxGenerator (consumer)
 #define MUSIC_RING_SIZE   2048    // power of 2, 128 ms at 16 KHz
-static int8_t             s_musicRing[MUSIC_RING_SIZE];
+#if FG_TRUECOLOR
+typedef int16_t MusicSample;
+#else
+typedef int8_t  MusicSample;
+#endif
+static MusicSample        s_musicRing[MUSIC_RING_SIZE];
 static volatile uint32_t  s_musicHead;
 static volatile uint32_t  s_musicTail;
 
@@ -444,7 +639,8 @@ public:
 
   void setFrequency(int value) { }
 
-  int getSample() {
+  // sum of the sound effects, 16 bit
+  int mixEffects() {
     int sum = 0;
     for (int i = 0; i < FG_SFX_CHANNELS; ++i) {
       Channel & c = channels[i];
@@ -459,17 +655,40 @@ public:
         c.pos += c.step;
       }
     }
-    // two full volume sounds reach full scale
-    sum >>= 8;
-    // music (16 bit, rendered by musicTask)
+    return sum;
+  }
+
+  // next sample of the music, rendered by musicTask
+  int nextMusicSample() {
     uint32_t tail = s_musicTail;
-    if (tail != s_musicHead) {
-      sum += s_musicRing[tail];
-      s_musicTail = (tail + 1) & (MUSIC_RING_SIZE - 1);
-    }
+    if (tail == s_musicHead)
+      return 0;
+    int value = s_musicRing[tail];
+    s_musicTail = (tail + 1) & (MUSIC_RING_SIZE - 1);
+    return value;
+  }
+
+#if FG_TRUECOLOR
+
+  int getSample16() {
+    int sum = (mixEffects() + nextMusicSample()) * volume() / 127;
+    return sum < -32767 ? -32767 : (sum > 32767 ? 32767 : sum);
+  }
+
+  int getSample() {
+    return getSample16() >> 8;
+  }
+
+#else
+
+  int getSample() {
+    // two full volume sounds reach full scale
+    int sum = (mixEffects() >> 8) + nextMusicSample();
     sum = sum * volume() / 127;
     return sum < -128 ? -128 : (sum > 127 ? 127 : sum);
   }
+
+#endif
 
 };
 
@@ -535,7 +754,7 @@ void fg_musicUnlock()
 }
 
 
-// renders the music into the ring buffer, on core 1 (core 0 runs Doom)
+// renders the music into the ring buffer, on the core not used by Doom
 static void musicTask(void * arg)
 {
   static int16_t stereo[MUSIC_BLOCK * 2];
@@ -549,7 +768,7 @@ static void musicTask(void * arg)
     doom_musicRender(stereo, MUSIC_BLOCK);
     uint32_t head = s_musicHead;
     for (int i = 0; i < MUSIC_BLOCK; ++i) {
-      s_musicRing[head] = (stereo[i * 2] + stereo[i * 2 + 1]) >> 9;   // mono, 8 bit
+      s_musicRing[head] = (stereo[i * 2] + stereo[i * 2 + 1]) >> (17 - 8 * sizeof(MusicSample));   // mono
       head = (head + 1) & (MUSIC_RING_SIZE - 1);
     }
     s_musicHead = head;
@@ -560,7 +779,7 @@ static void musicTask(void * arg)
 
 void fg_musicStart()
 {
-  xTaskCreatePinnedToCore(musicTask, "music", 4096, nullptr, 3, nullptr, 1);
+  xTaskCreatePinnedToCore(musicTask, "music", 4096, nullptr, 3, nullptr, MUSIC_CORE);
 }
 
 
@@ -587,7 +806,7 @@ static void initSound()
 // overwritten. Converted patches are not kept here: every bank switch writes back and empties the whole PSRAM cache
 // (esp_himem_unmap()), done for every patch it slowed down the game.
 
-#if !FABGL_EMULATED
+#if !FABGL_EMULATED && CONFIG_IDF_TARGET_ESP32
 
 #include "esp32/himem.h"
 
@@ -710,7 +929,7 @@ void fg_lumpCacheStore(int lump, size_t lumpCount, void const * src, size_t size
 }
 
 
-#else  // FABGL_EMULATED
+#else  // FabGL Emulator, and ESP32-S3: it maps the whole PSRAM (up to 32 MB)
 
 static void initLumpCache() { }
 int fg_lumpCacheRead(int, void *, size_t) { return 0; }
@@ -731,7 +950,11 @@ void fg_lumpCacheStore(int, size_t, void const *, size_t) { }
 // area. In the main heap they ended up scattered among the cached lumps: at the next level the free PSRAM was split
 // (a level needing a 491 KB block failed with 2.2 MB free). Blocks with an owner are lumps (static while locked, then
 // cache): they stay in the main heap, where they are freed when a level is loaded.
+#if FG_TRUECOLOR
+#define STATIC_AREA_SIZE    (1536 * 1024)  // larger visplanes and wipe screens (480x320, 16 bit pixels)
+#else
 #define STATIC_AREA_SIZE    (768 * 1024)   // measured: up to 653 KB used in 8 levels of demos
+#endif
 
 // zone tags (z_zone.h)
 enum { ZONE_TAG_STATIC = 1, ZONE_TAG_LEVEL = 4 };
@@ -854,9 +1077,14 @@ static void downloadIWAD()
   fabgl::InputBox      ibox;
   fabgl::uiDarkTheme   theme(fabgl::uiThemeAccent::Orange);
 
+#if FG_TRUECOLOR
+  ibox.begin(&DisplayController);
+  theme.setupPalette(&DisplayController);
+#else
   // 4 colors: the frame buffer must leave enough internal RAM to WiFi and TLS
   ibox.begin(VGA_640x480_60Hz, 512, 384, 4);
   theme.setupPalette(static_cast<fabgl::VGA4Controller *>(ibox.getDisplayController()));
+#endif
   ibox.setBackgroundColor(theme.ink(fabgl::uiThemeInk::Desktop));
   theme.apply(&ibox);
 
@@ -885,7 +1113,17 @@ static void downloadIWAD()
 
 extern "C" void app_main()
 {
+#if FG_TRUECOLOR
+  s_lightTable = heap_caps_malloc(LIGHT_TABLE_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+#endif
+
   PS2Controller.begin(fabgl::PS2Preset::KeyboardPort0_MousePort1, fabgl::KbdMode::CreateVirtualKeysQueue);
+
+#if FG_TRUECOLOR
+  // whole panel. The frame buffer of the controller is used only by the download dialogs
+  DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  fabgl::beginDisplay16(&DisplayController, nullptr);
+#endif
 
   bool sdOK = fabgl::FileBrowser::mountSDCard(false, "/SD", 8);
 
@@ -915,8 +1153,7 @@ extern "C" void app_main()
 
   heap_caps_malloc_extmem_enable(0);
 
-  // Doom runs on core 0: core 1 has the VGA interrupt
-  if (xTaskCreatePinnedToCore(doomTask, "doom", DOOM_TASK_STACK, nullptr, 1, nullptr, 0) != pdPASS)
+  if (xTaskCreatePinnedToCore(doomTask, "doom", DOOM_TASK_STACK, nullptr, 1, nullptr, DOOM_CORE) != pdPASS)
     fg_fatal("Freedoom\n\nNot enough memory.");
 
   vTaskDelete(nullptr);

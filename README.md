@@ -220,7 +220,7 @@ The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards wi
 I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
 480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
 both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest, ChordFinder and SoundScope (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth, DrumMachine and FabBASIC.
-AppleII, CPC464, VIC20, FabBASICRunner and CPUSimulator run on ESP32-S3 too: they are tested only on the FNK0104S.
+AppleII, CPC464, VIC20, Freedoom, FabBASICRunner and CPUSimulator run on ESP32-S3 too: they are tested only on the FNK0104S.
 With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then `sdkconfig.defaults.esp32s3`.
 Select the target in the same command that builds and flashes, inside the app folder:
 
@@ -281,7 +281,7 @@ Complete games: sprites and collision detection, sampled sounds, joystick and mo
 |---|---|
 | [ClassicRacer](apps/Games/ClassicRacer) | Two-player retro racing game (keyboard, mouse or joystick) |
 | [ElMuro](apps/Games/ElMuro) | Brick-breaker game rendered line by line with `VGADirectController` |
-| [Freedoom](apps/Games/Freedoom) | Doom (PrBoom engine) with the Freedoom game data: VGA, PS/2 keyboard and mouse, sound effects and OPL2 music |
+| [Freedoom](apps/Games/Freedoom) | Doom (PrBoom engine) with the Freedoom game data: VGA (65536 colors on the TFT displays), keyboard and mouse, sound effects and OPL2 music |
 | [SpaceInvaders](apps/Games/SpaceInvaders) | Arcade shoot-'em-up game with sprites and sampled sounds |
 
 ### [Music](apps/Music)

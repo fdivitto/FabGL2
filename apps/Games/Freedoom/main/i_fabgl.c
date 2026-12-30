@@ -40,6 +40,9 @@
 #include "lprintf.h"
 #include "st_stuff.h"
 #include "r_fps.h"
+#include "r_main.h"
+#include "r_draw.h"
+#include "r_state.h"
 #include "mus2mid.h"
 #include "oplplayer.h"
 
@@ -113,9 +116,25 @@ void I_UpdateNoBlit(void)
 }
 
 
+#ifdef FG_TRUECOLOR
+// set by D_Display()
+bool I_ViewRedrawn;
+#endif
+
+
 void I_FinishUpdate(void)
 {
-  fg_present();
+#ifdef FG_TRUECOLOR
+  // when the whole player view was drawn again the buffers are swapped: only the rows below it are copied
+  fg_present(I_ViewRedrawn ? viewheight : 0);
+  I_ViewRedrawn = false;
+  if (screens[0].data != fg_frameBuffer()) {
+    screens[0].data = fg_frameBuffer();
+    R_InitBuffer(scaledviewwidth, viewheight);
+  }
+#else
+  fg_present(0);
+#endif
 }
 
 
@@ -132,9 +151,11 @@ void I_EndDisplay(void)
 
 void I_SetPalette(int pal)
 {
+#ifndef FG_TRUECOLOR   // the 16 bit pixels are already colors
   uint8_t * palette = V_BuildPalette(pal, 24);
   fg_setPalette(palette);
   Z_Free(palette);
+#endif
   current_palette = pal;
 }
 
@@ -144,17 +165,19 @@ void I_InitGraphics(void)
   for (int i = 0; i < 3; i++) {
     screens[i].width      = SCREENWIDTH;
     screens[i].height     = SCREENHEIGHT;
-    screens[i].byte_pitch = SCREENWIDTH;
+    screens[i].byte_pitch = SCREENWIDTH * V_GetPixelDepth();
+    screens[i].short_pitch = SCREENWIDTH;
   }
 
-  // the main screen is in internal RAM
+  // the main screen is in internal RAM (PSRAM with 16 bit pixels)
   screens[0].data        = fg_frameBuffer();
   screens[0].not_on_heap = true;
 
   // status bar
   screens[4].width      = SCREENWIDTH;
   screens[4].height     = ST_SCALED_HEIGHT + 1;
-  screens[4].byte_pitch = SCREENWIDTH;
+  screens[4].byte_pitch = SCREENWIDTH * V_GetPixelDepth();
+  screens[4].short_pitch = SCREENWIDTH;
 }
 
 
@@ -490,8 +513,8 @@ void doom_main(char const * iwad)
   s_argv[myargc++] = iwad;
   s_argv[myargc]   = NULL;
 
-  SCREENWIDTH  = FG_SCREEN_WIDTH;
-  SCREENHEIGHT = FG_SCREEN_HEIGHT;
+  SCREENWIDTH  = fg_screenWidth();
+  SCREENHEIGHT = fg_screenHeight();
 
   Z_Init();
   D_DoomMain();

@@ -91,7 +91,11 @@ static int spanstart[MAX_SCREENHEIGHT];                // killough 2/8/98
 // texture mapping
 //
 
+#ifdef FG_TRUECOLOR
+static int planelight;   // light level of the sector (0 = darkest)
+#else
 static const lighttable_t **planezlight;
+#endif
 static fixed_t planeheight;
 
 // killough 2/8/98: make variables static
@@ -161,11 +165,22 @@ static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
   if (!(dsvars->colormap = fixedcolormap))
     {
       dsvars->z = distance;
+#ifdef FG_TRUECOLOR
+      // FabGL2: same light of R_InitLightTables(), without its 128 distance steps
+      int level = (LIGHTLEVELS-1-planelight)*2*NUMCOLORMAPS*LIGHTSTEPS/LIGHTLEVELS
+                  - (int)((160u << (32-LIGHTSCALESHIFT-1)) * LIGHTSTEPS / ((unsigned)distance + (1 << (LIGHTZSHIFT-1))));
+      if (level < 0)
+        level = 0;
+      if (level > NUMCOLORMAPS*LIGHTSTEPS-1)
+        level = NUMCOLORMAPS*LIGHTSTEPS-1;
+      dsvars->colormap = dsvars->nextcolormap = fullcolormap + level*256;
+#else
       index = distance >> LIGHTZSHIFT;
       if (index >= MAXLIGHTZ )
         index = MAXLIGHTZ-1;
       dsvars->colormap = planezlight[index];
       dsvars->nextcolormap = planezlight[index+1 >= MAXLIGHTZ ? MAXLIGHTZ-1 : index+1];
+#endif
     }
   else
    {
@@ -432,7 +447,11 @@ static void R_DoDrawPlane(visplane_t *pl)
   light = 0;
 
       stop = pl->maxx + 1;
+#ifdef FG_TRUECOLOR
+      planelight = light;
+#else
       planezlight = zlight[light];
+#endif
       pl->top[pl->minx-1] = pl->top[stop] = 0xffff; // dropoff overflow (FabGL2: 16 bit)
 
       for (x = pl->minx ; x <= stop ; x++)

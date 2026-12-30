@@ -45,6 +45,10 @@
 #include "i_video.h"
 #include "r_filter.h"
 #include "lprintf.h"
+#ifdef FG_TRUECOLOR
+#include "r_data.h"
+#include "../doomfabgl.h"
+#endif
 
 static const byte gammatbl[] = {
   0x02, 0x03, 0x03, 0x04, 0x04, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x07, 0x07, 0x07, 0x07, 0x08,
@@ -566,12 +570,70 @@ void *V_BuildPalette(int paletteNum, int bitdepth)
 }
 
 
+#ifdef FG_TRUECOLOR
+
+// FabGL2: light tables. The original engine darkens a color choosing the most similar of the 256 palette colors, from
+// 32 colormaps. Here every light level is the real color multiplied by the light, in RGB565: LIGHTROWS rows of 256
+// colors for each colormap. The first row is the plain palette (V_Palette), used by the 2D drawing.
+void V_BuildLightTables(int paletteNum)
+{
+  static unsigned short * tables;
+  // 10 bit level -> RGB565 component, gamma included
+  unsigned short *red = malloc(3 * 1024 * sizeof(*red)), *green = red + 1024, *blue = green + 1024;
+
+  if (!tables) {
+    tables = fg_lightTableMalloc(numcolormaps * LIGHTROWS * 256 * sizeof(*tables));
+    V_Palette = tables;
+    for (int t = 0; t < numcolormaps; t++)
+      colormaps[t] = tables + t * LIGHTROWS * 256;
+  }
+
+  for (int i = 0; i < 1024; i++) {
+    // interpolated gamma table
+    int a = i >> 2, b = MIN(a + 1, 255), f = i & 3;
+    int v = (gammatbl[a] * (4 - f) + gammatbl[b] * f) * usegamma;
+    v = MIN(i + MIN(v, i * 4), 1023);   // the table adds a constant to black too: keep it black
+    red[i]   = ((v * 31 + 511) / 1023) << 11;
+    green[i] = ((v * 63 + 511) / 1023) << 5;
+    blue[i]  = (v * 31 + 511) / 1023;
+  }
+
+  int pplump = W_GetNumForName("PLAYPAL");
+  const byte *playpal = W_CacheLumpNum(pplump);
+  const byte *pal = playpal + MIN(paletteNum * 768, W_LumpLength(pplump) - 768);
+
+  for (int t = 0; t < numcolormaps; t++) {
+    const byte *map = R_ColormapLump(t);
+    unsigned short *dest = tables + t * LIGHTROWS * 256;
+    for (int l = 0; l < NUMCOLORMAPS * LIGHTSTEPS; l++) {
+      int light = (NUMCOLORMAPS * LIGHTSTEPS - l) * 1023 / (NUMCOLORMAPS * LIGHTSTEPS);   // 1023 * 255 = level 1023
+      for (int c = 0; c < 256; c++) {
+        const byte *rgb = pal + map[c] * 3;
+        *dest++ = red[rgb[0] * light >> 8] | green[rgb[1] * light >> 8] | blue[rgb[2] * light >> 8];
+      }
+    }
+    for (int c = 0; c < 256; c++) {
+      const byte *rgb = pal + map[32 * 256 + c] * 3;
+      *dest++ = red[rgb[0] << 2] | green[rgb[1] << 2] | blue[rgb[2] << 2];
+    }
+    R_UnlockColormapLump(t);
+  }
+
+  W_UnlockLumpNum(pplump);
+  free(red);
+}
+
+#endif
+
 //
 // V_SetPalette
 //
 void V_SetPalette(int pal)
 {
-  #ifndef NOTRUECOLOR
+  #ifdef FG_TRUECOLOR
+  if (colormaps)
+    V_BuildLightTables(pal);
+  #elif !defined(NOTRUECOLOR)
   if (V_GetMode() != VID_MODE8) {
     if (V_Palette) Z_Free(V_Palette);
     V_Palette = V_BuildPalette(pal, V_GetNumPixelBits());
@@ -661,8 +723,13 @@ static void NULL_DrawBackground(const char *flatname, int n) {}
 static void NULL_DrawNumPatch(int x, int y, int scrn, int lump, int cm, enum patch_translation_e flags) {}
 static void NULL_PlotPixel(int scrn, int x, int y, byte color) {}
 
+#ifdef FG_TRUECOLOR
+video_mode_t default_videomode = VID_MODE16;
+video_mode_t current_videomode = VID_MODE16;
+#else
 video_mode_t default_videomode = VID_MODE8;
 video_mode_t current_videomode = VID_MODE8;
+#endif
 
 V_CopyRect_f V_CopyRect = NULL_CopyRect;
 V_FillRect_f V_FillRect = NULL_FillRect;

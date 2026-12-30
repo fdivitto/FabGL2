@@ -307,6 +307,11 @@ void D_Display (void)
   D_BuildNewTiccmds();
 #endif
 
+#ifdef FG_TRUECOLOR
+  // FabGL2: the next frame draws the whole view again
+  I_ViewRedrawn = viewactive && !wipe && viewwidth == SCREENWIDTH;
+#endif
+
   // normal update
   if (!wipe)
     I_FinishUpdate ();              // page flip or blit buffer

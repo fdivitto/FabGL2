@@ -41,6 +41,7 @@
 #include "r_bsp.h"
 #include "r_things.h"
 #include "p_tick.h"
+#include "v_video.h"
 #include "lprintf.h"  // jff 08/03/98 - declaration of lprintf
 #include "p_tick.h"
 
@@ -376,10 +377,31 @@ static void R_InitColormaps(void)
   lastcolormaplump  = W_CheckNumForName("C_END");
   numcolormaps = MAX(lastcolormaplump - firstcolormaplump, 1);
   colormaps = Z_Malloc(sizeof(*colormaps) * numcolormaps, PU_STATIC, 0);
+#ifdef FG_TRUECOLOR
+  V_BuildLightTables(0);   // sets colormaps[]
+#else
   colormaps[0] = W_CacheLumpName("COLORMAP");
   for (int i = 1; i<numcolormaps; i++)
     colormaps[i] = W_CacheLumpNum(i+firstcolormaplump);
+#endif
 }
+
+#ifdef FG_TRUECOLOR
+static int R_ColormapLumpNum(int t)
+{
+  return t ? t + firstcolormaplump : W_GetNumForName("COLORMAP");
+}
+
+const byte *R_ColormapLump(int t)
+{
+  return W_CacheLumpNum(R_ColormapLumpNum(t));
+}
+
+void R_UnlockColormapLump(int t)
+{
+  W_UnlockLumpNum(R_ColormapLumpNum(t));
+}
+#endif
 
 // killough 4/4/98: get colormap number from name
 // killough 4/11/98: changed to return -1 for illegal names
@@ -428,6 +450,13 @@ const lighttable_t* R_ColourMap(int lightlevel, fixed_t spryscale)
      * precision until the final step, so slight scale differences can count
      * against slight light level variations.
      */
+#ifdef FG_TRUECOLOR
+    // FabGL2: same formula, LIGHTSTEPS levels for each colormap
+    return fullcolormap + between(0,NUMCOLORMAPS*LIGHTSTEPS-1,
+          ((256-lightlevel)*2*NUMCOLORMAPS*LIGHTSTEPS/256) - 4*LIGHTSTEPS
+          - (FixedMul(spryscale,pspriteiscale)/2*LIGHTSTEPS >> LIGHTSCALESHIFT)
+          )*256;
+#endif
     return fullcolormap + between(0,NUMCOLORMAPS-1,
           ((256-lightlevel)*2*NUMCOLORMAPS/256) - 4
           - (FixedMul(spryscale,pspriteiscale)/2 >> LIGHTSCALESHIFT)

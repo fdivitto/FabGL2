@@ -273,6 +273,24 @@ static void R_RenderSegLoop (void)
   R_SetDefaultDrawColumnVars(&dcvars);
 
   rendered_segs++;
+
+#ifdef FG_TRUECOLOR
+  // FabGL2: the textures are locked once for the whole wall, the neighbour columns are used only by the filters
+  const int NEIGHBOURS = drawvars.filterwall != RDRAW_FILTER_POINT;
+  const rpatch_t *midpatch = midtexture    ? R_CacheTextureCompositePatchNum(midtexture)    : NULL;
+  const rpatch_t *toppatch = toptexture    ? R_CacheTextureCompositePatchNum(toptexture)    : NULL;
+  const rpatch_t *botpatch = bottomtexture ? R_CacheTextureCompositePatchNum(bottomtexture) : NULL;
+  #define CACHETEXTURE(t)  t##_PATCH
+  #define midtexture_PATCH     midpatch
+  #define toptexture_PATCH     toppatch
+  #define bottomtexture_PATCH  botpatch
+  #define UNLOCKTEXTURE(t)
+#else
+  #define NEIGHBOURS 1
+  #define CACHETEXTURE(t)   R_CacheTextureCompositePatchNum(t)
+  #define UNLOCKTEXTURE(t)  R_UnlockTextureCompositePatchNum(t)
+#endif
+
   for ( ; rw_x < rw_stopx ; rw_x++)
     {
 
@@ -336,6 +354,7 @@ static void R_RenderSegLoop (void)
           texturecolumn >>= FRACBITS;
 
           dcvars.colormap = R_ColourMap(rw_lightlevel,rw_scale);
+          if (NEIGHBOURS)
           dcvars.nextcolormap = R_ColourMap(rw_lightlevel+1,rw_scale); // for filtering -- POPE
           dcvars.z = rw_scale; // for filtering -- POPE
 
@@ -350,13 +369,15 @@ static void R_RenderSegLoop (void)
           dcvars.yl = yl;     // single sided line
           dcvars.yh = yh;
           dcvars.texturemid = rw_midtexturemid;
-          tex_patch = R_CacheTextureCompositePatchNum(midtexture);
+          tex_patch = CACHETEXTURE(midtexture);
           dcvars.source = R_GetTextureColumn(tex_patch, texturecolumn);
+          if (NEIGHBOURS) {
           dcvars.prevsource = R_GetTextureColumn(tex_patch, texturecolumn-1);
           dcvars.nextsource = R_GetTextureColumn(tex_patch, texturecolumn+1);
+          }
           dcvars.texheight = midtexheight;
           colfunc (&dcvars);
-          R_UnlockTextureCompositePatchNum(midtexture);
+          UNLOCKTEXTURE(midtexture);
           tex_patch = NULL;
           ceilingclip[rw_x] = viewheight;
           floorclip[rw_x] = -1;
@@ -379,13 +400,15 @@ static void R_RenderSegLoop (void)
                   dcvars.yl = yl;
                   dcvars.yh = mid;
                   dcvars.texturemid = rw_toptexturemid;
-                  tex_patch = R_CacheTextureCompositePatchNum(toptexture);
+                  tex_patch = CACHETEXTURE(toptexture);
                   dcvars.source = R_GetTextureColumn(tex_patch,texturecolumn);
+                  if (NEIGHBOURS) {
                   dcvars.prevsource = R_GetTextureColumn(tex_patch,texturecolumn-1);
                   dcvars.nextsource = R_GetTextureColumn(tex_patch,texturecolumn+1);
+                  }
                   dcvars.texheight = toptexheight;
                   colfunc (&dcvars);
-                  R_UnlockTextureCompositePatchNum(toptexture);
+                  UNLOCKTEXTURE(toptexture);
                   tex_patch = NULL;
                   ceilingclip[rw_x] = mid;
                 }
@@ -413,13 +436,15 @@ static void R_RenderSegLoop (void)
                   dcvars.yl = mid;
                   dcvars.yh = yh;
                   dcvars.texturemid = rw_bottomtexturemid;
-                  tex_patch = R_CacheTextureCompositePatchNum(bottomtexture);
+                  tex_patch = CACHETEXTURE(bottomtexture);
                   dcvars.source = R_GetTextureColumn(tex_patch, texturecolumn);
+                  if (NEIGHBOURS) {
                   dcvars.prevsource = R_GetTextureColumn(tex_patch, texturecolumn-1);
                   dcvars.nextsource = R_GetTextureColumn(tex_patch, texturecolumn+1);
+                  }
                   dcvars.texheight = bottomtexheight;
                   colfunc (&dcvars);
-                  R_UnlockTextureCompositePatchNum(bottomtexture);
+                  UNLOCKTEXTURE(bottomtexture);
                   tex_patch = NULL;
                   floorclip[rw_x] = mid;
                 }
@@ -448,6 +473,15 @@ static void R_RenderSegLoop (void)
       topfrac += topstep;
       bottomfrac += bottomstep;
     }
+
+#ifdef FG_TRUECOLOR
+  if (midpatch)
+    R_UnlockTextureCompositePatchNum(midtexture);
+  if (toppatch)
+    R_UnlockTextureCompositePatchNum(toptexture);
+  if (botpatch)
+    R_UnlockTextureCompositePatchNum(bottomtexture);
+#endif
 }
 
 // killough 5/2/98: move from r_main.c, made static, simplified

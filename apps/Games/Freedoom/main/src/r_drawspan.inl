@@ -63,8 +63,18 @@
   #define GETCOL_POINT(col) VID_PAL15(GETDEPTHMAP(col), VID_COLORWEIGHTMASK)
   #define GETCOL_LINEAR(col) filter_getFilteredForSpan15(GETDEPTHMAP, xfrac, yfrac)
 #elif (R_DRAWSPAN_PIPELINE_BITS == 16)
+#ifdef FG_TRUECOLOR
+  #define GETCOL_POINT(col) GETDEPTHMAP(col)
+  #define GETCOL_LINEAR(col) filter_blend565( \
+    GETDEPTHMAP(source[((xfrac >> 16) & 63) | ((yfrac >> 10) & 4032)]), \
+    GETDEPTHMAP(source[(((xfrac + FRACUNIT) >> 16) & 63) | ((yfrac >> 10) & 4032)]), \
+    GETDEPTHMAP(source[((xfrac >> 16) & 63) | (((yfrac + FRACUNIT) >> 10) & 4032)]), \
+    GETDEPTHMAP(source[(((xfrac + FRACUNIT) >> 16) & 63) | (((yfrac + FRACUNIT) >> 10) & 4032)]), \
+    (xfrac >> 11) & 31, (yfrac >> 11) & 31)
+#else
   #define GETCOL_POINT(col) VID_PAL16(GETDEPTHMAP(col), VID_COLORWEIGHTMASK)
   #define GETCOL_LINEAR(col) filter_getFilteredForSpan16(GETDEPTHMAP, xfrac, yfrac)
+#endif
 #elif (R_DRAWSPAN_PIPELINE_BITS == 32)
   #define GETCOL_POINT(col) VID_PAL32(GETDEPTHMAP(col), VID_COLORWEIGHTMASK)
   #define GETCOL_LINEAR(col) filter_getFilteredForSpan32(GETDEPTHMAP, xfrac, yfrac)
@@ -96,7 +106,7 @@ static void R_DRAWSPAN_FUNCNAME(draw_span_vars_t *dsvars)
   const fixed_t xstep = dsvars->xstep;
   const fixed_t ystep = dsvars->ystep;
   const byte *source = dsvars->source;
-  const byte *colormap = dsvars->colormap;
+  const lighttable_t *colormap = dsvars->colormap;
   SCREENTYPE *dest = drawvars.TOPLEFT + dsvars->y*drawvars.PITCH + dsvars->x1;
 #if (R_DRAWSPAN_PIPELINE & (RDC_DITHERZ|RDC_BILINEAR))
   const int y = dsvars->y;
@@ -104,7 +114,7 @@ static void R_DRAWSPAN_FUNCNAME(draw_span_vars_t *dsvars)
 #endif
 #if (R_DRAWSPAN_PIPELINE & RDC_DITHERZ)
   const int fracz = (dsvars->z >> 12) & 255;
-  const byte *dither_colormaps[2] = { dsvars->colormap, dsvars->nextcolormap };
+  const lighttable_t *dither_colormaps[2] = { dsvars->colormap, dsvars->nextcolormap };
 #endif
 
   while (count) {

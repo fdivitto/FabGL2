@@ -113,6 +113,22 @@ byte *filter_getScale2xQuadColors(byte e, byte b, byte f, byte h, byte d);
   VID_PAL15( depthmap(source[(texV)>>FRACBITS]),              ((0xffff-filter_fracu)*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS) ) + \
   VID_PAL15( depthmap(nextsource[(texV)>>FRACBITS]),          (filter_fracu*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS) ))
 
+#ifdef FG_TRUECOLOR
+// FabGL2: bilinear interpolation of four RGB565 colors (u, v = 0..31), green in the upper half word
+static inline unsigned int filter_blend565(unsigned int c00, unsigned int c10, unsigned int c01, unsigned int c11,
+                                           unsigned int u, unsigned int v)
+{
+  c00 = (c00 | (c00 << 16)) & 0x07e0f81f;
+  c10 = (c10 | (c10 << 16)) & 0x07e0f81f;
+  c01 = (c01 | (c01 << 16)) & 0x07e0f81f;
+  c11 = (c11 | (c11 << 16)) & 0x07e0f81f;
+  c00 = ((c00 * (32 - u) + c10 * u) >> 5) & 0x07e0f81f;
+  c01 = ((c01 * (32 - u) + c11 * u) >> 5) & 0x07e0f81f;
+  c00 = ((c00 * (32 - v) + c01 * v) >> 5) & 0x07e0f81f;
+  return (c00 | (c00 >> 16)) & 0xffff;
+}
+#endif
+
 // Same as for column but wrapping at 64
 #define filter_getFilteredForSpan32(depthmap, texU, texV) ( \
   VID_PAL32( depthmap(source[ ((((texU)+FRACUNIT)>>16)&0x3f) | ((((texV)+FRACUNIT)>>10)&0xfc0)]),  (unsigned int)(((texU)&0xffff)*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS)) + \

@@ -46,7 +46,10 @@
 #define NODEHSUPPORT
 
 /* Define to remove true color support (keep 8bit palette only) */
+/* FabGL2: FG_TRUECOLOR (ESP32-S3, see CMakeLists.txt) = 16 bit frame buffer, light computed in RGB565 */
+#ifndef FG_TRUECOLOR
 #define NOTRUECOLOR
+#endif
 
 /* Define to bundle prboom.wad (minus the trig tables, which we always include) */
 #define PRBOOMWAD

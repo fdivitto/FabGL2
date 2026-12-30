@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 
-// Doom screen size
+// Doom screen size (ESP32: 8 bit pixels. ESP32-S3, FG_TRUECOLOR: 16 bit pixels, see fg_screenWidth())
 #define FG_SCREEN_WIDTH   320
 #define FG_SCREEN_HEIGHT  200
 
@@ -22,11 +22,17 @@ extern "C" {
 
 // video
 
-// frame buffer Doom draws into (FG_SCREEN_WIDTH x FG_SCREEN_HEIGHT, 8 bit palette indexes, internal RAM)
+// size of the frame buffer: 320x200, or the resolution chosen for the display (FG_TRUECOLOR)
+int fg_screenWidth(void);
+int fg_screenHeight(void);
+
+// frame buffer Doom draws into (8 bit palette indexes, or RGB565 with FG_TRUECOLOR)
 uint8_t * fg_frameBuffer(void);
 
-// shows the frame buffer
-void fg_present(void);
+// shows the frame buffer.
+// FG_TRUECOLOR: redrawnRows > 0 means that Doom draws again completely the first redrawnRows rows at the next frame: the
+// frame buffer is not copied but swapped (fg_frameBuffer() changes)
+void fg_present(int redrawnRows);
 
 // sets the 256 colors palette (768 bytes, R G B)
 void fg_setPalette(uint8_t const * rgb);
@@ -86,6 +92,9 @@ void fg_sleepUS(uint32_t us);
 // allocator of the Doom zone blocks (PSRAM)
 void * fg_zoneMalloc(size_t size, int tag, void ** user);
 void fg_zoneFree(void * ptr);
+
+// memory of the RGB565 light tables (FG_TRUECOLOR): internal RAM when possible
+void * fg_lightTableMalloc(size_t size);
 
 // second level cache of the lumps read from the SD card (upper 4 MB of an 8 MB PSRAM, when present)
 int fg_lumpCacheRead(int lump, void * dest, size_t size);

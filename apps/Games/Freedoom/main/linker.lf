@@ -16,3 +16,8 @@ entries:
   f_finale (extram_bss)
   p_saveg (extram_bss)
   p_setup (extram_bss)
+  # ESP32-S3: the music runs on the other core and the 64 KB data cache is enough for its tables. The internal RAM is
+  # needed by the light tables and by Bluetooth
+  if IDF_TARGET_ESP32S3 = y:
+    dbopl (extram_bss)
+    opl (extram_bss)

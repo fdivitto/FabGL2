@@ -5,6 +5,12 @@ idf_component_register(SRC_DIRS "." "src"
                        REQUIRES fabgl esp_psram esp_timer
                        LDFRAGMENTS "linker.lf")
 
+# ESP32-S3 (TFT display): 65536 colors. PrBoom draws 16 bit pixels at the resolution of the display and the light is
+# computed on the real colors, not on the 256 of the palette
+if(IDF_TARGET STREQUAL "esp32s3")
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE FG_TRUECOLOR=1)
+endif()
+
 # PrBoom is old C code: build it as prboom-go does
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/i_fabgl.c PROPERTIES COMPILE_OPTIONS "-DHAVE_CONFIG_H;-std=gnu17")
 file(GLOB prboom_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c")

@@ -15,7 +15,7 @@ programmer. The games in <code>apps/Games</code> use each of them.</p>
     an ESP32 with PSRAM and an SD card: the game data (<code>freedoom1.wad</code>, 28 MB) is downloaded from
     www.fabglib.org over WiFi the first time. Doom draws
     320x200 pixels with 256 colors: a <code>VGADirectController</code> callback shows each Doom pixel as two VGA pixels
-    whose 64 colors mix to the nearest shade. Sound effects are mixed in a <code>SoundGenerator</code> waveform, the
+    whose 64 colors mix to the nearest shade. On an ESP32-S3 with a TFT display it draws 480x320 pixels in 65536 colors. Sound effects are mixed in a <code>SoundGenerator</code> waveform, the
     music is an emulated OPL2 chip rendered by a task on the second core. Keyboard and mouse work as on a PC.</li>
 </ul>
 

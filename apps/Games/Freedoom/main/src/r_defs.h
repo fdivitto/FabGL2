@@ -298,7 +298,12 @@ typedef struct
 // from darkening PLAYPAL to all black.
 // Could use even more than 32 levels.
 
+#ifdef FG_TRUECOLOR
+// FabGL2: a row of a light table gives directly the RGB565 color of each palette index (see V_BuildLightTables())
+typedef unsigned short lighttable_t;
+#else
 typedef byte  lighttable_t;
+#endif
 
 //
 // Masked 2s linedefs

@@ -98,6 +98,13 @@ extern const lighttable_t *fixedcolormap;
 
 #define NUMCOLORMAPS 32
 
+#ifdef FG_TRUECOLOR
+// FabGL2: light levels between two original colormaps, and rows of a light table (the last one is the inverse map of
+// the invulnerability)
+#define LIGHTSTEPS   2
+#define LIGHTROWS    (NUMCOLORMAPS * LIGHTSTEPS + 1)
+#endif
+
 //
 // Utility functions.
 //

@@ -76,8 +76,13 @@ typedef enum {
 // when multiple screen sizes are supported
 
 // proff 08/17/98: Changed for high-res
+#ifdef FG_TRUECOLOR
+#define MAX_SCREENWIDTH  480
+#define MAX_SCREENHEIGHT 320
+#else
 #define MAX_SCREENWIDTH  320
 #define MAX_SCREENHEIGHT 240
+#endif
 
 // SCREENWIDTH and SCREENHEIGHT define the visible size
 // #define SCREENWIDTH 320

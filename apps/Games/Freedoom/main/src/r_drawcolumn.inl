@@ -45,7 +45,11 @@
 
 #define GETDESTCOLOR8(col) (col)
 #define GETDESTCOLOR15(col) (col)
+#if defined(FG_TRUECOLOR) && (R_DRAWCOLUMN_PIPELINE & RDC_TRANSLUCENT)
+#define GETDESTCOLOR16(col) blendTranslucent(*dest, (col))
+#else
 #define GETDESTCOLOR16(col) (col)
+#endif
 #define GETDESTCOLOR32(col) (col)
 
 #if (R_DRAWCOLUMN_PIPELINE & RDC_TRANSLATED)
@@ -64,20 +68,42 @@
   #endif
 #endif
 
+// FabGL2: with FG_TRUECOLOR the light tables contain RGB565 colors, without light the color is in the palette
+#if (R_DRAWCOLUMN_PIPELINE & RDC_NOCOLMAP)
+  #define GETCOL565(col) VID_PAL16(GETCOL8_MAPPED(col), 0)
+#else
+  #define GETCOL565(col) GETCOL8_DEPTH(col)
+#endif
+
 #if (R_DRAWCOLUMN_PIPELINE & RDC_BILINEAR)
  #define GETCOL8(frac, nextfrac) GETCOL8_DEPTH(filter_getDitheredForColumn(x,y,frac,nextfrac))
  #define GETCOL15(frac, nextfrac) filter_getFilteredForColumn15(GETCOL8_DEPTH,frac,nextfrac)
+#ifdef FG_TRUECOLOR
+ #define GETCOL16(frac, nextfrac) filter_blend565( \
+   GETCOL565(source[(frac)>>FRACBITS]),     GETCOL565(nextsource[(frac)>>FRACBITS]), \
+   GETCOL565(source[(nextfrac)>>FRACBITS]), GETCOL565(nextsource[(nextfrac)>>FRACBITS]), \
+   filter_fracu >> 11, ((frac) >> 11) & 31)
+#else
  #define GETCOL16(frac, nextfrac) filter_getFilteredForColumn16(GETCOL8_DEPTH,frac,nextfrac)
+#endif
  #define GETCOL32(frac, nextfrac) filter_getFilteredForColumn32(GETCOL8_DEPTH,frac,nextfrac)
 #elif (R_DRAWCOLUMN_PIPELINE & RDC_ROUNDED)
  #define GETCOL8(frac, nextfrac) GETCOL8_DEPTH(filter_getRoundedForColumn(frac,nextfrac))
  #define GETCOL15(frac, nextfrac) VID_PAL15(GETCOL8_DEPTH(filter_getRoundedForColumn(frac,nextfrac)), VID_COLORWEIGHTMASK)
+#ifdef FG_TRUECOLOR
+ #define GETCOL16(frac, nextfrac) GETCOL565(filter_getRoundedForColumn(frac,nextfrac))
+#else
  #define GETCOL16(frac, nextfrac) VID_PAL16(GETCOL8_DEPTH(filter_getRoundedForColumn(frac,nextfrac)), VID_COLORWEIGHTMASK)
+#endif
  #define GETCOL32(frac, nextfrac) VID_PAL32(GETCOL8_DEPTH(filter_getRoundedForColumn(frac,nextfrac)), VID_COLORWEIGHTMASK)
 #else
  #define GETCOL8(frac, nextfrac) GETCOL8_DEPTH(source[(frac)>>FRACBITS])
  #define GETCOL15(frac, nextfrac) VID_PAL15(GETCOL8_DEPTH(source[(frac)>>FRACBITS]), VID_COLORWEIGHTMASK)
+#ifdef FG_TRUECOLOR
+ #define GETCOL16(frac, nextfrac) GETCOL565(source[(frac)>>FRACBITS])
+#else
  #define GETCOL16(frac, nextfrac) VID_PAL16(GETCOL8_DEPTH(source[(frac)>>FRACBITS]), VID_COLORWEIGHTMASK)
+#endif
  #define GETCOL32(frac, nextfrac) VID_PAL32(GETCOL8_DEPTH(source[(frac)>>FRACBITS]), VID_COLORWEIGHTMASK)
 #endif
 
@@ -208,6 +234,21 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
     if (count <= 0) return;  
   }
 
+#ifdef FG_TRUECOLOR
+  // FabGL2: the column is written directly into the frame buffer. It is in PSRAM: the cache keeps the rows touched by a
+  // column for the next ones, the buffer of 4 columns used by the 8 bit mode would only copy each pixel twice
+  const int destpitch = drawvars.short_pitch;
+  dest = drawvars.short_topleft + dcvars->yl*destpitch + dcvars->x;
+  #if (R_DRAWCOLUMN_PIPELINE & RDC_FUZZ)
+  for (++count; count--; dest += destpitch) {
+    unsigned int col = dest[fuzzoffset[fuzzpos]];
+    *dest = GETBLENDED16_9406(col, 0);
+    if (++fuzzpos == FUZZTABLE)
+      fuzzpos = 0;
+  }
+  #endif
+#else
+  #define destpitch 4
   // Framebuffer destination address.
    // SoM: MAGIC
    {
@@ -244,6 +285,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
       }
       temp_x += 1;
    }
+#endif
 
 // do nothing else when drawin fuzz columns
 #if (!(R_DRAWCOLUMN_PIPELINE & RDC_FUZZ))
@@ -257,7 +299,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 #endif
 #if (R_DRAWCOLUMN_PIPELINE & RDC_DITHERZ)
     const int fracz = (dcvars->z >> 6) & 255;
-    const byte *dither_colormaps[2] = { dcvars->colormap, dcvars->nextcolormap };
+    const lighttable_t *dither_colormaps[2] = { dcvars->colormap, dcvars->nextcolormap };
 #endif
 #if (R_DRAWCOLUMN_PIPELINE & RDC_BILINEAR)
   #if (R_DRAWCOLUMN_PIPELINE_BITS == 8)
@@ -288,7 +330,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
       while(count--) {
         *dest = GETDESTCOLOR(GETCOL(frac & FIXEDT_128MASK, (frac+FRACUNIT) & FIXEDT_128MASK));
         INCY(y);
-        dest += 4;
+        dest += destpitch;
         frac += fracstep;
       }
     } else if (dcvars->texheight == 0) {
@@ -296,7 +338,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
       while (count--) {
         *dest = GETDESTCOLOR(GETCOL(frac, (frac+FRACUNIT)));
         INCY(y);
-        dest += 4;
+        dest += destpitch;
         frac += fracstep;
       }
     } else {
@@ -306,11 +348,11 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
         while ((count-=2)>=0) { // texture height is a power of 2 -- killough
           *dest = GETDESTCOLOR(GETCOL(frac & fixedt_heightmask, (frac+FRACUNIT) & fixedt_heightmask));
           INCY(y);
-          dest += 4;
+          dest += destpitch;
           frac += fracstep;
           *dest = GETDESTCOLOR(GETCOL(frac & fixedt_heightmask, (frac+FRACUNIT) & fixedt_heightmask));
           INCY(y);
-          dest += 4;
+          dest += destpitch;
           frac += fracstep;
         }
         if (count & 1)
@@ -344,7 +386,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 
           *dest = GETDESTCOLOR(GETCOL(frac, nextfrac));
           INCY(y);
-          dest += 4;
+          dest += destpitch;
           INCFRAC(frac);
 #if (R_DRAWCOLUMN_PIPELINE & (RDC_BILINEAR|RDC_ROUNDED))
           INCFRAC(nextfrac); 
@@ -362,6 +404,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 #undef GETDESTCOLOR8
 #undef GETDESTCOLOR
 #undef GETCOL8_MAPPED
+#undef GETCOL565
 #undef GETCOL8_DEPTH
 #undef GETCOL32
 #undef GETCOL16
@@ -373,6 +416,8 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 #undef COLTYPE
 #undef TEMPBUF
 #undef SCREENTYPE
+
+#undef destpitch
 
 #undef R_DRAWCOLUMN_FUNCNAME
 #undef R_DRAWCOLUMN_PIPELINE

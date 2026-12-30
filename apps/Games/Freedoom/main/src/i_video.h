@@ -62,4 +62,9 @@ void I_StartTic(void);
  */
 void I_StartFrame(void);
 
+#ifdef FG_TRUECOLOR
+// FabGL2: the frame shown by the next I_FinishUpdate() has a player view as wide as the screen, drawn again at each frame
+extern bool I_ViewRedrawn;
+#endif
+
 #endif

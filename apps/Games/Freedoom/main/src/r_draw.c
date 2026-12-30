@@ -90,8 +90,10 @@ typedef enum
 
 static int    temp_x = 0;
 static int    tempyl[4], tempyh[4];
+#ifndef FG_TRUECOLOR   // the columns are written directly into the frame buffer
 static byte           byte_tempbuf[MAX_SCREENHEIGHT * 4];
-#ifndef NOTRUECOLOR
+#endif
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
 static unsigned short short_tempbuf[MAX_SCREENHEIGHT * 4];
 static unsigned int   int_tempbuf[MAX_SCREENHEIGHT * 4];
 #endif
@@ -100,7 +102,7 @@ static int    temptype = COL_NONE;
 static int    commontop, commonbot;
 static const byte *temptranmap = NULL;
 // SoM 7-28-04: Fix the fuzz problem.
-static const byte   *tempfuzzmap;
+static const lighttable_t *tempfuzzmap;
 
 //
 // Spectre/Invisibility.
@@ -124,6 +126,13 @@ static const int fuzzoffset_org[FUZZTABLE] = {
 static int fuzzoffset[FUZZTABLE];
 
 static int fuzzpos = 0;
+
+// FabGL2: with FG_TRUECOLOR the drawing functions (named ...8) write 16 bit pixels
+#ifdef FG_TRUECOLOR
+#define SCREENBITS 16
+#else
+#define SCREENBITS 8
+#endif
 
 // render pipelines
 #define RDC_STANDARD      1
@@ -212,28 +221,37 @@ void R_ResetColumnBuffer(void)
    R_FlushQuadColumn   = R_QuadFlushError;
 }
 
+#ifdef FG_TRUECOLOR
+
+static inline unsigned short blendTranslucent(unsigned int col1, unsigned int col2)
+{
+  return GETBLENDED16_3268(col1, col2);
+}
+
+#else   // functions flushing the buffer of 4 columns
+
 #define R_DRAWCOLUMN_PIPELINE RDC_STANDARD
-#define R_DRAWCOLUMN_PIPELINE_BITS 8
+#define R_DRAWCOLUMN_PIPELINE_BITS SCREENBITS
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWhole8
 #define R_FLUSHHEADTAIL_FUNCNAME R_FlushHT8
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuad8
 #include "r_drawflush.inl"
 
 #define R_DRAWCOLUMN_PIPELINE RDC_TRANSLUCENT
-#define R_DRAWCOLUMN_PIPELINE_BITS 8
+#define R_DRAWCOLUMN_PIPELINE_BITS SCREENBITS
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWholeTL8
 #define R_FLUSHHEADTAIL_FUNCNAME R_FlushHTTL8
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuadTL8
 #include "r_drawflush.inl"
 
 #define R_DRAWCOLUMN_PIPELINE RDC_FUZZ
-#define R_DRAWCOLUMN_PIPELINE_BITS 8
+#define R_DRAWCOLUMN_PIPELINE_BITS SCREENBITS
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWholeFuzz8
 #define R_FLUSHHEADTAIL_FUNCNAME R_FlushHTFuzz8
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuadFuzz8
 #include "r_drawflush.inl"
 
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
 #define R_DRAWCOLUMN_PIPELINE RDC_STANDARD
 #define R_DRAWCOLUMN_PIPELINE_BITS 15
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWhole15
@@ -297,6 +315,8 @@ void R_ResetColumnBuffer(void)
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuadFuzz32
 #include "r_drawflush.inl"
 #endif
+#endif  // FG_TRUECOLOR
+
 //
 // R_DrawColumn
 //
@@ -315,14 +335,14 @@ byte translationtables[3 * 256];
 #define R_DRAWCOLUMN_PIPELINE_TYPE RDC_PIPELINE_STANDARD
 #define R_DRAWCOLUMN_PIPELINE_BASE RDC_STANDARD
 
-#define R_DRAWCOLUMN_PIPELINE_BITS 8
+#define R_DRAWCOLUMN_PIPELINE_BITS SCREENBITS
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawColumn8 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWhole8
 #define R_FLUSHHEADTAIL_FUNCNAME R_FlushHT8
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuad8
 #include "r_drawcolpipeline.inl"
 
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
 #define R_DRAWCOLUMN_PIPELINE_BITS 15
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawColumn15 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWhole15
@@ -363,14 +383,14 @@ byte translationtables[3 * 256];
 #define R_DRAWCOLUMN_PIPELINE_TYPE RDC_PIPELINE_TRANSLUCENT
 #define R_DRAWCOLUMN_PIPELINE_BASE RDC_TRANSLUCENT
 
-#define R_DRAWCOLUMN_PIPELINE_BITS 8
+#define R_DRAWCOLUMN_PIPELINE_BITS SCREENBITS
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawTLColumn8 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWholeTL8
 #define R_FLUSHHEADTAIL_FUNCNAME R_FlushHTTL8
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuadTL8
 #include "r_drawcolpipeline.inl"
 
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
 #define R_DRAWCOLUMN_PIPELINE_BITS 15
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawTLColumn15 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWholeTL15
@@ -409,14 +429,14 @@ byte translationtables[3 * 256];
 #define R_DRAWCOLUMN_PIPELINE_TYPE RDC_PIPELINE_TRANSLATED
 #define R_DRAWCOLUMN_PIPELINE_BASE RDC_TRANSLATED
 
-#define R_DRAWCOLUMN_PIPELINE_BITS 8
+#define R_DRAWCOLUMN_PIPELINE_BITS SCREENBITS
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawTranslatedColumn8 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWhole8
 #define R_FLUSHHEADTAIL_FUNCNAME R_FlushHT8
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuad8
 #include "r_drawcolpipeline.inl"
 
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
 #define R_DRAWCOLUMN_PIPELINE_BITS 15
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawTranslatedColumn15 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWhole15
@@ -454,14 +474,14 @@ byte translationtables[3 * 256];
 #define R_DRAWCOLUMN_PIPELINE_TYPE RDC_PIPELINE_FUZZ
 #define R_DRAWCOLUMN_PIPELINE_BASE RDC_FUZZ
 
-#define R_DRAWCOLUMN_PIPELINE_BITS 8
+#define R_DRAWCOLUMN_PIPELINE_BITS SCREENBITS
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawFuzzColumn8 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWholeFuzz8
 #define R_FLUSHHEADTAIL_FUNCNAME R_FlushHTFuzz8
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuadFuzz8
 #include "r_drawcolpipeline.inl"
 
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
 #define R_DRAWCOLUMN_PIPELINE_BITS 15
 #define R_DRAWCOLUMN_FUNCNAME_COMPOSITE(postfix) R_DrawFuzzColumn15 ## postfix
 #define R_FLUSHWHOLE_FUNCNAME R_FlushWholeFuzz15
@@ -535,7 +555,7 @@ static R_DrawColumn_f drawcolumnfuncs[VID_MODEMAX][RDRAW_FILTER_MAXFILTERS][RDRA
        R_DrawFuzzColumn8_RoundedUV_LinearZ,},
     },
   },
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
   {
     {
       {NULL, NULL, NULL, NULL,},
@@ -714,6 +734,10 @@ void R_InitTranslationTables (void)
 #define MAXTRANS 3
   byte transtocolour[MAXTRANS];
 
+#ifdef FG_TRUECOLOR
+  const byte *colormaps[1] = { R_ColormapLump(0) };   // the palette indexes, not the light table
+#endif
+
   // killough 5/2/98:
   // Remove dependency of colormaps aligned on 256-byte boundary
 
@@ -740,6 +764,9 @@ void R_InitTranslationTables (void)
       }
     else  // Keep all other colors as is.
       translationtables[i]=translationtables[i+256]=translationtables[i+512]=i;
+#ifdef FG_TRUECOLOR
+  R_UnlockColormapLump(0);
+#endif
 }
 
 //
@@ -756,36 +783,36 @@ void R_InitTranslationTables (void)
 //
 
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan8_PointUV_PointZ
-#define R_DRAWSPAN_PIPELINE_BITS 8
+#define R_DRAWSPAN_PIPELINE_BITS SCREENBITS
 #define R_DRAWSPAN_PIPELINE (RDC_STANDARD)
 #include "r_drawspan.inl"
 
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan8_PointUV_LinearZ
-#define R_DRAWSPAN_PIPELINE_BITS 8
+#define R_DRAWSPAN_PIPELINE_BITS SCREENBITS
 #define R_DRAWSPAN_PIPELINE (RDC_STANDARD | RDC_DITHERZ)
 #include "r_drawspan.inl"
 
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan8_LinearUV_PointZ
-#define R_DRAWSPAN_PIPELINE_BITS 8
+#define R_DRAWSPAN_PIPELINE_BITS SCREENBITS
 #define R_DRAWSPAN_PIPELINE (RDC_STANDARD | RDC_BILINEAR)
 #include "r_drawspan.inl"
 
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan8_LinearUV_LinearZ
-#define R_DRAWSPAN_PIPELINE_BITS 8
+#define R_DRAWSPAN_PIPELINE_BITS SCREENBITS
 #define R_DRAWSPAN_PIPELINE (RDC_STANDARD | RDC_BILINEAR | RDC_DITHERZ)
 #include "r_drawspan.inl"
 
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan8_RoundedUV_PointZ
-#define R_DRAWSPAN_PIPELINE_BITS 8
+#define R_DRAWSPAN_PIPELINE_BITS SCREENBITS
 #define R_DRAWSPAN_PIPELINE (RDC_STANDARD | RDC_ROUNDED)
 #include "r_drawspan.inl"
 
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan8_RoundedUV_LinearZ
-#define R_DRAWSPAN_PIPELINE_BITS 8
+#define R_DRAWSPAN_PIPELINE_BITS SCREENBITS
 #define R_DRAWSPAN_PIPELINE (RDC_STANDARD | RDC_ROUNDED | RDC_DITHERZ)
 #include "r_drawspan.inl"
 
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan15_PointUV_PointZ
 #define R_DRAWSPAN_PIPELINE_BITS 15
 #define R_DRAWSPAN_PIPELINE (RDC_STANDARD)
@@ -904,7 +931,7 @@ static R_DrawSpan_f drawspanfuncs[VID_MODEMAX][RDRAW_FILTER_MAXFILTERS][RDRAW_FI
       NULL,
     },
   },
-#ifndef NOTRUECOLOR
+#if !defined(NOTRUECOLOR) && !defined(FG_TRUECOLOR)
   {
     {
       NULL,
