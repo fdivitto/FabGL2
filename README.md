@@ -305,7 +305,7 @@ Terminals, files and network: serial and telnet terminals, a file manager for SD
 |---|---|
 | [AnsiTerminal](apps/InputOutput/AnsiTerminal) | Serial VT/ANSI terminal with on-screen configuration (emulations, fonts, resolutions, serial parameters) |
 | [FileBrowser](apps/InputOutput/FileBrowser) | File manager for SPIFFS and SD card (dark theme), with WiFi setup and HTTP/HTTPS downloads |
-| [NetworkTerminal](apps/InputOutput/NetworkTerminal) | WiFi command shell with telnet client, ping and network scan |
+| [NetworkTerminal](apps/InputOutput/NetworkTerminal) | WiFi command shell with SSH and telnet clients, ping and network scan |
 
 ### [Library features](apps/LibraryFeatures)
 

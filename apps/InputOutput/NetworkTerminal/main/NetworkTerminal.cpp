@@ -34,6 +34,20 @@
 #include "network/netutils.h"
 #include "network/downloader.h"    // fabgl::WiFiManager
 
+// SSH client: FabSSH library (https://github.com/fdivitto/FabSSH), not available in the FabGL Emulator
+#ifdef FABGL_EMULATED
+#define SSH_AVAILABLE 0
+#else
+#define SSH_AVAILABLE 1
+#endif
+
+#if SSH_AVAILABLE
+#include <memory>
+#include <string>
+#include "mbedtls/platform_util.h"
+#include "fabssh.h"
+#endif
+
 
 
 
@@ -42,7 +56,7 @@ char const * AUTOEXEC = "info\r"
                         "scan\r";
 
 
-// Terminal type sent to the telnet server
+// Terminal type sent to the telnet and SSH servers
 #if FABGL_HAS_VGA
 char const * TERMINALTYPE = "wsvt25";
 #else
@@ -58,6 +72,8 @@ enum class State { Prompt,
                    Wifi,
                    TelnetInit,
                    Telnet,
+                   SSH,
+                   SSHKey,
                    Scan,
                    Ping,
                    Reset,
@@ -114,22 +130,22 @@ void exe_help()
   Terminal.write("\e[93mwifi [SSID PASSWORD]\r\n");
   Terminal.write("\e[97m  Connect to SSID using PASSWORD (saved for the next times).\r\n");
   Terminal.write("\e[97m  Without parameters connects to the saved network.\r\n");
-  Terminal.write("\e[97m  Example:\r\n");
-  Terminal.write("\e[97m    wifi MyWifi MyPassword\r\n");
+  Terminal.write("\e[97m  Example: wifi MyWifi MyPassword\r\n");
   Terminal.write("\e[93mtelnet HOST [PORT]\r\n");
   Terminal.write("\e[97m  Open telnet session with HOST (IP or host name) using PORT.\r\n");
-  Terminal.write("\e[97m  Example:\r\n");
-  Terminal.write("\e[97m    telnet towel.blinkenlights.nl\e[92m\r\n");
+  Terminal.write("\e[97m  Example: telnet towel.blinkenlights.nl\e[92m\r\n");
+  Terminal.write("\e[93mssh [USER@]HOST [PORT]\r\n");
+  Terminal.write("\e[97m  Open secure shell with HOST. Example: ssh pi@192.168.1.10\r\n");
+  Terminal.write("\e[93msshkey\r\n");
+  Terminal.write("\e[97m  Shows the public key of this terminal, to log in without password.\r\n");
   Terminal.write("\e[93mping HOST\r\n");
   Terminal.write("\e[97m  Ping a HOST (IP or host name).\r\n");
-  Terminal.write("\e[97m  Example:\r\n");
-  Terminal.write("\e[97m    ping 8.8.8.8\e[92m\r\n");
+  Terminal.write("\e[97m  Example: ping 8.8.8.8\e[92m\r\n");
   Terminal.write("\e[93mreboot\r\n");
   Terminal.write("\e[97m  Restart the system.\e[92m\r\n");
   Terminal.write("\e[93mkeyb LAYOUT\r\n");
-  Terminal.write("\e[97m  Set keyboard layout. LAYOUT can be 'us', 'uk', 'de', 'it', 'es', 'fr', 'be', 'no'\r\n");
-  Terminal.write("\e[97m  Example:\r\n");
-  Terminal.write("\e[97m    keyb de\e[92m\r\n");
+  Terminal.write("\e[97m  Set keyboard layout: us, uk, de, it, es, fr, be or no.\r\n");
+  Terminal.write("\e[97m  Example: keyb de\e[92m\r\n");
   error = false;
   state = State::Prompt;
 }
@@ -148,6 +164,10 @@ void decode_command()
     state = State::Wifi;
   else if (strncmp(inputLine, "telnet", 6) == 0)
     state = State::TelnetInit;
+  else if (strncmp(inputLine, "sshkey", 6) == 0)
+    state = State::SSHKey;
+  else if (strncmp(inputLine, "ssh", 3) == 0)
+    state = State::SSH;
   else if (strncmp(inputLine, "scan", 4) == 0)
     state = State::Scan;
   else if (strncmp(inputLine, "ping", 4) == 0)
@@ -355,6 +375,257 @@ void exe_telnet()
 }
 
 
+#if SSH_AVAILABLE
+
+
+fabssh::NVSKnownHosts sshKnownHosts;    // keys of the servers already accepted
+fabssh::PrivateKey    sshPrivateKey;    // key of this terminal, created by the "sshkey" command
+
+
+// Loads the private key from the flash, if there is one
+void sshLoadKey()
+{
+  fabgl::Preferences prefs;
+  if (sshPrivateKey.valid() || !prefs.begin("ssh"))   // begin() also initializes the NVS, used by sshKnownHosts
+    return;
+  char text[600];
+  if (prefs.getString("key", text, sizeof(text)) > 0)
+    sshPrivateKey.load(text);
+  mbedtls_platform_zeroize(text, sizeof(text));
+}
+
+
+// Shows a text coming from the server before the login: control characters are removed
+void sshWriteText(std::string const & text)
+{
+  for (char c : text) {
+    if (c == '\n')
+      Terminal.write("\r\n");
+    else if ((uint8_t) c >= ' ' && c != 0x7F)
+      Terminal.write((uint8_t) c);
+  }
+}
+
+
+// Reads a line. Returns false when CTRL-C is pressed
+bool sshReadLine(char const * prompt, std::string & line, bool echo)
+{
+  sshWriteText(prompt);
+  line.clear();
+  line.reserve(128);    // the line isn't moved in memory (it may be a password)
+  while (true) {
+    int c = Terminal.read(-1);
+    if (c == '\r') {
+      Terminal.write("\r\n");
+      return true;
+    } else if (c == 0x03) {
+      Terminal.write("^C\r\n");
+      return false;
+    } else if (c == 0x7F || c == 0x08) {
+      if (!line.empty()) {
+        line.pop_back();
+        if (echo)
+          Terminal.write("\b \b");
+      }
+    } else if (c == 0x1B) {
+      // cursor and function keys: ignored
+      vTaskDelay(pdMS_TO_TICKS(20));
+      while (Terminal.available())
+        Terminal.read();
+    } else if (c >= ' ' && line.size() < 127) {
+      line += (char) c;
+      if (echo)
+        Terminal.write((uint8_t) c);
+    }
+  }
+}
+
+
+// Asks whether to trust a server never seen before, or whose key has changed
+bool sshAcceptHostKey(fabssh::HostKey const & key, fabssh::HostKeyStatus status)
+{
+  if (status == fabssh::HostKeyStatus::Changed)
+    Terminal.write("\e[91mWARNING: the key of this host has changed! Someone may be intercepting the connection.\e[92m\r\n");
+  else
+    Terminal.write("This host is not known.\r\n");
+  Terminal.printf("%s key fingerprint:\r\n\e[93m%s\e[92m\r\n", key.typeName(), key.fingerprint().c_str());
+  std::string answer;
+  while (sshReadLine("Continue connecting (yes/no)? ", answer, true)) {
+    if (answer == "yes")
+      return true;
+    if (answer == "no")
+      break;
+  }
+  return false;
+}
+
+
+// Tries the key of this terminal, then asks the password (up to three times)
+bool sshAuthenticate(fabssh::Session & session, char const * user)
+{
+  bool useKey  = sshPrivateKey.valid();
+  int  methods = session.authMethods(user);
+  for (int attempts = 0; methods != 0 && attempts < 3; ) {
+    if (methods & fabssh::AuthNone)
+      return true;
+    bool ok       = false;
+    bool canceled = false;
+    if (useKey && (methods & fabssh::AuthPublicKey)) {
+      useKey = false;
+      ok = session.authPublicKey(user, sshPrivateKey);
+    } else if (methods & fabssh::AuthPassword) {
+      ++attempts;
+      std::string password;
+      canceled = !sshReadLine("Password: ", password, false);
+      ok = !canceled && session.authPassword(user, password.c_str());
+      mbedtls_platform_zeroize(&password[0], password.size());
+    } else if (methods & fabssh::AuthKeyboardInteractive) {
+      ++attempts;
+      ok = session.authKeyboardInteractive(user, [&](fabssh::AuthPrompt const & prompt, std::string & answer) {
+        sshWriteText(prompt.instruction);
+        canceled = !sshReadLine(prompt.prompt.c_str(), answer, prompt.echo);
+        return !canceled;
+      });
+    } else {
+      Terminal.write("The server requires a public key: see the \e[93msshkey\e[92m command\r\n");
+      return false;
+    }
+    if (ok)
+      return true;
+    if (canceled)
+      return false;
+    if (!session.connected())
+      break;
+    if (session.partialSuccess())
+      methods = session.authMethods(user);    // accepted, but the server wants something else too
+    else if (attempts > 0)
+      Terminal.write("Permission denied\r\n");
+  }
+  if (!session.connected())
+    Terminal.printf("%s\r\n", session.errorMessage().c_str());
+  return false;
+}
+
+
+// Remote shell, until it ends or the connection is lost
+void sshShell(fabssh::Session & session)
+{
+  fabssh::Channel channel(session);
+  bool ok = channel.open() && channel.requestPTY(TERMINALTYPE, Terminal.getColumns(), Terminal.getRows());
+  if (ok) {
+    channel.setEnv("LC_CTYPE", "C");    // the terminal doesn't support UTF-8 (the server may ignore this request)
+    ok = channel.shell();
+  }
+  if (!ok) {
+    Terminal.printf("%s\r\n", session.errorMessage().c_str());
+    return;
+  }
+
+  uint8_t buffer[512];
+  while (channel.isOpen()) {
+    // data from remote host
+    int len = channel.read(buffer, sizeof(buffer), 10);
+    if (len > 0)
+      Terminal.write(buffer, len);
+    // data from terminal (keyboard)
+    len = 0;
+    while (len < (int) sizeof(buffer) && Terminal.available())
+      buffer[len++] = Terminal.read();
+    if (len > 0)
+      channel.write(buffer, len);
+  }
+
+  // normal attributes, cursor visible, normal cursor keys and keypad
+  Terminal.write("\e[0m\e[?25h\e[?1l\e>\e[92m\r\n");
+  if (session.connected())
+    Terminal.write("Connection closed\r\n");
+  else
+    Terminal.printf("%s\r\n", session.errorMessage().c_str());
+}
+
+
+void exe_ssh()
+{
+  char target[128];
+  int  port = 22;
+  error = true;
+  if (sscanf(LineEditor.get(), "ssh %127s %d", target, &port) < 1) {
+    Terminal.write("Mistake\r\n");
+    state = State::Prompt;
+    return;
+  }
+
+  // [USER@]HOST
+  std::string user, host = target;
+  auto at = host.rfind('@');
+  if (at != std::string::npos) {
+    user = host.substr(0, at);
+    host.erase(0, at + 1);
+  }
+
+  if (!user.empty() || (sshReadLine("User: ", user, true) && !user.empty())) {
+    sshLoadKey();
+    auto session = std::make_unique<fabssh::Session>();
+    session->setKnownHosts(&sshKnownHosts);
+    session->onHostKey(sshAcceptHostKey);
+    session->onBanner(sshWriteText);
+    session->setKeepAlive(30);    // a lost connection is closed after about two minutes
+    Terminal.printf("Trying %s...\r\n", host.c_str());
+    Terminal.flush();
+    if (!session->connect(host.c_str(), port))
+      Terminal.printf("%s\r\n", session->errorMessage().c_str());
+    else if (sshAuthenticate(*session, user.c_str())) {
+      error = false;
+      sshShell(*session);
+    }
+  }
+  state = State::Prompt;
+}
+
+
+// Shows the public key of this terminal. The first time creates the key
+void exe_sshkey()
+{
+  state = State::Prompt;
+  sshLoadKey();
+  if (!sshPrivateKey.valid()) {
+    if (!wifi.connected()) {
+      Terminal.write("Connect to a WiFi network first: it is necessary to create a secure key\r\n");
+      return;
+    }
+    fabgl::Preferences prefs;
+    if (!sshPrivateKey.generate() || !prefs.begin("ssh") || !prefs.putString("key", sshPrivateKey.save("fabgl").c_str())) {
+      sshPrivateKey.clear();
+      Terminal.write("Cannot create the key\r\n");
+      return;
+    }
+  }
+  auto line = sshPrivateKey.publicKey("fabgl");
+  Terminal.write("Add this line to the file ~/.ssh/authorized_keys of the server (it is also sent to the serial port):\r\n");
+  Terminal.printf("\e[93m%s\e[92m\r\n", line.c_str());
+  printf("%s\n", line.c_str());
+}
+
+
+#else
+
+
+void exe_ssh()
+{
+  Terminal.write("SSH is not available in the FabGL Emulator\r\n");
+  state = State::Prompt;
+}
+
+
+void exe_sshkey()
+{
+  exe_ssh();
+}
+
+
+#endif
+
+
 void exe_ping()
 {
   char host[64];
@@ -457,9 +728,9 @@ void setup()
   Terminal.enableCursor(true);
 
   #if !FABGL_HAS_VGA
-  // telnet session: Home and End as expected from an xterm
+  // telnet and SSH sessions: Home and End as expected from an xterm
   Terminal.onVirtualKey = [&](fabgl::VirtualKey * vk, bool down) {
-    if (state == State::Telnet && (*vk == fabgl::VK_HOME || *vk == fabgl::VK_END)) {
+    if ((state == State::Telnet || state == State::SSH) && (*vk == fabgl::VK_HOME || *vk == fabgl::VK_END)) {
       if (down)
         Terminal.localWrite(*vk == fabgl::VK_HOME ? "\eOH" : "\eOF");
       *vk = fabgl::VK_NONE;
@@ -501,6 +772,14 @@ void loop()
 
     case State::Telnet:
       exe_telnet();
+      break;
+
+    case State::SSH:
+      exe_ssh();
+      break;
+
+    case State::SSHKey:
+      exe_sshkey();
       break;
 
     case State::Scan:

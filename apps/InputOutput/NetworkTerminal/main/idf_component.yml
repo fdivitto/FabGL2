@@ -5,3 +5,5 @@ dependencies:
     # inside the FabGL2 repository the local component is used; an app created from the
     # ESP Component Registry (idf.py create-project-from-example) uses the published component
     override_path: "../../../../components/fabgl"
+  # SSH client (ssh command)
+  fdivitto/fabssh: "^1.0.0"

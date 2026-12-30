@@ -121,7 +121,8 @@ fabgl::ICMP icmp;
 printf("%d us\n", icmp.ping("www.fabglib.org"));          // round trip time in microseconds, negative on failure
 </pre>
 
-<p>The NetworkTerminal app combines them into a telnet client with option negotiation.</p>
+<p>The NetworkTerminal app combines them into a telnet client with option negotiation. For secure shells it uses
+<code>fabssh::Session</code> and <code>fabssh::Channel</code> of the FabSSH component (<code>fdivitto/fabssh</code>).</p>
 
 <h2>Making room for WiFi and HTTPS</h2>
 

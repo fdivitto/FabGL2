@@ -1,7 +1,7 @@
 # NetworkTerminal
 
 A **WiFi network terminal** with a small command shell: scan and connect to WiFi networks, ping hosts and open
-**telnet** sessions to remote computers, BBSes and servers. It runs in the VGA text mode (80x34, 16 colors), or on the
+**SSH** and **telnet** sessions to remote computers, BBSes and servers. It runs in the VGA text mode (80x34, 16 colors), or on the
 TFT display of the ESP32-S3 boards with 65536 colors.
 
 At startup it runs `info`, `keyb us` and `scan` automatically, then shows the `>` prompt.
@@ -23,6 +23,8 @@ At startup it runs `info`, `keyb us` and `scan` automatically, then shows the `>
 | `wifi SSID [PASSWORD]` | Connects to a WiFi network (omit the password for open networks) and saves it. Example: `wifi MyWifi MyPassword` |
 | `wifi` | Connects to the saved network, also when it was configured in another FabGL app |
 | `telnet HOST [PORT]` | Opens a telnet session with HOST (IP address or host name), default port 23. Example: `telnet towel.blinkenlights.nl` |
+| `ssh [USER@]HOST [PORT]` | Opens a secure shell with HOST, default port 22. Example: `ssh pi@192.168.1.10` |
+| `sshkey` | Shows the public key of this terminal, to log in without password |
 | `ping HOST` | Pings HOST every second until `Ctrl+C` is pressed, then prints the statistics. Example: `ping 8.8.8.8` |
 | `keyb LAYOUT` | Sets the keyboard layout: `us`, `uk`, `de`, `it`, `es`, `fr`, `be`, `no` |
 | `reboot` | Restarts the board |
@@ -34,11 +36,27 @@ During a telnet session every key is sent to the remote host. The session ends (
 remote host closes the connection. The terminal reports itself as `wsvt25` with a 80x34 window size
 (as `xterm-256color` on ESP32-S3).
 
+## SSH
+
+`ssh` uses [FabSSH](https://github.com/fdivitto/FabSSH), an SSH client library for ESP-IDF downloaded automatically by the
+build.
+
+- The first time the fingerprint of the server is shown: type `yes` to accept it. It is saved in the flash, and if it
+  changes a warning appears, because someone may be intercepting the connection.
+- The password is not shown and not saved. `Ctrl+C` cancels.
+- To log in without password, type `sshkey` (after `wifi`) and add the line it shows to the file `~/.ssh/authorized_keys` of
+  the server. The line is also sent to the serial port, where it can be copied. The private key is created
+  the first time and stays in the flash, not encrypted: anyone who has the board can use it.
+- The session ends with the remote shell (`exit`). A lost connection is closed after about two minutes.
+- The terminal doesn't support UTF-8: the app asks the server for plain ASCII text (`LC_CTYPE=C`), but some servers ignore it.
+- The command is not available in the FabGL Emulator.
+
 ## What it demonstrates
 
 - `fabgl::Terminal` in local mode + `fabgl::LineEditor` to build a command line interface
 - `fabgl::WiFiScanner`, `fabgl::WiFiManager`, `fabgl::TCPClient` (telnet with basic option negotiation),
   `fabgl::ICMP` (ping)
+- `fabssh::Session`, `fabssh::Channel` and `fabssh::NVSKnownHosts` (SSH), from the FabSSH component
 - `fabgl::VGATextController`: the text mode leaves most of the RAM free for WiFi
 
 ## Hardware
