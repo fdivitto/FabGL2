@@ -115,7 +115,7 @@ settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.
 @ref app_FabBASIC (the IDE uses the whole panel), and
 @ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, the VGA layout at 640x480 on the 800x480
 panel; touch screen, see @ref input_touch).
-@ref app_AppleII, @ref app_CPC464 (screens reduced on 480x320), @ref app_FabBASICRunner and @ref app_CPUSimulator run on ESP32-S3 too: they are
+@ref app_AppleII, @ref app_CPC464 (screens reduced on 480x320), @ref app_VIC20 (two display pixels for each VIC-20 pixel on 480x320), @ref app_FabBASICRunner and @ref app_CPUSimulator run on ESP32-S3 too: they are
 tested only on the FNK0104S.
 
 To build for ESP32-S3, run `idf.py set-target esp32s3 build flash` inside the project folder;

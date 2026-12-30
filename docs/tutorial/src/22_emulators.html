@@ -95,7 +95,8 @@ a fast CPU core in IRAM.</p>
   <dt>Folder</dt><dd><code>apps/Emulators/VIC20</code></dd>
   <dt>Emulates</dt><dd>MOS 6502 CPU, VIC 6561 video and sound chip (PAL), two VIA 6522, RAM expansions up to 35 KB,
   cartridges, joystick, disk drive</dd>
-  <dt>Video</dt><dd>VGAController (64 colors), 256x384 with the configuration screen drawn by the GUI</dd>
+  <dt>Video</dt><dd>VGAController (64 colors), 256x384 with the configuration screen drawn by the GUI; on
+  ESP32-S3 a TFT display (<code>Display16Controller</code>)</dd>
 </dl>
 
 <p>At boot the emulator copies its 17 included programs to the SD card, or to the internal flash

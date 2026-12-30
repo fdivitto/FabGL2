@@ -87,7 +87,7 @@ class Machine {
 
 public:
 
-  Machine(fabgl::VGAController * displayController);
+  Machine(MOS6561::Display * displayController);
   ~Machine();
 
   void reset();

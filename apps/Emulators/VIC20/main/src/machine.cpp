@@ -42,7 +42,7 @@ int testTiming = 0;
 #pragma GCC optimize ("O2")
 
 
-Machine::Machine(fabgl::VGAController * displayController)
+Machine::Machine(MOS6561::Display * displayController)
   : m_VIA1(1),
     m_VIA2(2),
     m_VIC(displayController),
@@ -252,6 +252,14 @@ void Machine::syncTime()
 
   int64_t now     = esp_timer_get_time();
   int64_t delayUS = (int64_t)m_lastSyncTime - now;
+  #if !FABGL_HAS_VGA
+  // the tasks of this core with a lower priority run meanwhile
+  if (delayUS > 2000 && delayUS < 30000) {
+    vTaskDelay(pdMS_TO_TICKS(delayUS / 1000 - 1));
+    now     = esp_timer_get_time();
+    delayUS = (int64_t)m_lastSyncTime - now;
+  }
+  #endif
   if (delayUS > 0 && delayUS < 30000)
     esp_rom_delay_us(delayUS);
   else if (delayUS < -20000 || delayUS > 0)

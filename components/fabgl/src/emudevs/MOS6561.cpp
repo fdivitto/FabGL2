@@ -26,7 +26,11 @@
 
 #include "MOS6561.h"
 
-#if FABGL_HAS_VGA
+#if FABGL_HAS_VGA || FABGL_HAS_TFT
+
+#include <string.h>
+
+#include "esp_heap_caps.h"
 
 
 #pragma GCC optimize ("O2")
@@ -68,7 +72,7 @@ static const uint32_t PIXELS2MASK[16] = { PIXELSMASK(0),  PIXELSMASK(1),  PIXELS
                                           PIXELSMASK(12), PIXELSMASK(13), PIXELSMASK(14), PIXELSMASK(15) };
 
 
-MOS6561::MOS6561(VGAController * displayController)
+MOS6561::MOS6561(Display * displayController)
   : m_context(nullptr),
     m_readVideo(nullptr),
     m_readColor(nullptr),
@@ -76,7 +80,38 @@ MOS6561::MOS6561(VGAController * displayController)
     m_displayController(displayController)
 {
   for (int i = 0; i < 16; ++i)
+    #if FABGL_HAS_VGA
     RAWCOLORS[i] = m_displayController->createRawPixel(COLORS[i]);
+    #else
+    RAWCOLORS[i] = ScanlineView::createRawPixel(COLORS[i]);
+    #endif
+
+  #if !FABGL_HAS_VGA
+  constexpr int FrameSize = PictureWidth * ScreenHeight;
+  for (auto & frame : m_frames) {
+    frame = (uint8_t *) heap_caps_malloc(FrameSize, MALLOC_CAP_32BIT | MALLOC_CAP_SPIRAM);
+    if (!frame)
+      frame = (uint8_t *) heap_caps_malloc(FrameSize, MALLOC_CAP_32BIT);
+    memset(frame, 0, FrameSize);
+  }
+  m_drawFrame = 0;
+  m_lastFrame = 1;
+  m_viewFrame = 2;
+  portMUX_INITIALIZE(&m_framesMux);
+  m_view.setDisplay(displayController);
+  m_view.setDrawScanlineCallback(drawScanline, this);
+  m_view.setScanlinesPerCallBack(4);
+  // the pixels of the VIC are twice as wide as high
+  if (displayController->getViewPortHeight() < 2 * ScreenHeight && displayController->getViewPortWidth() >= 640) {
+    // enlarged to the height of the display (each line is given twice, so the view reduces them)
+    m_viewRepeat = 2;
+    m_view.setResolution(PictureWidth, 2 * ScreenHeight, 4 * PictureWidth, 2 * ScreenHeight);
+  } else {
+    m_viewRepeat = 1;
+    m_view.setResolution(PictureWidth, ScreenHeight, 2 * PictureWidth, ScreenHeight);
+    m_view.setMaxFrameRate(50);
+  }
+  #endif
 
   m_soundGen.attach(&m_sqGen1);
   m_soundGen.attach(&m_sqGen2);
@@ -90,6 +125,61 @@ MOS6561::MOS6561(VGAController * displayController)
 
   reset();
 }
+
+
+MOS6561::~MOS6561()
+{
+  #if !FABGL_HAS_VGA
+  show(false);
+  m_view.setDrawScanlineCallback(nullptr);
+  for (auto frame : m_frames)
+    heap_caps_free(frame);
+  #endif
+}
+
+
+void MOS6561::show(bool value)
+{
+  #if !FABGL_HAS_VGA
+  if (value) {
+    m_view.run();
+  } else if (m_view.isRunning()) {
+    m_view.end(false);
+    m_displayController->setExternalFrame(nullptr);
+  }
+  #endif
+}
+
+
+#if !FABGL_HAS_VGA
+
+// called by the task of the view
+void MOS6561::drawScanline(void * arg, uint8_t * dest, int scanLine)
+{
+  auto vic = (MOS6561 *) arg;
+  if (scanLine == 0) {
+    portENTER_CRITICAL(&vic->m_framesMux);
+    vic->m_viewFrame = vic->m_lastFrame;
+    portEXIT_CRITICAL(&vic->m_framesMux);
+  }
+  uint8_t const * frame = vic->m_frames[vic->m_viewFrame];
+  for (int i = 0; i < 4; ++i, dest += PictureWidth)
+    memcpy(dest, frame + (scanLine + i) / vic->m_viewRepeat * PictureWidth, PictureWidth);
+}
+
+
+// the frame being drawn is complete: selects one that is neither shown nor waiting to be shown
+void MOS6561::nextFrame()
+{
+  portENTER_CRITICAL(&m_framesMux);
+  m_lastFrame = m_drawFrame;
+  do {
+    m_drawFrame = (m_drawFrame + 1) % FramesCount;
+  } while (m_drawFrame == m_lastFrame || m_drawFrame == m_viewFrame);
+  portEXIT_CRITICAL(&m_framesMux);
+}
+
+#endif
 
 
 void MOS6561::reset()
@@ -135,7 +225,7 @@ inline int CHARTABLE_VIC2CPU(int addr)
 void MOS6561::advance(int prevX)
 {
   // the pixels drawn are at the positions multiple of 4 from FirstX to FrameWidth - 4
-  constexpr int FirstX = (HorizontalBlanking + 3) & ~3;
+  constexpr int FirstX = FirstPixel;
 
   while (true) {
     if (m_drawLine) {
@@ -163,10 +253,17 @@ void MOS6561::beginLine()
     m_scanY     = 0;
     m_isVBorder = false;
     m_videoLine = nullptr;
+    #if !FABGL_HAS_VGA
+    nextFrame();
+    #endif
   } else if (m_scanY >= VerticalBlanking) {
     // visible area, including vertical borders
     m_Y            = m_scanY - VerticalBlanking;
+    #if FABGL_HAS_VGA
     m_destScanline = (uint32_t*) (m_displayController->getScanline(ScreenOffsetY + m_Y) + ScreenOffsetX);
+    #else
+    m_destScanline = (uint32_t*) (m_frames[m_drawFrame] + m_Y * PictureWidth);
+    #endif
     m_isVBorder    = (m_Y < m_topPos || m_Y >= m_topPos + m_charAreaHeight);
     if (!m_isVBorder) {
       // char area, including horizontal borders
@@ -340,4 +437,4 @@ int MOS6561::readReg(int reg)
 
 } // end of namespace
 
-#endif  // FABGL_HAS_VGA
+#endif  // FABGL_HAS_VGA || FABGL_HAS_TFT

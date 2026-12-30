@@ -36,7 +36,7 @@
 
 #include "fabglconf.h"
 
-#if FABGL_HAS_VGA
+#if FABGL_HAS_VGA || FABGL_HAS_TFT
 
 #include <stdlib.h>
 #include <stdint.h>
@@ -60,8 +60,11 @@ typedef uint8_t (*MOS6561ReadByte)(void * context, int addr);
 /**
  * @brief MOS 6561 (VIC, Video Interface Chip, PAL) emulator: the video and sound chip of the Commodore VIC-20
  *
- * Draws the picture into a fabgl::VGAController frame buffer (VGA_256x384_60Hz, the 233x284 PAL screen centered) and
- * plays the three square voices and the noise voice through its own fabgl::SoundGenerator.
+ * On ESP32 draws the picture into a fabgl::VGAController frame buffer (VGA_256x384_60Hz, the PAL screen centered). On the
+ * targets without VGA (ESP32-S3) draws it into its own frames, shown on the TFT display by a fabgl::ScanlineView: the
+ * display is shared with the user interface, see show().
+ *
+ * Plays the three square voices and the noise voice through its own fabgl::SoundGenerator.
  * The memory of the machine is read through the callbacks given to setMemoryCallbacks().
  *
  * See the VIC20 app.
@@ -91,13 +94,35 @@ public:
   static const int CyclesPerFrame     = FrameWidth * FrameHeight / 4;
   static const int MaxTextColumns     = 32;
 
+  // pixels actually drawn in a line (4 per CPU cycle)
+  static const int FirstPixel         = (HorizontalBlanking + 3) & ~3;
+  static const int PictureWidth       = FrameWidth - FirstPixel;          // PictureWidth = 220
+
+  #if FABGL_HAS_VGA
+  /** @brief Type of the display controller: fabgl::VGAController, or fabgl::TFTBaseController without VGA */
+  typedef VGAController     Display;
+  #else
+  typedef TFTBaseController Display;
+  #endif
+
 
   /**
    * @brief Creates the chip
    *
-   * @param displayController Where the picture is drawn (VGA_256x384_60Hz)
+   * @param displayController Where the picture is drawn (VGA_256x384_60Hz, or a TFT display already started)
    */
-  MOS6561(VGAController * displayController);
+  MOS6561(Display * displayController);
+
+  ~MOS6561();
+
+  /**
+   * @brief Shows the picture on the TFT display, or gives the display back to the user interface
+   *
+   * On ESP32 (VGA) does nothing: the picture is drawn into the frame buffer of the display controller.
+   *
+   * @param value True = picture of the VIC, false = frame buffer of the display controller
+   */
+  void show(bool value);
 
   /**
    * @brief Sets how the chip reads the memory of the machine
@@ -147,7 +172,7 @@ private:
   MOS6561ReadPtr          m_readVideo;
   MOS6561ReadPtr          m_readColor;
   MOS6561ReadByte         m_readCharDefs;
-  VGAController *         m_displayController;
+  Display *               m_displayController;
   int                     m_charHeight;
   int                     m_colCount;
   int                     m_rowCount;
@@ -178,6 +203,21 @@ private:
   uint8_t                 m_mcolors[4];
   uint32_t                m_backColor4;      // 4 times background color
 
+  #if !FABGL_HAS_VGA
+  static void drawScanline(void * arg, uint8_t * dest, int scanLine);
+  void nextFrame();
+
+  // three frames: the one being drawn, the last completed, the one being shown
+  static const int        FramesCount = 3;
+  uint8_t *               m_frames[FramesCount];
+  int                     m_drawFrame;
+  int                     m_lastFrame;
+  int                     m_viewFrame;
+  int                     m_viewRepeat;      // lines of the view for each line of the picture
+  portMUX_TYPE            m_framesMux;
+  ScanlineView            m_view;
+  #endif
+
   SquareWaveformGenerator m_sqGen1;
   SquareWaveformGenerator m_sqGen2;
   SquareWaveformGenerator m_sqGen3;
@@ -188,4 +228,4 @@ private:
 
 } // end of namespace
 
-#endif  // FABGL_HAS_VGA
+#endif  // FABGL_HAS_VGA || FABGL_HAS_TFT

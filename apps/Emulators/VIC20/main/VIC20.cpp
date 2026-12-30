@@ -32,6 +32,8 @@
  *   CS   => GPIO 13
  *
  * To change above assignment fill other paramaters of FileBrowser::mountSDCard().
+ *
+ * ESP32-S3: TFT display, Bluetooth LE keyboard and mouse, I2S sound and SD card of the board (see fabgl::Board).
  */
 
 
@@ -142,7 +144,11 @@ void vTimerCallback1SecExpired(xTimerHandle pxTimer)
 #endif
 
 
-fabgl::VGAController DisplayController;
+#if FABGL_HAS_VGA
+fabgl::VGAController DisplayController;          // 64 colors
+#else
+fabgl::Display16Controller DisplayController;    // TFT, 16 colors for the user interface
+#endif
 fabgl::PS2Controller PS2Controller;
 
 
@@ -185,6 +191,9 @@ using fabgl::uiStyle;
 
 
 namespace Theme {
+
+  #if FABGL_HAS_VGA
+
   static const RGB888 Background(  0,   0,   0);
   static const RGB888 Panel     (  0,   0,  85);
   static const RGB888 Edge      (  0,  85, 170);
@@ -196,10 +205,56 @@ namespace Theme {
   static const RGB888 Folder    (255, 170,   0);
   static const RGB888 Cartridge (255,  85,   0);
   static const RGB888 Run       (  0, 170,  85);
+  static const RGB888 RunHover  (  0, 255,  85);
   static const RGB888 Danger    (170,   0,   0);
 
   // the stripes of the VIC-20 badge
   static const RGB888 Rainbow[5] = { RGB888(255, 0, 0), RGB888(255, 85, 0), RGB888(255, 255, 0), RGB888(0, 170, 0), RGB888(0, 85, 255) };
+
+  #else
+
+  // 16 colors: the same palette. A color is drawn using the standard color of its palette item, setupPalette() then
+  // gives the item its color. The pictures of the message boxes find similar colors in their standard places.
+  // Numbers, not Color::xxx: the table of the library may be initialized after these constants
+  static const RGB888 Background(  0,   0,   0);   // Black
+  static const RGB888 Panel     (  0,   0, 128);   // Blue
+  static const RGB888 Edge      (255,   0, 255);   // BrightMagenta
+  static const RGB888 Text      (128, 128, 128);   // White
+  static const RGB888 Dim       ( 64,  64,  64);   // BrightBlack
+  static const RGB888 White     (255, 255, 255);   // BrightWhite
+  static const RGB888 Accent    (  0, 255, 255);   // BrightCyan
+  static const RGB888 DarkAccent(  0, 128, 128);   // Cyan
+  static const RGB888 Folder    (128, 128,   0);   // Yellow
+  static const RGB888 Cartridge (128,   0, 128);   // Magenta
+  static const RGB888 Run       (  0, 128,   0);   // Green
+  static const RGB888 RunHover  (  0, 255,   0);   // BrightGreen
+  static const RGB888 Danger    (128,   0,   0);   // Red
+
+  static const RGB888 Rainbow[5] = { RGB888(255, 0, 0), RGB888(128, 0, 128), RGB888(255, 255, 0), RGB888(0, 255, 0), RGB888(0, 0, 255) };
+
+  static void setupPalette()
+  {
+    static const RGB888 colors[16] = { RGB888(  0,   0,   0),    // Black         : Background
+                                       RGB888(170,   0,   0),    // Red           : Danger
+                                       RGB888(  0, 170,  85),    // Green         : Run
+                                       RGB888(255, 170,   0),    // Yellow        : Folder
+                                       RGB888(  0,   0,  85),    // Blue          : Panel
+                                       RGB888(255,  85,   0),    // Magenta       : Cartridge
+                                       RGB888(  0,  85,  85),    // Cyan          : DarkAccent
+                                       RGB888(170, 170, 255),    // White         : Text
+                                       RGB888( 85,  85, 170),    // BrightBlack   : Dim
+                                       RGB888(255,   0,   0),    // BrightRed
+                                       RGB888(  0, 170,   0),    // BrightGreen   : RunHover
+                                       RGB888(255, 255,   0),    // BrightYellow
+                                       RGB888(  0,  85, 255),    // BrightBlue
+                                       RGB888(  0,  85, 170),    // BrightMagenta : Edge
+                                       RGB888(  0, 255, 255),    // BrightCyan    : Accent
+                                       RGB888(255, 255, 255) };  // BrightWhite   : White
+    for (int i = 0; i < 16; ++i)
+      DisplayController.setPaletteItem(i, colors[i]);
+  }
+
+  #endif
 }
 
 
@@ -318,7 +373,7 @@ struct VIC20Style : uiStyle {
         button->windowStyle().focusedBorderColor = Theme::Accent;
         auto & s = button->buttonStyle();
         s.backgroundColor          = run ? Theme::Run : Theme::Panel;
-        s.mouseOverBackgroundColor = run ? RGB888(0, 255, 85) : Theme::Edge;
+        s.mouseOverBackgroundColor = run ? Theme::RunHover : Theme::Edge;
         s.mouseDownBackgroundColor = styleClassID == STYLE_BUTTON_DANGER ? Theme::Danger : Theme::Accent;
         s.downBackgroundColor      = Theme::Accent;
         s.textColor                = run ? Theme::White : Theme::Text;
@@ -755,10 +810,11 @@ struct TwoFieldsDialog : public DialogFrame {
 
 struct HelpFrame : public DialogFrame {
 
-  HelpFrame(uiFrame * parent)
-    : DialogFrame(parent, "KEYBOARD HELP", Size(240, 332))
+  // two columns on wide screens
+  HelpFrame(uiFrame * parent, bool wide)
+    : DialogFrame(parent, "KEYBOARD HELP", wide ? Size(466, 216) : Size(240, 332))
   {
-    auto button = new uiButton(this, "OK", Point(90, 306), Size(60, 18), uiButtonKind::Button, true, STYLE_BUTTON);
+    auto button = new uiButton(this, "OK", wide ? Point(203, 190) : Point(90, 306), Size(60, 18), uiButtonKind::Button, true, STYLE_BUTTON);
     button->onClick = [&]() { exitModal(0); };
     onKeyUp = [&](uiKeyEventInfo const & key) {
       if (key.VK == VirtualKey::VK_ESCAPE || key.VK == VirtualKey::VK_F1)
@@ -766,12 +822,13 @@ struct HelpFrame : public DialogFrame {
     };
     onShow = [this, button]() { app()->setFocusedWindow(button); };
 
-    onPaint = [&]() {
+    onPaint = [this, wide]() {
       auto cv = canvas();
       constexpr int KX = 10;    // keys column
       constexpr int DX = 112;   // descriptions column
       constexpr int DY = 14;    // row height
       int y = 21;
+      int x = 0;                // left side of the column
 
       static char const * GENERAL[][2] = {
         { "F12",           "Run / back to menu" },
@@ -797,12 +854,17 @@ struct HelpFrame : public DialogFrame {
         { "_",         "Left arrow" },
         { "~",         "Pi" },
       };
+      int joyY = y + 4;
+      if (wide) {
+        x = 240;
+        y = 17;
+      }
       y += 4;
-      drawHeading(cv, 8, y, "VIC-20 KEYBOARD");
+      drawHeading(cv, x + 8, y, "VIC-20 KEYBOARD");
       y += 16;
       for (auto & row : VICKEYS) {
-        drawKeys(cv, KX, y, row[0]);
-        drawText(cv, SmallFont, Theme::Text, DX, y, row[1]);
+        drawKeys(cv, x + KX, y, row[0]);
+        drawText(cv, SmallFont, Theme::Text, x + DX, y, row[1]);
         y += DY;
       }
 
@@ -812,7 +874,7 @@ struct HelpFrame : public DialogFrame {
         { "MOUSE",   "MOUSE",          "BUTTON" },
       };
       constexpr int JX[3] = { 10, 74, 166 };
-      y += 4;
+      y = wide ? joyY : y + 4;
       drawHeading(cv, 8, y, "JOYSTICK");
       y += 16;
       drawText(cv, SmallFont, Theme::Dim, JX[0], y, "MODE");
@@ -842,17 +904,22 @@ struct HelpFrame : public DialogFrame {
 //   | [DOWNLOAD        WEB  URL ] |
 //   |   www.fabglib.org, credits  |
 //   +-----------------------------+
+//
+// TFT displays (480x320 or more): the program list on the left, the rest on the right with the main keys
 
 
 class Menu : public uiApp {
 
   // layout
   static constexpr int  HEADER_H      = 28;
-  static Rect programsPanel()           { return Rect(4,  32, 251, 199); }
-  static Rect machinePanel()            { return Rect(4, 203, 251, 301); }
-  static constexpr int  ACTIONS_Y     = 305;
-  static Rect downloadPanel()           { return Rect(4, 330, 251, 354); }
-  static constexpr int  FOOTER_Y      = 358;
+  int W, H;                             // size of the screen
+  bool wide()                           { return W >= 480; }
+  Rect programsPanel()                  { return wide() ? Rect(4, 32, W - 257, H - 5)         : Rect(4,  32, 251, 199); }
+  Rect machinePanel()                   { return wide() ? Rect(W - 252,  32, W - 5, 130)      : Rect(4, 203, 251, 301); }
+  int  actionsY()                       { return wide() ? 135 : 305; }
+  Rect downloadPanel()                  { return wide() ? Rect(W - 252, 161, W - 5, 185)      : Rect(4, 330, 251, 354); }
+  Rect keysPanel()                      { return Rect(W - 252, 190, W - 5, 285); }   // only when wide
+  int  footerY()                        { return wide() ? H - 30 : 358; }
 
   uiFileBrowser *  fileBrowser;
   uiProgressBar *  storageBar;
@@ -869,6 +936,9 @@ class Menu : public uiApp {
 
 
   void init() {
+    W = rootWindow()->size().width;
+    H = rootWindow()->size().height;
+
     machine = new Machine(&DisplayController);
 
     setStyle(&vic20Style);
@@ -888,7 +958,7 @@ class Menu : public uiApp {
 
     // programs list
     Rect pp = programsPanel();
-    fileBrowser = new uiFileBrowser(rootWindow(), Point(pp.X1 + 6, pp.Y1 + 20), Size(pp.width() - 12, 130), true, STYLE_PROGRAMS);
+    fileBrowser = new uiFileBrowser(rootWindow(), Point(pp.X1 + 6, pp.Y1 + 20), Size(pp.width() - 12, pp.height() - 38), true, STYLE_PROGRAMS);
     fileBrowser->setDirectory(basepath);  // set absolute path
     fileBrowser->changeDirectory( fileBrowser->content().exists(DOWNDIR, false) ? DOWNDIR : EMBDIR ); // set relative path
     fileBrowser->onPaintItem = [&](int index, Rect const & r, bool selected) {
@@ -899,8 +969,9 @@ class Menu : public uiApp {
     };
 
     // free space
-    storageBar   = new uiProgressBar(rootWindow(), Point(pp.X1 + 6, pp.Y2 - 12), Size(120, 8), true, STYLE_STORAGE);
-    freeSpaceLbl = new uiLabel(rootWindow(), "", Point(pp.X1 + 130, pp.Y2 - 15), Size(pp.X2 - 6 - pp.X1 - 130 + 1, 13), true, STYLE_VALUE);
+    int lblX     = pp.X2 - 117;
+    storageBar   = new uiProgressBar(rootWindow(), Point(pp.X1 + 6, pp.Y2 - 12), Size(lblX - pp.X1 - 10, 8), true, STYLE_STORAGE);
+    freeSpaceLbl = new uiLabel(rootWindow(), "", Point(lblX, pp.Y2 - 15), Size(pp.X2 - 6 - lblX + 1, 13), true, STYLE_VALUE);
     updateFreeSpaceLabel();
 
     // handles following keys:
@@ -1000,25 +1071,25 @@ class Menu : public uiApp {
     };
 
     // actions: Run, Load, Soft Reset and Hard Reset
-    auto VIC20Button = new uiButton(rootWindow(), "RUN  F12", Point(4, ACTIONS_Y), Size(64, 22), uiButtonKind::Button, true, STYLE_BUTTON_RUN);
+    auto VIC20Button = new uiButton(rootWindow(), "RUN  F12", Point(mp.X1, actionsY()), Size(64, 22), uiButtonKind::Button, true, STYLE_BUTTON_RUN);
     VIC20Button->onClick = [&]() {
       runVIC20();
     };
 
-    auto loadButton = new uiButton(rootWindow(), "LOAD", Point(72, ACTIONS_Y), Size(50, 22), uiButtonKind::Button, true, STYLE_BUTTON);
+    auto loadButton = new uiButton(rootWindow(), "LOAD", Point(mp.X1 + 68, actionsY()), Size(50, 22), uiButtonKind::Button, true, STYLE_BUTTON);
     loadButton->onClick = [&]() {
       if (loadSelectedProgram())
         runVIC20();
     };
 
-    auto resetButton = new uiButton(rootWindow(), "RESET", Point(126, ACTIONS_Y), Size(52, 22), uiButtonKind::Button, true, STYLE_BUTTON);
+    auto resetButton = new uiButton(rootWindow(), "RESET", Point(mp.X1 + 122, actionsY()), Size(52, 22), uiButtonKind::Button, true, STYLE_BUTTON);
     resetButton->onClick = [&]() {
       machine->reset();
       runVIC20();
     };
 
     // removes the cartridge and resets
-    auto hresetButton = new uiButton(rootWindow(), "HARD RESET", Point(182, ACTIONS_Y), Size(70, 22), uiButtonKind::Button, true, STYLE_BUTTON_DANGER);
+    auto hresetButton = new uiButton(rootWindow(), "HARD RESET", Point(mp.X1 + 178, actionsY()), Size(70, 22), uiButtonKind::Button, true, STYLE_BUTTON_DANGER);
     hresetButton->onClick = [&]() {
       machine->removeCRT();
       machine->reset();
@@ -1039,7 +1110,7 @@ class Menu : public uiApp {
     };
 
     // help
-    auto helpButton = new uiButton(rootWindow(), "HELP", Point(214, 6), Size(37, 17), uiButtonKind::Button, true, STYLE_BUTTON);
+    auto helpButton = new uiButton(rootWindow(), "HELP", Point(W - 42, 6), Size(37, 17), uiButtonKind::Button, true, STYLE_BUTTON);
     helpButton->onClick = [&]() {
       showHelp();
     };
@@ -1052,7 +1123,7 @@ class Menu : public uiApp {
   {
     auto cv = rootWindow()->canvas();
 
-    fillRect(cv, Theme::Background, Rect(0, 0, 255, 383));
+    fillRect(cv, Theme::Background, Rect(0, 0, W - 1, H - 1));
 
     // header: title, VIC-20 stripes, subtitle and a rainbow line
     drawText(cv, TitleFont, Theme::White, 8, 2, "VIC-20", Align::Left, true);
@@ -1060,7 +1131,7 @@ class Menu : public uiApp {
     drawStripes(cv, x, 5, 18);
     drawText(cv, SmallFont, Theme::Accent, x + 46, 9, "EMULATOR", Align::Left, true);
     for (int i = 0; i < 5; ++i)
-      fillRect(cv, Theme::Rainbow[i], Rect(i * 256 / 5, HEADER_H - 1, (i + 1) * 256 / 5 - 1, HEADER_H));
+      fillRect(cv, Theme::Rainbow[i], Rect(i * W / 5, HEADER_H - 1, (i + 1) * W / 5 - 1, HEADER_H));
 
     // programs
     Rect pp = programsPanel();
@@ -1079,9 +1150,29 @@ class Menu : public uiApp {
     drawPanel(cv, dp, nullptr);
     drawHeading(cv, dp.X1 + 6, dp.Y1 + 6, "DOWNLOAD");
 
+    // main keys
+    if (wide()) {
+      static char const * KEYS[][2] = {
+        { "ENTER", "Load and run the program" },
+        { "F12",   "Run / back to this screen" },
+        { "TAB",   "Next control" },
+        { "DEL",   "Delete file or folder" },
+        { "F1",    "Keyboard help" },
+      };
+      Rect kp = keysPanel();
+      drawPanel(cv, kp, "KEYS");
+      int y = kp.Y1 + 21;
+      for (auto & row : KEYS) {
+        drawKeys(cv, kp.X1 + 8, y, row[0]);
+        drawText(cv, SmallFont, Theme::Text, kp.X1 + 66, y, row[1]);
+        y += 14;
+      }
+    }
+
     // footer
-    drawText(cv, SmallFont, Theme::Dim,  128, FOOTER_Y,      "www.fabglib.org", Align::Center);
-    drawText(cv, SmallFont, Theme::Edge, 128, FOOTER_Y + 12, "2019-2026 by Fabrizio Di Vittorio", Align::Center);
+    int fx = (mp.X1 + mp.X2 + 1) / 2;
+    drawText(cv, SmallFont, Theme::Dim,  fx, footerY(),      "www.fabglib.org", Align::Center);
+    drawText(cv, SmallFont, Theme::Edge, fx, footerY() + 12, "2019-2026 by Fabrizio Di Vittorio", Align::Center);
   }
 
   void paintProgramItem(int index, Rect const & r, bool selected)
@@ -1274,6 +1365,8 @@ class Menu : public uiApp {
     cv->clear();
     cv->waitCompletion();
 
+    machine->VIC().show(true);
+
     bool run = true;
     while (run) {
 
@@ -1310,6 +1403,7 @@ class Menu : public uiApp {
 
     }
     machine->VIC().enableAudio(false);
+    machine->VIC().show(false);
     keyboard->emptyVirtualKeyQueue();
     enableKeyboardAndMouseEvents(true);
     rootWindow()->repaint();
@@ -1446,7 +1540,7 @@ class Menu : public uiApp {
   }
 
   void showHelp() {
-    auto hframe = new HelpFrame(rootWindow());
+    auto hframe = new HelpFrame(rootWindow(), wide());
     showModalWindow(hframe);
     destroyWindow(hframe);
   }
@@ -1473,8 +1567,14 @@ void setup()
 
   PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1, KbdMode::CreateVirtualKeysQueue);
 
+  #if FABGL_HAS_VGA
   DisplayController.begin();
   DisplayController.setResolution(VGA_256x384_60Hz);
+  #else
+  DisplayController.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  fabgl::beginDisplay16(&DisplayController, nullptr);   // the whole panel
+  Theme::setupPalette();
+  #endif
 
   // this improves user interface speed - check possible drawbacks before enabling definitively
   //DisplayController.enableBackgroundPrimitiveExecution(false);
@@ -1489,7 +1589,8 @@ void setup()
   cv.drawText(25, 10, "Initializing...");
   cv.waitCompletion();
 
-  if (FileBrowser::mountSDCard(FORMAT_ON_FAIL, SDCARD_MOUNT_PATH))
+  // on ESP32-S3 an SD card that can't be mounted is not formatted
+  if (FileBrowser::mountSDCard(FORMAT_ON_FAIL && FABGL_HAS_VGA, SDCARD_MOUNT_PATH))
     basepath = SDCARD_MOUNT_PATH;
   else if (FileBrowser::mountSPIFFS(FORMAT_ON_FAIL, SPIFFS_MOUNT_PATH))
     basepath = SPIFFS_MOUNT_PATH;
@@ -1512,9 +1613,21 @@ void loop()
 }
 
 
+static void mainTask(void * arg)
+{
+  while (true)
+    loop();
+}
+
+
 extern "C" void app_main()
 {
   setup();
-  while (true)
-    loop();
+  #if FABGL_HAS_VGA
+  mainTask(nullptr);
+  #else
+  // the picture is prepared by the other core (see fabgl::ScanlineView::taskCore())
+  int core = DisplayController.isRGBPanel() ? fabgl::CoreUsage::quietCore() : fabgl::CoreUsage::busiestCore();
+  xTaskCreatePinnedToCore(mainTask, "VIC20", 10240, nullptr, 1, nullptr, core);
+  #endif
 }

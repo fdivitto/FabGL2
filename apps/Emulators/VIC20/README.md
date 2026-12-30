@@ -14,7 +14,8 @@ and can download many more from the Internet.
 ## Getting started
 
 At boot the emulator copies the included programs into the `VIC20Store` directory (on the SD card if present,
-otherwise on the internal SPIFFS partition) and shows the **configuration screen**, from top to bottom:
+otherwise on the internal SPIFFS partition) and shows the **configuration screen** (from top
+to bottom; on TFT displays the program list is on the left and the rest on the right):
 
 - **PROGRAMS**: the program list (the `VIC20Store` directory). Each program shows an icon (cassette = `.PRG`,
   cartridge = `.CRT`, folder), its name without the tags and, on the right, the RAM expansion it needs and the
@@ -114,7 +115,8 @@ the VIC-20 cursor keys need the joystick set to *None*.
 
 - The emulated chips of the library: `fabgl::MOS6502` CPU, `fabgl::MOS6561` VIC (video and audio), `fabgl::VIA6522`
   and `fabgl::IECDrive` (IEC serial bus drive on the SD card folder); the app wires them in `main/src/machine.cpp`
-- Rendering an emulated video chip on a `fabgl::VGAController` frame buffer
+- Rendering an emulated video chip on a `fabgl::VGAController` frame buffer or, on ESP32-S3, on a TFT display shared with
+  the user interface (`fabgl::ScanlineView`, see `fabgl::MOS6561::show()`)
 - A themed GUI (`uiApp`, `uiStyle`): a `uiFileBrowser` with custom painted items (`onPaintItem`), `uiTileSelector`,
   `uiStepper`, `uiProgressBar`, styled dialogs and message boxes (`uiAppProps::dialogStyleClasses`); settings saved
   with `fabgl::Preferences`
@@ -123,10 +125,27 @@ the VIC-20 cursor keys need the joystick set to *None*.
 
 ## Hardware
 
+ESP32:
+
 - VGA output (default pins)
 - Audio output on GPIO25
 - PS/2 keyboard on port 0, optional PS/2 mouse on port 1
 - Optional SD card (TTGO VGA32 slot)
+
+ESP32-S3 with PSRAM, a TFT display (480x320 or 800x480), I2S audio and a Bluetooth keyboard: see below.
+
+## ESP32-S3
+
+The same app runs on an ESP32-S3 with a TFT display, I2S audio and a Bluetooth (BLE) keyboard and mouse: select the target
+in the build command (see [ESP32 or ESP32-S3](../../../README.md#esp32-or-esp32-s3)); `sdkconfig.defaults.esp32s3` is
+then applied automatically. Tested on the Freenove ESP32-S3 Display FNK0104S (480x320, ES8311 codec, SD card on SDMMC).
+The build supports the FNK0115Q (800x480) too, not tested yet.
+
+- The VIC-20 pixels are twice as wide as high: on 480x320 the picture is 440x284, exactly two display pixels for each VIC-20
+  pixel. On 800x480 it is enlarged to the height of the display
+- The configuration screen uses the whole display, with the program list on the left and the main keys on the right
+- An SD card that can't be mounted is not formatted: the programs go to the internal flash
+- The touch screen is not used
 
 ## Build
 
