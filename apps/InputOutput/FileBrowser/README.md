@@ -24,7 +24,7 @@ The file browser root shows the available drives: `flash` (SPIFFS) and `SD` (SD 
 | **Rename** | Renames the selected file or directory |
 | **Delete** | Deletes the selected file or directory (asks a confirmation) |
 | **Format** | Formats the current drive, or the drive selected in the root (asks a confirmation; all data is lost) |
-| **Setup WiFi** | Shows the WiFi networks found (the name can also be typed) and asks the password, saves them in NVS and connects. At the next boot the app connects automatically |
+| **Setup WiFi** | Shows the WiFi networks found (the name can also be typed) and asks the password, saves them in NVS (shared by all the FabGL apps) and connects. At the next boot the app connects automatically |
 | **Download** | Asks a URL (HTTP or HTTPS) and downloads the file into the current folder; the file name is the last part of the URL. A window shows the progress (Abort button); an interrupted download is resumed the next time. Asks to set up the WiFi when not connected |
 
 Both drives are formatted automatically if they cannot be mounted.
@@ -33,7 +33,7 @@ Both drives are formatted automatically if they cannot be mounted.
 
 - `uiFileBrowser` control, `uiApp::inputBox()` and `messageBox()`
 - `fabgl::FileBrowser`: SPIFFS and SD card mount, directory operations, `format()`, `getFSInfo()`
-- `fabgl::WiFiManager` (network list and password dialog, credentials in `fabgl::Preferences`) and
+- `fabgl::WiFiManager` (network list and password dialog, credentials in NVS, shared by the FabGL apps) and
   `fabgl::Downloader` (HTTPS with the certificate bundle, redirects, progress window, resume)
 - Memory tuning to run VGA, WiFi, TLS and the SD card together (see `sdkconfig.defaults`)
 - The dark theme of the library (`fabgl::uiDarkTheme`) on a `VGA16Controller`: `setupPalette()` after

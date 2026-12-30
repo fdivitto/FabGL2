@@ -56,7 +56,8 @@ Each session needs about 20 KB of RAM: the number of sessions you can open depen
 | `EMU n` | Terminal emulation of the session (`EMU` alone lists them: ANSI, ADM 3A, ADM 31, Hazeltine 1500, Osborne, Kaypro, VT52, ANSI Legacy) |
 | `KEYB xx` | Keyboard layout: `US`, `UK`, `DE`, `IT`, `ES`, `FR`, `BE`, `NO` |
 | `WIFISCAN` | Scan the WiFi networks |
-| `WIFI ssid password` | Connect to a WiFi network. Example: `WIFI mynet mypass` |
+| `WIFI ssid password` | Connect to a WiFi network and save it. Example: `WIFI mynet mypass` |
+| `WIFI` | Connect to the saved WiFi network, also when it was configured in another FabGL app |
 | `PING host` | Ping a host. Example: `PING www.fabgl.com` |
 | `TELNET host` | Telnet to a host. Example: `TELNET towel.blinkenlights.nl` |
 | `FORMAT` | Erase the SPIFFS or SD card and restore the programs at the next boot |

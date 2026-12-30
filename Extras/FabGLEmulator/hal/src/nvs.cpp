@@ -1,6 +1,8 @@
 // FabGL Emulator - NVS.
 //
 // The non volatile storage of the emulated board is a file of the host: <data folder>/nvs.bin, one per example.
+// The namespace "wifi" (credentials of fabgl::WiFiManager) is in <shared folder>/wifi.bin instead: on a real board all the
+// examples find the network configured by one of them.
 // Entries are kept in memory and the file is rewritten at every commit (and at every set, the examples don't always
 // commit). File format: "FNVS" + records { ns len, ns, key len, key, type, value len (u32), value }.
 
@@ -33,16 +35,18 @@ std::map<nvs_handle_t, std::pair<std::string, bool>> s_handles;   // handle -> n
 nvs_handle_t                     s_nextHandle = 1;
 
 
-std::string fileName()
+constexpr char const * SharedNamespace = "wifi";
+
+
+std::string fileName(bool shared)
 {
-  return emu_config().dataFolder + "/nvs.bin";
+  return shared ? emu_config().sharedFolder + "/wifi.bin" : emu_config().dataFolder + "/nvs.bin";
 }
 
 
-void load()
+void load(bool shared)
 {
-  s_data.clear();
-  FILE * f = fopen(fileName().c_str(), "rb");
+  FILE * f = fopen(fileName(shared).c_str(), "rb");
   if (!f)
     return;
   char magic[4];
@@ -65,21 +69,26 @@ void load()
       e.value.resize(len);
       if (len && fread(e.value.data(), 1, len, f) != len)
         break;
-      s_data[ns][key] = std::move(e);
+      if ((ns == SharedNamespace) == shared)
+        s_data[ns][key] = std::move(e);
     }
   }
   fclose(f);
 }
 
 
-void save()
+// writes the file which contains the specified namespace
+void save(std::string const & nameSpace)
 {
-  std::string tmp = fileName() + ".tmp";
+  bool shared = nameSpace == SharedNamespace;
+  std::string tmp = fileName(shared) + ".tmp";
   FILE * f = fopen(tmp.c_str(), "wb");
   if (!f)
     return;
   fwrite("FNVS", 1, 4, f);
-  for (auto const & ns : s_data)
+  for (auto const & ns : s_data) {
+    if ((ns.first == SharedNamespace) != shared)
+      continue;
     for (auto const & kv : ns.second) {
       uint8_t l = ns.first.size();
       fwrite(&l, 1, 1, f);
@@ -93,8 +102,9 @@ void save()
       fwrite(&len, 4, 1, f);
       fwrite(kv.second.value.data(), 1, len, f);
     }
+  }
   fclose(f);
-  rename(tmp.c_str(), fileName().c_str());
+  rename(tmp.c_str(), fileName(shared).c_str());
 }
 
 
@@ -122,7 +132,7 @@ esp_err_t setValue(nvs_handle_t handle, const char * key, nvs_type_t type, void 
   e.type = type;
   e.value.assign((uint8_t const *) value, (uint8_t const *) value + len);
   s_data[h->second.first][key] = std::move(e);
-  save();
+  save(h->second.first);
   return ESP_OK;
 }
 
@@ -194,7 +204,9 @@ esp_err_t nvs_flash_init(void)
 {
   std::lock_guard<std::recursive_mutex> lock(s_mutex);
   if (!s_initDone) {
-    load();
+    s_data.clear();
+    load(false);
+    load(true);
     s_initDone = true;
   }
   return ESP_OK;
@@ -205,7 +217,8 @@ esp_err_t nvs_flash_erase(void)
 {
   std::lock_guard<std::recursive_mutex> lock(s_mutex);
   s_data.clear();
-  save();
+  save("");
+  save(SharedNamespace);
   return ESP_OK;
 }
 
@@ -241,9 +254,10 @@ void nvs_close(nvs_handle_t handle)
 esp_err_t nvs_commit(nvs_handle_t handle)
 {
   std::lock_guard<std::recursive_mutex> lock(s_mutex);
-  if (s_handles.find(handle) == s_handles.end())
+  auto h = s_handles.find(handle);
+  if (h == s_handles.end())
     return ESP_ERR_NVS_INVALID_HANDLE;
-  save();
+  save(h->second.first);
   return ESP_OK;
 }
 
@@ -255,7 +269,7 @@ esp_err_t nvs_erase_key(nvs_handle_t handle, const char * key)
   if (!findEntry(handle, key, &err))
     return err;
   s_data[s_handles[handle].first].erase(key);
-  save();
+  save(s_handles[handle].first);
   return ESP_OK;
 }
 
@@ -267,7 +281,7 @@ esp_err_t nvs_erase_all(nvs_handle_t handle)
   if (h == s_handles.end())
     return ESP_ERR_NVS_INVALID_HANDLE;
   s_data.erase(h->second.first);
-  save();
+  save(h->second.first);
   return ESP_OK;
 }
 

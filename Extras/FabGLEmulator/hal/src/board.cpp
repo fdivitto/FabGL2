@@ -62,6 +62,7 @@ static void loadConfig()
   }
   std::string base = home + "/Library/Application Support/FabGLEmulator";
   s_config.dataFolder  = envString("FABGL_EMU_DATA", (base + "/" + s_config.exampleName).c_str());
+  s_config.sharedFolder = getenv("FABGL_EMU_DATA") ? s_config.dataFolder : base;   // tests with their own data stay isolated
   s_config.sdFolder    = envString("FABGL_EMU_SD", (home + "/Documents/FabGLEmulator/SD").c_str());
   s_config.serialMode  = envString("FABGL_EMU_SERIAL", "shell");
   s_config.screenshot  = envString("FABGL_EMU_SCREENSHOT");

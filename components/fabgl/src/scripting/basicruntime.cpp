@@ -2092,9 +2092,8 @@ struct BasicRuntimeNatives {
     if (argc == 2) {
       NEED_STRING(0);
       NEED_STRING(1);
-      RT->m_wifi->setCredentials(a[0].str(), a[1].str());
     }
-    if (!RT->m_wifi->connect()) {
+    if (!(argc == 2 ? RT->m_wifi->connect(a[0].str(), a[1].str()) : RT->m_wifi->connect())) {
       basic->setError("Network connection failed");
       return false;
     }

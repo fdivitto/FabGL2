@@ -36,7 +36,7 @@ console (with the line number, counted from the first line of `Program`); a key 
   and `runtime.setBasePath("/SD")` in `app_main()`. The card is mounted before the display: on ESP32 the VGA frame
   buffer in PSRAM can't be read while the SD card is mounted.
 - **WiFi for the program** (`httpget`, `download`, `webstart`, `mqttconnect`, `llmask`...): uncomment the include of
-  `network/downloader.h`, the `preferences` and `wifi` globals, the WiFi block of `app_main()` (set the network name
+  `network/downloader.h`, the `wifi` global, the WiFi block of `app_main()` (set the network name
   and the password) and `runtime.setWiFiManager(&wifi)`.
 
 The language, its commands and many examples are in the

@@ -25,8 +25,8 @@ it ship a <code>partitions.csv</code> like this one (2 MB of application, the re
 <div class="codecap">partitions.csv</div>
 <pre class="conf">
 # Name,   Type, SubType, Offset,  Size, Flags
-nvs,      data, nvs,     0x9000,  0x5000,
-phy_init, data, phy,     0xe000,  0x2000,
+nvs,      data, nvs,     0x9000,  0x6000,
+phy_init, data, phy,     0xf000,  0x1000,
 factory,  app,  factory, 0x10000, 0x200000,
 spiffs,   data, spiffs,  ,        0x1F0000,
 </pre>
@@ -119,6 +119,7 @@ bank.restore(index);  // back to the saved (or factory) version
 </pre>
 
 <div class="note"><p><code>idf.py erase-flash</code> erases the NVS partition too: all the stored settings return to
-their defaults.</p></div>
+their defaults, and the WiFi network must be entered again. Writing another app without erasing keeps them: leave the
+NVS partition at the same place (0x9000, size 0x6000) in every <code>partitions.csv</code>.</p></div>
 
 </section>

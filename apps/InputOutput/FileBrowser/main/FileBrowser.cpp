@@ -57,7 +57,7 @@
 
 
 Preferences preferences;
-fabgl::WiFiManager wifi(&preferences);   // WiFi credentials in the app preferences
+fabgl::WiFiManager wifi(&preferences);   // WiFi credentials, shared by the FabGL apps
 
 // 16 colors (half the memory of VGAController, palette for the theme): VGA (ESP32) or 480x320 TFT (ESP32-S3)
 fabgl::Display16Controller DisplayController;

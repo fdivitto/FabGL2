@@ -10,7 +10,7 @@ The network commands connect by themselves to the network saved in the IDE (Tool
 syntax: WIFI
 syntax: WIFI network, password
 
-Connects to a WiFi network. With the name of the network and its password, the connection is also saved, and used by the next programs and after a restart. Without arguments, it connects to the saved network. The program waits until the connection is made; a failure (wrong password, network out of reach) stops the program with "Network connection failed".
+Connects to a WiFi network. With the name of the network and its password, the network is also saved when the connection succeeds, and used by the next programs, after a restart and by the other FabGL apps written to the same board. Without arguments, it connects to the saved network. The program waits until the connection is made; a failure (wrong password, network out of reach) stops the program with "Network connection failed".
 
 Calling `wifi` is needed only to change network or to connect at the start of the program: the other network commands connect by themselves.
 

@@ -594,38 +594,49 @@ DownloadResult Downloader::download(uiApp * app, char const * URL, char const * 
 // WiFiManager
 
 
-WiFiManager::WiFiManager(Preferences * preferences)
-  : m_preferences(preferences),
-    m_ownPreferences(nullptr)
+WiFiManager::WiFiManager(Preferences * oldPreferences)
+  : m_oldPreferences(oldPreferences)
 {
-  if (!m_preferences) {
-    m_ownPreferences = new Preferences;
-    m_ownPreferences->begin("wifi", false);
-    m_preferences = m_ownPreferences;
-  }
 }
 
 
-WiFiManager::~WiFiManager()
+// up to FabGL 2.1 every application kept the credentials in its own namespace: moves them to the shared one
+void WiFiManager::importOldCredentials()
 {
-  if (m_ownPreferences) {
-    m_ownPreferences->end();
-    delete m_ownPreferences;
+  char SSID[33], psw[65];
+  if (!m_oldPreferences || m_oldPreferences->getString("SSID", SSID, sizeof(SSID)) == 0)
+    return;
+  if (SSID[0]) {
+    Preferences shared;
+    if (!shared.begin(Namespace))
+      return;
+    if (!shared.isKey("SSID")) {
+      if (m_oldPreferences->getString("WiFiPsw", psw, sizeof(psw)) == 0)
+        psw[0] = 0;
+      // the name is written last: without it the password is ignored
+      if (!shared.putString("WiFiPsw", psw) || !shared.putString("SSID", SSID))
+        return;
+    }
   }
+  m_oldPreferences->remove("SSID");
+  m_oldPreferences->remove("WiFiPsw");
 }
 
 
 bool WiFiManager::getSSID(char * SSID, int size)
 {
+  importOldCredentials();
   SSID[0] = 0;
-  return m_preferences->getString("SSID", SSID, size) > 0 && SSID[0];
+  Preferences shared;
+  return shared.begin(Namespace, true) && shared.getString("SSID", SSID, size) > 0 && SSID[0];
 }
 
 
 bool WiFiManager::getPassword(char * password, int size)
 {
   password[0] = 0;
-  return m_preferences->getString("WiFiPsw", password, size) > 0;
+  Preferences shared;
+  return shared.begin(Namespace, true) && shared.getString("WiFiPsw", password, size) > 0;
 }
 
 
@@ -638,8 +649,11 @@ bool WiFiManager::hasCredentials()
 
 void WiFiManager::setCredentials(char const * SSID, char const * password)
 {
-  m_preferences->putString("SSID", SSID);
-  m_preferences->putString("WiFiPsw", password ? password : "");
+  Preferences shared;
+  if (shared.begin(Namespace)) {
+    shared.putString("SSID", SSID);
+    shared.putString("WiFiPsw", password ? password : "");
+  }
 }
 
 
@@ -656,8 +670,15 @@ void WiFiManager::setNetwork(char const * SSID, char const * password)
 
 void WiFiManager::forget()
 {
-  m_preferences->remove("SSID");
-  m_preferences->remove("WiFiPsw");
+  Preferences shared;
+  if (shared.begin(Namespace)) {
+    shared.remove("SSID");
+    shared.remove("WiFiPsw");
+  }
+  if (m_oldPreferences) {
+    m_oldPreferences->remove("SSID");
+    m_oldPreferences->remove("WiFiPsw");
+  }
 }
 
 
@@ -692,6 +713,20 @@ bool WiFiManager::connect(int timeOutMS)
   if (!connected())
     m_connection.disconnect();
   return connected();
+}
+
+
+bool WiFiManager::connect(char const * SSID, char const * password, int timeOutMS)
+{
+  for (int i = 0; i < 2; ++i) {
+    m_connection.disconnect();
+    if (m_connection.connect(SSID, password, timeOutMS) == WiFiConnectionState::Connected) {
+      setCredentials(SSID, password);
+      return true;
+    }
+  }
+  m_connection.disconnect();
+  return false;
 }
 
 

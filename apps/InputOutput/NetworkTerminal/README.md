@@ -20,7 +20,8 @@ At startup it runs `info`, `keyb us` and `scan` automatically, then shows the `>
 | `help` | Shows the list of commands |
 | `info` | Shows screen and terminal size, free memory, WiFi SSID and IP address |
 | `scan` | Scans the WiFi networks: SSID, signal strength (dBm), channel and encryption |
-| `wifi SSID [PASSWORD]` | Connects to a WiFi network (omit the password for open networks). Example: `wifi MyWifi MyPassword` |
+| `wifi SSID [PASSWORD]` | Connects to a WiFi network (omit the password for open networks) and saves it. Example: `wifi MyWifi MyPassword` |
+| `wifi` | Connects to the saved network, also when it was configured in another FabGL app |
 | `telnet HOST [PORT]` | Opens a telnet session with HOST (IP address or host name), default port 23. Example: `telnet towel.blinkenlights.nl` |
 | `ping HOST` | Pings HOST every second until `Ctrl+C` is pressed, then prints the statistics. Example: `ping 8.8.8.8` |
 | `keyb LAYOUT` | Sets the keyboard layout: `us`, `uk`, `de`, `it`, `es`, `fr`, `be`, `no` |
@@ -36,7 +37,7 @@ remote host closes the connection. The terminal reports itself as `wsvt25` with 
 ## What it demonstrates
 
 - `fabgl::Terminal` in local mode + `fabgl::LineEditor` to build a command line interface
-- `fabgl::WiFiScanner`, `fabgl::WiFiConnection`, `fabgl::TCPClient` (telnet with basic option negotiation),
+- `fabgl::WiFiScanner`, `fabgl::WiFiManager`, `fabgl::TCPClient` (telnet with basic option negotiation),
   `fabgl::ICMP` (ping)
 - `fabgl::VGATextController`: the text mode leaves most of the RAM free for WiFi
 

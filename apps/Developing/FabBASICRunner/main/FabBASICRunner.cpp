@@ -271,9 +271,8 @@ fabgl::PS2Controller       PS2Controller;
 fabgl::SoundGenerator      soundGenerator;
 fabgl::BasicRuntime        runtime;
 
-// WiFi (see app_main()): the credentials are kept in this NVS namespace
-// fabgl::Preferences         preferences;
-// fabgl::WiFiManager         wifi(&preferences);
+// WiFi (see app_main()): the credentials are saved in NVS, shared by all the FabGL apps
+// fabgl::WiFiManager         wifi;
 
 
 // the error message, on the serial console and on the screen
@@ -319,10 +318,9 @@ extern "C" void app_main()
   //   }
 
   // ---- WiFi network for the BASIC program (httpget, download, webstart, mqttconnect, llmask...) ----
-  // Uncomment the include of network/downloader.h and the preferences/wifi globals at the top, then:
+  // Uncomment the include of network/downloader.h and the wifi global at the top, then:
   //
-  //   preferences.begin("FabBASICRunner", false);
-  //   wifi.setCredentials("MyNetwork", "MyPassword");   // saved in NVS: once is enough
+  //   wifi.setCredentials("MyNetwork", "MyPassword");   // not needed when another FabGL app saved the network
   //   if (!wifi.connect())                               // connects with the saved credentials
   //     printf("WiFi connection failed\n");
   //

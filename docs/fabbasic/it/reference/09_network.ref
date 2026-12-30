@@ -10,7 +10,7 @@ I comandi di rete si collegano da soli alla rete salvata nell'IDE (Tools, Option
 syntax: WIFI
 syntax: WIFI rete, password
 
-Si collega a una rete WiFi. Con il nome della rete e la sua password, il collegamento viene anche salvato, e usato dai programmi successivi e dopo un riavvio. Senza argomenti si collega alla rete salvata. Il programma aspetta finché il collegamento è fatto; un fallimento (password sbagliata, rete fuori portata) ferma il programma con "Network connection failed".
+Si collega a una rete WiFi. Con il nome della rete e la sua password, la rete viene anche salvata quando il collegamento riesce, e usata dai programmi successivi, dopo un riavvio e dalle altre app di FabGL scritte sulla stessa scheda. Senza argomenti si collega alla rete salvata. Il programma aspetta finché il collegamento è fatto; un fallimento (password sbagliata, rete fuori portata) ferma il programma con "Network connection failed".
 
 Chiamare `wifi` serve solo per cambiare rete o per collegarsi all'inizio del programma: gli altri comandi di rete si collegano da soli.
 

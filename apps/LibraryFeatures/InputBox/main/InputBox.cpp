@@ -30,6 +30,7 @@
 #include "fabgl.h"
 #include "inputbox.h"
 #include "network/netutils.h"
+#include "network/downloader.h"    // fabgl::WiFiManager
 #include "fonts/font_sanserif_8x16.h"
 
 
@@ -196,54 +197,75 @@ void loop()
   // Example WiFi connection wizard
   if (ib.message("WiFi Configuration", "Configure WiFi?", "No", "Yes") == InputResult::Enter) {
 
-    // yes, scan for networks showing a progress dialog box
-    int networksCount = 0;
-    fabgl::WiFiScanner scanner;
-    ib.progressBox("", nullptr, false, 200, [&](fabgl::ProgressForm * form) {
-      form->update(0, "Scanning WiFi networks...");
-      if (scanner.scan(16))
-        networksCount = scanner.count();
-    });
+    // WiFiManager keeps the credentials, shared by all the FabGL apps. WiFiManager::check() does all of this in one
+    // call: here the dialogs are made by hand to show how to use InputBox
+    static fabgl::WiFiManager wifi;
 
-    // are there available WiFi?
-    if (networksCount > 0) {
+    // is there a network already saved, by this or by another app?
+    char savedSSID[33];
+    if (wifi.getSSID(savedSSID, sizeof(savedSSID)) && ib.messageFmt("WiFi Configuration", "No", "Yes", "Use the saved network %s?", savedSSID) == InputResult::Enter) {
 
-      // yes, show a selectable list
-      fabgl::StringList list;
-      for (int i = 0; i < networksCount; ++i)
-        list.appendFmt("%s (%d dBm)", (char const *) scanner.get(i)->ssid, scanner.get(i)->rssi);
-      int s = ib.menu("WiFi Configuration", "Please select a WiFi network", &list);
+      // yes, connect (progress box and error message included)
+      if (wifi.connect(&ib))
+        ib.message("", "Connection succeeded");
 
-      // user selected something?
-      if (s > -1) {
-
-        // yes, ask for WiFi password
-        char psw[32] = "";
-        if (ib.textInput("WiFi Configuration", "Insert WiFi password", psw, 31, "Cancel", "OK", true) == InputResult::Enter) {
-
-          // user pressed OK, connect to WiFi...
-          char SSID[50];
-          strlcpy(SSID, (char const *) scanner.get(s)->ssid, sizeof(SSID));
-          bool connected = false;
-          static fabgl::WiFiConnection wifi;
-          ib.progressBox("", nullptr, true, 200, [&](fabgl::ProgressForm * form) {
-            wifi.connect(SSID, psw, 0); // just start connection
-            for (int i = 0; i < 32 && wifi.state() != fabgl::WiFiConnectionState::Connected; ++i) {
-              if (!form->update(i * 100 / 32, "Connecting to %s...", SSID))
-                break;
-              vTaskDelay(pdMS_TO_TICKS(500));
-            }
-            connected = (wifi.state() == fabgl::WiFiConnectionState::Connected);
-          });
-
-          // show to user the connection state
-          ib.message("", connected ? "Connection succeeded" : "Connection failed");
-
-        }
-      }
     } else {
-      // there is no WiFi
-      ib.message("", "No WiFi network found!");
+
+      // no, scan for networks showing a progress dialog box
+      int networksCount = 0;
+      fabgl::WiFiScanner scanner;
+      ib.progressBox("", nullptr, false, 200, [&](fabgl::ProgressForm * form) {
+        form->update(0, "Scanning WiFi networks...");
+        if (scanner.scan(16))
+          networksCount = scanner.count();
+      });
+
+      // are there available WiFi?
+      if (networksCount > 0) {
+
+        // yes, show a selectable list
+        fabgl::StringList list;
+        for (int i = 0; i < networksCount; ++i)
+          list.appendFmt("%s (%d dBm)", (char const *) scanner.get(i)->ssid, scanner.get(i)->rssi);
+        int s = ib.menu("WiFi Configuration", "Please select a WiFi network", &list);
+
+        // user selected something?
+        if (s > -1) {
+
+          // yes, ask for WiFi password
+          char psw[64] = "";
+          if (ib.textInput("WiFi Configuration", "Insert WiFi password", psw, sizeof(psw) - 1, "Cancel", "OK", true) == InputResult::Enter) {
+
+            // user pressed OK, connect to WiFi...
+            char SSID[50];
+            strlcpy(SSID, (char const *) scanner.get(s)->ssid, sizeof(SSID));
+            bool connected = false;
+            ib.progressBox("", nullptr, true, 200, [&](fabgl::ProgressForm * form) {
+              wifi.disconnect();
+              wifi.connection().connect(SSID, psw, 0); // just start connection
+              for (int i = 0; i < 32 && !wifi.connected(); ++i) {
+                if (!form->update(i * 100 / 32, "Connecting to %s...", SSID))
+                  break;
+                vTaskDelay(pdMS_TO_TICKS(500));
+              }
+              connected = wifi.connected();
+            });
+
+            // save the network only when it works: the other apps use it too
+            if (connected)
+              wifi.setCredentials(SSID, psw);
+            else
+              wifi.disconnect();
+
+            // show to user the connection state
+            ib.message("", connected ? "Connection succeeded" : "Connection failed");
+
+          }
+        }
+      } else {
+        // there is no WiFi
+        ib.message("", "No WiFi network found!");
+      }
     }
   }
 

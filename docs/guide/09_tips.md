@@ -59,7 +59,10 @@ FabGL distributes its work on the two cores so that WiFi never delays the video 
 # WiFi and downloads {#tips_network}
 
 The network helpers are in `network/netutils.h` and `network/downloader.h` (not included by `fabgl.h`).
-fabgl::WiFiManager keeps the network name and the password in a fabgl::Preferences namespace and connects with them;
+fabgl::WiFiManager keeps the network name and the password in NVS and connects with them. The credentials are in a
+namespace shared by all the applications ("wifi", see WiFiManager::Namespace): a network configured in one app is used
+by all the others written later to the same board, as long as the flash is not erased and the NVS partition stays at the
+same place (offset 0x9000, size 0x6000 in every app and in the default partition tables of ESP-IDF).
 check() asks the user to configure the network when needed, configure() shows the networks found and asks for the
 password. Both have an InputBox version and a uiApp version (styled by uiAppProps::dialogStyleClasses).
 fabgl::Downloader downloads a file to the SD card or SPIFFS: the transfer runs on CoreUsage::quietCore(), the data goes
@@ -69,13 +72,17 @@ are reopened with HTTP Range, the free space is checked and an SD card that stop
 ```cpp
 #include "network/downloader.h"
 
-fabgl::WiFiManager wifi(&preferences);       // keys "SSID" and "WiFiPsw"
+fabgl::WiFiManager wifi;
 if (wifi.check(&ibox)) {                     // connect, or ask to configure the network
   fabgl::Downloader downloader;
   downloader.download(&ibox, "https://www.fabglib.org/downloads/hd8_FREEDOS.img", "/SD/hd8_FREEDOS.img");
   wifi.disconnect();
 }
 ```
+
+An application that kept the credentials in its own fabgl::Preferences (FabGL 2.1) passes them to the constructor: they
+are moved to the shared namespace. `wifi.connect(SSID, password)` connects to another network without dialogs and saves
+it when the connection succeeds.
 
 Inside a uiApp use `wifi.check(app)` and `downloader.download(app, URL, path)` (modal progress window with an Abort
 button). Without a dialog, download(URL, path) blocks and calls Downloader::onProgress. Big HTTPS downloads need the

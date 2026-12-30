@@ -130,7 +130,7 @@ static void beginUI(int width, int height, int colors)
 __NOINIT_ATTR static timeval savedTimeValue;
 
 
-// WiFi credentials in the app preferences ("SSID", "WiFiPsw")
+// WiFi credentials, shared by the FabGL apps (moved from the app preferences of the old versions)
 static fabgl::WiFiManager wifi(&preferences);
 static bool wifiConnected = false;
 static bool downloadOK    = false;

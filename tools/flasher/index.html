@@ -30,7 +30,7 @@
     <div class="step"><div class="num">1</div><div><b>Connect the board</b><br>
       USB cable to the computer. Boards with a CH340 / CP210x chip may need its driver.</div></div>
     <div class="step"><div class="num">2</div><div><b>Press Install</b><br>
-      Choose the serial port of the board. The first time, let it <i>erase the device</i>.</div></div>
+      Choose the serial port of the board. The first time, let it <i>erase the device</i>; not when you change app, to keep the WiFi network and the settings.</div></div>
     <div class="step"><div class="num">3</div><div><b>Reset and play</b><br>
       When writing ends the app starts. The dialog also has <i>Logs &amp; Console</i> for the serial apps.</div></div>
   </section>
@@ -70,7 +70,8 @@
     <ul>
       <li><b>The board does not connect?</b> Hold <b>BOOT</b> (GPIO 0), press and release <b>RESET</b>, release BOOT,
         then press Install again. Close any other program using the serial port (serial monitors, idf.py monitor).</li>
-      <li><b>Erase</b> the device when installing a different app: settings saved by another app (NVS) may confuse it.
+      <li><b>Do not erase</b> the device when installing a different app: the WiFi network is entered once and used by
+        all the apps, and every app finds its own settings again. Erase it only the first time or in case of problems.
         Files on the SD card are never touched.</li>
       <li>Disk images, ROMs and game data are not in the firmware: the emulators and Freedoom download them from
         www.fabglib.org to the SD card at the first start (WiFi setup in the app).</li>

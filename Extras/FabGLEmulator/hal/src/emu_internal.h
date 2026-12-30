@@ -19,6 +19,7 @@ void              emu_setStatus(uint32_t bits, bool value);
 // configuration (board.cpp): folders and options taken from the environment
 struct EmuConfig {
   std::string exampleName;     // FABGL_EMU_EXAMPLE
+  std::string sharedFolder;    // data shared by the examples (WiFi network)
   std::string dataFolder;      // FABGL_EMU_DATA: NVS and SPIFFS of this example
   std::string sdFolder;        // FABGL_EMU_SD: the SD card
   std::string serialMode;      // FABGL_EMU_SERIAL: "shell" (default) or "console"

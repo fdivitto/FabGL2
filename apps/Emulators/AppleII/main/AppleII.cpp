@@ -115,7 +115,7 @@ fabgl::TFT16Controller tft;
 SoundGenerator * soundGenerator;
 fabgl::uiDarkTheme theme(fabgl::uiThemeAccent::Orange);
 
-// WiFi credentials in the app preferences ("SSID", "WiFiPsw"), used to download ROM and disk images
+// WiFi credentials, shared by the FabGL apps (moved from the app preferences of the old versions), used to download ROM and disk images
 static fabgl::WiFiManager wifi(&preferences);
 
 static a2::Config    config;

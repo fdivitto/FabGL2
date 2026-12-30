@@ -14,8 +14,8 @@ The demo shows the dialogs one after the other (640x350 window on a 640x480 scre
 6. **Text input**: asks your name and greets you
 7. **Folder browser** and **file selector** on the SD card (`/SD`) or, if no SD card is present, on the internal
    SPIFFS partition (`/Flash`, formatted on first use)
-8. **WiFi configuration wizard**: scans the networks (progress box), lets you pick one from a menu, asks the
-   password (masked text input) and connects, showing the result
+8. **WiFi configuration wizard**: proposes the saved network, if any (the same for all the FabGL apps), or scans the networks (progress box), lets you pick one from a menu, asks the
+   password (masked text input) and connects, showing the result; a network that works is saved
 9. **Restart** message
 
 ## Screenshots
@@ -40,7 +40,7 @@ Every dialog can be used with the mouse or the keyboard:
 
 - `InputBox::message()`, `messageFmt()`, `menu()`, `select()`, `textInput()`, `progressBox()`,
   `folderBrowser()`, `fileSelector()`, `setupButton()` (extra and drop-down buttons), `setAutoOK()`
-- `fabgl::StringList`, `fabgl::WiFiScanner`, `fabgl::WiFiConnection`, `FileBrowser::mountSDCard()` /
+- `fabgl::StringList`, `fabgl::WiFiScanner`, `fabgl::WiFiManager`, `FileBrowser::mountSDCard()` /
   `mountSPIFFS()`
 - Custom painting of the background (`InputBox::onPaint`)
 

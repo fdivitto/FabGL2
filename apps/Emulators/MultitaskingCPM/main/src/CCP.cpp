@@ -35,6 +35,7 @@
 #ifdef HAS_WIFI
   #include "network/ICMP.h"
   #include "network/netutils.h"
+  #include "network/downloader.h"    // fabgl::WiFiManager
 #endif
 
 
@@ -1364,10 +1365,23 @@ bool CCP::cmd_WIFI(uint16_t paramsAddr)
 {
   #ifdef HAS_WIFI
 
+  // the saved network is shared with the other FabGL apps
+  static fabgl::WiFiManager wifi;
+
   // are there parameters?
   if (paramsAddr == 0 || m_HAL->strLen(paramsAddr) <= 1) {
-    // no, fail
+    // no, use the saved network
+    if (wifi.hasCredentials()) {
+      consoleOut("Connecting WiFi...");
+      if (wifi.connect())
+        consoleOutFmt("connected to %s, IP is %s\r\n", wifi.connection().SSID(), wifi.connection().IPString());
+      else
+        consoleOut("failed!\r\n");
+      return true;
+    }
+    // no saved network, fail
     consoleOut("Usage:\r\n");
+    consoleOut("  WIFI               : Connect to the saved WiFi network.\r\n");
     consoleOutFmt("  WIFI ssid password : Connect to WiFi network. Example: WIFI mynet mypass\r\n");
     return true;
   }
@@ -1380,20 +1394,13 @@ bool CCP::cmd_WIFI(uint16_t paramsAddr)
     ++param;
 
   static const int MAX_SSID_SIZE = 32;
-  static const int MAX_PSW_SIZE  = 32;
+  static const int MAX_PSW_SIZE  = 63;
   char ssid[MAX_SSID_SIZE + 1];
   char psw[MAX_PSW_SIZE + 1] = {0};
-  if (sscanf(param, "%32s %32s", ssid, psw) >= 1) {
+  if (sscanf(param, "%32s %63s", ssid, psw) >= 1) {
     consoleOut("Connecting WiFi...");
-    static fabgl::WiFiConnection wifi;
-    wifi.disconnect();
-    for (int i = 0; i < 2; ++i) {
-      if (wifi.connect(ssid, psw, 10000) == fabgl::WiFiConnectionState::Connected)
-        break;
-      wifi.disconnect();
-    }
-    if (wifi.state() == fabgl::WiFiConnectionState::Connected) {
-      consoleOutFmt("connected to %s, IP is %s\r\n", wifi.SSID(), wifi.IPString());
+    if (wifi.connect(ssid, psw)) {
+      consoleOutFmt("connected to %s, IP is %s\r\n", wifi.connection().SSID(), wifi.connection().IPString());
     } else {
       consoleOutFmt("failed!\r\n");
     }

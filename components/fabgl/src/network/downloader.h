@@ -251,15 +251,15 @@ private:
 /**
  * @brief Saved WiFi credentials, connection and configuration dialogs
  *
- * The network name and the password are kept in a fabgl::Preferences namespace (keys "SSID" and "WiFiPsw").
+ * The network name and the password are kept in the NVS namespace WiFiManager::Namespace ("wifi", keys "SSID" and
+ * "WiFiPsw"), the same for every application: a network configured in one application is used by all the others
+ * written later to the same board (unless the flash is erased).
  * check() connects with them, or asks the user to configure the network; configure() scans the networks and asks
  * for the password. Both have an InputBox and a uiApp version.
  *
  * Example:
  *
- *     fabgl::Preferences preferences;
- *     preferences.begin("MyApp");
- *     fabgl::WiFiManager wifi(&preferences);
+ *     fabgl::WiFiManager wifi;
  *     if (wifi.check(&inputBox)) {
  *       // ...use the network
  *       wifi.disconnect();
@@ -271,13 +271,17 @@ class WiFiManager {
 
 public:
 
+  /** @brief NVS namespace of the credentials, shared by all the applications */
+  static constexpr char const * Namespace = "wifi";
+
   /**
    * @brief Creates the manager
    *
-   * @param preferences Where the credentials are kept. nullptr = namespace "wifi"
+   * @param oldPreferences Preferences of the application, where the credentials were kept up to FabGL 2.1. Credentials
+   *                       found there are moved to the shared namespace (dropped when it already has a network).
+   *                       It must be open when the manager is used, not when it is created. New applications don't need it.
    */
-  WiFiManager(Preferences * preferences = nullptr);
-  ~WiFiManager();
+  WiFiManager(Preferences * oldPreferences = nullptr);
 
   /**
    * @brief True when a network name is saved
@@ -309,6 +313,20 @@ public:
    * @return True when connected
    */
   bool connect(int timeOutMS = 16000);
+
+  /**
+   * @brief Connects to the specified network, without UI
+   *
+   * Leaves the current network, then tries twice. The credentials are saved only when the connection succeeds: a wrong
+   * password doesn't replace the network used by the other applications.
+   *
+   * @param SSID Network name
+   * @param password Password (empty for open networks)
+   * @param timeOutMS Maximum time to wait for each attempt
+   *
+   * @return True when connected
+   */
+  bool connect(char const * SSID, char const * password, int timeOutMS = 10000);
 
   /**
    * @brief Connects with the saved credentials showing an InputBox progress box (Abort button) and an error message
@@ -379,12 +397,12 @@ public:
 
 private:
 
+  void importOldCredentials();
   bool getPassword(char * password, int size);
   void setNetwork(char const * SSID, char const * password);
   bool startConnection();
 
-  Preferences *    m_preferences;
-  Preferences *    m_ownPreferences;
+  Preferences *    m_oldPreferences;
   WiFiConnection   m_connection;
 };
 

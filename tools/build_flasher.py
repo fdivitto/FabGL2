@@ -4,7 +4,9 @@
 # ESP32-S3 from the browser (Chrome or Edge, Web Serial) with ESP Web Tools.
 #
 # For every app (apps/<Category>/<Name>) and target it builds the firmware, merges bootloader, partition table and
-# application into one image to write at offset 0 (idf.py merge-bin) and writes an ESP Web Tools manifest.
+# application (idf.py merge-bin) and writes an ESP Web Tools manifest. The merged image is split again into its
+# parts: written whole it would also erase what lies between them, the NVS partition with the settings of the apps
+# and the WiFi network they share.
 # The ESP32 image is built for every app, except the ones that do not run on the TTGO VGA32 (composite video) and
 # the ones that need an ESP32-S3 (CONFIG_IDF_TARGET="esp32s3" in sdkconfig.defaults). The ESP32-S3 image is built
 # when the app has a sdkconfig.defaults.esp32s3.
@@ -14,7 +16,7 @@
 #     index.html, flasher.css, flasher.js   copied from tools/flasher/
 #     apps.json                        list of the apps (categories, descriptions, targets, sizes), read by the page
 #     firmware/<Name>/manifest.json    ESP Web Tools manifest
-#     firmware/<Name>/<Name>-<target>.bin
+#     firmware/<Name>/<Name>-<target>-<offset>.bin   parts of the firmware
 #     images/<name>_1.webp             first screenshot of each app
 #   build_flasher/build/<Name>-<target>/   build folders (kept: the next run builds only what changed)
 #   build_flasher/build/<Name>-<target>.log
@@ -56,6 +58,10 @@ CATEGORIES = [
   ("LibraryFeatures", "Library features"),
   ("Developing",      "Developing"),
 ]
+
+# NVS partition, the same in every app (partitions.csv and the default tables of ESP-IDF)
+NVS_OFFSET = 0x9000
+NVS_SIZE   = 0x6000
 
 # apps not offered by the flasher
 EXCLUDED = {
@@ -163,6 +169,23 @@ def build(app, target, buildRoot):
   return idf(app["dir"], bdir, target, "build") and idf(app["dir"], bdir, target, "merge-bin", "-o", merged)
 
 
+# Splits the merged image into the parts listed by the build (offset, bytes). They are taken from the merged image, not
+# from the files of the build, because merge-bin writes the flash settings in the header of the bootloader.
+def flashParts(bdir):
+  with open(os.path.join(bdir, "merged-flash.bin"), "rb") as f:
+    image = f.read()
+  with open(os.path.join(bdir, "flasher_args.json")) as f:
+    files = json.load(f)["flash_files"]
+  parts = []
+  for offset, name in sorted((int(o, 0), n) for o, n in files.items()):
+    size = os.path.getsize(os.path.join(bdir, name))
+    parts.append((offset, image[offset:offset + size]))
+  for start, end in ((o, o + len(d)) for o, d in parts):
+    if start < NVS_OFFSET + NVS_SIZE and end > NVS_OFFSET:
+      fail("%s: a part of the firmware overlaps the NVS partition" % bdir)
+  return parts
+
+
 def main():
   parser = argparse.ArgumentParser(description="Builds the FabGL2 web flasher (see the comment at the top).")
   parser.add_argument("filters", nargs="*", help="build only the apps whose path contains one of these words")
@@ -210,13 +233,18 @@ def main():
       if not os.path.exists(merged):
         missing.append("%s (%s)" % (app["name"], target))
         continue
-      binName = "%s-%s.bin" % (app["name"], target)
       dest = os.path.join(site, "firmware", app["name"])
       os.makedirs(dest, exist_ok=True)
-      shutil.copyfile(merged, os.path.join(dest, binName))
-      size = os.path.getsize(merged)
+      parts = []
+      size = 0
+      for offset, data in flashParts(os.path.dirname(merged)):
+        binName = "%s-%s-%x.bin" % (app["name"], target, offset)
+        with open(os.path.join(dest, binName), "wb") as f:
+          f.write(data)
+        parts.append({ "path": binName, "offset": offset })
+        size += len(data)
       total += size
-      builds.append({ "target": target, "chipFamily": CHIP_FAMILY[target], "file": binName, "size": size })
+      builds.append({ "target": target, "chipFamily": CHIP_FAMILY[target], "parts": parts, "size": size })
     if not builds:
       continue
 
@@ -225,7 +253,7 @@ def main():
       "version": version,
       "new_install_prompt_erase": True,
       "new_install_improv_wait_time": 0,
-      "builds": [ { "chipFamily": b["chipFamily"], "parts": [ { "path": b["file"], "offset": 0 } ] } for b in builds ],
+      "builds": [ { "chipFamily": b["chipFamily"], "parts": b["parts"] } for b in builds ],
     }
     with open(os.path.join(site, "firmware", app["name"], "manifest.json"), "w") as f:
       json.dump(manifest, f, indent=2)

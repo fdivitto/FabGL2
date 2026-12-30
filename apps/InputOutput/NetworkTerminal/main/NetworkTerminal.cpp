@@ -32,6 +32,7 @@
 
 #include "network/ICMP.h"
 #include "network/netutils.h"
+#include "network/downloader.h"    // fabgl::WiFiManager
 
 
 
@@ -66,7 +67,7 @@ enum class State { Prompt,
 
 State        state = State::Prompt;
 fabgl::TCPClient   client;
-fabgl::WiFiConnection wifi;
+fabgl::WiFiManager wifi;         // the saved network is shared with the other FabGL apps
 char const * currentScript = nullptr;
 bool         error = false;
 
@@ -92,9 +93,9 @@ void exe_info()
   Terminal.printf("\e[92mTerminal Size      :\e[93m %d x %d\r\n", Terminal.getColumns(), Terminal.getRows());
   Terminal.printf("\e[92mFree DMA Memory    :\e[93m %d\r\n", heap_caps_get_free_size(MALLOC_CAP_DMA));
   Terminal.printf("\e[92mFree 32 bit Memory :\e[93m %d\r\n", heap_caps_get_free_size(MALLOC_CAP_32BIT));
-  if (wifi.state() == fabgl::WiFiConnectionState::Connected) {
-    Terminal.printf("\e[92mWiFi SSID          :\e[93m %s\r\n", wifi.SSID());
-    Terminal.printf("\e[92mCurrent IP         :\e[93m %s\r\n", wifi.IPString());
+  if (wifi.connected()) {
+    Terminal.printf("\e[92mWiFi SSID          :\e[93m %s\r\n", wifi.connection().SSID());
+    Terminal.printf("\e[92mCurrent IP         :\e[93m %s\r\n", wifi.connection().IPString());
   }
   Terminal.write("\n\e[92mType \e[93mhelp\e[92m to print all available commands.\r\n");
   error = false;
@@ -111,7 +112,8 @@ void exe_help()
   Terminal.write("\e[93mscan\r\n");
   Terminal.write("\e[97m  Scan for WiFi networks.\r\n");
   Terminal.write("\e[93mwifi [SSID PASSWORD]\r\n");
-  Terminal.write("\e[97m  Connect to SSID using PASSWORD.\r\n");
+  Terminal.write("\e[97m  Connect to SSID using PASSWORD (saved for the next times).\r\n");
+  Terminal.write("\e[97m  Without parameters connects to the saved network.\r\n");
   Terminal.write("\e[97m  Example:\r\n");
   Terminal.write("\e[97m    wifi MyWifi MyPassword\r\n");
   Terminal.write("\e[93mtelnet HOST [PORT]\r\n");
@@ -210,22 +212,19 @@ void exe_scan()
 void exe_wifi()
 {
   static const int MAX_SSID_SIZE = 32;
-  static const int MAX_PSW_SIZE  = 32;
+  static const int MAX_PSW_SIZE  = 63;
   char ssid[MAX_SSID_SIZE + 1];
   char psw[MAX_PSW_SIZE + 1] = {0};
   error = true;
   auto inputLine = LineEditor.get();
-  if (sscanf(inputLine, "wifi %32s %32s", ssid, psw) >= 1) {
+  bool newNetwork = sscanf(inputLine, "wifi %32s %63s", ssid, psw) >= 1;
+  if (!newNetwork && !wifi.hasCredentials()) {
+    Terminal.write("No saved network. Use: wifi SSID PASSWORD\r\n");
+  } else {
     Terminal.write("Connecting WiFi...");
     Terminal.flush();
-    wifi.disconnect();
-    for (int i = 0; i < 2; ++i) {
-      if (wifi.connect(ssid, psw, 10000) == fabgl::WiFiConnectionState::Connected)
-        break;
-      wifi.disconnect();
-    }
-    if (wifi.state() == fabgl::WiFiConnectionState::Connected) {
-      Terminal.printf("connected to %s, IP is %s\r\n", wifi.SSID(), wifi.IPString());
+    if (newNetwork ? wifi.connect(ssid, psw) : wifi.connect()) {
+      Terminal.printf("connected to %s, IP is %s\r\n", wifi.connection().SSID(), wifi.connection().IPString());
       error = false;
     } else {
       Terminal.write("failed!\r\n");

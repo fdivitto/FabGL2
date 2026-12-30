@@ -37,9 +37,9 @@ terminal.</p>
 </div>
 
 <p>A small command shell in the VGA text mode: <code>scan</code> lists the WiFi networks, <code>wifi SSID PASSWORD</code>
-connects, <code>ping HOST</code> pings, <code>telnet HOST [PORT]</code> opens a telnet session with a remote computer,
+connects and saves the network (then <code>wifi</code> alone is enough), <code>ping HOST</code> pings, <code>telnet HOST [PORT]</code> opens a telnet session with a remote computer,
 a BBS or a server, <code>keyb</code> changes the layout. It is a compact example of <code>LineEditor</code> (command line
-with editing), <code>WiFiScanner</code>, <code>WiFiConnection</code>, <code>TCPClient</code> and <code>ICMP</code>, and of
+with editing), <code>WiFiScanner</code>, <code>WiFiManager</code>, <code>TCPClient</code> and <code>ICMP</code>, and of
 <code>VGATextController</code>, which leaves most of the memory to the network stack. On the ESP32-S3 boards with a TFT
 display it uses <code>TFTController</code>: 80x26 characters on 480x320, and 65536 colors in the telnet sessions.</p>
 
