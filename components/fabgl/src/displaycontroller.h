@@ -421,6 +421,15 @@ inline GlyphOptions glyphMapItem_getOptions(uint32_t const & mapItem)          {
 
 inline void glyphMapItem_setOptions(uint32_t volatile * mapItem, GlyphOptions const & options) { *mapItem = (*mapItem & ~((uint32_t)0xFFFF << GLYPHMAP_OPTIONS_BIT)) | ((uint32_t)(options.value) << GLYPHMAP_OPTIONS_BIT); }
 
+// Colors of a map item on displays with more than 64 colors (GlyphsBuffer.colorsOffset): two RGB565 values
+//  0 .. 15 : FG color
+// 16 .. 31 : BG color
+inline uint16_t glyphMapColors_pack(RGB888 const & c)                   { return ((c.R & 0xf8) << 8) | ((c.G & 0xfc) << 3) | (c.B >> 3); }
+inline uint32_t glyphMapColors_make(RGB888 const & bg, RGB888 const & fg) { return ((uint32_t) glyphMapColors_pack(bg) << 16) | glyphMapColors_pack(fg); }
+inline RGB888 glyphMapColors_unpack(uint16_t v)                         { return RGB888(((v >> 8) & 0xf8) | (v >> 13), ((v >> 3) & 0xfc) | ((v >> 9) & 3), ((v << 3) & 0xf8) | ((v >> 2) & 7)); }
+inline RGB888 glyphMapColors_getFGColor(uint32_t colors)                { return glyphMapColors_unpack(colors & 0xffff); }
+inline RGB888 glyphMapColors_getBGColor(uint32_t colors)                { return glyphMapColors_unpack(colors >> 16); }
+
 struct GlyphsBuffer {
   int16_t         glyphsWidth;
   int16_t         glyphsHeight;
@@ -428,6 +437,7 @@ struct GlyphsBuffer {
   int16_t         columns;
   int16_t         rows;
   uint32_t *      map;  // look at glyphMapItem_... inlined functions
+  int32_t         colorsOffset; // when not zero map[i + colorsOffset] = colors of map[i] (look at glyphMapColors_... inlined functions)
 };
 
 
@@ -449,6 +459,7 @@ enum class NativePixelFormat : uint8_t {
   PALETTE4,   /**< 2 bit palette (4 colors), packed as 4 pixels per byte. */
   PALETTE8,   /**< 3 bit palette (8 colors), packed as 8 pixels every 3 bytes. */
   PALETTE16,  /**< 4 bit palette (16 colors), packed as two pixels per byte. */
+  RGB565,     /**< 16 bits per pixel, in the byte order of the panel (fabgl::TFTController). */
 };
 
 

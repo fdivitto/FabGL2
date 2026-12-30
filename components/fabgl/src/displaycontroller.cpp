@@ -1036,6 +1036,14 @@ void IRAM_ATTR BitmappedDisplayController::fillEllipse(int centerX, int centerY,
 }
 
 
+// more than 16 colors. Not in IRAM: some applications (MacEmulator) have only some tens of bytes free
+static void __attribute__((noinline)) getMapColors(uint32_t const * colors, RGB888 * fgColor, RGB888 * bgColor)
+{
+  *fgColor = glyphMapColors_getFGColor(*colors);
+  *bgColor = glyphMapColors_getBGColor(*colors);
+}
+
+
 void IRAM_ATTR BitmappedDisplayController::renderGlyphsBuffer(GlyphsBufferRenderInfo const & glyphsBufferRenderInfo, Rect & updateRect)
 {
   int itemX = glyphsBufferRenderInfo.itemX;
@@ -1047,8 +1055,10 @@ void IRAM_ATTR BitmappedDisplayController::renderGlyphsBuffer(GlyphsBufferRender
   uint32_t const * mapItem = glyphsBufferRenderInfo.glyphsBuffer->map + itemX + itemY * glyphsBufferRenderInfo.glyphsBuffer->columns;
 
   GlyphOptions glyphOptions = glyphMapItem_getOptions(mapItem);
-  auto fgColor = glyphMapItem_getFGColor(mapItem);
-  auto bgColor = glyphMapItem_getBGColor(mapItem);
+  RGB888 fgColor = glyphMapItem_getFGColor(mapItem);
+  RGB888 bgColor = glyphMapItem_getBGColor(mapItem);
+  if (glyphsBufferRenderInfo.glyphsBuffer->colorsOffset)
+    getMapColors(mapItem + glyphsBufferRenderInfo.glyphsBuffer->colorsOffset, &fgColor, &bgColor);
 
   Glyph glyph;
   glyph.X      = (int16_t) (itemX * glyphsWidth * (glyphOptions.doubleWidth ? 2 : 1));

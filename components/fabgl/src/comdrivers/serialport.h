@@ -101,6 +101,8 @@ public:
    *
    * This method can be called again whenever a parameter needs to be changed. setSignals() must be called first.
    *
+   * On the ESP32-S3 the receive FIFO is shorter than on the ESP32 (128 bytes instead of 384) and 3 stop bits become 2.
+   *
    * @param uartIndex UART device to use (0, 1 or 2)
    * @param baud Baud rate.
    * @param dataLength Data word length. 5 = 5 bits, 6 = 6 bits, 7 = 7 bits, 8 = 8 bits
@@ -116,6 +118,35 @@ public:
    */
   void setup(int uartIndex, uint32_t baud, int dataLength, char parity, float stopBits, FlowControl flowControl, bool inverted = false);
   
+  #if FABGL_HAS_USB_SERIALPORT || defined(DOXYGEN)
+  /**
+   * @brief Uses the USB-Serial/JTAG port instead of a UART (ESP32-S3)
+   *
+   * The board is connected to a computer with its native USB connector: the computer sees a serial port. It replaces
+   * setSignals() and setup(): baud rate, frame format, flow control and break don't exist on this port, and no data is lost
+   * when the board is slower than the computer. setCallbacks() (or SerialPortTerminalConnector::connect()) must be
+   * called before.
+   *
+   * What is sent when no computer is connected is discarded. When the port is also a console of ESP-IDF
+   * (CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG) printf() and the log messages are sent to the computer as well.
+   *
+   * @return True on success
+   *
+   * Example:
+   *
+   *     SerialPortTerminalConnector.connect(&SerialPort, &Terminal);
+   *     SerialPort.setupUSB();
+   */
+  bool setupUSB();
+
+  /**
+   * @brief Reports whether the port is the USB-Serial/JTAG port
+   *
+   * @return True after setupUSB()
+   */
+  bool isUSB()                         { return m_USB; }
+  #endif
+
   /**
    * @brief Changes the baud rate
    *
@@ -276,7 +307,7 @@ public:
 private:
 
   int uartGetRXFIFOCount();
-  void uartFlushTXFIFO();
+  void uartFlushTXFIFO();   // ESP32 only
   void uartFlushRXFIFO();
   static void IRAM_ATTR uart_isr(void * arg);
   //static void uart_on_apb_change(void * arg, apb_change_ev_t ev_type, uint32_t old_apb, uint32_t new_apb);
@@ -312,6 +343,12 @@ private:
   volatile bool             m_framingError;
   volatile bool             m_overflowError;
   volatile bool             m_breakDetected;
+
+  #if FABGL_HAS_USB_SERIALPORT
+  bool                      m_USB;            // USB-Serial/JTAG port
+
+  static void USBTask(void * arg);
+  #endif
 
 };
 

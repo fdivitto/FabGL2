@@ -56,9 +56,9 @@
 
     // help labels
     helpLabel1 = new uiStaticLabel(this, "", Point(120, y + 15), true, STYLE_LABELHELP);
-    helpLabel1->setText(PROGRAMS_HELP[0]);
+    helpLabel1->setText(expandPins(PROGRAMS_HELP[0]));
     helpLabel2 = new uiStaticLabel(this, "", Point(120, y + 30), true, STYLE_LABELHELP);
-    helpLabel2->setText(PROGRAMS_HELP[1]);
+    helpLabel2->setText(expandPins(PROGRAMS_HELP[1], 1));
 
     // select program
     new uiStaticLabel(this, "Program", Point(10,  y), true, STYLE_STATICLABEL);
@@ -68,8 +68,8 @@
     progComboBox->onChange = [&]() {
       auto idx = progComboBox->selectedItem();
       if (idx >= 0) {
-        helpLabel1->setText(PROGRAMS_HELP[idx * 2]);
-        helpLabel2->setText(PROGRAMS_HELP[idx * 2 + 1]);
+        helpLabel1->setText(expandPins(PROGRAMS_HELP[idx * 2]));
+        helpLabel2->setText(expandPins(PROGRAMS_HELP[idx * 2 + 1], 1));
       }
     };
 

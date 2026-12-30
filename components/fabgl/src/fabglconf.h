@@ -44,21 +44,21 @@
 
 // Target capabilities. The classic ESP32 has everything. On the other targets (ESP32-S3) the drivers built on
 // ESP32-only peripherals are not compiled: VGA and composite video (I2S LCD mode + APLL), the internal DAC, the PS/2
-// ports (ULP FSM program with ESP32 RTC registers: Bluetooth input is used instead) and SerialPort (UART registers).
+// ports (ULP FSM program with ESP32 RTC registers: Bluetooth input is used instead).
 
 #if CONFIG_IDF_TARGET_ESP32
   /** 1 when the VGA and composite (CVBS) display controllers are available (classic ESP32 only). */
   #define FABGL_HAS_VGA           1
   /** 1 when the physical PS/2 ports are available (ULP FSM program, classic ESP32 only). */
   #define FABGL_HAS_PS2_PORTS     1
-  /** 1 when SerialPort is available (classic ESP32 only). */
+  /** 1 when SerialPort is available (ESP32 and ESP32-S3). */
   #define FABGL_HAS_SERIALPORT    1
   /** 1 when the SoundGenerator can use the internal DAC (classic ESP32 only). */
   #define FABGL_HAS_DAC           1
 #else
   #define FABGL_HAS_VGA           0
   #define FABGL_HAS_PS2_PORTS     0
-  #define FABGL_HAS_SERIALPORT    0
+  #define FABGL_HAS_SERIALPORT    CONFIG_IDF_TARGET_ESP32S3
   #define FABGL_HAS_DAC           0
 #endif
 
@@ -67,6 +67,13 @@
   #define FABGL_HAS_SDMMC         1
 #else
   #define FABGL_HAS_SDMMC         0
+#endif
+
+/** 1 when SerialPort can use the USB-Serial/JTAG port too (ESP32-S3, not in the FabGL Emulator). */
+#if CONFIG_IDF_TARGET_ESP32S3 && !defined(FABGL_EMULATED)
+  #define FABGL_HAS_USB_SERIALPORT 1
+#else
+  #define FABGL_HAS_USB_SERIALPORT 0
 #endif
 
 /** 1 when SoundGenerator can play through an external I2S codec (ESP32-S3, not in the FabGL Emulator). */
@@ -126,7 +133,12 @@
 
 
 /** Stack size of the task that processes the Terminal input stream. */
-#define FABGLIB_DEFAULT_TERMINAL_INPUT_CONSUMER_TASK_STACK_SIZE 2048
+#if FABGL_HAS_DAC
+  #define FABGLIB_DEFAULT_TERMINAL_INPUT_CONSUMER_TASK_STACK_SIZE 2048
+#else
+  // the first sound starts the I2S output and the codec from this task
+  #define FABGLIB_DEFAULT_TERMINAL_INPUT_CONSUMER_TASK_STACK_SIZE 4096
+#endif
 
 
 /** Priority of the task that processes the Terminal input stream. */
@@ -166,7 +178,7 @@
 
 
 /** Maximum number of parameters in a CSI escape sequence. */
-#define FABGLIB_MAX_CSI_PARAMS 12
+#define FABGLIB_MAX_CSI_PARAMS 20
 
 
 /** Maximum number of characters in a DCS escape sequence. */

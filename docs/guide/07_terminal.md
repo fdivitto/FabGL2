@@ -73,6 +73,20 @@ From now on the characters received from the serial port are displayed, and the 
 are sent to the serial port. The `AnsiTerminal` app is a complete, configurable serial terminal.
 
 
+On ESP32-S3 use UART 1 or 2 with any free pins. On the boards with the native USB port connected, `SerialPort.setupUSB()`
+after connect() replaces setSignals() and setup(): the terminal is then a USB serial port of the computer (don't use the
+port for the console too).
+
+
+# Colors {#terminal_colors}
+
+Besides the 16 standard colors, the terminal understands the xterm sequences for 256 colors (`ESC [ 38 ; 5 ; n m`,
+`ESC [ 48 ; 5 ; n m`) and 24 bit colors (`ESC [ 38 ; 2 ; r ; g ; b m`, `ESC [ 48 ; 2 ; r ; g ; b m`), also with `:` as
+separator. With fabgl::TFTController (65536 colors) the characters have those colors; with the other controllers the
+nearest of the 16 standard colors is used. The colors take 4 more bytes per character, in the same memory of the
+characters map.
+
+
 # Emulations and FabGL sequences {#terminal_emulation}
 
 The native mode is ANSI/VT100 (with many VT220+ extensions). Other terminals can be emulated with

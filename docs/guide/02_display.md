@@ -20,6 +20,7 @@ buffer and in the CPU time needed to generate the signal.
 | fabgl::VGADirectController | VGA | 64 | none: you draw each scanline | a few scanline buffers | depends on your callback |
 | fabgl::CVBS16Controller | PAL/NTSC composite | 16 from a palette | 4 bits per pixel | depends on the mode | depends on the mode |
 | fabgl::TFT16Controller | SPI TFT panel or 16 bit RGB panel | 16 from a 65536-color palette | 4 bits per pixel | 75 KB at 480x320, 188 KB at 800x480 (PSRAM) | SPI: only for the changed areas (see @ref display_tft) |
+| fabgl::TFTController | SPI TFT panel or 16 bit RGB panel | 65536 | 16 bits per pixel | 300 KB at 480x320, 750 KB at 800x480 (PSRAM) | SPI: only for the changed areas |
 
 How to choose:
 - **Many colors at low resolution** (games, 320x200, 400x300): fabgl::VGAController.
@@ -28,7 +29,7 @@ How to choose:
 - **Text only, maximum free memory**: fabgl::VGATextController (no Canvas, fixed 640x480, 80 columns).
 - **Effects generated on the fly** (racing games, demos): fabgl::VGADirectController.
 - **TV output**: fabgl::CVBS16Controller.
-- **TFT panel** (ESP32-S3 boards): fabgl::TFT16Controller.
+- **TFT panel** (ESP32-S3 boards): fabgl::TFT16Controller, or fabgl::TFTController for pictures and terminals with many colors.
 
 Only one display controller can be active at a time.
 
@@ -265,7 +266,12 @@ Differences from the VGA controllers:
 - TFTBaseController::setUpsideDown() rotates by 180 degrees, TFTBaseController::setBacklight() dims the backlight;
 - code that writes the frame buffer directly (getScanline()) must call TFTBaseController::markDirty() (SPI panels).
 
-See @ref app_TFTTest.
+fabgl::TFTController has the same functions, with 65536 colors instead of a palette: every pixel is a 16 bit RGB565 value,
+so the frame buffer is four times larger (in PSRAM by default) and full screen fills and scrolling are slower. Colors
+given as RGB888 are drawn with all their bits; bitmaps of the RGBA2222 format keep their 64 colors. fabgl::Terminal shows
+the 256 color and 24 bit color sequences with their real colors on it (@ref terminal_colors).
+
+See @ref app_TFTTest and, for fabgl::TFTController, @ref app_AnsiTerminal.
 
 ## One source for VGA and TFT {#display_16}
 

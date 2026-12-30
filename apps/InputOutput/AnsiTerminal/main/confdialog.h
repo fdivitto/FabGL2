@@ -95,6 +95,8 @@ static const float  STOPBITS_FLOAT[] = { 1.0, 1.5, 2.0, 3.0 };
 
 static const char * FLOWCTRL_STR[]   = { "None", "XON/XOFF", "RTS/CTS", "Combi" };
 
+#if FABGL_HAS_VGA
+
 constexpr int RESOLUTION_DEFAULT           = 5;
 static const char * RESOLUTIONS_STR[]      = { "1280x768, B&W",           // 0
                                                "1024x720, 4 Colors",      // 1
@@ -149,6 +151,16 @@ static const int16_t RESOLUTIONS_HEIGHT[] = {   -1,        // 0
 };
 constexpr int RESOLUTIONS_COUNT            = sizeof(RESOLUTIONS_STR) / sizeof(char const *);
 
+#else
+
+// TFT display (ESP32-S3): always the whole panel, 65536 colors
+constexpr int RESOLUTION_DEFAULT           = 0;
+static const char * RESOLUTIONS_STR[]      = { "480x320, 64K Colors" };   // see setupBoard()
+constexpr int RESOLUTIONS_COUNT            = 1;
+
+#endif
+
+
 static const char * FONTS_STR[]            = { "Auto", "VGA 4x6", "VGA 5x7", "VGA 5x8", "VGA 6x8", "VGA 6x9", "VGA 6x10", "VGA 6x12", "VGA 6x13",
                                                 "VGA 7x13", "VGA 7x14", "VGA 8x8", "VGA 8x9", "VGA 8x13", "VGA 8x14", "VGA 8x16", "VGA 8x19", "VGA 9x15",
                                                 "VGA 9x18", "VGA 10x20", "BigSerif 8x14", "BigSerif 8x16", "Block 8x14", "Broadway 8x14",
@@ -176,10 +188,23 @@ constexpr int       BOOTINFO_ENABLED      = 1;
 constexpr int       BOOTINFO_TEMPDISABLED = 2;
 
 
-// flags of UARTPORT_FLAGS[]
+// flags of UARTPort
 #define UARTFLAG_USE_PS2PORT1 0x01
+#define UARTFLAG_USB          0x02    // ESP32-S3 USB-Serial/JTAG port
 
 
+
+struct UARTPort {
+  char const * name;
+  int8_t       tx;
+  int8_t       rx;
+  int8_t       rts;
+  int8_t       cts;
+  uint8_t      flags;
+};
+
+
+#if FABGL_HAS_VGA
 
 // notes about GPIO 2 and 12
 //    - GPIO2:  may cause problem on programming. GPIO2 must also be either left unconnected/floating, or driven Low, in order to enter the serial bootloader.
@@ -189,19 +214,24 @@ constexpr int       BOOTINFO_TEMPDISABLED = 2;
 //                       WARN!! Good for ESP32 with 3.3V voltage (ESP-WROOM-32). This will BRICK your ESP32 if the flash isn't 3.3V
 //                       NOTE1: replace "/dev/cu.SLAB_USBtoUART" with your serial port
 //                       NOTE2: espefuse.py is downloadable from https://github.com/espressif/esptool
-static const char *  UARTPORT_STR[]       = { "FabGL Terminal: TX=2 RX=34",
-                                              "USB: TX=1 RX=3",
-                                              "PS/2 Mouse: TX=27 RX=26" };
-static const uint8_t UARTPORT_TX[]        = { 2,
-                                              1,
-                                              27 };
-static const uint8_t UARTPORT_RX[]        = { 34,
-                                              3,
-                                              26 };
-static const bool    UARTPORT_FLAGS[]     = { 0,
-                                              0,
-                                              UARTFLAG_USE_PS2PORT1 };
-constexpr int        UARTPORT_COUNT       = sizeof(UARTPORT_STR) / sizeof(char const *);
+static const UARTPort UARTPORTS[] = { { "FabGL Terminal: TX=2 RX=34", 2, 34, UART_RTS, UART_CTS, 0 },
+                                      { "USB: TX=1 RX=3",             1,  3, UART_RTS, UART_CTS, 0 },
+                                      { "PS/2 Mouse: TX=27 RX=26",   27, 26, UART_RTS, UART_CTS, UARTFLAG_USE_PS2PORT1 } };
+static int  UARTPORTS_COUNT       = sizeof(UARTPORTS) / sizeof(UARTPort);
+
+#else
+
+// ESP32-S3: free pins of the boards the firmware runs on (detected at runtime, see setupBoard())
+static const UARTPort UARTPORTS_FNK0104[] = { { "UART: TX=43 RX=44", 43, 44, 14, 21, 0 },
+                                              { "GPIO: TX=2 RX=3",    2,  3, 14, 21, 0 },
+                                              { "USB",               -1, -1, -1, -1, UARTFLAG_USB } };
+// GPIO 43 and 44 are connected to the USB-UART chip (CH340)
+static const UARTPort UARTPORTS_FNK0115[] = { { "USB: TX=43 RX=44",  43, 44, -1, -1, 0 } };
+
+static UARTPort const * UARTPORTS = UARTPORTS_FNK0104;
+static int  UARTPORTS_COUNT       = 3;
+
+#endif
 
 // preferences keys
 static const char * PREF_VERMAJ         = "VerMaj";
@@ -380,7 +410,8 @@ struct ConfDialogApp : public uiApp {
     // select UART port
     new uiStaticLabel(frame, "Port", Point(10, y), true, STYLE_STATICLABEL);
     uartPortComboBox = new uiComboBox(frame, Point(10, y + 12), Size(160, 20), 50, true, STYLE_COMBOBOX);
-    uartPortComboBox->items().append(UARTPORT_STR, UARTPORT_COUNT);
+    for (int i = 0; i < UARTPORTS_COUNT; ++i)
+      uartPortComboBox->items().append(UARTPORTS[i].name);
     uartPortComboBox->selectItem(getUARTPortIndex());
 
     // show boot info
@@ -556,7 +587,7 @@ struct ConfDialogApp : public uiApp {
 
 
   static int getResolutionIndex() {
-    return preferences.getInt(PREF_RESOLUTION, RESOLUTION_DEFAULT);
+    return fabgl::imin(preferences.getInt(PREF_RESOLUTION, RESOLUTION_DEFAULT), RESOLUTIONS_COUNT - 1);
   }
 
 
@@ -586,7 +617,36 @@ struct ConfDialogApp : public uiApp {
 
 
   static int getUARTPortIndex() {
-    return preferences.getInt(PREF_UARTPORT, 0);
+    return fabgl::iclamp(preferences.getInt(PREF_UARTPORT, 0), 0, UARTPORTS_COUNT - 1);
+  }
+
+
+  static UARTPort const & uartPort() {
+    return UARTPORTS[getUARTPortIndex()];
+  }
+
+
+  static bool isUSBPort() {
+    return uartPort().flags & UARTFLAG_USB;
+  }
+
+
+  // selects display size, serial ports and pins of the programs for the detected board (ESP32-S3)
+  static void setupBoard() {
+    #if !FABGL_HAS_VGA
+    if (fabgl::Board::model() == fabgl::BoardModel::FreenoveFNK0115) {
+      RESOLUTIONS_STR[0] = "800x480, 64K Colors";
+      UARTPORTS          = UARTPORTS_FNK0115;
+      UARTPORTS_COUNT    = sizeof(UARTPORTS_FNK0115) / sizeof(UARTPort);
+      // pins of the SD card slot (no card)
+      progOutputPin      = 12;
+      progInputPin       = 10;
+    } else if (uartPort().tx == 2) {
+      // GPIO 2 and 3 are the serial port: RTS signal and battery voltage
+      progOutputPin      = 14;
+      progInputPin       = 9;
+    }
+    #endif
   }
 
 
@@ -612,6 +672,7 @@ struct ConfDialogApp : public uiApp {
 
 
   static void setupDisplay() {
+    #if FABGL_HAS_VGA
     // setup display controller
     auto res = getTempResolutionIndex();
     if (res == -1)
@@ -637,6 +698,13 @@ struct ConfDialogApp : public uiApp {
     }
     DisplayController->begin();
     DisplayController->setResolution(RESOLUTIONS_MODELINE[res], -1, RESOLUTIONS_HEIGHT[res]);
+    #else
+    // the whole panel, every color (frame buffer in PSRAM)
+    auto tft = new fabgl::TFTController;
+    tft->begin();
+    tft->setResolution(nullptr);
+    DisplayController = tft;
+    #endif
 
     // setup terminal
     auto cols = COLUMNS_INT[getColumnsIndex()];
@@ -649,7 +717,17 @@ struct ConfDialogApp : public uiApp {
     Terminal.canvas()->clear();
     if (getFontIndex() == 0) {
       // auto select a font from specified Columns and Rows or from 80x25
-      Terminal.loadFont(fabgl::getPresetFontInfo(Terminal.canvas()->getWidth(), Terminal.canvas()->getHeight(), (cols ? cols : 80), (rows ? rows : 25)));
+      int width  = Terminal.canvas()->getWidth();
+      int height = Terminal.canvas()->getHeight();
+      cols = cols ? cols : 80;
+      rows = rows ? rows : 25;
+      auto font = fabgl::getPresetFontInfo(width, height, cols, rows);
+      #if !FABGL_HAS_VGA
+      // 480x320: the preset fonts jump from 14 to 8 lines
+      if (font->height < 12 && width / 6 >= cols && height / 12 >= rows)
+        font = &fabgl::FONT_6x12;
+      #endif
+      Terminal.loadFont(font);
     } else {
       // load specified font
       Terminal.loadFont(FONTS_INFO[getFontIndex()]);
@@ -664,9 +742,15 @@ struct ConfDialogApp : public uiApp {
     Terminal.setForegroundColor(getFGColor());
     
     // configure serial port
-    auto uidx = getUARTPortIndex();
-    SerialPort.setSignals(UARTPORT_RX[uidx], UARTPORT_TX[uidx], UART_RTS, UART_CTS);
-    SerialPort.setup(2, BAUDRATES_INT[getBaudRateIndex()], DATALENS_INT[getDataLenIndex()], PARITY_CHAR[getParityIndex()], STOPBITS_FLOAT[getStopBitsIndex()], getFlowCtrl());
+    auto & port = uartPort();
+    #if FABGL_HAS_USB_SERIALPORT
+    if (port.flags & UARTFLAG_USB) {
+      SerialPort.setupUSB();
+      return;
+    }
+    #endif
+    SerialPort.setSignals(port.rx, port.tx, port.rts, port.cts);
+    SerialPort.setup(FABGL_HAS_VGA ? 2 : 1, BAUDRATES_INT[getBaudRateIndex()], DATALENS_INT[getDataLenIndex()], PARITY_CHAR[getParityIndex()], STOPBITS_FLOAT[getStopBitsIndex()], getFlowCtrl());
   }
 
 

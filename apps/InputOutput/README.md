@@ -6,14 +6,14 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 
 | App | Description | Uses |
 |---|---|---|
-| [AnsiTerminal](AnsiTerminal) | Serial VT/ANSI terminal with on-screen configuration (emulations, fonts, resolutions, serial parameters) | - |
+| [AnsiTerminal](AnsiTerminal) | Serial VT/ANSI terminal with on-screen configuration (emulations, fonts, resolutions, serial parameters), 256 and true color sequences | - |
 | [FileBrowser](FileBrowser) | File manager for SPIFFS and SD card (dark theme), with WiFi setup and HTTP/HTTPS downloads | SD card (optional), WiFi |
 | [NetworkTerminal](NetworkTerminal) | WiFi command shell with telnet client, ping and network scan | WiFi |
 
 These apps connect the ESP32 to other computers and to storage:
 
 - AnsiTerminal turns the board into a serial VT/ANSI terminal (`Terminal` + `SerialPort`), with an on-screen
-  configuration dialog. BASIC programs that use its graphics and sound escape sequences are in
+  configuration dialog. On ESP32-S3 it uses the 65536 colors of the TFT display and can work through USB. BASIC programs that use its graphics and sound escape sequences are in
   [Extras/Terminal BASIC Programs](../../Extras/Terminal%20BASIC%20Programs).
 - NetworkTerminal is a WiFi command shell (`LineEditor`, `WiFiScanner`, `TCPClient`, `ICMP`) with telnet and ping.
 - FileBrowser manages the SD card and the SPIFFS partition (`FileBrowser`, `uiFileBrowser`) and downloads files over

@@ -34,20 +34,32 @@
 #define NL "\r\n"
 
 
+// pins used by the programs: they depend on the board, replaced by sendString() and expandPins()
+#if FABGL_HAS_VGA
+static int progOutputPin = 12;
+static int progInputPin  = 36;
+#else
+static int progOutputPin = 2;
+static int progInputPin  = 3;
+#endif
+#define PINOUT "\x01"
+#define PININ  "\x02"
 
 
-static const char BLINK_BAS[] =       "1 PRINT \"Sets GPIO-12 as output pin and turns it On and Off\"" NL
+
+
+static const char BLINK_BAS[] =       "1 PRINT \"Sets GPIO-" PINOUT " as output pin and turns it On and Off\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL      // required to avoid PRINT to add New Line after reaching column 80!
-                                      "110 REM Sets (_D) digital output (O) on GPIO-12" NL
-                                      "120 PRINT CHR$(27);\"_DO12$\";" NL
+                                      "110 REM Sets (_D) digital output (O) on GPIO-" PINOUT "" NL
+                                      "120 PRINT CHR$(27);\"_DO" PINOUT "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Write (_W) logic High (H) to GPIO-12" NL
-                                      "150     PRINT CHR$(27);\"_WH12$\";" NL
+                                      "140     REM Write (_W) logic High (H) to GPIO-" PINOUT "" NL
+                                      "150     PRINT CHR$(27);\"_WH" PINOUT "$\";" NL
                                       "160     GOSUB 1000: REM DELAY" NL
                                       "165     REM" NL
-                                      "170     REM Write (_W) logic Low (L) to GPIO-12" NL
-                                      "180     PRINT CHR$(27);\"_WL12$\";" NL
+                                      "170     REM Write (_W) logic Low (L) to GPIO-" PINOUT "" NL
+                                      "180     PRINT CHR$(27);\"_WL" PINOUT "$\";" NL
                                       "190     GOSUB 1000: REM DELAY" NL
                                       "200 WEND" NL
                                       "1000 REM" NL
@@ -57,30 +69,30 @@ static const char BLINK_BAS[] =       "1 PRINT \"Sets GPIO-12 as output pin and 
                                       "\x1a";  // <<-- text file terminator
 
 
-static const char GPIOREAD_BAS[] =    "1 PRINT \"Sets GPIO-36 as digital input and continuously prints its value\"" NL
+static const char GPIOREAD_BAS[] =    "1 PRINT \"Sets GPIO-" PININ " as digital input and continuously prints its value\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL
-                                      "110 REM Sets (_D) digital input (I) on GPIO-36" NL
-                                      "120 PRINT CHR$(27);\"_DI36$\";" NL
+                                      "110 REM Sets (_D) digital input (I) on GPIO-" PININ "" NL
+                                      "120 PRINT CHR$(27);\"_DI" PININ "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Read digital value (_R) from GPIO-36" NL
-                                      "150     PRINT CHR$(27);\"_R36$\";" NL
+                                      "140     REM Read digital value (_R) from GPIO-" PININ "" NL
+                                      "150     PRINT CHR$(27);\"_R" PININ "$\";" NL
                                       "160     RECV$ = INPUT$(2)" NL
                                       "170     V$ = RIGHT$(RECV$, 1)" NL
-                                      "180     PRINT \"GPIO-0 = \"; V$; CHR$(13);" NL
+                                      "180     PRINT \"GPIO-" PININ " = \"; V$; CHR$(13);" NL
                                       "190 WEND" NL
                                       "\x1a";  // <<-- text file terminator
 
 
-static const char ADC_BAS[] =         "1 PRINT \"Sets GPIO-36 as analog input and draws its value\"" NL
+static const char ADC_BAS[] =         "1 PRINT \"Sets GPIO-" PININ " as analog input and draws its value\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL
                                       "110 REM Sets (_A) analog input, 12 bit resolution (12)," NL
-                                      "120 REM with 11dB attenuation (3) on GPIO-36" NL
-                                      "120 PRINT CHR$(27);\"_A12;3;36$\";" NL
+                                      "120 REM with 11dB attenuation (3) on GPIO-" PININ "" NL
+                                      "120 PRINT CHR$(27);\"_A12;3;" PININ "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Read (_G) analog value from GPIO-36" NL
-                                      "150     PRINT CHR$(27);\"_C36$\";" NL
+                                      "140     REM Read (_G) analog value from GPIO-" PININ "" NL
+                                      "150     PRINT CHR$(27);\"_C" PININ "$\";" NL
                                       "160     RECV$ = INPUT$(4)" NL
                                       "170     V = VAL(\"&H\" + RIGHT$(RECV$, 3))" NL
                                       "180     PRINT V TAB(8 + V / 53) \"*\"" NL
@@ -88,15 +100,15 @@ static const char ADC_BAS[] =         "1 PRINT \"Sets GPIO-36 as analog input an
                                       "\x1a";  // <<-- text file terminator
 
 
-static const char ADCVOLTS_BAS[] =    "1 PRINT \"Sets GPIO-36 as analog input and prints its value in Volts\"" NL
+static const char ADCVOLTS_BAS[] =    "1 PRINT \"Sets GPIO-" PININ " as analog input and prints its value in Volts\"" NL
                                       "2 REM" NL
                                       "100 WIDTH 255" NL
                                       "110 REM Sets (_A) analog input, 12 bit resolution (12)," NL
-                                      "120 REM with 11dB attenuation (3) on GPIO-36" NL
-                                      "120 PRINT CHR$(27);\"_A12;3;36$\";" NL
+                                      "120 REM with 11dB attenuation (3) on GPIO-" PININ "" NL
+                                      "120 PRINT CHR$(27);\"_A12;3;" PININ "$\";" NL
                                       "130 WHILE 1" NL
-                                      "140     REM Read (_G) analog value from GPIO-36" NL
-                                      "150     PRINT CHR$(27);\"_C36$\";" NL
+                                      "140     REM Read (_G) analog value from GPIO-" PININ "" NL
+                                      "150     PRINT CHR$(27);\"_C" PININ "$\";" NL
                                       "160     RECV$ = INPUT$(4)" NL
                                       "170     V = VAL(\"&H\" + RIGHT$(RECV$, 3))" NL
                                       "180     PRINT V / 4096 * 3.9; \"V          \"; CHR$(13);" NL
@@ -315,6 +327,32 @@ static const char SPRITE_BAS[] =      "1 REM Sprites demo" NL
                                       "\x1a";  // <<-- text file terminator
 
 
+static const char COLORS_BAS[] =      "1 PRINT \"Shows the 256 color palette and some true color (24 bit) shades\"" NL
+                                      "2 REM" NL
+                                      "100 WIDTH 255" NL
+                                      "110 E$=CHR$(27)+\"[\"" NL
+                                      "120 REM E$ + 48;5;N m : background color N (0..255)" NL
+                                      "130 FOR N=0 TO 255" NL
+                                      "140     PRINT E$;\"48;5;\";MID$(STR$(N),2);\"m  \";" NL
+                                      "150     IF N<16 THEN IF N MOD 8=7 THEN PRINT E$;\"0m\"" NL
+                                      "160     IF N>15 THEN IF (N-16) MOD 36=35 THEN PRINT E$;\"0m\"" NL
+                                      "170 NEXT N" NL
+                                      "180 PRINT E$;\"0m\"" NL
+                                      "190 REM E$ + 48;2;R;G;B m : background color with red, green and blue 0..255" NL
+                                      "200 FOR L=1 TO 4" NL
+                                      "210     FOR X=0 TO 71" NL
+                                      "220         V$=MID$(STR$(INT(X*3.59)),2)" NL
+                                      "230         IF L=1 THEN C$=V$+\";0;0\"" NL
+                                      "240         IF L=2 THEN C$=\"0;\"+V$+\";0\"" NL
+                                      "250         IF L=3 THEN C$=\"0;0;\"+V$" NL
+                                      "260         IF L=4 THEN C$=V$+\";\"+V$+\";\"+V$" NL
+                                      "270         PRINT E$;\"48;2;\";C$;\"m \";" NL
+                                      "280     NEXT X" NL
+                                      "290     PRINT E$;\"0m\"" NL
+                                      "300 NEXT L" NL
+                                      "\x1a";  // <<-- text file terminator
+
+
 static const char * PROGRAMS_NAME[] =  { "BLINK.BAS",
                                          "GPIOREAD.BAS",
                                          "ADC.BAS",
@@ -323,6 +361,7 @@ static const char * PROGRAMS_NAME[] =  { "BLINK.BAS",
                                          "MOUSE.BAS",
                                          "GRAPH.BAS",
                                          "SPRITE.BAS",
+                                         "COLORS.BAS",
                                       };
 
 static const char * PROGRAMS[]    =    { BLINK_BAS,
@@ -333,29 +372,51 @@ static const char * PROGRAMS[]    =    { BLINK_BAS,
                                          MOUSE_BAS,
                                          GRAPH_BAS,
                                          SPRITE_BAS,
+                                         COLORS_BAS,
                                        };
 
 
 //                                      first row, second row
-static const char * PROGRAMS_HELP[] = { "Sets GPIO-12 as Output pin and ", "turns it On (hi) and Off (low).",
-                                        "Sets GPIO-36 as Input and ", "continuously prints its value.",
-                                        "Sets GPIO-36 as analog input and ", "continously prints its value.",
-                                        "Sets GPIO-36 as analog input and ", "continously prints its value in Volts.",
+static const char * PROGRAMS_HELP[] = { "Sets GPIO-" PINOUT " as Output pin and ", "turns it On (hi) and Off (low).",
+                                        "Sets GPIO-" PININ " as Input and ", "continuously prints its value.",
+                                        "Sets GPIO-" PININ " as analog input and ", "continously prints its value.",
+                                        "Sets GPIO-" PININ " as analog input and ", "continously prints its value in Volts.",
                                         "Generates some sounds", "",
                                         "Shows mouse positions and status", "",
                                         "Draws some graphics", "",
                                         "Shows how create and move sprites", "",
+                                        "Shows 256 colors and true colors", "",
                                       };
 
 
 constexpr int       PROGRAMS_COUNT = sizeof(PROGRAMS_NAME) / sizeof(char const *);
 
 
+// replaces PINOUT and PININ. The result is valid until the next call with the same buffer (labels keep the pointer)
+char const * expandPins(char const * str, int buffer = 0)
+{
+  static char buffers[2][80];
+  char * out = buffers[buffer];
+  int len = 0;
+  for (; *str && len < (int)sizeof(buffers[0]) - 4; ++str) {
+    if (*str == PINOUT[0] || *str == PININ[0])
+      len += sprintf(out + len, "%d", *str == PINOUT[0] ? progOutputPin : progInputPin);
+    else
+      out[len++] = *str;
+  }
+  out[len] = 0;
+  return out;
+}
+
+
 void sendString(char const * str)
 {
-  while (*str) {
-    Terminal.send(*str++);
-    vTaskDelay(pdMS_TO_TICKS(5));
+  for (; *str; ++str) {
+    char c[2] = { *str, 0 };
+    for (char const * s = expandPins(c); *s; ++s) {
+      Terminal.send(*s);
+      vTaskDelay(pdMS_TO_TICKS(5));
+    }
   }
 }
 

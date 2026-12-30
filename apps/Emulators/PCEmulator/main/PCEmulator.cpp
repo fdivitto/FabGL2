@@ -424,7 +424,7 @@ void setup()
   machine->setFPU(conf->choice("fpu") == 1);
   machine->setVGA(conf->choice("video") == 1);
   
-#if FABGL_HAS_SERIALPORT
+#if PC_HAS_COM
   auto serial1 = new SerialPort;
   serial1->setSignals(UART_URX, UART_UTX);
   machine->setCOM1(serial1);

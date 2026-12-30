@@ -754,6 +754,10 @@ struct EmuState {
   Color        foregroundColor;
   Color        backgroundColor;
 
+  // colors actually shown on displays with 65536 colors (above: the nearest of the 16 colors)
+  RGB888       foregroundRGB;
+  RGB888       backgroundRGB;
+
   // cursor position (topleft = 1,1)
   int          cursorX;
   int          cursorY;
@@ -1382,6 +1386,11 @@ private:
   void reset();
   void int_clear();
   void clearMap(uint32_t * map);
+  bool hasColorsMap();
+  uint32_t * allocGlyphsMap();
+  void fillMapItems(uint32_t * dest, uint32_t itemValue, int count);
+  void copyMapItems(uint32_t * dest, uint32_t const * source, int count);
+  void drawCursorRect(int X1, int Y1, int X2, int Y2);
 
   void freeFont();
   void freeTabStops();
@@ -1397,6 +1406,8 @@ private:
 
   void int_setBackgroundColor(Color color);
   void int_setForegroundColor(Color color);
+  void int_setRGBColor(bool background, RGB888 const & rgb);
+  void int_setIndexedColor(bool background, int index);
 
   void syncDisplayController();
 
@@ -1528,6 +1539,9 @@ private:
 
   // used to implement alternate screen buffer
   uint32_t *         m_alternateMap;
+
+  // CSI parameters separated by ':' (bit i = params[i], set by consumeParamsAndGetCode())
+  uint32_t           m_CSISubParams;
 
   // true when m_alternateMap and m_glyphBuffer.map has been swapped
   bool               m_alternateScreenBuffer;

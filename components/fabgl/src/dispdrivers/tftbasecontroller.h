@@ -249,7 +249,7 @@ public:
    * @brief Selects the memory of the frame buffer
    *
    * Must be called before setResolution(). The default is internal RAM (fast drawing) for SPI panels and PSRAM for
-   * RGB panels (800x480 at 4 bits per pixel = 192 KB). MALLOC_CAP_SPIRAM puts it in PSRAM (slower drawing, the
+   * RGB panels (800x480 at 4 bits per pixel = 192 KB) and for fabgl::TFTController (480x320 at 16 bits per pixel = 300 KB). MALLOC_CAP_SPIRAM puts it in PSRAM (slower drawing, the
    * DMA reads from internal buffers anyway).
    *
    * @param caps heap_caps_malloc() capabilities

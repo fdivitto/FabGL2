@@ -25,8 +25,9 @@
  
  
 #include "fabglconf.h"
-#if FABGL_HAS_SERIALPORT   // classic ESP32 only: UART registers (see fabglconf.h)
+#if FABGL_HAS_SERIALPORT   // see fabglconf.h
 
+#if CONFIG_IDF_TARGET_ESP32
 #include "esp32/rom/uart.h"
 #include "driver/uart.h"
 #include "soc/uart_reg.h"
@@ -36,25 +37,37 @@
 #include "soc/dport_reg.h"
 #include "soc/rtc.h"
 #include "esp_intr_alloc.h"
- 
+#else
+#include "driver/uart.h"
+#include "hal/uart_ll.h"
+#include "hal/uart_periph.h"
+#include "esp_intr_alloc.h"
+#endif
+
 #include "serialport.h"
- 
- 
- 
- 
+
+#if FABGL_HAS_USB_SERIALPORT
+#include "driver/usb_serial_jtag.h"
+#include "hal/usb_serial_jtag_ll.h"
+#endif
+
+
+
+
 namespace fabgl {
-
-
-
-static const int URXD_IN_IDX[]    = { U0RXD_IN_IDX, U1RXD_IN_IDX, U2RXD_IN_IDX };
-static const int UTXD_OUT_IDX[]   = { U0TXD_OUT_IDX, U1TXD_OUT_IDX, U2TXD_OUT_IDX };
-static const int INTR_SRC[]       = { ETS_UART0_INTR_SOURCE, ETS_UART1_INTR_SOURCE, ETS_UART2_INTR_SOURCE };
-static const uint32_t UART_BASE[] = { DR_REG_UART_BASE, DR_REG_UART1_BASE, DR_REG_UART2_BASE };
 
 
 
 SerialPort::SerialPort()
   : m_initialized(false),
+    m_rxPin(GPIO_UNUSED),
+    m_txPin(GPIO_UNUSED),
+    m_rtsPin(GPIO_UNUSED),
+    m_ctsPin(GPIO_UNUSED),
+    m_dtrPin(GPIO_UNUSED),
+    m_dsrPin(GPIO_UNUSED),
+    m_dcdPin(GPIO_UNUSED),
+    m_riPin(GPIO_UNUSED),
     m_RTSStatus(true),
     m_DTRStatus(true),
     m_flowControl(FlowControl::None),
@@ -68,6 +81,9 @@ SerialPort::SerialPort()
     m_framingError(false),
     m_overflowError(false),
     m_breakDetected(false)
+    #if FABGL_HAS_USB_SERIALPORT
+    , m_USB(false)
+    #endif
 {
 }
 
@@ -78,29 +94,6 @@ void SerialPort::setCallbacks(void * args, RXReadyCallback rxReadyCallback, RXCa
   m_rxReadyCallback    = rxReadyCallback;
   m_rxCallback         = rxCallback;
   m_lineStatusCallback = lineStatusCallback;
-}
-
-
-// returns number of bytes received (in the UART rx fifo buffer)
-int SerialPort::uartGetRXFIFOCount()
-{
-  return m_dev->status.rxfifo_cnt | ((int)(m_dev->mem_cnt_status.rx_cnt) << 8);
-}
-
-
-// flushes TX buffer of UART
-void SerialPort::uartFlushTXFIFO()
-{
-  while (m_dev->status.txfifo_cnt || m_dev->status.st_utx_out)
-    ;
-}
-
-
-// flushes RX buffer of UART
-void SerialPort::uartFlushRXFIFO()
-{
-  while (uartGetRXFIFOCount() != 0 || m_dev->mem_rx_status.wr_addr != m_dev->mem_rx_status.rd_addr)
-    m_dev->fifo.rw_byte;
 }
 
 
@@ -169,6 +162,55 @@ void SerialPort::setSignals(int rxPin, int txPin, int rtsPin, int ctsPin, int dt
   if (m_riPin != GPIO_UNUSED) {
     configureGPIO(m_riPin, GPIO_MODE_INPUT);
   }
+}
+
+
+// check if TX is enabled looking for XOFF received or reading CTS
+bool SerialPort::readyToSend()
+{
+  //Serial.printf("readyToSend m_recvXOFF=%d\n", m_recvXOFF);
+  if ((m_flowControl == FlowControl::Software || m_flowControl == FlowControl::Hardsoft) && m_recvXOFF)
+    return false; // TX disabled (received XOFF)
+  if ((m_flowControl == FlowControl::Hardware || m_flowControl == FlowControl::Hardsoft) && CTSStatus() == false)
+    return false; // TX disabled (CTS=high, not active)
+  return true;  // TX enabled
+}
+
+
+
+#if CONFIG_IDF_TARGET_ESP32
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////
+// ESP32: UART registers
+
+
+static const int URXD_IN_IDX[]    = { U0RXD_IN_IDX, U1RXD_IN_IDX, U2RXD_IN_IDX };
+static const int UTXD_OUT_IDX[]   = { U0TXD_OUT_IDX, U1TXD_OUT_IDX, U2TXD_OUT_IDX };
+static const int INTR_SRC[]       = { ETS_UART0_INTR_SOURCE, ETS_UART1_INTR_SOURCE, ETS_UART2_INTR_SOURCE };
+static const uint32_t UART_BASE[] = { DR_REG_UART_BASE, DR_REG_UART1_BASE, DR_REG_UART2_BASE };
+
+
+// returns number of bytes received (in the UART rx fifo buffer)
+int SerialPort::uartGetRXFIFOCount()
+{
+  return m_dev->status.rxfifo_cnt | ((int)(m_dev->mem_cnt_status.rx_cnt) << 8);
+}
+
+
+// flushes TX buffer of UART
+void SerialPort::uartFlushTXFIFO()
+{
+  while (m_dev->status.txfifo_cnt || m_dev->status.st_utx_out)
+    ;
+}
+
+
+// flushes RX buffer of UART
+void SerialPort::uartFlushRXFIFO()
+{
+  while (uartGetRXFIFOCount() != 0 || m_dev->mem_rx_status.wr_addr != m_dev->mem_rx_status.rd_addr)
+    m_dev->fifo.rw_byte;
 }
 
 
@@ -308,18 +350,6 @@ void SerialPort::flowControl(bool enableRX)
 }
 
 
-// check if TX is enabled looking for XOFF received or reading CTS
-bool SerialPort::readyToSend()
-{
-  //Serial.printf("readyToSend m_recvXOFF=%d\n", m_recvXOFF);
-  if ((m_flowControl == FlowControl::Software || m_flowControl == FlowControl::Hardsoft) && m_recvXOFF)
-    return false; // TX disabled (received XOFF)
-  if ((m_flowControl == FlowControl::Hardware || m_flowControl == FlowControl::Hardsoft) && CTSStatus() == false)
-    return false; // TX disabled (CTS=high, not active)
-  return true;  // TX enabled
-}
-
-
 void SerialPort::send(uint8_t value)
 {
   while (m_dev->status.txfifo_cnt == 0x7F)
@@ -409,6 +439,314 @@ void IRAM_ATTR SerialPort::uart_isr(void * arg)
   // clear interrupt flag
   SET_PERI_REG_MASK(UART_INT_CLR_REG(idx), UART_RXFIFO_FULL_INT_CLR_M);
 }
+
+
+#else  // CONFIG_IDF_TARGET_ESP32
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////
+// ESP32-S3: configuration through the ESP-IDF UART driver functions that don't need the driver installed, own interrupt handler
+
+
+// interrupts of the received characters: FIFO threshold, or a pause of the line
+constexpr uint32_t RXINTR = UART_INTR_RXFIFO_FULL | UART_INTR_RXFIFO_TOUT;
+
+// characters in the RX FIFO that raise an interrupt
+constexpr int RXFIFO_THRESHOLD = 16;
+
+// characters in the RX FIFO (128 bytes) that suspend and resume the other side (flow control)
+constexpr int RXFIFO_SUSPEND = 80;
+constexpr int RXFIFO_RESUME  = 20;
+
+// the interrupt handler suspends the reception while the application, on the other core, may be resuming it
+static portMUX_TYPE s_flowControlMux = portMUX_INITIALIZER_UNLOCKED;
+
+
+int SerialPort::uartGetRXFIFOCount()
+{
+  return uart_ll_get_rxfifo_len((uart_dev_t *) m_dev);
+}
+
+
+void SerialPort::uartFlushRXFIFO()
+{
+  uart_ll_rxfifo_rst((uart_dev_t *) m_dev);
+}
+
+
+void SerialPort::setup(int uartIndex, uint32_t baud, int dataLength, char parity, float stopBits, FlowControl flowControl, bool inverted)
+{
+  #if FABGL_HAS_USB_SERIALPORT
+  if (m_USB)
+    return;
+  #endif
+
+  auto port = (uart_port_t) uartIndex;
+
+  if (!m_initialized) {
+    m_idx = uartIndex;
+    m_dev = UART_LL_GET_HW(m_idx);
+
+    // release the ESP-IDF UART driver, if installed on this port
+    if (uart_is_driver_installed(port))
+      uart_driver_delete(port);
+
+    // enables the UART and selects its clock
+    uart_config_t config = { };
+    config.baud_rate  = baud;
+    config.data_bits  = UART_DATA_8_BITS;
+    config.parity     = UART_PARITY_DISABLE;
+    config.stop_bits  = UART_STOP_BITS_1;
+    config.flow_ctrl  = UART_HW_FLOWCTRL_DISABLE;
+    config.source_clk = UART_SCLK_XTAL;
+    ESP_ERROR_CHECK( uart_param_config(port, &config) );
+
+    // setup RX interrupt
+    auto dev = (uart_dev_t *) m_dev;
+    uart_ll_disable_intr_mask(dev, UART_LL_INTR_MASK);
+    uart_ll_rxfifo_rst(dev);
+    uart_ll_set_rxfifo_full_thr(dev, RXFIFO_THRESHOLD);
+    uart_ll_set_rx_tout(dev, 20);           // about two characters
+    uart_ll_clr_intsts_mask(dev, UART_LL_INTR_MASK);
+    esp_intr_alloc_pinnedToCore(uart_periph_signal[m_idx].irq, 0, uart_isr, this, nullptr, CoreUsage::quietCore());
+    uart_ll_ena_intr_mask(dev, RXINTR | UART_INTR_FRAM_ERR | UART_INTR_PARITY_ERR | UART_INTR_RXFIFO_OVF | UART_INTR_BRK_DET);
+  }
+
+  m_flowControl = flowControl;
+  m_inverted    = inverted;
+
+  // always: setSignals() disconnects the pins from the UART
+  uart_set_pin(port, m_txPin, m_rxPin, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+
+  if (m_rtsPin != GPIO_UNUSED) {
+    if (m_flowControl == FlowControl::Hardware || m_flowControl == FlowControl::Hardsoft) {
+      // RTS driven by the UART: the FIFO is too short to wait for the interrupt handler at high baud rates. The handler
+      // stops reading the FIFO when the application is not ready, then the UART releases RTS
+      uart_set_pin(port, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, m_rtsPin, UART_PIN_NO_CHANGE);
+      uart_set_hw_flow_ctrl(port, UART_HW_FLOWCTRL_RTS, RXFIFO_SUSPEND);
+    } else {
+      uart_set_hw_flow_ctrl(port, UART_HW_FLOWCTRL_DISABLE, 0);
+      configureGPIO(m_rtsPin, GPIO_MODE_OUTPUT);
+      setRTSStatus(m_RTSStatus);
+    }
+  }
+
+  uart_set_line_inverse(port, m_inverted ? UART_SIGNAL_RXD_INV | UART_SIGNAL_TXD_INV : 0);
+
+  setBaud(baud);
+  setFrame(dataLength, parity, stopBits);
+
+  m_initialized = true;
+}
+
+
+void SerialPort::setBaud(int value)
+{
+  #if FABGL_HAS_USB_SERIALPORT
+  if (m_USB)
+    return;
+  #endif
+  uart_set_baudrate((uart_port_t) m_idx, value);
+}
+
+
+void SerialPort::setFrame(int dataLength, char parity, float stopBits)
+{
+  #if FABGL_HAS_USB_SERIALPORT
+  if (m_USB)
+    return;
+  #endif
+  auto port = (uart_port_t) m_idx;
+  uart_set_word_length(port, (uart_word_length_t) (UART_DATA_5_BITS + iclamp(dataLength, 5, 8) - 5));
+  uart_set_parity(port, parity == 'E' ? UART_PARITY_EVEN : (parity == 'O' ? UART_PARITY_ODD : UART_PARITY_DISABLE));
+  uart_set_stop_bits(port, stopBits >= 2.0f ? UART_STOP_BITS_2 : (stopBits > 1.0f ? UART_STOP_BITS_1_5 : UART_STOP_BITS_1));
+}
+
+
+// enable/disable RX sending XON/XOFF and/or setting RTS
+void SerialPort::flowControl(bool enableRX)
+{
+  #if FABGL_HAS_USB_SERIALPORT
+  if (m_USB)
+    return;
+  #endif
+  auto dev = (uart_dev_t *) m_dev;
+  portENTER_CRITICAL_SAFE(&s_flowControlMux);
+  bool isrEnabled = uart_ll_get_intr_ena_status(dev) & UART_INTR_RXFIFO_FULL;
+  uart_ll_disable_intr_mask(dev, RXINTR);
+
+  if (enableRX) {
+    // resume RX
+    if (m_sentXOFF) {
+      if (m_flowControl == FlowControl::Software || m_flowControl == FlowControl::Hardsoft)
+        send(ASCII_XON);
+      if (m_flowControl == FlowControl::Hardware || m_flowControl == FlowControl::Hardsoft)
+        setRTSStatus(true);            // assert RTS
+      isrEnabled = true;
+      m_sentXOFF = false;
+    }
+  } else {
+    // suspend RX
+    if (!m_sentXOFF) {
+      if (m_flowControl == FlowControl::Software || m_flowControl == FlowControl::Hardsoft)
+        send(ASCII_XOFF);
+      if (m_flowControl == FlowControl::Hardware || m_flowControl == FlowControl::Hardsoft)
+        setRTSStatus(false);           // disable RTS
+      m_sentXOFF = true;
+    }
+  }
+
+  if (isrEnabled)
+    uart_ll_ena_intr_mask(dev, RXINTR);
+  portEXIT_CRITICAL_SAFE(&s_flowControlMux);
+}
+
+
+void SerialPort::send(uint8_t value)
+{
+  #if FABGL_HAS_USB_SERIALPORT
+  if (m_USB) {
+    // no computer, or no program reading the port: discard
+    if (usb_serial_jtag_is_connected())
+      usb_serial_jtag_write_bytes(&value, 1, pdMS_TO_TICKS(20));
+    return;
+  }
+  #endif
+  auto dev = (uart_dev_t *) m_dev;
+  while (uart_ll_get_txfifo_len(dev) == 0)
+    ;
+  uart_ll_write_txfifo(dev, &value, 1);
+}
+
+
+void SerialPort::sendBreak(bool value)
+{
+  #if FABGL_HAS_USB_SERIALPORT
+  if (m_USB)
+    return;
+  #endif
+  // TX held low = idle line with the opposite polarity
+  auto dev = (uart_dev_t *) m_dev;
+  while (!uart_ll_is_tx_idle(dev))
+    ;
+  uint32_t mask = m_inverted ? UART_SIGNAL_RXD_INV | UART_SIGNAL_TXD_INV : 0;
+  uart_set_line_inverse((uart_port_t) m_idx, value ? mask ^ UART_SIGNAL_TXD_INV : mask);
+}
+
+
+void IRAM_ATTR SerialPort::uart_isr(void * arg)
+{
+  auto ser = (SerialPort*) arg;
+  auto dev = (uart_dev_t *) ser->m_dev;
+
+  uint32_t status = uart_ll_get_intsts_mask(dev);
+  uart_ll_clr_intsts_mask(dev, status);
+
+  // look for overflow, RX errors or break
+  constexpr uint32_t ERRORS = UART_INTR_RXFIFO_OVF | UART_INTR_FRAM_ERR | UART_INTR_PARITY_ERR;
+  if (status & (ERRORS | UART_INTR_BRK_DET)) {
+    // save (or) states
+    ser->m_parityError   |= (status & UART_INTR_PARITY_ERR) != 0;
+    ser->m_framingError  |= (status & UART_INTR_FRAM_ERR) != 0;
+    ser->m_overflowError |= (status & UART_INTR_RXFIFO_OVF) != 0;
+    ser->m_breakDetected |= (status & UART_INTR_BRK_DET) != 0;
+    if (ser->m_lineStatusCallback)
+      ser->m_lineStatusCallback(ser->m_callbackArgs, ser->m_parityError, ser->m_framingError, ser->m_overflowError, ser->m_breakDetected, true);
+    if (status & ERRORS)
+      ser->uartFlushRXFIFO();
+  }
+
+  // flow control?
+  if (ser->m_flowControl != FlowControl::None) {
+    // send XOFF/XON or set RTS looking at RX FIFO occupation
+    int count = ser->uartGetRXFIFOCount();
+    if (count > RXFIFO_SUSPEND)
+      ser->flowControl(false); // suspend RX
+    else if (count < RXFIFO_RESUME)
+      ser->flowControl(true);  // resume RX
+  }
+
+  // main receive loop
+  while (ser->uartGetRXFIFOCount() != 0) {
+    // look for enough room in input queue
+    if (ser->m_flowControl != FlowControl::None) {
+      portENTER_CRITICAL_ISR(&s_flowControlMux);
+      bool ready = ser->m_rxReadyCallback(ser->m_callbackArgs, true);
+      if (!ready) {
+        ser->flowControl(false);  // suspend RX
+        // block further interrupts. When they are enabled again one is needed even for a single character left in the FIFO
+        uart_ll_disable_intr_mask(dev, RXINTR);
+        uart_ll_set_rxfifo_full_thr(dev, 1);
+      }
+      portEXIT_CRITICAL_ISR(&s_flowControlMux);
+      if (!ready)
+        return;
+    }
+    // get char
+    uint8_t r;
+    uart_ll_read_rxfifo(dev, &r, 1);
+    // XON/XOFF?
+    if ((r == ASCII_XOFF || r == ASCII_XON) && (ser->m_flowControl == FlowControl::Software || ser->m_flowControl == FlowControl::Hardsoft)) {
+      ser->m_recvXOFF = (r == ASCII_XOFF);
+    } else {
+      // add to input queue
+      ser->m_rxCallback(ser->m_callbackArgs, r, true);
+    }
+  }
+  if (ser->m_flowControl != FlowControl::None)
+    uart_ll_set_rxfifo_full_thr(dev, RXFIFO_THRESHOLD);
+}
+
+
+#if FABGL_HAS_USB_SERIALPORT
+
+
+bool SerialPort::setupUSB()
+{
+  if (!m_initialized) {
+    if (!usb_serial_jtag_is_driver_installed()) {
+      usb_serial_jtag_driver_config_t config = { };
+      config.rx_buffer_size = 128;
+      config.tx_buffer_size = 1024;
+      if (usb_serial_jtag_driver_install(&config) != ESP_OK)
+        return false;
+    }
+    // USBTask() reads the FIFO: the interrupt handler of the ESP-IDF driver discards the data when its buffer is full
+    usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_OUT_RECV_PKT);
+    m_USB         = true;
+    m_flowControl = FlowControl::None;
+    if (xTaskCreatePinnedToCore(USBTask, "SerialUSB", 2560, this, 5, nullptr, CoreUsage::quietCore()) != pdPASS)
+      return false;
+    m_initialized = true;
+  }
+  return m_USB;
+}
+
+
+void SerialPort::USBTask(void * arg)
+{
+  auto ser = (SerialPort*) arg;
+  uint8_t buffer[64];
+  while (true) {
+    int count = usb_serial_jtag_ll_rxfifo_data_available() ? usb_serial_jtag_ll_read_rxfifo(buffer, sizeof(buffer)) : 0;
+    if (count == 0) {
+      vTaskDelay(1);
+      continue;
+    }
+    for (int i = 0; i < count; ++i) {
+      // no data is lost: until the FIFO is read again the computer can't send another packet
+      while (!ser->m_rxReadyCallback(ser->m_callbackArgs, false))
+        vTaskDelay(1);
+      ser->m_rxCallback(ser->m_callbackArgs, buffer[i], false);
+    }
+  }
+}
+
+
+#endif  // FABGL_HAS_USB_SERIALPORT
+
+
+#endif  // CONFIG_IDF_TARGET_ESP32
 
 
 

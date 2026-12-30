@@ -33,6 +33,7 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_log.h"
 #include "esp_system.h"
 #include "fabgl.h"
 
@@ -44,7 +45,7 @@ fabgl::SerialPort                   SerialPort;
 fabgl::SerialPortTerminalConnector  SerialPortTerminalConnector;
 
 
-// RTS/CTS hardware flow gpios
+// RTS/CTS hardware flow gpios (ESP32-S3: see confdialog.h)
 #define UART_RTS 13
 #define UART_CTS 35
 
@@ -68,6 +69,13 @@ fabgl::SerialPortTerminalConnector  SerialPortTerminalConnector;
 #include "confdialog.h"
 
 
+// Bluetooth keyboards (ESP32-S3) may connect at any moment: the layout is always meaningful
+static bool keyboardAvailable()
+{
+  return !FABGL_HAS_PS2_PORTS || PS2Controller.keyboard()->isKeyboardAvailable();
+}
+
+
 #if FABGLIB_TERMINAL_DEBUG_REPORT
 fabgl::UARTStream Console;  // UART0 (console) stream, used for debug
 #endif
@@ -89,17 +97,26 @@ void setup()
 
   ConfDialogApp::checkVersion();
 
+  ConfDialogApp::setupBoard();
+
+  #if FABGL_HAS_USB_SERIALPORT
+  // the USB port is a console too: don't send the log messages to the connected computer
+  if (ConfDialogApp::isUSBPort())
+    esp_log_level_set("*", ESP_LOG_NONE);
+  #endif
+
   #if USERESETPIN
   fabgl::configureGPIO((gpio_num_t)(RESET_PIN), GPIO_MODE_INPUT);
   if (gpio_get_level((gpio_num_t)(RESET_PIN)) == RESET_PIN_ACTIVE)
     preferences.clear();
   #endif
 
+  // (Bluetooth keyboard and mouse on ESP32-S3: the ports are ignored)
   // because mouse is optional, don't re-try if it is not found (to speed-up boot)
   fabgl::Mouse::quickCheckHardware();
 
   // keyboard configured on port 0, and optionally mouse on port 1
-  if (UARTPORT_FLAGS[ConfDialogApp::getUARTPortIndex()] & UARTFLAG_USE_PS2PORT1)
+  if (ConfDialogApp::uartPort().flags & UARTFLAG_USE_PS2PORT1)
     PS2Controller.begin(PS2Preset::KeyboardPort0);  // mouse port used as serial port, so no mouse available
   else
     PS2Controller.begin(PS2Preset::KeyboardPort0_MousePort1);
@@ -120,13 +137,17 @@ void setup()
     Terminal.write("* *  2019-2026 by Fabrizio Di Vittorio - www.fabgl.com  * *\r\n\n");
     Terminal.printf("Version            : %d.%d\r\n", TERMVERSION_MAJ, TERMVERSION_MIN);
     Terminal.printf("Screen Size        : %d x %d\r\n", DisplayController->getViewPortWidth(), DisplayController->getViewPortHeight());
+    #if !FABGL_HAS_VGA
+    Terminal.printf("Colors             : %d\r\n", DisplayController->colorsCount());
+    #endif
     Terminal.printf("Terminal Size      : %d x %d\r\n", Terminal.getColumns(), Terminal.getRows());
-    Terminal.printf("Keyboard Layout    : %s\r\n", PS2Controller.keyboard()->isKeyboardAvailable() ? SupportedLayouts::names()[ConfDialogApp::getKbdLayoutIndex()] : "No Keyboard");
+    Terminal.printf("Keyboard Layout    : %s\r\n", keyboardAvailable() ? SupportedLayouts::names()[ConfDialogApp::getKbdLayoutIndex()] : "No Keyboard");
     //Terminal.printf("Mouse              : %s\r\n", PS2Controller.mouse()->isMouseAvailable() ? "Yes" : "No");
     Terminal.printf("Terminal Type      : %s\r\n", SupportedTerminals::names()[(int)ConfDialogApp::getTermType()]);
     //Terminal.printf("Free Memory        : %d bytes\r\n", heap_caps_get_free_size(MALLOC_CAP_32BIT));
-    Terminal.printf("Serial Port        : %s\r\n", UARTPORT_STR[ConfDialogApp::getUARTPortIndex()]);
-    Terminal.printf("Serial Parameters  : %s\r\n", ConfDialogApp::getSerParamStr());
+    Terminal.printf("Serial Port        : %s\r\n", ConfDialogApp::uartPort().name);
+    if (!ConfDialogApp::isUSBPort())
+      Terminal.printf("Serial Parameters  : %s\r\n", ConfDialogApp::getSerParamStr());
 
     Terminal.write("\r\nPress F12 to change terminal configuration and CTRL-ALT-F12 to reset settings\r\n\n");
   } else if (ConfDialogApp::getBootInfo() == BOOTINFO_TEMPDISABLED) {
@@ -174,6 +195,7 @@ void setup()
     }
   };
 
+  #if FABGL_HAS_VGA
   // onUserSequence is triggered whenever a User Sequence has been received (ESC + '_#' ... '$'), where '...' is sent here
   Terminal.onUserSequence = [&](char const * seq) {
     // 'R': change resolution (for example: ESC + "_#R512x384x64$")
@@ -186,6 +208,7 @@ void setup()
         esp_restart();
       }
   };
+  #endif
 }
 
 

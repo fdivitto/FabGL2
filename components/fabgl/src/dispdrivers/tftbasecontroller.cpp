@@ -662,7 +662,7 @@ void TFTBaseController::allocateViewPort(bool doubleBuffered)
   for (int b = 0; b < buffers; ++b) {
     auto rows = (uint8_t**) heap_caps_malloc(sizeof(uint8_t*) * m_viewPortHeight, MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
     uint32_t caps = m_frameBufferCaps ? m_frameBufferCaps
-                                      : (m_rgbPanel ? MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM : MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+                                      : (m_rgbPanel || m_bitsPerPixel > 8 ? MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM : MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
     auto mem  = (uint8_t*) heap_caps_malloc(m_rowBytes * m_viewPortHeight, caps);
     if (!mem) {
       ESP_LOGW(TAG, "not enough memory for the frame buffer (%d bytes), trying another memory", m_rowBytes * m_viewPortHeight);

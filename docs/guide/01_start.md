@@ -84,15 +84,15 @@ The library is made for the classic ESP32. It also builds for ESP32-S3 (work in 
 display; tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q), with these differences:
 
 - no VGA and composite display controllers (the ESP32-S3 I2S has no LCD mode, there is no APLL): use a TFT
-  display with fabgl::TFT16Controller (@ref display_tft);
+  display with fabgl::TFT16Controller (16 colors) or fabgl::TFTController (65536 colors) (@ref display_tft);
 - no PS/2 ports (the PS/2 controller runs on the ESP32 ULP): keyboard and mouse are always Bluetooth LE
   devices (@ref input_bluetooth), with the same `fabgl::Keyboard` / `fabgl::Mouse` API;
 - no internal DAC: `fabgl::SoundGenerator` plays through I2S (an ES8311 codec on the FNK0104S, an NS4168 amplifier
   on the FNK0115Q, see @ref sound_i2s), or with sigma-delta modulation on a GPIO given by the application;
 - the SD card uses the SDMMC peripheral on the FNK0104S (4 bit bus, any pins: see `FileBrowser::setSDMMCPins()`), SPI
   on the FNK0115Q;
-- no `fabgl::SerialPort` (`fabgl::UARTStream` works; its port 0 is the console: UART0, or the USB-Serial/JTAG port
-  when a USB host is connected to it, see below).
+- fabgl::SerialPort uses UART 1 or 2 on any free pin, or the native USB port (SerialPort::setupUSB()). The port 0 of
+  `fabgl::UARTStream` is the console: UART0, or the USB-Serial/JTAG port when a USB host is connected to it, see below.
 
 One build runs on both Freenove boards: fabgl::Board detects the board at startup (I2C probes of the touch and
 codec chips) and the drivers take its pins: the TFT controller (SPI ST7796 480x320 on the FNK0104S, 16 bit RGB panel
@@ -115,7 +115,7 @@ settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.
 @ref app_FabBASIC (the IDE uses the whole panel), and
 @ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, the VGA layout at 640x480 on the 800x480
 panel; touch screen, see @ref input_touch).
-@ref app_AppleII, @ref app_CPC464 (screens reduced on 480x320), @ref app_VIC20 (two display pixels for each VIC-20 pixel on 480x320), @ref app_Freedoom (65536 colors), @ref app_FabBASICRunner and @ref app_CPUSimulator run on ESP32-S3 too: they are
+@ref app_AppleII, @ref app_CPC464 (screens reduced on 480x320), @ref app_VIC20 (two display pixels for each VIC-20 pixel on 480x320), @ref app_Freedoom (65536 colors), @ref app_FabBASICRunner, @ref app_CPUSimulator and @ref app_AnsiTerminal (65536 colors, UART or USB port) run on ESP32-S3 too: they are
 tested only on the FNK0104S.
 
 To build for ESP32-S3, run `idf.py set-target esp32s3 build flash` inside the project folder;

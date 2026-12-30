@@ -24,6 +24,7 @@
  */
 
 
+#include <limits.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -335,8 +336,8 @@ void Terminal::syncDisplayController()
     // restore canvas state for bitmapped display controller
     m_canvas->reset();
     m_canvas->setGlyphOptions(m_glyphOptions);
-    m_canvas->setBrushColor(m_emuState.backgroundColor);
-    m_canvas->setPenColor(m_emuState.foregroundColor);
+    m_canvas->setBrushColor(m_emuState.backgroundRGB);
+    m_canvas->setPenColor(m_emuState.foregroundRGB);
     // clear the pixels not covered by the characters (graphics of the previous terminal)
     int textWidth  = m_columns * m_font.width;
     int textHeight = m_rows * m_font.height;
@@ -383,7 +384,7 @@ bool Terminal::begin(BaseDisplayController * displayController, int maxColumns, 
 
   m_logStream = nullptr;
 
-  m_glyphsBuffer = (GlyphsBuffer){0, 0, nullptr, 0, 0, nullptr};
+  m_glyphsBuffer = (GlyphsBuffer){0, 0, nullptr, 0, 0, nullptr, 0};
 
   m_emuState.tabStop = nullptr;
   m_font.data = nullptr;
@@ -564,6 +565,50 @@ void Terminal::freeTabStops()
 }
 
 
+// displays with 65536 colors: the map contains also the RGB colors of the characters (256 colors and true color sequences)
+bool Terminal::hasColorsMap()
+{
+  return m_bitmappedDisplayController &&
+         static_cast<BitmappedDisplayController*>(m_displayController)->nativePixelFormat() == NativePixelFormat::RGB565;
+}
+
+
+uint32_t * Terminal::allocGlyphsMap()
+{
+  size_t size = sizeof(uint32_t) * m_columns * m_rows;
+  uint32_t * map = nullptr;
+  if (hasColorsMap()) {
+    // map of the characters followed by the map of the colors
+    size *= 2;
+    map = (uint32_t*) heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+  }
+  return map ? map : (uint32_t*) heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+}
+
+
+// sets "count" map items, with the current colors
+void Terminal::fillMapItems(uint32_t * dest, uint32_t itemValue, int count)
+{
+  for (int i = 0; i < count; ++i)
+    dest[i] = itemValue;
+  if (m_glyphsBuffer.colorsOffset) {
+    dest += m_glyphsBuffer.colorsOffset;
+    uint32_t colors = glyphMapColors_make(m_emuState.backgroundRGB, m_emuState.foregroundRGB);
+    for (int i = 0; i < count; ++i)
+      dest[i] = colors;
+  }
+}
+
+
+// copies "count" map items with their colors (source and destination may overlap)
+void Terminal::copyMapItems(uint32_t * dest, uint32_t const * source, int count)
+{
+  memmove(dest, source, count * sizeof(uint32_t));
+  if (m_glyphsBuffer.colorsOffset)
+    memmove(dest + m_glyphsBuffer.colorsOffset, source + m_glyphsBuffer.colorsOffset, count * sizeof(uint32_t));
+}
+
+
 void Terminal::freeGlyphsMap()
 {
   if (m_glyphsBuffer.map) {
@@ -713,7 +758,7 @@ void Terminal::loadFont(FontInfo const * font)
 
   freeGlyphsMap();
   while (true) {
-    m_glyphsBuffer.map = (uint32_t*) heap_caps_malloc(sizeof(uint32_t) * m_columns * m_rows, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    m_glyphsBuffer.map = allocGlyphsMap();
     if (m_glyphsBuffer.map)
       break;
     // no enough memory, reduce m_rows
@@ -721,6 +766,7 @@ void Terminal::loadFont(FontInfo const * font)
   }
   m_glyphsBuffer.columns      = m_columns;
   m_glyphsBuffer.rows         = m_rows;
+  m_glyphsBuffer.colorsOffset = hasColorsMap() ? m_columns * m_rows : 0;
 
   m_alternateScreenBuffer = false;   // alternate map already freed by freeGlyphsMap()
 
@@ -778,6 +824,7 @@ void Terminal::setBackgroundColor(Color color, bool setAsDefault)
 void Terminal::int_setBackgroundColor(Color color)
 {
   m_emuState.backgroundColor = color;
+  m_emuState.backgroundRGB   = RGB888(color);
   if (isActive()) {
     if (m_bitmappedDisplayController)
       m_canvas->setBrushColor(color);
@@ -798,11 +845,78 @@ void Terminal::setForegroundColor(Color color, bool setAsDefault)
 void Terminal::int_setForegroundColor(Color color)
 {
   m_emuState.foregroundColor = color;
+  m_emuState.foregroundRGB   = RGB888(color);
   if (isActive()) {
     if (m_bitmappedDisplayController)
       m_canvas->setPenColor(color);
     else
       static_cast<TextualDisplayController*>(m_displayController)->setCursorForeground(color);
+  }
+}
+
+
+// the nearest of the 16 colors
+static Color nearestColor(RGB888 const & rgb)
+{
+  int best = 0;
+  int bestDist = INT_MAX;
+  for (int i = 0; i < 16; ++i) {
+    RGB888 c((Color) i);
+    int dr = c.R - rgb.R;
+    int dg = c.G - rgb.G;
+    int db = c.B - rgb.B;
+    int dist = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+    if (dist < bestDist) {
+      best = i;
+      bestDist = dist;
+    }
+  }
+  return (Color) best;
+}
+
+
+// any color: shown as is with 65536 colors, else as the nearest of the 16 colors
+void Terminal::int_setRGBColor(bool background, RGB888 const & rgb)
+{
+  Color color = nearestColor(rgb);
+  if (background)
+    int_setBackgroundColor(color);
+  else
+    int_setForegroundColor(color);
+  if (m_glyphsBuffer.colorsOffset) {
+    // same precision of the map, so the pixels don't change when a character is painted again from the map
+    RGB888 mapRGB = glyphMapColors_unpack(glyphMapColors_pack(rgb));
+    if (background)
+      m_emuState.backgroundRGB = mapRGB;
+    else
+      m_emuState.foregroundRGB = mapRGB;
+    if (isActive()) {
+      if (background)
+        m_canvas->setBrushColor(mapRGB);
+      else
+        m_canvas->setPenColor(mapRGB);
+    }
+  }
+}
+
+
+// index: color of the 256 color palette (xterm): 16 colors, 6x6x6 cube, 24 grays
+void Terminal::int_setIndexedColor(bool background, int index)
+{
+  if (index < 0 || index > 255)
+    return;
+  if (index < 16) {
+    if (background)
+      int_setBackgroundColor((Color) index);
+    else
+      int_setForegroundColor((Color) index);
+  } else if (index < 232) {
+    static const uint8_t LEVELS[6] = { 0, 95, 135, 175, 215, 255 };
+    index -= 16;
+    int_setRGBColor(background, RGB888(LEVELS[index / 36], LEVELS[index / 6 % 6], LEVELS[index % 6]));
+  } else {
+    int v = 8 + (index - 232) * 10;
+    int_setRGBColor(background, RGB888(v, v, v));
   }
 }
 
@@ -880,10 +994,7 @@ void Terminal::int_clear()
 void Terminal::clearMap(uint32_t * map)
 {
   uint32_t itemValue = GLYPHMAP_ITEM_MAKE(ASCII_SPC, m_emuState.backgroundColor, m_emuState.foregroundColor, m_glyphOptions);
-  uint32_t * mapItemPtr = map;
-  for (int row = 0; row < m_rows; ++row)
-    for (int col = 0; col < m_columns; ++col, ++mapItemPtr)
-      *mapItemPtr = itemValue;
+  fillMapItems(map, itemValue, m_columns * m_rows);
 }
 
 
@@ -1023,6 +1134,16 @@ void Terminal::blinkTimerFunc(TimerHandle_t xTimer)
 }
 
 
+// inverts an area of the cursor (called again to hide the cursor)
+void Terminal::drawCursorRect(int X1, int Y1, int X2, int Y2)
+{
+  if (m_glyphsBuffer.colorsOffset)
+    m_canvas->invertRectangle(X1, Y1, X2, Y2);  // visible on characters of any color
+  else
+    m_canvas->swapRectangle(X1, Y1, X2, Y2);
+}
+
+
 void Terminal::blinkCursor()
 {
   if (m_bitmappedDisplayController && isActive()) {
@@ -1032,15 +1153,15 @@ void Terminal::blinkCursor()
     switch (m_emuState.cursorStyle) {
       case 0 ... 2:
         // block cursor
-        m_canvas->swapRectangle(X, Y, X + m_font.width - 1, Y + m_font.height - 1);
+        drawCursorRect(X, Y, X + m_font.width - 1, Y + m_font.height - 1);
         break;
       case 3 ... 4:
         // underline cursor
-        m_canvas->swapRectangle(X, Y + m_font.height - 2, X + m_font.width - 1, Y + m_font.height - 1);
+        drawCursorRect(X, Y + m_font.height - 2, X + m_font.width - 1, Y + m_font.height - 1);
         break;
       case 5 ... 6:
         // bar cursor
-        m_canvas->swapRectangle(X, Y, X + 1, Y + m_font.height - 1);
+        drawCursorRect(X, Y, X + 1, Y + m_font.height - 1);
         break;
     }
   }
@@ -1136,13 +1257,11 @@ void Terminal::scrollDown()
 
   // move down screen buffer
   for (int y = m_emuState.scrollingRegionDown - 1; y > m_emuState.scrollingRegionTop - 1; --y)
-    memcpy(m_glyphsBuffer.map + y * m_columns, m_glyphsBuffer.map + (y - 1) * m_columns, m_columns * sizeof(uint32_t));
+    copyMapItems(m_glyphsBuffer.map + y * m_columns, m_glyphsBuffer.map + (y - 1) * m_columns, m_columns);
 
   // insert a blank line in the screen buffer
   uint32_t itemValue = GLYPHMAP_ITEM_MAKE(ASCII_SPC, m_emuState.backgroundColor, m_emuState.foregroundColor, m_glyphOptions);
-  uint32_t * itemPtr = m_glyphsBuffer.map + (m_emuState.scrollingRegionTop - 1) * m_columns;
-  for (int x = 0; x < m_columns; ++x, ++itemPtr)
-    *itemPtr = itemValue;
+  fillMapItems(m_glyphsBuffer.map + (m_emuState.scrollingRegionTop - 1) * m_columns, itemValue, m_columns);
 
 }
 
@@ -1183,13 +1302,11 @@ void Terminal::scrollUp()
 
   // move up screen buffer
   for (int y = m_emuState.scrollingRegionTop - 1; y < m_emuState.scrollingRegionDown - 1; ++y)
-    memcpy(m_glyphsBuffer.map + y * m_columns, m_glyphsBuffer.map + (y + 1) * m_columns, m_columns * sizeof(uint32_t));
+    copyMapItems(m_glyphsBuffer.map + y * m_columns, m_glyphsBuffer.map + (y + 1) * m_columns, m_columns);
 
   // insert a blank line in the screen buffer
   uint32_t itemValue = GLYPHMAP_ITEM_MAKE(ASCII_SPC, m_emuState.backgroundColor, m_emuState.foregroundColor, m_glyphOptions);
-  uint32_t * itemPtr = m_glyphsBuffer.map + (m_emuState.scrollingRegionDown - 1) * m_columns;
-  for (int x = 0; x < m_columns; ++x, ++itemPtr)
-    *itemPtr = itemValue;
+  fillMapItems(m_glyphsBuffer.map + (m_emuState.scrollingRegionDown - 1) * m_columns, itemValue, m_columns);
 
   if (ldown != m_emuState.scrollingRegionDown) {
     m_emuState.scrollingRegionDown = ldown;
@@ -1244,15 +1361,21 @@ bool Terminal::multilineInsertChar(int charsToMove)
     col = 1;
   }
   uint32_t lastColItem = 0;
+  uint32_t lastColItemColors = 0;
+  int colorsOffset = m_glyphsBuffer.colorsOffset;
   while (charsToMove > 0) {
     uint32_t * rowPtr = m_glyphsBuffer.map + (row - 1) * m_columns;
     uint32_t lItem = rowPtr[m_columns - 1];
+    uint32_t lItemColors = rowPtr[m_columns - 1 + colorsOffset];
     insertAt(col, row, 1);
     if (row > m_emuState.cursorY) {
+      if (colorsOffset)
+        rowPtr[colorsOffset] = lastColItemColors;
       rowPtr[0] = lastColItem;
       refresh(1, row);
     }
     lastColItem = lItem;
+    lastColItemColors = lItemColors;
     charsToMove -= m_columns - col;
     col = 1;
     if (charsToMove > 0 && row == m_emuState.scrollingRegionDown) {
@@ -1288,15 +1411,14 @@ void Terminal::insertAt(int column, int row, int count)
 
   // move characters in the screen buffer
   uint32_t * rowPtr = m_glyphsBuffer.map + (row - 1) * m_columns;
-  for (int i = m_columns - 1; i >= column + count - 1; --i)
-    rowPtr[i] = rowPtr[i - count];
+  if (m_columns - (column + count - 1) > 0)
+    copyMapItems(rowPtr + column + count - 1, rowPtr + column - 1, m_columns - (column + count - 1));
 
   // fill blank characters
   GlyphOptions glyphOptions = m_glyphOptions;
   glyphOptions.doubleWidth = glyphMapItem_getOptions(rowPtr).doubleWidth;
   uint32_t itemValue = GLYPHMAP_ITEM_MAKE(ASCII_SPC, m_emuState.backgroundColor, m_emuState.foregroundColor, glyphOptions);
-  for (int i = 0; i < count; ++i)
-    rowPtr[column + i - 1] = itemValue;
+  fillMapItems(rowPtr + column - 1, itemValue, imin(count, m_columns - column + 1));
 }
 
 
@@ -1320,7 +1442,7 @@ void Terminal::multilineDeleteChar(int charsToMove)
       if (m_bitmappedDisplayController && isActive())
         m_canvas->waitCompletion(false);
       uint32_t * lastItem  = m_glyphsBuffer.map + (row - 1) * m_columns + (m_columns - 1);
-      lastItem[0] = lastItem[1];
+      copyMapItems(lastItem, lastItem + 1, 1);
       refresh(m_columns, row);
     }
     col = 1;
@@ -1351,15 +1473,13 @@ void Terminal::deleteAt(int column, int row, int count)
   // move characters in the screen buffer
   uint32_t * rowPtr = m_glyphsBuffer.map + (row - 1) * m_columns;
   int itemsToMove = m_columns - column - count + 1;
-  for (int i = 0; i < itemsToMove; ++i)
-    rowPtr[column - 1 + i] = rowPtr[column - 1 + i + count];
+  copyMapItems(rowPtr + column - 1, rowPtr + column - 1 + count, itemsToMove);
 
   // fill blank characters
   GlyphOptions glyphOptions = m_glyphOptions;
   glyphOptions.doubleWidth = glyphMapItem_getOptions(rowPtr).doubleWidth;
   uint32_t itemValue = GLYPHMAP_ITEM_MAKE(ASCII_SPC, m_emuState.backgroundColor, m_emuState.foregroundColor, glyphOptions);
-  for (int i = m_columns - count + 1 ; i <= m_columns; ++i)
-    rowPtr[i - 1] = itemValue;
+  fillMapItems(rowPtr + m_columns - count, itemValue, count);
 }
 
 
@@ -1393,7 +1513,7 @@ void Terminal::erase(int X1, int Y1, int X2, int Y2, uint8_t c, bool maintainDou
       if (selective && glyphMapItem_getOptions(itemPtr).userOpt2)  // bypass if protected item
         continue;
       glyphOptions.doubleWidth = maintainDoubleWidth ? glyphMapItem_getOptions(itemPtr).doubleWidth : 0;
-      *itemPtr = GLYPHMAP_ITEM_MAKE(c, m_emuState.backgroundColor, m_emuState.foregroundColor, glyphOptions);
+      fillMapItems(itemPtr, GLYPHMAP_ITEM_MAKE(c, m_emuState.backgroundColor, m_emuState.foregroundColor, glyphOptions), 1);
     }
   }
   if (c != ASCII_SPC || selective)
@@ -1493,7 +1613,7 @@ void Terminal::useAlternateScreenBuffer(bool value)
     m_alternateScreenBuffer = value;
     if (!m_alternateMap) {
       // first usage, need to setup the alternate screen
-      m_alternateMap = (uint32_t*) heap_caps_malloc(sizeof(uint32_t) * m_columns * m_rows, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      m_alternateMap = allocGlyphsMap();
       if (!m_alternateMap) {
         m_alternateScreenBuffer = !value;  // no memory, stay on the current buffer
         return;
@@ -1970,6 +2090,9 @@ bool Terminal::setChar(uint8_t c)
   glyphOptions.doubleWidth = glyphMapItem_getOptions(mapItemPtr).doubleWidth;
   Color newForegroundColor;
   *mapItemPtr = makeGlyphItem(c, &glyphOptions, &newForegroundColor);
+  if (m_glyphsBuffer.colorsOffset)
+    mapItemPtr[m_glyphsBuffer.colorsOffset] = glyphMapColors_make(m_emuState.backgroundRGB, newForegroundColor != m_emuState.foregroundColor ?
+                                                                                            RGB888(newForegroundColor) : m_emuState.foregroundRGB);
 
   if (m_bitmappedDisplayController && isActive()) {
 
@@ -1987,7 +2110,7 @@ bool Terminal::setChar(uint8_t c)
     m_canvas->drawGlyph(x, y, m_font.width, m_font.height, m_font.data, c);
 
     if (newForegroundColor != m_emuState.foregroundColor)
-      m_canvas->setPenColor(m_emuState.foregroundColor);
+      m_canvas->setPenColor(m_emuState.foregroundRGB);
     if (glyphOptions.value != m_glyphOptions.value)
       m_canvas->setGlyphOptions(m_glyphOptions);
   }
@@ -2416,6 +2539,7 @@ void Terminal::consumeESC()
 
 
 // a parameter is a number. Parameters are separated by ';'. Example: "5;27;3"
+// Sub-parameters are separated by ':' (example: "38:2::255:128:0"): they are stored like the other parameters, m_CSISubParams tells which they are
 // first parameter has index 0
 // params array must have up to FABGLIB_MAX_CSI_PARAMS
 uint8_t Terminal::consumeParamsAndGetCode(int * params, int * paramsCount, bool * questionMarkFound)
@@ -2425,6 +2549,7 @@ uint8_t Terminal::consumeParamsAndGetCode(int * params, int * paramsCount, bool 
   *questionMarkFound = false;
   int * p = params;
   *p = 0;
+  m_CSISubParams = 0;
   while (true) {
     uint8_t c = getNextCode(true);  // true: process ctrl chars
 
@@ -2438,7 +2563,7 @@ uint8_t Terminal::consumeParamsAndGetCode(int * params, int * paramsCount, bool 
     }
 
     // break the loop if a command has been found
-    if (!isdigit(c) && c != ';') {
+    if (!isdigit(c) && c != ';' && c != ':') {
 
       #if FABGLIB_TERMINAL_DEBUG_REPORT_ESC
       log('\n');
@@ -2452,10 +2577,12 @@ uint8_t Terminal::consumeParamsAndGetCode(int * params, int * paramsCount, bool 
     }
 
     if (p < params + FABGLIB_MAX_CSI_PARAMS - 1) {
-      if (c == ';') {
+      if (c == ';' || c == ':') {
         ++p;
         *p = 0;
         ++(*paramsCount);
+        if (c == ':')
+          m_CSISubParams |= 1 << (p - params);
       } else {
         // this is a digit
         *p = *p * 10 + (c - '0');
@@ -2962,7 +3089,16 @@ void Terminal::consumeDECPrivateModes(int const * params, int paramsCount, uint8
 // ESC [ ...params... m
 void Terminal::execSGRParameters(int const * params, int paramsCount)
 {
-  for (; paramsCount; ++params, --paramsCount) {
+  uint32_t subParams = m_CSISubParams;   // bit i = params[i] is a sub-parameter (separated by ':')
+  int n;                                 // parameters used by the attribute
+  for (; paramsCount > 0; params += n, paramsCount -= n, subParams >>= n) {
+
+    // sub-parameters of this attribute
+    int subCount = 0;
+    while (subCount + 1 < paramsCount && (subParams >> (subCount + 1) & 1))
+      ++subCount;
+    n = 1 + subCount;
+
     switch (*params) {
 
       // Normal
@@ -3010,8 +3146,28 @@ void Terminal::execSGRParameters(int const * params, int paramsCount)
 
       // Underline
       case 4:
-        m_glyphOptions.underline = 1;
+        m_glyphOptions.underline = (subCount == 0 || params[1] != 0);   // "4:0" = not underlined, "4:3" = curly, ...
         break;
+
+      // Set Foreground (38) or Background (48) color, 256 colors or RGB
+      //   38;5;INDEX      38;2;R;G;B      38:5:INDEX      38:2:R:G:B      38:2:COLORSPACE:R:G:B
+      case 38:
+      case 48:
+      {
+        bool background = (*params == 48);
+        int available = subCount ? subCount : paramsCount - 1;
+        int mode = available > 0 ? params[1] : 0;
+        if (mode == 5 && available >= 2) {
+          int_setIndexedColor(background, params[2]);
+          n = 1 + (subCount ? subCount : 2);
+        } else if (mode == 2 && available >= 4) {
+          int const * rgb = params + (subCount >= 5 ? 3 : 2);
+          int_setRGBColor(background, RGB888(imin(rgb[0], 255), imin(rgb[1], 255), imin(rgb[2], 255)));
+          n = 1 + (subCount ? subCount : 4);
+        } else
+          n = paramsCount;  // wrong parameters: ignore the rest
+        break;
+      }
 
       // Disable Underline
       case 24:

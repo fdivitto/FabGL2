@@ -305,10 +305,10 @@ void Machine::autoDetectDriveGeometry(int drive)
 }
 
 
-// serial ports need fabgl::SerialPort (ESP32 only): on the other targets COM1 and COM2 are not installed
+// serial ports: ESP32 only (see PC_HAS_COM): on the other targets COM1 and COM2 are not installed
 void Machine::setCOM1(SerialPort * serialPort)
 {
-  #if FABGL_HAS_SERIALPORT
+  #if PC_HAS_COM
   m_COM1.setCallbacks(this, COM1Interrupt);
   m_COM1.setSerialPort(serialPort);
   #endif
@@ -317,7 +317,7 @@ void Machine::setCOM1(SerialPort * serialPort)
 
 void Machine::setCOM2(SerialPort * serialPort)
 {
-  #if FABGL_HAS_SERIALPORT
+  #if PC_HAS_COM
   m_COM2.setCallbacks(this, COM2Interrupt);
   m_COM2.setSerialPort(serialPort);
   #endif
@@ -360,7 +360,7 @@ void Machine::reset()
 
   m_MC146818.reset();
   
-  #if FABGL_HAS_SERIALPORT
+  #if PC_HAS_COM
   m_COM1.reset();
   m_COM2.reset();
   #endif
@@ -507,7 +507,7 @@ bool Machine::tick(void * context)
   static_assert(TICK_INTERVAL == 4 || TICK_INTERVAL == 8 || TICK_INTERVAL == 16 || TICK_INTERVAL == 32, "TICK_INTERVAL must divide 128");
   m->m_ticksCounter += TICK_INTERVAL;
 
-  #if FABGL_HAS_SERIALPORT
+  #if PC_HAS_COM
   for (int i = 0; i < TICK_INTERVAL / 4; ++i) {
     if (m->m_COM1.assigned())
       m->m_COM1.tick();
@@ -789,7 +789,7 @@ void Machine::writePort(void * context, int address, uint8_t value)
       
     // COM2
     case 0x2f8 ... 0x2ff:
-      #if FABGL_HAS_SERIALPORT
+      #if PC_HAS_COM
       if (m->m_COM2.assigned())
         m->m_COM2.write(address, value);
       #endif
@@ -841,7 +841,7 @@ void Machine::writePort(void * context, int address, uint8_t value)
       
     // COM1
     case 0x3f8 ... 0x3ff:
-      #if FABGL_HAS_SERIALPORT
+      #if PC_HAS_COM
       if (m->m_COM1.assigned())
         m->m_COM1.write(address, value);
       #endif
@@ -973,7 +973,7 @@ uint8_t Machine::readPort(void * context, int address)
 
     // COM2
     case 0x2f8 ... 0x2ff:
-      #if FABGL_HAS_SERIALPORT
+      #if PC_HAS_COM
       return m->m_COM2.assigned() ? m->m_COM2.read(address) : 0;
       #else
       return 0xff;   // no serial port
@@ -1016,7 +1016,7 @@ uint8_t Machine::readPort(void * context, int address)
 
     // COM1
     case 0x3f8 ... 0x3ff:
-      #if FABGL_HAS_SERIALPORT
+      #if PC_HAS_COM
       return m->m_COM1.assigned() ? m->m_COM1.read(address) : 0;
       #else
       return 0xff;   // no serial port

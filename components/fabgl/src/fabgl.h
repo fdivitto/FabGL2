@@ -125,6 +125,7 @@
 #endif
 #if FABGL_HAS_TFT
 #include "dispdrivers/tft16controller.h"
+#include "dispdrivers/tftcontroller.h"
 #include "devdrivers/touchscreen.h"
 #include "devdrivers/ft6336.h"
 #include "devdrivers/gt911.h"
@@ -148,7 +149,7 @@
 #include "devdrivers/mouse.h"
 #include "devdrivers/gamecontroller.h"
 #include "devdrivers/DS3231.h"
-#include "comdrivers/serialport.h"   // implemented only when FABGL_HAS_SERIALPORT
+#include "comdrivers/serialport.h"   // implemented only when FABGL_HAS_SERIALPORT (ESP32, ESP32-S3)
 #include "comdrivers/uartstream.h"
 #include "comdrivers/blemidi.h"
 #include "comdrivers/blehidhost.h"

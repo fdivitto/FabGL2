@@ -44,6 +44,10 @@
 #include "cpu.h"
 
 
+// COM1 and COM2: only on the ESP32 boards (on the ESP32-S3 ones their pins have other uses)
+#define PC_HAS_COM CONFIG_IDF_TARGET_ESP32
+
+
 #define RAM_SIZE             1048576    // must correspond to bios MEMSIZE
 
 // 80286: extended memory (above 1 MB), after RAM_SIZE
