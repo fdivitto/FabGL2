@@ -44,6 +44,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_SoundScope "SoundScope"</b><br>Spectrum analyzer, tuner for synthesizers, guitar and bass, and waveform display, with the microphone (ESP32-S3)
 </div>
 <div class="fabgl-shot">
+@image html songplayer_2.webp
+<b>@ref app_SongPlayer "SongPlayer"</b><br>Plays MIDI files and Amiga modules, with a mixer and a page for live performances
+</div>
+<div class="fabgl-shot">
 @image html fabbasic_1.webp
 <b>@ref app_FabBASIC "FabBASIC"</b><br>A structured BASIC with its IDE: code editor, Immediate pane, help and examples
 </div>
@@ -128,8 +132,8 @@ Arcade and retro games with sprites, collision detection, sampled sounds and sca
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_music "Music"</b><br>
-A polyphonic synthesizer with Bluetooth MIDI, a drum machine, chord recognition, a spectrum analyzer with tuner, songs and retro sound effects.<br>
-@ref app_Synth "Synth" &middot; @ref app_DrumMachine "Drum machine" &middot; @ref app_ChordFinder "Chord finder" &middot; @ref app_SoundScope "Spectrum analyzer and tuner" &middot; @ref app_Songs "Songs" &middot; @ref app_SoundChipSimulator "Sound effects"
+A polyphonic synthesizer with Bluetooth MIDI, a drum machine, chord recognition, a spectrum analyzer with tuner, a player of MIDI files and modules, songs and retro sound effects.<br>
+@ref app_Synth "Synth" &middot; @ref app_DrumMachine "Drum machine" &middot; @ref app_ChordFinder "Chord finder" &middot; @ref app_SoundScope "Spectrum analyzer and tuner" &middot; @ref app_SongPlayer "MIDI and MOD player" &middot; @ref app_Songs "Songs" &middot; @ref app_SoundChipSimulator "Sound effects"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_inputoutput "Input/Output"</b><br>
@@ -172,8 +176,8 @@ free for the application. Bluetooth LE keyboards, mice and touchpads work throug
 </div>
 <div class="fabgl-feature">
 <b>Sound</b><br>
-Multi-channel mixer with waveform generators and samples, an 8-voice polyphonic synthesizer, a drum machine engine
-and Bluetooth LE MIDI input.<br>
+Multi-channel mixer with waveform generators and samples, an 8-voice polyphonic synthesizer, a drum machine engine,
+players of MIDI files (with SoundFont instruments) and Amiga modules, Bluetooth LE MIDI input.<br>
 @ref guide_sound "Sound"
 </div>
 <div class="fabgl-feature">
@@ -278,7 +282,7 @@ everything on board; otherwise the circuits are simple:
 | Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse, fabgl::GameController |
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
-| Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI, fabgl::Microphone, fabgl::ChordRecognizer |
+| Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI, fabgl::Microphone, fabgl::ChordRecognizer, fabgl::SampleSynth, fabgl::MIDIPlayer, fabgl::MODPlayer |
 | Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::i8087, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
 | System | fabgl::FileBrowser, fabgl::Preferences, fabgl::PresetBank, fabgl::SerialPort, fabgl::UARTStream, fabgl::I2C, fabgl::DS3231, fabgl::MCP23S17 |
 | Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |

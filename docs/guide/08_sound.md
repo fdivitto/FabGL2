@@ -367,3 +367,81 @@ noise gate (DrumMachine::setNoiseGate()) stops a voice when its tail falls to th
 The @ref app_DrumMachine app is a complete drum machine with the drum controls of the GUI (see
 @ref gui_drum_controls).
 
+
+# MIDI files, SoundFont banks and modules {#sound_midi}
+
+These classes aren't included by `fabgl.h`: include `devdrivers/songplayer.h` (it includes `devdrivers/samplesynth.h` and
+`devdrivers/soundfont.h`).
+
+- fabgl::SoundFont opens a SoundFont 2 bank (`.sf2`), in memory (flash) or in a file. The samples of a bank in memory are used where they are; the ones of a file
+  are loaded only for the notes asked with want()
+- fabgl::SampleSynth plays the instruments of a bank: 16 MIDI channels, volume and modulation envelopes, filters, LFO, reverb and chorus
+- fabgl::MIDIFile loads a Standard MIDI File and tells its bars, tempos, markers and lyrics; fabgl::MIDIPlayer plays it
+- fabgl::MODPlayer plays the modules of the Amiga (ProTracker and compatible, up to 32 channels)
+- fabgl::StreamGenerator is the channel of the SoundGenerator that plays samples made by a task
+
+SampleSynth and MODPlayer use the FPU, that an interrupt can't use: they run in a task, and StreamGenerator::write() waits until there is
+room for the samples.
+
+```cpp
+#include "devdrivers/songplayer.h"
+
+fabgl::SoundGenerator  soundGenerator(22050);
+fabgl::StreamGenerator stream;
+fabgl::SoundFont       bank;
+fabgl::SampleSynth     synth;
+fabgl::MIDIFile        file;
+fabgl::MIDIPlayer      player(&synth);
+
+bank.open(bankData, bankSize);                  // const array in flash
+synth.begin(22050, 24);                         // sample rate, voices
+synth.setFont(&bank);
+
+stream.begin(2048);
+soundGenerator.setOversampling(16);             // ESP32: 16 bit resolution on the 8 bit DAC
+soundGenerator.attach(&stream);
+stream.enable(true);
+soundGenerator.play(true);
+
+file.open("/SD/song.mid");
+player.setFile(&file);
+player.play();
+
+int16_t samples[fabgl::SampleSynth::BLOCK];
+while (player.isPlaying()) {                    // in a task of its own, with a high priority
+  player.render(samples);
+  stream.write(samples, fabgl::SampleSynth::BLOCK);
+}
+```
+
+Every track has a fabgl::MixerStrip (`player.strip(n)`): gain, mute, solo, level, amounts sent to the reverb and to the chorus, filter. setSpeed() changes the tempo and
+SampleSynth::setTranspose() the key. MIDIPlayer::jumpAtBar() continues from another position at the end of the bar, setLoop() repeats a part, setCountIn() and
+setMetronome() add the clicks. MODPlayer has the same base class, fabgl::SongPlayer.
+
+MODPlayer::setTranspose() doesn't change the drums. A module doesn't tell which samples are drums: open() recognizes them by their name, or because they are
+short sounds always played at the same pitch (detectedDrumSamples()); setDrumSamples() corrects the choice.
+
+The effects of a track can be changed while it plays, without clicks:
+
+```cpp
+auto & strip = player.strip(2);
+strip.reverb = 90;                              // 0..127, -1 = as asked by the song
+strip.filter.set(fabgl::TrackFilterType::LowPass, 800, 2);      // Hz, resonance
+
+modPlayer.setEffects(&synth.effects());         // a module has no reverb of its own: here it uses the one of the synthesizer
+```
+
+With a bank in a file, before playing:
+
+```cpp
+bank.open("/SD/bank.sf2");
+bank.clearWanted();
+for (int i = 0; i < file.eventsCount(); ++i) {
+  // bank.want(preset, key, velocity) for each note: see Engine::prepareBank() in the SongPlayer app
+}
+bank.loadWanted(fabgl::SFSampleFormat::PCM16, true);
+```
+
+The @ref app_SongPlayer app plays a full arrangement (25-32 voices) with 30-40% of a core on ESP32 at 22050 Hz, and 35-60% with up to 48 voices
+on ESP32-S3 at 32000 Hz. Its `linker.lf` puts the code that makes the samples in IRAM: from flash the load depends on how the code shares the cache with the rest
+(up to 70% measured on ESP32 for the same song).

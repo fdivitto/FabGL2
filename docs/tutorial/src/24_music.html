@@ -5,7 +5,7 @@
 polyphonic synthesizer and a drum machine in the style of the early eighties. Both are played from the PS/2 keyboard
 and the mouse, store their sounds in flash and run their audio engine inside the sound interrupt, so the timing never
 depends on what the user interface is doing. With ChordFinder and SoundScope, that listen instead of
-playing, Songs and SoundChipSimulator they are in <code>apps/Music</code>.</p>
+playing, SongPlayer, Songs and SoundChipSimulator they are in <code>apps/Music</code>.</p>
 
 <h2>FabGL Synth</h2>
 
@@ -150,6 +150,35 @@ freezes the sound, that can then be examined with all the views.</p>
     display is slow.</li>
   <li>A real time FFT: the buffers used by the inner loops are in the internal memory, the large ones in PSRAM.</li>
   <li>Finding the pitch of a note with the autocorrelation.</li>
+</ul>
+
+<h2>SongPlayer</h2>
+
+<figure class="shot"><img src="apps/Music/SongPlayer/screenshots/songplayer_2.webp"><figcaption>SongPlayer: the mixer, with a
+track in solo</figcaption></figure>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Music/SongPlayer</code></dd>
+  <dt>Boards</dt><dd>ESP32 with PSRAM (VGA 640x480) or ESP32-S3 with touch display</dd>
+  <dt>Sound</dt><dd>SampleSynth or MODPlayer, 22050 Hz (ESP32) or 32000 Hz (ESP32-S3)</dd>
+  <dt>Input</dt><dd>touch screen, or mouse and keyboard</dd>
+  <dt>Storage</dt><dd>songs, SoundFont banks, mixer settings and set list on the SD card (optional)</dd>
+</dl>
+
+<p>SongPlayer plays MIDI files with the recorded instruments of a SoundFont bank, and Amiga modules. Eight songs and a General MIDI bank are
+included; others are read from the SD card. Every track has volume, mute, solo, reverb, chorus and a filter, and another instrument can be assigned to it. Tempo and key
+change while playing.</p>
+
+<p>The Live page is for a musician who plays over backing tracks: bar and beats in large characters, lyrics, a button for each part of the
+song (the jump happens at the end of the bar), loops, count-in, and a set list that prepares the next song.</p>
+
+<h3>What it teaches</h3>
+
+<ul>
+  <li><code>SoundFont</code>, <code>SampleSynth</code>, <code>MIDIPlayer</code> and <code>MODPlayer</code>: about a third of a core for a full arrangement.</li>
+  <li><code>StreamGenerator</code>: the sound is calculated by a task, where the FPU can be used, and played by the interrupt.</li>
+  <li>Loading only the samples that a song needs, from a bank much larger than the memory.</li>
+  <li>Controls for more than one finger, drawn in a buffer and copied to the screen only where they changed.</li>
 </ul>
 
 <h2>Songs and SoundChipSimulator</h2>

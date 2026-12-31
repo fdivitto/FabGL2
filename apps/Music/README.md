@@ -1,6 +1,6 @@
 # Music
 
-Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, chord recognition, sound analysis, songs and retro sound chip effects.
+Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, chord recognition, sound analysis, player of MIDI files and modules, songs and retro sound chip effects.
 
 Every folder here is a standalone ESP-IDF project with its own README (usage, keys, required hardware).
 
@@ -8,12 +8,13 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 |---|---|---|
 | [ChordFinder](ChordFinder) | Real time chord recognition with the microphone: jazz chord symbols, metronome, chord charts exported to PDF, MusicXML and text, touch interface in four languages (ESP32-S3 only) | ESP32-S3 board with TFT, microphone, SD card (optional) |
 | [DrumMachine](DrumMachine) | Sample based drum machine in the LinnDrum / LM Drum style: 16 instruments, faders, 32 step sequencer, song mode, 32 patterns, 8 kits (acoustic, TR-808, TR-909, CR-78, LM-1, LM-2, DMX style), user WAV sounds from SD card | PSRAM (optional), SD card (optional) |
+| [SongPlayer](SongPlayer) | Player of MIDI files (SoundFont instruments) and Amiga modules: mixer with volume, mute, solo, reverb, chorus and filter for every track, tempo and key, page for live performances with parts, lyrics and set list, touch interface | PSRAM, SD card (optional) |
 | [Songs](Songs) | Songs written as text strings, played with a software ADSR sound chip | - |
 | [SoundChipSimulator](SoundChipSimulator) | Catalog of retro sound effects (ADSR envelope + frequency sweep) | - |
 | [SoundScope](SoundScope) | Spectrum analyzer (bars, line, sonogram, cascade, harmonics), tuner for synthesizers, guitar and bass, and waveform display (scope, envelope, phase) with the microphone, touch interface in four languages (ESP32-S3 only) | ESP32-S3 board with TFT, microphone |
 | [Synth](Synth) | 8-voice polyphonic synthesizer with ADSR, resonant ladder filter (with envelope), LFO, arpeggiator with latch and 64 presets, played from the PS/2 keyboard or a Bluetooth MIDI keyboard | Bluetooth |
 
-The musical apps run their audio engine inside the sound interrupt (`SoundGenerator`), so the timing never
+Synth, DrumMachine and the simpler apps run their audio engine inside the sound interrupt (`SoundGenerator`), so the timing never
 depends on the user interface. Synth and DrumMachine are complete instruments with a themed GUI (`uiKnob`, `uiFader`,
 `uiPad`, `uiStepGrid`, `uiPianoKeyboard`...), played from the PS/2 keyboard and the mouse, with presets and patterns
 stored in NVS.
@@ -25,6 +26,8 @@ stored in NVS.
 - Synth and DrumMachine use 16x oversampling of the 8 bit DAC (`SoundGenerator::setOversampling()`) for clean decays.
 - ChordFinder (`Microphone`, `ChordRecognizer`) and SoundScope (`Microphone`) listen instead of playing: they run on ESP32-S3
   boards with a microphone and in the FabGL Emulator.
+- SongPlayer (`SoundFont`, `SampleSynth`, `MIDIPlayer`, `MODPlayer`) prepares the sound in a task, with the FPU, and gives it to the interrupt
+  through `StreamGenerator`. Its sounds take up to 6 MB of flash and it needs PSRAM.
 - Songs and SoundChipSimulator show simpler ways to make music and sound effects for games.
 
 See [the list of all the apps](../README.md) and [Building the apps](../../README.md#building-the-apps) in the main README.

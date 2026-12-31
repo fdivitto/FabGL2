@@ -809,6 +809,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/Games/SpaceInvaders/README.md \
                          ../apps/Music/ChordFinder/README.md \
                          ../apps/Music/DrumMachine/README.md \
+                         ../apps/Music/SongPlayer/README.md \
                          ../apps/Music/Songs/README.md \
                          ../apps/Music/SoundChipSimulator/README.md \
                          ../apps/Music/SoundScope/README.md \
@@ -994,6 +995,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/Games/SpaceInvaders/screenshots \
                          ../apps/Music/ChordFinder/screenshots \
                          ../apps/Music/DrumMachine/screenshots \
+                         ../apps/Music/SongPlayer/screenshots \
                          ../apps/Music/SoundScope/screenshots \
                          ../apps/Music/Synth/screenshots \
                          ../apps/InputOutput/AnsiTerminal/screenshots \

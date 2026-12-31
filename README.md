@@ -34,6 +34,7 @@ All the pictures are taken from the apps included in this repository, running on
 |:---:|:---:|
 | [![FabGL Synth: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI](apps/Music/Synth/screenshots/synth_2.webp)](apps/Music/Synth)<br>**FabGL Synth**: 8-voice polyphonic synthesizer with resonant filter, arpeggiator and BLE-MIDI | [![FabGL Drum: drum machine with 32 step sequencer, song mode and 8 kits](apps/Music/DrumMachine/screenshots/drummachine_1.webp)](apps/Music/DrumMachine)<br>**FabGL Drum**: drum machine with 32 step sequencer, song mode and 8 kits |
 | [![ChordFinder: chord recognition with the microphone, with chord charts](apps/Music/ChordFinder/screenshots/chordfinder_1.webp)](apps/Music/ChordFinder)<br>**ChordFinder**: chord recognition with the microphone, with chord charts (ESP32-S3) | [![SoundScope: spectrum analyzer, tuner and waveform display](apps/Music/SoundScope/screenshots/soundscope_1.webp)](apps/Music/SoundScope)<br>**SoundScope**: spectrum analyzer, tuner and waveform display (ESP32-S3) |
+| [![SongPlayer: MIDI files and Amiga modules with a mixer](apps/Music/SongPlayer/screenshots/songplayer_2.webp)](apps/Music/SongPlayer)<br>**SongPlayer**: MIDI files and Amiga modules, with a mixer | [![SongPlayer: the page for live performances](apps/Music/SongPlayer/screenshots/songplayer_3.webp)](apps/Music/SongPlayer)<br>SongPlayer: the page for live performances |
 
 | | |
 |:---:|:---:|
@@ -64,7 +65,7 @@ All the pictures are taken from the apps included in this repository, running on
   - TFT displays (16 colors, SPI ST7796 or 16 bit RGB panels) on ESP32-S3 boards (work in progress, tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q)
 - **Graphics**: lines, rectangles, ellipses, paths, bitmaps, fixed and variable-width fonts, scrolling, double buffering and an unlimited number of sprites with collision detection
 - **Input**: PS/2 keyboard (with international layouts) and PS/2 mouse, handled by the ULP coprocessor, or Bluetooth LE keyboards, mice and touchpads with the same API (build option); FT6336 and GT911 capacitive touch screens (ESP32-S3 TFT boards)
-- **Audio**: multi-channel sound engine with sine, square, triangle, sawtooth and noise generators and sampled sounds, mixed to a mono output through the DAC, sigma-delta modulation or I2S (ES8311 codec or I2S amplifier, ESP32-S3), plus a polyphonic synthesizer (ADSR envelope and resonant low-pass filter per voice)
+- **Audio**: multi-channel sound engine with sine, square, triangle, sawtooth and noise generators and sampled sounds, mixed to a mono output through the DAC, sigma-delta modulation or I2S (ES8311 codec or I2S amplifier, ESP32-S3), plus a polyphonic synthesizer (ADSR envelope and resonant low-pass filter per voice), a drum machine engine, and players of MIDI files (SoundFont instruments) and Amiga modules
 - **Graphical user interface**: overlapping windows, mouse support and a rich set of controls (buttons, text edits, check boxes, combo boxes, list boxes, sliders, progress bars, knobs, toggle switches, level and led bars, graphs, an on-screen piano keyboard, etc.), plus ready-made InputBox dialogs and a dark theme (`uiDarkTheme`)
 - **Terminal**: ANSI/VT100 compatible terminal with VT52, ADM-3A, ADM-31, Hazeltine 1500, Osborne I and Kaypro emulations, plus FabGL-specific sequences for graphics, sound and GPIO
 - **Scripting**: FabBASIC, a structured BASIC without line numbers (`sub`/`function` with local variables, structures, modern loops) with graphics, sprites, sound, files, network commands (web server, MQTT, language models on Ollama or any OpenAI compatible server), usable as the scripting language of an application, plus a code editor control with syntax coloring (`uiCodeEditor`) and an IDE app ([FabBASIC](apps/Developing/FabBASIC), manual: [FabBASIC Manual](docs/fabbasic/FabBASIC_Manual.pdf), [in Italian](docs/fabbasic/FabBASIC_Manuale.pdf))
@@ -221,7 +222,7 @@ The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards wi
 I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
 480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
 both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest, ChordFinder and SoundScope (ESP32-S3 only), GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth, DrumMachine and FabBASIC.
-AppleII, AtariST, CPC464, VIC20, Freedoom, FabBASICRunner, CPUSimulator, AnsiTerminal, NetworkTerminal, Altair8800, MultitaskingCPM and SpaceInvaders run on ESP32-S3 too: they are tested only on the FNK0104S.
+AppleII, AtariST, CPC464, SongPlayer, VIC20, Freedoom, FabBASICRunner, CPUSimulator, AnsiTerminal, NetworkTerminal, Altair8800, MultitaskingCPM and SpaceInvaders run on ESP32-S3 too: they are tested only on the FNK0104S.
 With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then `sdkconfig.defaults.esp32s3`.
 Select the target in the same command that builds and flashes, inside the app folder:
 
@@ -288,12 +289,13 @@ Complete games: sprites and collision detection, sampled sounds, joystick and mo
 
 ### [Music](apps/Music)
 
-Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, chord recognition, sound analysis, songs and retro sound chip effects.
+Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, chord recognition, sound analysis, player of MIDI files and modules, songs and retro sound chip effects.
 
 | App | Description |
 |---|---|
 | [ChordFinder](apps/Music/ChordFinder) | Real time chord recognition with the microphone: jazz chord symbols, metronome, chord charts exported to PDF, MusicXML and text, touch interface in four languages (ESP32-S3 only) |
 | [DrumMachine](apps/Music/DrumMachine) | Sample based drum machine in the LinnDrum / LM Drum style: 16 instruments, faders, 32 step sequencer, song mode, 32 patterns, 8 kits (acoustic, TR-808, TR-909, CR-78, LM-1, LM-2, DMX style), user WAV sounds from SD card |
+| [SongPlayer](apps/Music/SongPlayer) | Player of MIDI files (SoundFont instruments) and Amiga modules: mixer with volume, mute, solo, reverb, chorus and filter for every track, tempo and key, page for live performances with parts, lyrics and set list, touch interface |
 | [Songs](apps/Music/Songs) | Songs written as text strings, played with a software ADSR sound chip |
 | [SoundChipSimulator](apps/Music/SoundChipSimulator) | Catalog of retro sound effects (ADSR envelope + frequency sweep) |
 | [SoundScope](apps/Music/SoundScope) | Spectrum analyzer (bars, line, sonogram, cascade, harmonics), tuner for synthesizers, guitar and bass, and waveform display (scope, envelope, phase) with the microphone, touch interface in four languages (ESP32-S3 only) |

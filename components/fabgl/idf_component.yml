@@ -51,6 +51,7 @@ examples:
   # Music
   - path: ../../apps/Music/ChordFinder
   - path: ../../apps/Music/DrumMachine
+  - path: ../../apps/Music/SongPlayer
   - path: ../../apps/Music/Songs
   - path: ../../apps/Music/SoundChipSimulator
   - path: ../../apps/Music/SoundScope

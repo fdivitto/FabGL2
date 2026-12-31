@@ -1,0 +1,17 @@
+# The code that makes the samples runs from IRAM: from flash its speed depends on how it shares the cache with the sounds, the
+# drawing and the PSRAM (load of the same song from 44% to 70% of a core, only because the functions had moved)
+[mapping:songplayer_synth]
+archive: libfabgl.a
+entries:
+  samplesynth:_ZN5fabgl11SampleSynth11renderVoiceERNS0_5VoiceEPf (noflash_text)
+  samplesynth:_ZN5fabgl11SampleSynth5fetchERNS0_5VoiceEi (noflash_text)
+  samplesynth:_ZN5fabgl11SampleSynth6renderEPf (noflash_text)
+  samplesynth:_ZN5fabgl11TrackFilter7processEPfii (noflash_text)
+  samplesynth:_ZN5fabgl11SendEffects4sendEPKfiiii (noflash_text)
+  samplesynth:_ZN5fabgl11SendEffects7processEPf (noflash_text)
+  samplesynth:_ZN5fabgl11SendEffects13processReverbEPf (noflash_text)
+  samplesynth:_ZN5fabgl11SendEffects13processChorusEPf (noflash_text)
+  samplesynth:_ZN5fabgl11PeakLimiter7processEPKfPsi (noflash_text)
+  soundfont:_ZNK5fabgl8SFSample4readEmiPs (noflash_text)
+  songplayer:_ZN5fabgl9MODPlayer10mixChannelERNS0_7ChannelEffPfi (noflash_text)
+  songplayer:_ZN5fabgl9MODPlayer3mixEPfii (noflash_text)
