@@ -10,7 +10,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [BTKeyboardScanCodes](BTKeyboardScanCodes) | Shows the raw scancodes of a Bluetooth LE keyboard (PS/2 keyboard emulation) | Bluetooth |
 | [BTMouseStudio](BTMouseStudio) | Bluetooth LE mouse and touchpad diagnostics on the serial console | Bluetooth |
 | [CollisionDetection](CollisionDetection) | Sprites and pixel-precise collision detection with `Scene` | - |
-| [CompositeBaseExample](CompositeBaseExample) | PAL/NTSC composite video test screen with mode selection | composite video |
+| [CompositeBaseExample](CompositeBaseExample) | PAL/NTSC composite video test screen with mode selection | composite video on GPIO 25 (TV or composite monitor, no VGA) |
 | [DirectVGA](DirectVGA) | Minimal direct scanline rendering with `VGADirectController` | - |
 | [DoubleBuffer](DoubleBuffer) | Double-buffered animation benchmark (balls, polygons, sprites, FPS) | - |
 | [GraphicalUserInterface](GraphicalUserInterface) | Tour of the GUI with a modern dark flat theme: windows, all the controls (knobs, faders, pads, step grid, code editor, menu bar...), dialogs, timers | SD card (optional), Bluetooth (optional) |

@@ -7,8 +7,7 @@
 # application (idf.py merge-bin) and writes an ESP Web Tools manifest. The merged image is split again into its
 # parts: written whole it would also erase what lies between them, the NVS partition with the settings of the apps
 # and the WiFi network they share.
-# The ESP32 image is built for every app, except the ones that do not run on the TTGO VGA32 (composite video) and
-# the ones that need an ESP32-S3 (CONFIG_IDF_TARGET="esp32s3" in sdkconfig.defaults). The ESP32-S3 image is built
+# The ESP32 image is built for every app, except the ones that need an ESP32-S3 (CONFIG_IDF_TARGET="esp32s3" in sdkconfig.defaults). The ESP32-S3 image is built
 # when the app has a sdkconfig.defaults.esp32s3.
 #
 # Output (build_flasher/ by default):
@@ -63,10 +62,8 @@ CATEGORIES = [
 NVS_OFFSET = 0x9000
 NVS_SIZE   = 0x6000
 
-# apps not offered by the flasher
-EXCLUDED = {
-  "CompositeBaseExample",   # composite video output, not wired on the TTGO VGA32
-}
+# apps not offered by the flasher (none now)
+EXCLUDED = set()
 
 # apps used from the serial console (tag "serial console" on the page)
 CONSOLE = { "BTKeyboardScanCodes", "BTMouseStudio", "KeyboardScanCodes", "KeyboardVirtualKeys", "ModelineStudio",

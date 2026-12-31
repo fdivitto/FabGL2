@@ -13,6 +13,14 @@ On the TFT displays the 512 colors are reduced. On a 480x320 display the picture
 
 Tried on the TTGO VGA32 and on the Freenove FNK0104; not yet on the FNK0115.
 
+## Screenshots
+
+| | |
+|:---:|:---:|
+| ![EmuTOS with a hard disk](screenshots/atarist_1.webp)<br>EmuTOS with a hard disk | ![ST BASIC](screenshots/atarist_2.webp)<br>ST BASIC |
+| ![Logo](screenshots/atarist_3.webp)<br>Logo | ![MIDI Master Drummer by David Snow, monochrome](screenshots/atarist_4.webp)<br>MIDI Master Drummer by David Snow, monochrome |
+| ![The machines](screenshots/atarist_5.webp)<br>The machines | ![A minuet played by ST BASIC](screenshots/atarist_6.webp)<br>A minuet played by ST BASIC |
+
 ## Hardware
 
 - ESP32 with PSRAM (TTGO VGA32 v1.4...): VGA, PS/2 keyboard and mouse
@@ -35,7 +43,7 @@ removes it, F3 browses the files of the SD card, F4 configures the WiFi. A confi
 | Monitor | color, or monochrome (640x400) |
 | CPU | *Fastest*: the 68000 has all the time available, while video, timers and clock keep their speed. *8 MHz*: like a real ST, for the games that would run too fast |
 | Joystick | on the keyboard (cursor keys, fire = right CTRL or right ALT) or not |
-| MIDI | *Off*, *USB*, *GPIO*, with the GPIOs of OUT and IN: see [MIDI](#midi) |
+| MIDI | *Off*, *USB*, *GPIO*, with the GPIOs of OUT and IN: see *MIDI* below |
 | Floppy A, B | disk images `.st`, `.msa` |
 | Hard Disk 1, 2 | hard disk images |
 
@@ -153,6 +161,9 @@ serial console prints the time taken by a frame every 5 seconds (a frame of the 
 
 ## Building
 
-See [Building the apps](../../../README.md#building-the-apps).
+See [Building the apps](../../../README.md#building-the-apps) in the main README.
+
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#AtariST).
 
 The ROM image `main/emutos.h` is written by `tools/make_rom.py`.

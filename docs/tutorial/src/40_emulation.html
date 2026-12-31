@@ -98,7 +98,7 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <tr><td><code>i8086</code></td><td>Intel 8086/8088</td><td>PCEmulator</td></tr>
 <tr><td><code>i80286</code></td><td>Intel 80286 (real and protected mode, A20 gate)</td><td>PCEmulator (CPU option)</td></tr>
 <tr><td><code>i8087</code></td><td>Intel 8087 and 80287 math coprocessors (80 bit registers, all the instructions, exceptions), used by the <code>i8086</code> and <code>i80286</code> cores</td><td>PCEmulator (Coprocessor option)</td></tr>
-<tr><td><code>MC68000</code></td><td>Motorola 68000</td><td>MacEmulator</td></tr>
+<tr><td><code>MC68000</code></td><td>Motorola 68000</td><td>MacEmulator, AtariST</td></tr>
 <tr><td><code>MITS88Disk</code>, <code>MITS88SIO</code></td><td>Altair 8800 floppy disk controller (8" and minidisk, with its boot ROM), serial board connected to a <code>Stream</code></td><td>Altair8800</td></tr>
 <tr><td><code>VIA6522</code></td><td>Versatile interface adapter (timers, I/O ports)</td><td>VIC20</td></tr>
 <tr><td><code>MOS6561</code>, <code>IECDrive</code></td><td>VIC-20 video and sound chip, Commodore serial bus drive (PRG files in a folder)</td><td>VIC20</td></tr>
@@ -107,11 +107,11 @@ complete machine built exactly like this; MultitaskingCPM runs several Z80 cores
 <tr><td><code>i8237</code></td><td>DMA controller (registers and memory refresh, no transfers)</td><td>PCEmulator</td></tr>
 <tr><td><code>PC8250</code>, <code>i8042</code>, <code>MC146818</code></td><td>Serial port, keyboard controller, real-time clock</td><td>PCEmulator</td></tr>
 <tr><td><code>CHIP8</code>, <code>CHIP8Sound</code></td><td>CHIP-8, SUPER-CHIP 1.1 and XO-CHIP interpreter (with the quirks of the different interpreters), XO-CHIP audio patterns</td><td>CHIP8</td></tr>
-<tr><td><code>AY38910</code></td><td>General Instrument AY-3-8910/8912 sound chip (three tone channels, noise, envelope)</td><td>ZXSpectrum, CPC464, MSX</td></tr>
+<tr><td><code>AY38910</code></td><td>General Instrument AY-3-8910/8912 and Yamaha YM2149 sound chips (three tone channels, noise, envelope)</td><td>ZXSpectrum, CPC464, MSX, AtariST</td></tr>
 <tr><td><code>AmstradCPCVideo</code></td><td>Amstrad CPC video hardware: CRTC 6845 (types 0 and 1) and Gate Array, with a resolution of one microsecond</td><td>CPC464</td></tr>
 <tr><td><code>TapeImage</code></td><td>Tape images of the Z80 home computers (TAP, TZX, CDT), read at once or as the real signal</td><td>ZXSpectrum, CPC464</td></tr>
 <tr><td><code>TMS9918</code></td><td>Texas Instruments TMS9918A video display processor (MSX1, ColecoVision, SG-1000): 16 KB video RAM, text, graphics and multicolor modes, 32 sprites</td><td>MSX</td></tr>
-<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum, CHIP-8, TMS9918, Apple II and Amstrad CPC video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8, MSX, AppleII, CPC464</td></tr>
+<tr><td><code>GraphicsAdapter</code></td><td>Text, CGA, Hercules, VGA, Macintosh, ZX Spectrum, CHIP-8, TMS9918, Apple II, Amstrad CPC and Atari ST video from emulated memory</td><td>PCEmulator, MacEmulator, ZXSpectrum, CHIP8, MSX, AppleII, CPC464, AtariST</td></tr>
 </tbody>
 </table>
 

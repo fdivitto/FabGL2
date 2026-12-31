@@ -83,6 +83,46 @@ configurations; <kbd>F12</kbd> opens a menu to insert, eject and swap disks whil
 (<code>Z8530</code>, <code>MacIWM</code>, <code>MacDiskDriver</code>, <code>MacRTC</code>, <code>MacKeyboard</code>) wired through a VIA, and how to keep
 a fast CPU core in IRAM.</p>
 
+<h2>Atari ST</h2>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/Emulators/AtariST/screenshots/atarist_1.webp"><figcaption>EmuTOS with a hard
+  disk</figcaption></figure>
+  <figure class="shot"><img src="apps/Emulators/AtariST/screenshots/atarist_4.webp"><figcaption>MIDI Master Drummer
+  by David Snow, monochrome monitor</figcaption></figure>
+</div>
+
+<dl class="facts">
+  <dt>Folder</dt><dd><code>apps/Emulators/AtariST</code> (requires PSRAM)</dd>
+  <dt>Emulates</dt><dd>Atari 520 ST, 1040 ST and Mega ST: 68000 CPU, 512 KB to 2 MB of RAM (4 MB on ESP32-S3), Shifter
+  video, MFP 68901, YM2149 sound chip, floppy and ACSI hard disks, keyboard, mouse, joystick, MIDI ports</dd>
+  <dt>Video</dt><dd>GraphicsAdapter (Atari ST emulation): 640x480, the three resolutions of the ST with 512 colors,
+  palette captured line by line</dd>
+</dl>
+
+<p>The app is a prototype: some programs may not run. It includes EmuTOS, a free operating system for the Atari ST, so
+it starts without other files. The original TOS (1.04 or 2.06) is copyrighted and not included: it is downloaded over WiFi
+when a machine that uses it starts, or read from the SD card. The launcher lists the machines, whose configurations are in
+<code>stconfs.txt</code> on the SD card: system, RAM, monitor, floppy disks (<code>.st</code>, <code>.msa</code>), hard
+disk images, joystick, MIDI. An empty hard disk is created and formatted by the app.</p>
+
+<p><kbd>F12</kbd> opens the emulator menu (disks, monitor, CPU speed, reset, Speed Test) and <kbd>F11</kbd> puts the
+joystick on the cursor keys. The 68000 runs as fast as it can, while video and timers keep the real speed: in the
+Speed Test a TTGO VGA32 is from 1.4 to almost 4 times as fast as a real ST. With <b>8 MHz</b> it has the original speed.</p>
+
+<p>The MIDI ports can be connected to the USB port, where a program of the computer makes a MIDI port of it, or to two GPIOs at
+31250 baud, with the usual MIDI interface circuit.</p>
+
+<h3>What it teaches</h3>
+<ul>
+  <li>An event driven machine: the CPU runs in slices up to the next event of a timer, a line of video or a disk.</li>
+  <li>CPU time and machine time kept apart: a faster 68000 with exact timers, video and sound.</li>
+  <li>A hard disk driver supplied by the emulator: the calls of the original TOS arrive in C++ through line F
+    instructions.</li>
+  <li>MIDI bytes sent with their original rhythm: every byte carries its time on the ST and leaves after a constant
+    delay.</li>
+</ul>
+
 <h2>Commodore VIC-20 emulator</h2>
 
 <div class="shots2">

@@ -1,6 +1,6 @@
 # FabGL2 apps
 
-This folder contains 45 complete ESP-IDF projects built with FabGL2: emulators of retro computers, games, musical
+This folder contains 48 complete ESP-IDF projects built with FabGL2: emulators of retro computers, games, musical
 instruments, terminals and file tools, small programs that show one feature of the library at a time and a BASIC
 programming environment. They run on
 the TTGO VGA32 board (or any ESP32 wired the same way: VGA through resistors, two PS/2 ports, audio on GPIO 25, SD
@@ -12,7 +12,7 @@ They can be installed from the browser, without building them, with the
 
 | Category | What it contains | Apps |
 |---|---|---|
-| [Emulators](Emulators) | Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of the library: launchers, disk images on SD card, downloads from the Internet. | [Altair8800](Emulators/Altair8800), [AppleII](Emulators/AppleII), [CPC464](Emulators/CPC464), [CHIP8](Emulators/CHIP8), [MacEmulator](Emulators/MacEmulator), [MSX](Emulators/MSX), [MultitaskingCPM](Emulators/MultitaskingCPM), [PCEmulator](Emulators/PCEmulator), [VIC20](Emulators/VIC20), [ZXSpectrum](Emulators/ZXSpectrum) |
+| [Emulators](Emulators) | Retro computers emulated on the ESP32 with the CPU cores and peripheral chips of the library: launchers, disk images on SD card, downloads from the Internet. | [Altair8800](Emulators/Altair8800), [AppleII](Emulators/AppleII), [AtariST](Emulators/AtariST), [CPC464](Emulators/CPC464), [CHIP8](Emulators/CHIP8), [MacEmulator](Emulators/MacEmulator), [MSX](Emulators/MSX), [MultitaskingCPM](Emulators/MultitaskingCPM), [PCEmulator](Emulators/PCEmulator), [VIC20](Emulators/VIC20), [ZXSpectrum](Emulators/ZXSpectrum) |
 | [Games](Games) | Complete games: sprites and collision detection, sampled sounds, joystick and mouse input, a game drawn line by line without a frame buffer, and Doom. | [ClassicRacer](Games/ClassicRacer), [ElMuro](Games/ElMuro), [Freedoom](Games/Freedoom), [SpaceInvaders](Games/SpaceInvaders) |
 | [Music](Music) | Musical instruments and sound effects built on SoundGenerator: polyphonic synthesizer, drum machine, chord recognition, sound analysis, songs and retro sound chip effects. | [ChordFinder](Music/ChordFinder), [DrumMachine](Music/DrumMachine), [Songs](Music/Songs), [SoundChipSimulator](Music/SoundChipSimulator), [SoundScope](Music/SoundScope), [Synth](Music/Synth) |
 | [Input/Output](InputOutput) | Terminals, files and network: serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTTP/HTTPS downloads. | [AnsiTerminal](InputOutput/AnsiTerminal), [FileBrowser](InputOutput/FileBrowser), [NetworkTerminal](InputOutput/NetworkTerminal) |

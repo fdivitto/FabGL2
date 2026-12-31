@@ -39,4 +39,7 @@ If a mode does not sync on your TV, erase the NVS partition (`idf.py erase-flash
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
 
+To try it without building it, install it from the browser (Chrome or Edge) with the
+[FabGL2 Web Flasher](https://www.fabglib.org/flasher/#CompositeBaseExample).
+
 > Note: this app has not been tested on hardware with FabGL2 yet.
