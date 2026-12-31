@@ -34,7 +34,7 @@
     const tags = el("div", { class: "tags" });
     for (const b of app.builds)
       tags.appendChild(el("span", { class: "tag chip", text: b.chipFamily + " \u00b7 " + mb(b.size), title: "Firmware size" }));
-    for (const u of (app.uses || "").split(",").map(s => s.trim()).filter(s => s))
+    for (const u of (app.uses || "").split(/,(?![^()]*\))/).map(s => s.trim()).filter(s => s))
       tags.appendChild(el("span", { class: "tag", text: u }));
 
     let install;

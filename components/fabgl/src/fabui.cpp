@@ -4561,7 +4561,8 @@ void uiCustomListBox::paintListBox()
 
   // do we need a vert scrollbar?
   if (itmRect.height() * items_getCount() > cliRect.height()) {
-    int visible = cliRect.height() / itmRect.height();
+    // at least one item, even when partially visible: with 0 the scrollbar is considered hidden, and it would repaint forever
+    int visible = imax(1, cliRect.height() / itmRect.height());
     int range = items_getCount();
     if (!VScrollBarVisible() || visible != VScrollBarVisible() || range != VScrollBarRange() || m_firstVisibleItem != VScrollBarPos()) {
       // show vertical scrollbar

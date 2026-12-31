@@ -1685,10 +1685,10 @@ int Terminal::read(int timeOutMS)
 {
   if (m_outputQueue) {
     uint8_t c;
-    xQueueReceive(m_outputQueue, &c, msToTicks(timeOutMS));
-    return c;
-  } else
-    return -1;
+    if (xQueueReceive(m_outputQueue, &c, msToTicks(timeOutMS)) == pdTRUE)
+      return c;
+  }
+  return -1;
 }
 
 
