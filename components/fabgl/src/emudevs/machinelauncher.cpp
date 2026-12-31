@@ -1466,6 +1466,9 @@ public:
     m_frame->frameProps().hasMinimizeButton = false;
     m_frame->frameProps().hasCloseButton    = false;
     m_frame->onKeyUp = [&](uiKeyEventInfo const & key) {
+      // the frame receives a copy of the keys: Enter on a button is only for the button, which may have opened a dialog
+      if (activeWindow() != m_frame || (key.VK != VirtualKey::VK_ESCAPE && focusedWindow() && focusedWindow()->objectType().uiButton))
+        return;
       if (key.VK == VirtualKey::VK_RETURN || key.VK == VirtualKey::VK_KP_ENTER) {
         saveAndQuit();
       } else if (key.VK == VirtualKey::VK_ESCAPE) {
@@ -1903,7 +1906,11 @@ void MachineLauncher::createDiskImage(InputBox * ib)
   std::unique_ptr<char[]> path(new char[2 * MAXVALUELENGTH + 2]);
   snprintf(path.get(), 2 * MAXVALUELENGTH + 2, "%s/%s", dir.get(), filename.get());
 
-  bool ok = format.FAT12 ? createFAT12FloppyImage(path.get(), format.sizeKB, ib) : createBlankImage(path.get(), size, ib);
+  bool ok;
+  if (format.create)
+    ok = format.create(path.get(), size, ib);
+  else
+    ok = format.FAT12 ? createFAT12FloppyImage(path.get(), format.sizeKB, ib) : createBlankImage(path.get(), size, ib);
   if (!ok)
     ib->message("Error", "Unable to create the disk image");
 }

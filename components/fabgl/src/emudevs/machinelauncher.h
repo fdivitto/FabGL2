@@ -569,6 +569,7 @@ struct DiskImageFormat {
   char const * name;      /**< Name in the menu ("Floppy 1.44M (FAT12)") */
   int          sizeKB;    /**< Size in KB, 0 = ask the size in MB (hard disk) */
   bool         FAT12;     /**< MS-DOS formatted floppy (sizeKB = 320, 360, 720, 1200, 1440 or 2880), otherwise zero filled */
+  bool      (* create)(char const * filename, int64_t size, InputBox * inputBox) = nullptr;  /**< Creates the image instead of the library (for example formatted for the emulated computer): full path, size in bytes. Returns false if it can't */
 };
 
 

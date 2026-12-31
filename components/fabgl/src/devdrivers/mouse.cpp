@@ -82,7 +82,7 @@ void Mouse::begin(int PS2Port)
   PS2Device::begin(PS2Port);
   PS2Controller::attachVirtualDevice(PS2Port, PS2VirtualDeviceKind::Mouse);  // Bluetooth input
   reset();
-  m_receivedPacket = xQueueCreate(1, sizeof(MousePacket));
+  m_receivedPacket = xQueueCreate(FABGLIB_MOUSE_PACKETS_QUEUE_SIZE, sizeof(MousePacket));
   xTaskCreate(&mouseUpdateTask, "", 2048, this, 5, &m_mouseUpdateTask);
   m_area = Size(0, 0);
 }
@@ -449,7 +449,12 @@ void Mouse::mouseUpdateTask(void * arg)
 
     } else {
 
-      xQueueOverwrite(mouse->m_receivedPacket, &mousePacket);
+      // queue full: the oldest packet is lost
+      if (xQueueSendToBack(mouse->m_receivedPacket, &mousePacket, 0) != pdTRUE) {
+        MousePacket oldest;
+        xQueueReceive(mouse->m_receivedPacket, &oldest, 0);
+        xQueueSendToBack(mouse->m_receivedPacket, &mousePacket, 0);
+      }
 
     }
 

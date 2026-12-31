@@ -44,6 +44,7 @@
 #endif
 #include "emudevs/TMS9918.h"
 #include "emudevs/AmstradCPCVideo.h"
+#include "emudevs/AtariSTFrame.h"
 
 
 
@@ -116,6 +117,11 @@ public:
     // screen modes (160, 320 or 640 pixels), 27 colors and the border (setAmstradCPCVideo()). Lines doubled.
     // VGA: 800x600 with the whole border or 640x480 (setAmstradCPCBorder()). TFT: the size depends on the display
     AmstradCPC,
+
+    // Atari ST (fabgl::AtariSTFrame, setAtariSTFrame()): 320x200 with 16 colors, 640x200 with 4 colors, 640x400
+    // monochrome. Every line has its palette and resolution. Shown as 640x400, without border. The 512 colors are made
+    // with pairs of the 64 available (the pixels of the low resolution are 2x2)
+    AtariST,
   };
 
 
@@ -315,6 +321,16 @@ public:
   bool AmstradCPCBorder() const                            { return m_CPCFullBorder; }
 
 
+  // Atari ST (Emulation::AtariST)
+
+  /**
+   * @brief Sets the picture shown by the Atari ST emulation
+   *
+   * @param frame The picture, read by the video interrupt: it must be in internal RAM and stay valid
+   */
+  void setAtariSTFrame(AtariSTFrame const * frame)         { m_STFrame = frame; }
+
+
   // VGA (Emulation::PC_VGA)
 
   /**
@@ -377,6 +393,7 @@ private:
   static void drawScanline_TMS9918(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_AppleII(void * arg, uint8_t * dest, int scanLine);
   static void drawScanline_AmstradCPC(void * arg, uint8_t * dest, int scanLine);
+  static void drawScanline_AtariST(void * arg, uint8_t * dest, int scanLine);
 
   // VGA
   uint32_t * VGAWordPtr(uint32_t offset)                   { return m_VGAPage[(offset >> 12) & 15] + (offset & 0xfff); }
@@ -539,6 +556,9 @@ private:
   int16_t             m_CPCColumn;      // part of the captured frame: first character
   int16_t             m_CPCColumns;
   int16_t             m_CPCTop;         // output line of the first line of the captured frame (may be negative)
+
+  // Atari ST
+  AtariSTFrame const * volatile m_STFrame;
 
 };
 

@@ -201,6 +201,11 @@
 #define FABGLIB_MOUSE_EVENTS_QUEUE_SIZE 64
 
 
+/** Defines the number of mouse packets kept for Mouse.getNextDelta() / Mouse.getNextPacket(). An application that reads the
+    mouse once per frame receives more than one packet at a time: with a shorter queue some movements would be lost. */
+#define FABGLIB_MOUSE_PACKETS_QUEUE_SIZE 16
+
+
 /** CPU core used by CPU-intensive tasks, such as VGA signal generation in VGATextController and VGAxxController */
 #define FABGLIB_VIDEO_CPUINTENSIVE_TASKS_CORE (WIFI_TASK_CORE_ID ^ 1) // using the same core of WiFi may cause flickering
 

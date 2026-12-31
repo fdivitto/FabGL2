@@ -123,11 +123,13 @@ void SerialPort::setSignals(int rxPin, int txPin, int rtsPin, int ctsPin, int dt
 {
   // RX (in)
   m_rxPin = int2gpio(rxPin);
-  configureGPIO(m_rxPin, GPIO_MODE_INPUT);
+  if (m_rxPin != GPIO_UNUSED)
+    configureGPIO(m_rxPin, GPIO_MODE_INPUT);
   
   // TX (out)
   m_txPin = int2gpio(txPin);
-  configureGPIO(m_txPin, GPIO_MODE_OUTPUT);
+  if (m_txPin != GPIO_UNUSED)
+    configureGPIO(m_txPin, GPIO_MODE_OUTPUT);
 
   // RTS (out)
   m_rtsPin = int2gpio(rtsPin);
@@ -279,8 +281,12 @@ void SerialPort::setup(int uartIndex, uint32_t baud, int dataLength, char parity
   setFrame(dataLength, parity, stopBits);
 
   // TX/RX Pin logic
-  esp_rom_gpio_connect_in_signal(m_rxPin, URXD_IN_IDX[m_idx], m_inverted);
-  esp_rom_gpio_connect_out_signal(m_txPin, UTXD_OUT_IDX[m_idx], m_inverted, false);
+  if (m_rxPin != GPIO_UNUSED)
+    esp_rom_gpio_connect_in_signal(m_rxPin, URXD_IN_IDX[m_idx], m_inverted);
+  else
+    esp_rom_gpio_connect_in_signal(GPIO_MATRIX_CONST_ONE_INPUT, URXD_IN_IDX[m_idx], false);   // idle line
+  if (m_txPin != GPIO_UNUSED)
+    esp_rom_gpio_connect_out_signal(m_txPin, UTXD_OUT_IDX[m_idx], m_inverted, false);
 
   // Flow Control
   WRITE_PERI_REG(UART_FLOW_CONF_REG(m_idx), 0);
@@ -530,7 +536,10 @@ void SerialPort::setup(int uartIndex, uint32_t baud, int dataLength, char parity
   m_inverted    = inverted;
 
   // always: setSignals() disconnects the pins from the UART
-  uart_set_pin(port, m_txPin, m_rxPin, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+  uart_set_pin(port, m_txPin != GPIO_UNUSED ? m_txPin : UART_PIN_NO_CHANGE, m_rxPin != GPIO_UNUSED ? m_rxPin : UART_PIN_NO_CHANGE,
+               UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+  if (m_rxPin == GPIO_UNUSED)
+    esp_rom_gpio_connect_in_signal(GPIO_MATRIX_CONST_ONE_INPUT, UART_PERIPH_SIGNAL(m_idx, SOC_UART_PERIPH_SIGNAL_RX), m_inverted);   // idle line
 
   if (m_rtsPin != GPIO_UNUSED) {
     if (m_flowControl == FlowControl::Hardware || m_flowControl == FlowControl::Hardsoft) {

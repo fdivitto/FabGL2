@@ -1549,13 +1549,19 @@ bool FileBrowser::remountSDCard()
 
 bool FileBrowser::mountSPIFFS(bool formatOnFail, char const * mountPath, size_t maxFiles)
 {
+  if (s_SPIFFSMounted) {
+    // already mounted: the IDF would return an error
+    if (strcmp(s_SPIFFSMountPath, mountPath) == 0)
+      return true;
+    unmountSPIFFS();
+  }
   s_SPIFFSMountPath = mountPath;
   s_SPIFFSMaxFiles  = maxFiles;
   esp_vfs_spiffs_conf_t conf = {
       .base_path              = mountPath,
       .partition_label        = nullptr,
       .max_files              = maxFiles,
-      .format_if_mount_failed = true
+      .format_if_mount_failed = formatOnFail
   };
   s_SPIFFSMounted = (esp_vfs_spiffs_register(&conf) == ESP_OK);
   return s_SPIFFSMounted;

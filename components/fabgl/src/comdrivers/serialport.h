@@ -80,8 +80,8 @@ public:
    *
    * This method must be called before setup(), and only once.
    *
-   * @param rxPin GPIO of the UART RX pin.
-   * @param txPin GPIO of the UART TX pin.
+   * @param rxPin GPIO of the UART RX pin (-1 = not used)
+   * @param txPin GPIO of the UART TX pin (-1 = not used)
    * @param rtsPin RTS signal GPIO number (-1 = not used)
    * @param ctsPin CTS signal GPIO number (-1 = not used)
    * @param dtrPin DTR signal GPIO number (-1 = not used)

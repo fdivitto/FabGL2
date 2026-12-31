@@ -150,6 +150,9 @@ void GraphicsAdapter::setupEmulation(Emulation emulation)
     // Emulation::AmstradCPC (sizes set below)
     { false,    nullptr,  0,  0, 2,          drawScanline_AmstradCPC, SVGA_800x600_60Hz, 800, 600, 800, 600 },
 
+    // Emulation::AtariST (640x400, the lines of the color modes doubled)
+    { false,    nullptr,  0,  0, 2,             drawScanline_AtariST,  VGA_640x480_60Hz, 640, 400, 640, 400 },
+
     // this may work on some monitors, but not on all of them, as alternative to VGA_720x348_50HzD
     // Emulation::PC_Graphics_HGC_720x348 (Hercules, Graphics Mode, 720x348x2)
     //{ false,    nullptr,  0,  0, 2,     drawScanline_PC_Graphics_HGC_720x348, VGA_720x350_70Hz,  -1,  -1, 720, 540 },
@@ -295,7 +298,8 @@ GraphicsAdapter::GraphicsAdapter()
     m_CPCFullBorder(true),
     m_CPCColumn(0),
     m_CPCColumns(AmstradCPCVideo::Columns),
-    m_CPCTop(0)
+    m_CPCTop(0),
+    m_STFrame(nullptr)
 {
   m_font.data = nullptr;
   #if FABGL_HAS_VGA
@@ -568,6 +572,38 @@ void GraphicsAdapter::setupLUT()
         dots[512 + b] = b;
         // mode 3: two pixels, 4 colors
         dots[768 + b] = ((bit(7) | (bit(3) << 1)) << 4) | (bit(6) | (bit(2) << 1));
+      }
+      break;
+    }
+
+    case Emulation::AtariST:
+    {
+      // 512 x uint16_t: the colors, each one a pair of raw pixels (the mean of the two is the color).
+      // 256 x uint32_t: the eight bits of a byte, one every four bits, starting from bit 7
+      // 256 x uint64_t: eight pixels of the high resolution (bit 1 = black)
+      if (!m_rawLUT)
+        m_rawLUT = (uint8_t*) heap_caps_malloc(512 * 2 + 256 * 4 + 256 * 8, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+      auto colors = (uint16_t *) m_rawLUT;
+      for (int i = 0; i < 512; ++i) {
+        // 0..7 -> 0..6: sum of the levels of the two pixels
+        int R = ((i >> 6) & 7) * 6 / 7, G = ((i >> 3) & 7) * 6 / 7, B = (i & 7) * 6 / 7;
+        // green is the brightest component: its half step goes to the other pixel
+        uint8_t a = m_VGADCtrl.createRawPixel(RGB222((R + 1) / 2, G / 2, (B + 1) / 2));
+        uint8_t b = m_VGADCtrl.createRawPixel(RGB222(R / 2, (G + 1) / 2, B / 2));
+        colors[i] = a | (b << 8);
+      }
+      auto spread = (uint32_t *) (colors + 512);
+      auto mono   = (uint8_t *) (spread + 256);
+      uint8_t white = m_VGADCtrl.createRawPixel(RGB222(3, 3, 3));
+      uint8_t black = m_VGADCtrl.createRawPixel(RGB222(0, 0, 0));
+      for (int i = 0; i < 256; ++i) {
+        uint32_t v = 0;
+        for (int j = 0; j < 8; ++j) {
+          int bit = (i >> (7 - j)) & 1;
+          v |= bit << (j * 4);
+          mono[i * 8 + (j ^ 2)] = bit ? black : white;
+        }
+        spread[i] = v;
       }
       break;
     }
@@ -1393,6 +1429,82 @@ void GraphicsAdapter::drawScanline_AmstradCPC(void * arg, uint8_t * dest, int sc
     }
   } else if (!dither)
     memcpy(dest32 + WORDS, dest32, WORDS * 4);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Atari ST: 640x400 (two lines per call). The planes are interleaved: a group of 16 pixels is a word for each plane.
+// Not IRAM_ATTR (see drawScanline_ZX_Spectrum): the app maps it to IRAM with a linker fragment
+void GraphicsAdapter::drawScanline_AtariST(void * arg, uint8_t * dest, int scanLine)
+{
+  constexpr int LINE_WORDS = 640 / 4;     // 32 bit words of an output line
+
+  auto ga     = (GraphicsAdapter*) arg;
+  auto frame  = ga->m_STFrame;
+  auto d1     = (uint32_t*) dest;
+
+  if (!frame) {
+    memset(dest, ga->m_VGADCtrl.createBlankRawPixel(), LINE_WORDS * 4 * 2);
+    return;
+  }
+
+  int  row     = scanLine / 2;
+  auto palette = frame->palette[row];
+  auto src     = frame->data + row * 160;
+
+  if (frame->resolution[row] == 2) {
+    // two different lines, one bit per pixel. Bit 0 of the first color register: 1 = black on white
+    auto mono    = (uint64_t const *) (ga->m_rawLUT + 512 * 2 + 256 * 4);
+    auto dest64  = (uint64_t *) dest;
+    uint8_t flip = (palette[0] & 1) ? 0 : 0xff;
+    for (int i = 0; i < 160; ++i)
+      *dest64++ = mono[*src++ ^ flip];
+    return;
+  }
+
+  auto colorLUT = (uint16_t const *) ga->m_rawLUT;
+  auto spread   = (uint32_t const *) (colorLUT + 512);
+  auto d2       = d1 + LINE_WORDS;
+
+  uint32_t color[16];
+  for (int i = 0; i < 16; ++i) {
+    int c = palette[i];
+    color[i] = colorLUT[((c >> 2) & 0x1c0) | ((c >> 1) & 0x38) | (c & 7)];
+  }
+
+  if (frame->resolution[row] == 0) {
+    // a pixel is 2x2, the pair of the second line is swapped. The left pixel goes in the high half (byte x ^ 2)
+    for (int group = 0; group < 20; ++group, src += 8) {
+      for (int half = 0; half < 2; ++half) {
+        uint32_t v = spread[src[half]] | (spread[src[half + 2]] << 1) | (spread[src[half + 4]] << 2) | (spread[src[half + 6]] << 3);
+        for (int i = 0; i < 4; ++i) {
+          uint32_t w = (color[v & 15] << 16) | color[(v >> 4) & 15];
+          v >>= 8;
+          *d1++ = w;
+          *d2++ = ((w & 0x00ff00ff) << 8) | ((w >> 8) & 0x00ff00ff);
+        }
+      }
+    }
+  } else {
+    // medium resolution: a pixel is 1x2
+    for (int group = 0; group < 40; ++group, src += 4) {
+      for (int half = 0; half < 2; ++half) {
+        uint32_t v = spread[src[half]] | (spread[src[half + 2]] << 1);
+        for (int i = 0; i < 2; ++i) {
+          uint32_t p01 = color[v & 3] | (color[(v >> 4) & 3] << 16);
+          uint32_t p23 = color[(v >> 8) & 3] | (color[(v >> 12) & 3] << 16);
+          v >>= 16;
+          // first line: low bytes of the pairs, second line: high bytes. Order of the pixels: 2 3 0 1
+          uint32_t a01 = (p01 & 0xff) | ((p01 >> 8) & 0xff00);
+          uint32_t a23 = (p23 & 0xff) | ((p23 >> 8) & 0xff00);
+          uint32_t b01 = ((p01 >> 8) & 0xff) | ((p01 >> 16) & 0xff00);
+          uint32_t b23 = ((p23 >> 8) & 0xff) | ((p23 >> 16) & 0xff00);
+          *d1++ = a23 | (a01 << 16);
+          *d2++ = b23 | (b01 << 16);
+        }
+      }
+    }
+  }
 }
 
 

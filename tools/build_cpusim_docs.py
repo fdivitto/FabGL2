@@ -53,7 +53,7 @@ HASHFILE = os.path.join(DOCDIR, "sources.sha256")
 TRANSHASH = os.path.join(ITDIR, "sources_en.sha256")
 WORKDIR  = os.path.join(ROOT, "build_docs", "cpusimulator")
 CHECKER  = os.path.join(ROOT, "tools", "cpusim_check.cpp")
-CORES    = ["MOS65C02", "i8080", "Z80", "i8086", "i80286", "i8087", "MC68000"]
+CORES    = ["MOS65C02", "i8080", "Z80", "i8086", "i80286", "i8087", "MC68000", "MC68000_rare"]
 
 CPUS = ["6502", "65C02", "8080", "Z80", "8086", "80286", "68000"]
 BASE = {"65C02": "6502", "80286": "8086"}
@@ -250,7 +250,7 @@ class Checker:
     emu = os.path.join(ROOT, "Extras", "FabGLEmulator")
     srcs = [CHECKER] + [os.path.join(APPMAIN, f) for f in sorted(os.listdir(APPMAIN)) if re.match(r"(asm\w*|assembler|instructions|machine)\.cpp$", f)]
     cores = [os.path.join(lib, "emudevs", c + ".cpp") for c in CORES]
-    deps = srcs + cores + [os.path.join(APPMAIN, f) for f in os.listdir(APPMAIN) if f.endswith(".h")] + [c[:-3] + "h" for c in cores]
+    deps = srcs + cores + [os.path.join(APPMAIN, f) for f in os.listdir(APPMAIN) if f.endswith(".h")] + [c[:-3] + "h" for c in cores if os.path.exists(c[:-3] + "h")]
     if os.path.exists(self.exe) and all(os.path.getmtime(self.exe) > os.path.getmtime(d) for d in deps):
       return
     cxx = os.environ.get("CXX") or shutil.which("clang++") or shutil.which("g++")

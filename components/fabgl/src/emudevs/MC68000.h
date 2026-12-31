@@ -45,13 +45,16 @@ namespace fabgl {
 /**
  * @brief Motorola 68000 CPU emulator
  *
- * Complete 68000 instruction set, supervisor/user modes, exceptions (address error, illegal, privilege, trace,
- * line A, line F, TRAP, TRAPV, CHK, zero divide) and autovectored interrupts.
+ * Complete 68000 instruction set, supervisor/user modes, exceptions (address error, bus error, illegal, privilege, trace,
+ * line A, line F, TRAP, TRAPV, CHK, zero divide), autovectored and vectored interrupts.
  *
  * The 24 bit address space is divided into 256 pages of 64 KB. A page can point directly to memory (big endian, as
  * the 68000 sees it), for reads and/or writes; accesses to the other pages go through the read/write callbacks
  * (I/O). Cycles are counted with a simplified model: 4 cycles for each bus access (word) plus the internal cycles of
  * the instructions (multiply, divide, shifts...).
+ *
+ * MC68000.cpp has the main loop and the fast versions of the common instructions (to be placed in IRAM by the linker
+ * fragment of the application), MC68000_rare.cpp the complete instruction set, used for everything else.
  *
  * @ingroup emulation
  */
@@ -84,8 +87,8 @@ public:
    * @brief Maps a 64 KB page (address bits 16..23) to memory
    *
    * @param page Page index (0..255)
-   * @param readPtr Memory for reads (nullptr = read callbacks)
-   * @param writePtr Memory for writes (nullptr = write callbacks)
+   * @param readPtr Memory for reads (nullptr = read callbacks), at an even address
+   * @param writePtr Memory for writes (nullptr = write callbacks), at an even address
    */
   void setPage(int page, uint8_t * readPtr, uint8_t * writePtr) { m_rdPage[page] = readPtr; m_wrPage[page] = writePtr; }
 
@@ -109,6 +112,32 @@ public:
 
   // interrupt priority level (0 = none, 1..7). Level 7 is not maskable (edge triggered)
   void setIPL(int level);
+
+  /**
+   * @brief Vectored interrupt acknowledge (devices that supply their vector, like the MFP 68901)
+   *
+   * Autovectors are used by default. To supply a vector call this from the exception callback when it is called with
+   * 24 + level, then return true.
+   *
+   * @param level Interrupt level (1..7), the new interrupt mask
+   * @param vector Exception vector (64..255)
+   */
+  void interrupt(int level, int vector);
+
+  /**
+   * @brief Bus error: nothing answers at the address
+   *
+   * To be called only from the read/write callbacks, while the CPU is running: it doesn't return
+   *
+   * @param address Address
+   * @param read True if the CPU was reading
+   */
+  [[noreturn]] void busError(uint32_t address, bool read);
+
+  /**
+   * @brief Makes run() return after the current instruction (ie a callback changed the time of the next event)
+   */
+  void endRun()                     { m_runCycles -= m_cyclesLeft; m_cyclesLeft = 0; }
 
   // registers
   uint32_t D(int n)                 { return m_D[n]; }
@@ -146,10 +175,19 @@ private:
     uint32_t addr;    // memory address or immediate value
   };
 
+  typedef void (*Handler)(MC68000 * c, uint32_t op);
+
+  static const Handler s_handlers[128];
+
+  void loop();
+  void slowStep();
+  void updateAttention()  { m_attention = m_IPL > m_IMask || m_NMIPending || m_stopped || m_T; }
+
+  // executes any instruction (MC68000_rare.cpp)
   void execute(uint16_t op);
 
   uint16_t getSR()  { return (m_T << 15) | (m_S << 13) | (m_IMask << 8) | getCCR(); }
-  uint8_t  getCCR() { return (m_X << 4) | ((m_N != 0) << 3) | ((m_Z == 0) << 2) | ((m_V != 0) << 1) | (m_C != 0); }
+  uint8_t  getCCR() { return (m_X << 4) | ((m_N >> 31) << 3) | ((m_Z == 0) << 2) | ((m_V >> 31) << 1) | (m_C != 0); }
   void     putSR(uint16_t value);
   void     putCCR(uint8_t value);
 
@@ -202,6 +240,7 @@ private:
   void opC(uint16_t op);
   void opE(uint16_t op);
   void movem(uint16_t op);
+  void movemSlow(uint16_t op, uint32_t mask, uint32_t addr);
   void bitOp(uint16_t op, int bitNum, int kind);
   uint8_t bcdAdd(uint8_t s, uint8_t d);
   uint8_t bcdSub(uint8_t s, uint8_t d);
@@ -209,16 +248,56 @@ private:
   uint32_t shiftReg(int kind, bool left, uint32_t v, int count, int size);
   void illegal()                     { exception(4); }
 
+  // fast versions of the common instructions (MC68000.cpp). S = size (1, 2, 4), ea = mode and register (6 bits)
+  template <int S> uint32_t readMem(uint32_t a);
+  template <int S> void     writeMem(uint32_t a, uint32_t v);
+  template <int S> void     setD(uint32_t n, uint32_t v);
+  template <int S> uint32_t address(uint32_t ea);
+  template <int S> uint32_t memAddress(uint32_t ea);
+  template <int S> uint32_t memOperand(uint32_t ea);
+  template <int S> uint32_t operand(uint32_t ea);
+  template <int S> uint32_t add(uint32_t s, uint32_t d);
+  template <int S> uint32_t sub(uint32_t s, uint32_t d);
+  template <int S> void     cmp(uint32_t s, uint32_t d);
+  template <int S> uint32_t logic(uint32_t v);
+  template <int S, int KIND> uint32_t alu(uint32_t s, uint32_t d);
+  bool condition(uint32_t cc);
+  void fastMovem(uint32_t op);
+
+  static void fRare(MC68000 * c, uint32_t op);
+  template <int S> static void fImmediate(MC68000 * c, uint32_t op);
+  template <int KIND> static void fBit(MC68000 * c, uint32_t op);
+  template <int S, int DMODE> static void fMove(MC68000 * c, uint32_t op);
+  template <int S> static void fMisc(MC68000 * c, uint32_t op);
+  static void fMisc1(MC68000 * c, uint32_t op);
+  static void fMisc2(MC68000 * c, uint32_t op);
+  static void fMisc3(MC68000 * c, uint32_t op);
+  static void fLEA(MC68000 * c, uint32_t op);
+  template <int S, int KIND> static void fQuick(MC68000 * c, uint32_t op);
+  static void fCondition(MC68000 * c, uint32_t op);
+  static void fBranch(MC68000 * c, uint32_t op);
+  static void fMoveQ(MC68000 * c, uint32_t op);
+  template <int S, int KIND> static void fToReg(MC68000 * c, uint32_t op);
+  template <int S, int KIND> static void fToMem(MC68000 * c, uint32_t op);
+  template <int S, int KIND> static void fAddress(MC68000 * c, uint32_t op);
+  template <bool SIGNED> static void fMul(MC68000 * c, uint32_t op);
+  template <int S, bool LEFT> static void fShift(MC68000 * c, uint32_t op);
+
 
   // registers
-  uint32_t      m_D[8];
-  uint32_t      m_A[8];        // A[7] is the active stack pointer
+  union {
+    uint32_t    m_R[16];       // D0..D7, A0..A7
+    struct {
+      uint32_t  m_D[8];
+      uint32_t  m_A[8];        // A[7] is the active stack pointer
+    };
+  };
   uint32_t      m_otherSP;     // USP when in supervisor mode, SSP in user mode
   uint32_t      m_PC;
   uint32_t      m_instrPC;     // address of the current instruction
   uint16_t      m_IR;          // current opcode
 
-  // status register (flags kept "lazy": N and V are nonzero/zero, Z is the result (0 = Z set))
+  // status register (flags kept "lazy": N and V are the bit 31, Z is the result (0 = Z set), C is nonzero/zero)
   uint32_t      m_N;
   uint32_t      m_Z;
   uint32_t      m_V;
@@ -232,6 +311,7 @@ private:
   uint8_t       m_prevIPL;     // for NMI edge detection
   bool          m_NMIPending;
   bool          m_stopped;
+  bool          m_attention;   // interrupt, trace or stop: the main loop calls slowStep(). May be true without reason
   bool          m_traceThis;   // trace exception after the current instruction
 
   int           m_cyclesLeft;

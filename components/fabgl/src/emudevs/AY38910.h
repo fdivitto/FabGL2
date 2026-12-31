@@ -42,9 +42,9 @@ namespace fabgl {
 
 
 /**
- * @brief General Instrument AY-3-8910 / AY-3-8912 programmable sound generator
+ * @brief General Instrument AY-3-8910 / AY-3-8912 and Yamaha YM2149 programmable sound generator
  *
- * Three square wave channels, a noise generator and an envelope generator (ZX Spectrum 128K, Amstrad CPC, MSX...).
+ * Three square wave channels, a noise generator and an envelope generator (ZX Spectrum 128K, Amstrad CPC, MSX, Atari ST...).
  * The emulated chip renders signed 16 bit mono samples at the given sample rate: the host calls render() up to the
  * time of each register write, so the changes made in the middle of a frame (sampled sounds) keep their timing.
  * Pure software: it runs on every target.
@@ -68,7 +68,20 @@ public:
   /** @brief Maximum amplitude of one channel (the sum of the three channels is at most 3 times this) */
   static constexpr int ChannelMax = 10000;
 
+  /** @brief Chip to emulate */
+  enum class Model {
+    AY38910,   /**< AY-3-8910, AY-3-8912: envelope of 16 steps */
+    YM2149,    /**< Yamaha YM2149 (Atari ST): envelope of 32 steps, different output levels */
+  };
+
   AY38910();
+
+  /**
+   * @brief Selects the chip to emulate (default AY-3-8910)
+   *
+   * @param model Chip
+   */
+  void setModel(Model model);
 
   /**
    * @brief Sets the clock of the chip and the sample rate of render()
@@ -137,6 +150,7 @@ private:
   uint8_t  m_reg[16];
   int      m_selected;
 
+  Model    m_model;
   int      m_clock;
   int      m_sampleRate;
 
@@ -153,12 +167,14 @@ private:
   // envelope generator
   uint32_t m_envIncr;
   uint32_t m_envCount;
+  int      m_envLast;                          // last step of the envelope: 15 or 31
   int      m_envStep;
   bool     m_envAttack;
   bool     m_envHolding;
   int      m_envValue;
 
-  int16_t  m_amp[16];
+  int16_t  m_amp[16];                          // of the volume registers
+  int16_t  m_envAmp[32];                       // of the envelope
 };
 
 
