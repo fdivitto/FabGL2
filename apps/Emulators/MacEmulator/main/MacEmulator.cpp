@@ -651,12 +651,17 @@ static uint8_t * allocROMPage(uint8_t * PSRAMArea, bool buffersPending)
 }
 
 
-// disk buffers (the SD card reads tracks into them): internal RAM, otherwise PSRAM after the ROM
+// disk buffers (the SD card reads tracks into them): internal RAM, otherwise PSRAM after the ROM.
+// TFT boards: always PSRAM, they took the internal RAM needed by the menu and by Bluetooth (only a 64 KB ROM uses them)
 static uint8_t * diskBuffersPSRAM;
 
 static void * allocDiskBuffer(void * context, size_t size)
 {
-  auto p = heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+#if FABGL_HAS_VGA
+  void * p = heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+#else
+  void * p = nullptr;
+#endif
   if (!p) {
     p = diskBuffersPSRAM;
     diskBuffersPSRAM += (size + 3) & ~3;
