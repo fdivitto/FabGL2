@@ -14,6 +14,7 @@ built from scratch) read the <a href="FabGL2_Tutorial.pdf">FabGL2 Tutorial</a> (
 - @subpage guide_sprites "Bitmaps, sprites and games"
 - @subpage guide_input "Keyboard and mouse"
 - @subpage guide_gui "Graphical user interface"
+- @subpage guide_touch "Touch user interface: FabTouch"
 - @subpage guide_terminal "Terminal"
 - @subpage guide_sound "Sound"
 - @subpage guide_basic "Scripting with FabBASIC"

@@ -379,6 +379,48 @@ public:
    */
   bool RGB565BigEndian()                        { return m_rgbPanel == nullptr; }
 
+  /**
+   * @brief Starts the direct mode: the application sends finished RGB565 pixels, without frame buffer nor primitives
+   *
+   * To call after begin(), instead of setResolution(): landscape orientation, native size of the panel. The backlight stays
+   * off until setBacklight(). fabgl::Canvas can't be used. Only one task may send. Used by FabTouch (touch/fabtouch.h).
+   *
+   * SPI panels: directBuffer() then directSend(). RGB panels: directShow().
+   */
+  void beginDirect();
+
+  /**
+   * @brief SPI panels: returns a free DMA buffer (internal RAM), waiting for the transfers in progress if needed
+   *
+   * @param pixels Receives the size of the buffer, in pixels
+   */
+  uint16_t * directBuffer(int * pixels);
+
+  /**
+   * @brief SPI panels: sends pixels of the last buffer taken with directBuffer() to an area of the screen, without waiting
+   *
+   * It can be called more than once for the same buffer, for areas with their pixels one after the other.
+   *
+   * @param x Left column
+   * @param y Top row
+   * @param width Columns
+   * @param height Rows
+   * @param pixels Inside the buffer: width * height big endian RGB565 pixels, an even number
+   */
+  void directSend(int x, int y, int width, int height, uint16_t * pixels);
+
+  /**
+   * @brief RGB panels: shows a frame (little endian RGB565 pixels, size of the panel) from the next refresh
+   *
+   * @param rows A pointer for each row, in internal RAM
+   *
+   * The previous frame is read until directWaitShown() returns.
+   */
+  void directShow(uint16_t * const * rows);
+
+  /** @brief RGB panels: waits until the frame passed to directShow() is the one on the screen */
+  void directWaitShown();
+
 
 
 protected:
@@ -494,6 +536,12 @@ private:
   uint8_t * const * volatile m_extRows;
   ExternalRowConverter       m_extConverter;
   void *                     m_extContext;
+
+  // direct mode (see beginDirect())
+  bool                        m_direct;
+  int16_t                     m_directArea[4];   // window of the panel: x1, x2, y1, y2
+  uint16_t * const * volatile m_directFrame;     // RGB panels: frame on the screen
+  uint16_t * const * volatile m_directNext;      // frame to show from the next refresh, nullptr = none
 };
 
 

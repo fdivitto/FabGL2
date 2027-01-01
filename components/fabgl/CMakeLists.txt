@@ -10,6 +10,7 @@ idf_component_register(
                src/emudevs
                src/network
                src/scripting
+               src/touch
   INCLUDE_DIRS src
                src/fonts
                src/images
@@ -19,6 +20,7 @@ idf_component_register(
                src/emudevs
                src/network
                src/scripting
+               src/touch
   REQUIRES     esp_driver_gpio
                esp_driver_spi
                esp_driver_i2c

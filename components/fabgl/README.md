@@ -4,7 +4,7 @@
 
 FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video
 output, PS/2 and Bluetooth (BLE) keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine,
-a windowed graphical user interface, a sprite and game engine, an ANSI/VT terminal, the FabBASIC scripting language
+a windowed graphical user interface, a touch user interface (FabTouch), a sprite and game engine, an ANSI/VT terminal, the FabBASIC scripting language
 with a code editor, and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000). On ESP32-S3 boards (work in progress) it drives TFT displays (SPI ST7796 and
 16 bit RGB panels), capacitive touch screens and I2S audio.
 
@@ -86,7 +86,7 @@ Bluetooth LE keyboards and mice can replace the PS/2 devices with the same API: 
 this component to `SDKCONFIG_DEFAULTS` (NimBLE central with bonding, `CONFIG_FABGL_BLUETOOTH_INPUT=y`).
 
 The apps with a `sdkconfig.defaults.esp32s3` file also build for ESP32-S3 (`idf.py set-target esp32s3 build flash`):
-TFTTest, ChordFinder, SoundScope, GraphicalUserInterface, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth,
+TFTTest, ChordFinder, SoundScope, GraphicalUserInterface, TouchUI, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth,
 DrumMachine, FabBASIC, FabBASICRunner, CPUSimulator, AppleII, AtariST, CPC464, SongPlayer, VIC20, Freedoom, AnsiTerminal, NetworkTerminal,
 Altair8800, MultitaskingCPM and SpaceInvaders.
 

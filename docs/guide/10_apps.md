@@ -17,7 +17,7 @@ images run on the Freenove ESP32-S3 Display boards (FNK0104S, FNK0115Q).
 | @ref apps_games "Games" | `apps/Games` | @ref app_ClassicRacer "ClassicRacer", @ref app_ElMuro "ElMuro", @ref app_Freedoom "Freedoom", @ref app_SpaceInvaders "SpaceInvaders" |
 | @ref apps_music "Music" | `apps/Music` | @ref app_ChordFinder "ChordFinder", @ref app_DrumMachine "DrumMachine", @ref app_SongPlayer "SongPlayer", @ref app_Songs "Songs", @ref app_SoundChipSimulator "SoundChipSimulator", @ref app_SoundScope "SoundScope", @ref app_Synth "Synth" |
 | @ref apps_inputoutput "Input/Output" | `apps/InputOutput` | @ref app_AnsiTerminal "AnsiTerminal", @ref app_FileBrowser "FileBrowser", @ref app_NetworkTerminal "NetworkTerminal" |
-| @ref apps_libraryfeatures "Library features" | `apps/LibraryFeatures` | @ref app_Audio "Audio", @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes", @ref app_BTMouseStudio "BTMouseStudio", @ref app_CollisionDetection "CollisionDetection", @ref app_CompositeBaseExample "CompositeBaseExample", @ref app_DirectVGA "DirectVGA", @ref app_DoubleBuffer "DoubleBuffer", @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_HardwareTest "HardwareTest", @ref app_InputBox "InputBox", @ref app_KeyboardScanCodes "KeyboardScanCodes", @ref app_KeyboardVirtualKeys "KeyboardVirtualKeys", @ref app_LoopbackTerminal "LoopbackTerminal", @ref app_ModelineStudio "ModelineStudio", @ref app_MouseOnScreen "MouseOnScreen", @ref app_MouseStudio "MouseStudio", @ref app_SimpleTerminalOut "SimpleTerminalOut", @ref app_SimpleTextTerminalOut "SimpleTextTerminalOut", @ref app_Sprites "Sprites", @ref app_TerminalCharSet "TerminalCharSet", @ref app_TFTTest "TFTTest" |
+| @ref apps_libraryfeatures "Library features" | `apps/LibraryFeatures` | @ref app_Audio "Audio", @ref app_BTKeyboardScanCodes "BTKeyboardScanCodes", @ref app_BTMouseStudio "BTMouseStudio", @ref app_CollisionDetection "CollisionDetection", @ref app_CompositeBaseExample "CompositeBaseExample", @ref app_DirectVGA "DirectVGA", @ref app_DoubleBuffer "DoubleBuffer", @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_HardwareTest "HardwareTest", @ref app_InputBox "InputBox", @ref app_KeyboardScanCodes "KeyboardScanCodes", @ref app_KeyboardVirtualKeys "KeyboardVirtualKeys", @ref app_LoopbackTerminal "LoopbackTerminal", @ref app_ModelineStudio "ModelineStudio", @ref app_MouseOnScreen "MouseOnScreen", @ref app_MouseStudio "MouseStudio", @ref app_SimpleTerminalOut "SimpleTerminalOut", @ref app_SimpleTextTerminalOut "SimpleTextTerminalOut", @ref app_Sprites "Sprites", @ref app_TerminalCharSet "TerminalCharSet", @ref app_TFTTest "TFTTest", @ref app_TouchUI "TouchUI" |
 | @ref apps_developing "Developing" | `apps/Developing` | @ref app_CPUSimulator "CPUSimulator", @ref app_FabBASIC "FabBASIC", @ref app_FabBASICRunner "FabBASICRunner" |
 
 
@@ -61,7 +61,7 @@ I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the F
 480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
 both, the board is detected at startup (fabgl::Board) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults:
 @ref app_TFTTest, @ref app_ChordFinder and @ref app_SoundScope (ESP32-S3 only),
-@ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator, @ref app_PCEmulator, @ref app_ZXSpectrum, @ref app_MSX, @ref app_CHIP8,
+@ref app_GraphicalUserInterface, @ref app_TouchUI, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes, @ref app_MacEmulator, @ref app_PCEmulator, @ref app_ZXSpectrum, @ref app_MSX, @ref app_CHIP8,
 @ref app_Synth, @ref app_DrumMachine and @ref app_FabBASIC. @ref app_AppleII, @ref app_AtariST, @ref app_CPC464, @ref app_SongPlayer, @ref app_VIC20, @ref app_Freedoom, @ref app_FabBASICRunner, @ref app_CPUSimulator, @ref app_AnsiTerminal, @ref app_NetworkTerminal, @ref app_Altair8800, @ref app_MultitaskingCPM and @ref app_SpaceInvaders
 run on ESP32-S3 too: they are tested only on the FNK0104S. With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then
 `sdkconfig.defaults.esp32s3`. Select the target in the same command that builds and flashes, inside the app folder:
@@ -178,6 +178,7 @@ Small programs focused on one part of the library (display controllers, graphics
 | @subpage app_Sprites "Sprites" | The simplest sprite example, with the supported bitmap formats |
 | @subpage app_TerminalCharSet "TerminalCharSet" | Shows the terminal character set with codes |
 | @subpage app_TFTTest "TFTTest" | ESP32-S3 TFT display test: controller speed, colors, orientation, touch screen and BLE mouse pointer |
+| @subpage app_TouchUI "TouchUI" | Tour of FabTouch, the touch user interface: seven pages with all its controls (buttons, gauges, wheels, dialogs, text fields with on-screen keyboard, charts, lists) and six themes, on VGA and touch displays |
 
 # Developing {#apps_developing}
 

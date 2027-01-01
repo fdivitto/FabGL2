@@ -108,6 +108,21 @@ public:
    */
   void setProcessPrimitivesOnBlank(bool value)          { m_processPrimitivesOnBlank = value; }
 
+  /**
+   * @brief Scrolls a group of rows exchanging their pointers, without copying the pixels
+   *
+   * The rows that leave the group on one side come back on the other one: the application draws them again. To use
+   * only when nothing else is drawing (no double buffering).
+   *
+   * @param y First row
+   * @param height Number of rows
+   * @param dy Movement in rows, positive = down
+   */
+  void rotateRows(int y, int height, int dy);
+
+  /** @brief Returns the row that the video interrupt is going to prepare (a little ahead of the one on the screen) */
+  static int currentScanLine()                  { return s_scanLine; }
+
   // returns "static" version of m_viewPort
   static uint8_t * sgetScanline(int y)                  { return (uint8_t*) s_viewPort[y]; }
 

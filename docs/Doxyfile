@@ -791,7 +791,7 @@ WARN_LOGFILE           = doxygen_warnings.log
 # spaces. See also FILE_PATTERNS and EXTENSION_MAPPING
 # Note: If this tag is empty the current directory is searched.
 
-INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src ../components/fabgl/src/comdrivers ../components/fabgl/src/devdrivers ../components/fabgl/src/dispdrivers ../components/fabgl/src/emudevs ../components/fabgl/src/network ../components/fabgl/src/scripting \
+INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src ../components/fabgl/src/comdrivers ../components/fabgl/src/devdrivers ../components/fabgl/src/dispdrivers ../components/fabgl/src/emudevs ../components/fabgl/src/network ../components/fabgl/src/scripting ../components/fabgl/src/touch \
                          ../apps/Emulators/Altair8800/README.md \
                          ../apps/Emulators/AppleII/README.md \
                          ../apps/Emulators/AtariST/README.md \
@@ -838,6 +838,7 @@ INPUT                  = mainpage.md guide MIGRATION.md ../components/fabgl/src 
                          ../apps/LibraryFeatures/Sprites/README.md \
                          ../apps/LibraryFeatures/TerminalCharSet/README.md \
                          ../apps/LibraryFeatures/TFTTest/README.md \
+                         ../apps/LibraryFeatures/TouchUI/README.md \
                          ../apps/Developing/CPUSimulator/README.md \
                          ../apps/Developing/FabBASIC/README.md \
                          ../apps/Developing/FabBASICRunner/README.md
@@ -924,7 +925,7 @@ RECURSIVE              = NO
 # Note that relative paths are relative to the directory from which doxygen is
 # run.
 
-EXCLUDE                =
+EXCLUDE                = ../components/fabgl/src/touch/ftfontsdata.h
 
 # The EXCLUDE_SYMLINKS tag can be used to select whether or not files or
 # directories that are symbolic links (a Unix file system feature) are excluded
@@ -1006,6 +1007,7 @@ IMAGE_PATH             = ../images/ \
                          ../apps/LibraryFeatures/DirectVGA/screenshots \
                          ../apps/LibraryFeatures/DoubleBuffer/screenshots \
                          ../apps/LibraryFeatures/GraphicalUserInterface/screenshots \
+                         ../apps/LibraryFeatures/TouchUI/screenshots \
                          ../apps/LibraryFeatures/HardwareTest/screenshots \
                          ../apps/LibraryFeatures/InputBox/screenshots \
                          ../apps/LibraryFeatures/LoopbackTerminal/screenshots \

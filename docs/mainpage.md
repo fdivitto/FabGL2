@@ -100,6 +100,10 @@ Every picture comes from one of the apps included in the repository, captured fr
 <b>@ref app_GraphicalUserInterface "Graphical user interface"</b><br>Overlapping windows, mouse, dark theme and a rich set of controls
 </div>
 <div class="fabgl-shot">
+@image html touchui_1.webp
+<b>@ref app_TouchUI "Touch user interface"</b><br>FabTouch: pages, controls and themes for touch screens, which work on a VGA monitor with a mouse too
+</div>
+<div class="fabgl-shot">
 @image html pcemulator_6.webp
 <b>@ref app_PCEmulator "GEOS on the PC emulator"</b><br>The emulated PC boots from disk images stored on the SD card
 </div>
@@ -143,7 +147,7 @@ Serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTT
 <div class="fabgl-feature">
 <b>@ref apps_libraryfeatures "Library features"</b><br>
 Small programs, one feature each: GUI, dialogs, terminal, sprites, sound, video modes, keyboard and mouse.<br>
-@ref app_GraphicalUserInterface "GUI" &middot; @ref app_InputBox "Dialogs" &middot; @ref app_Sprites "Sprites" &middot; @ref app_HardwareTest "Board test"
+@ref app_GraphicalUserInterface "GUI" &middot; @ref app_TouchUI "Touch UI" &middot; @ref app_InputBox "Dialogs" &middot; @ref app_Sprites "Sprites" &middot; @ref app_HardwareTest "Board test"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_developing "Developing"</b><br>
@@ -185,6 +189,12 @@ players of MIDI files (with SoundFont instruments) and Amiga modules, Bluetooth 
 Overlapping windows, mouse support, buttons, edits, lists, sliders, knobs, faders, graphs, an on-screen piano, a
 dark theme and ready-made dialogs (InputBox).<br>
 @ref guide_gui "GUI"
+</div>
+<div class="fabgl-feature">
+<b>Touch user interface</b><br>
+FabTouch: antialiased pages that scroll under the finger, six themes, gauges, wheels, dialogs, on-screen keyboard, charts and long lists,
+on touch displays and on VGA monitors.<br>
+@ref guide_touch "FabTouch" &middot; @ref app_TouchUI "Demo app"
 </div>
 <div class="fabgl-feature">
 <b>Terminal</b><br>
@@ -281,6 +291,7 @@ everything on board; otherwise the circuits are simple:
 | Drawing | fabgl::Canvas, fabgl::Bitmap, fabgl::Sprite, fabgl::Scene |
 | Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse, fabgl::GameController |
 | GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
+| Touch UI | fabgl::touch::App, fabgl::touch::Page, fabgl::touch::Value, fabgl::touch::Theme and the other classes of `fabgl::touch` (@ref touch "list") |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
 | Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI, fabgl::Microphone, fabgl::ChordRecognizer, fabgl::SampleSynth, fabgl::MIDIPlayer, fabgl::MODPlayer |
 | Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::i8087, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |

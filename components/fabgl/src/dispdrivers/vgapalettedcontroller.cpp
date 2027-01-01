@@ -405,6 +405,24 @@ bool VGAPalettedController::suspendDoubleBuffering(bool value)
 
 
 
+void VGAPalettedController::rotateRows(int y, int height, int dy)
+{
+  y = imax(y, 0);
+  height = imin(height, m_viewPortHeight - y);
+  if (height < 2 || dy % height == 0)
+    return;
+  int k = ((-dy % height) + height) % height;
+  // three reversals. Not std::rotate(): the pointers may be in memory that accepts only 32 bit accesses
+  auto reverse = [&] (int a, int b) {
+    for (--b; a < b; ++a, --b)
+      tswap(m_viewPort[y + a], m_viewPort[y + b]);
+  };
+  reverse(0, k);
+  reverse(k, height);
+  reverse(0, height);
+}
+
+
 } // end of namespace
 
 

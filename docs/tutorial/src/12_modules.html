@@ -7,9 +7,10 @@ clear role. This chapter is a map: what exists, where it is, and which chapter e
 <h2>One header, one namespace</h2>
 
 <p>Applications include <code>fabgl.h</code>, which brings in display, drawing, input, GUI, terminal, sound, storage
-and serial classes. Three groups have their own headers, included only by the applications that need them:
+and serial classes. Four groups have their own headers, included only by the applications that need them:
 <code>network/netutils.h</code> and <code>network/ICMP.h</code> (networking), <code>emudevs/...</code> (CPU cores and
-emulated chips, for example <code>emudevs/Z80.h</code>) and <code>devdrivers/MCP23S17.h</code>. All the classes are in
+emulated chips, for example <code>emudevs/Z80.h</code>), <code>touch/fabtouch.h</code> (touch user interface) and
+<code>devdrivers/MCP23S17.h</code>. All the classes are in
 the <code>fabgl</code> namespace; the most used names (<code>Canvas</code>, <code>Color</code>, <code>RGB888</code>,
 <code>Point</code>, <code>Rect</code>, <code>Bitmap</code>, <code>Sprite</code>, <code>PS2Preset</code>,
 <code>VirtualKeyItem</code>, <code>SoundGenerator</code>, <code>InputBox</code>, the <code>ui</code> classes...) are also
@@ -25,6 +26,7 @@ available without the namespace. The sources are in <code>components/fabgl/src</
 <tr><td><code>comdrivers/</code></td><td>PS/2 controller, serial port, UART stream, I2C, BLE-MIDI</td></tr>
 <tr><td><code>devdrivers/</code></td><td>Keyboard and layouts, mouse, sound generator, synthesizer, drum machine, DS3231, MCP23S17</td></tr>
 <tr><td><code>fabui.h</code>, <code>uitheme.h</code>, <code>inputbox.h</code></td><td>Graphical user interface, dark theme, ready-made dialogs</td></tr>
+<tr><td><code>touch/</code></td><td>FabTouch, the touch user interface</td></tr>
 <tr><td><code>terminal.h</code>, <code>terminfo.h</code></td><td>ANSI/VT terminal, emulations, line editor</td></tr>
 <tr><td><code>emudevs/</code></td><td>CPU cores (8080, Z80, 6502, 8086) and peripheral chips</td></tr>
 <tr><td><code>network/</code></td><td>WiFi, HTTP/HTTPS, TCP client, ICMP ping</td></tr>
@@ -59,32 +61,32 @@ wheel and the on-screen pointer (Chapter 18).</p>
 <p>Two levels. <code>InputBox</code> shows ready-made modal dialogs (message, text input, menu, list selection,
 progress bar, file and folder browser, WiFi setup) with one function call each. <code>uiApp</code> is a complete
 windowing system: frames, controls, focus, mouse, timers, modal windows, styles, and a ready-to-use dark theme. Its
-controls range from buttons and lists to knobs, faders, graphs, step grids and an on-screen piano (Chapter 19).</p>
+controls range from buttons and lists to knobs, faders, graphs, step grids and an on-screen piano (Chapter 19). A third one, FabTouch, is made for touch screens (Chapter 20).</p>
 
 <h2>Terminal</h2>
 
 <p><code>Terminal</code> is an ANSI/VT100 terminal emulator drawn on a display controller. It can be the text
 console of the application, or a terminal for another computer connected through a serial port. It supports colors,
 attributes, double width and height lines, several terminal emulations and FabGL-specific sequences for graphics,
-sound and GPIOs (Chapter 20).</p>
+sound and GPIOs (Chapter 21).</p>
 
 <h2>Sound</h2>
 
 <p><code>SoundGenerator</code> mixes waveform generators (sine, square, triangle, sawtooth, noise) and sampled sounds.
 Above it, <code>PolySynth</code> is a polyphonic synthesizer with envelopes, a resonant ladder filter, LFO and
 arpeggiator, and <code>DrumMachine</code> a sample based drum machine with a step sequencer. <code>BLEMIDI</code>
-receives MIDI messages over Bluetooth LE (Chapter 21).</p>
+receives MIDI messages over Bluetooth LE (Chapter 22).</p>
 
 <h2>Storage, network and devices</h2>
 
 <ul>
   <li><b>FileBrowser</b> mounts the SD card and the internal flash file system and lists, creates, renames and
-    deletes files and folders; <b>Preferences</b> stores settings in the NVS flash partition (Chapter 22).</li>
+    deletes files and folders; <b>Preferences</b> stores settings in the NVS flash partition (Chapter 23).</li>
   <li><b>WiFiScanner</b>, <b>WiFiConnection</b>, <b>HTTPRequest</b> (HTTP and HTTPS, redirects, resumable downloads),
     <b>WiFiManager</b> (saved credentials, setup dialogs), <b>Downloader</b> (robust file downloads with progress
-    dialogs), <b>TCPClient</b> and <b>ICMP</b> cover networking (Chapter 23).</li>
+    dialogs), <b>TCPClient</b> and <b>ICMP</b> cover networking (Chapter 24).</li>
   <li><b>SerialPort</b> and <b>UARTStream</b> handle the UARTs, <b>I2C</b> the I2C bus, <b>DS3231</b> a real-time clock,
-    <b>MCP23S17</b> a 16-bit SPI GPIO expander (Chapter 24).</li>
+    <b>MCP23S17</b> a 16-bit SPI GPIO expander (Chapter 25).</li>
 </ul>
 
 <h2>Emulation</h2>
@@ -95,7 +97,7 @@ instructions and call back the application to read and write memory and I/O port
 (<code>VIA6522</code>, the Altair <code>MITS88Disk</code> and <code>MITS88SIO</code>, <code>PIC8259</code>, <code>PIT8253</code>, <code>i8237</code>, <code>PC8250</code>, <code>MC146818</code>,
 <code>i8042</code>, the VIC-20 <code>MOS6561</code> and <code>IECDrive</code>, the Macintosh <code>Z8530</code>,
 <code>MacIWM</code>, <code>MacDiskDriver</code>, <code>MacRTC</code> and <code>MacKeyboard</code>) and the <code>GraphicsAdapter</code> (CGA, Hercules and text modes), they are the building blocks of
-the emulators included as apps (Chapter 24).</p>
+the emulators included as apps (Chapter 25).</p>
 
 <h2>Utilities you will meet everywhere</h2>
 

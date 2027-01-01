@@ -8,6 +8,8 @@ FabGL offers two levels of user interface:
   usable with a few lines of code and no event handling;
 - fabgl::uiApp: a complete windowing system with overlapping frames, controls, keyboard focus, mouse and timers.
 
+For full screen applications used with the fingers there is a separate user interface, FabTouch: see @ref guide_touch.
+
 
 # Quick dialogs with InputBox {#gui_inputbox}
 

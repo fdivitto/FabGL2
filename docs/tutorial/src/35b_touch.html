@@ -1,0 +1,314 @@
+<section class="chapter">
+<h1>Touch user interfaces: FabTouch</h1>
+
+<p class="lead">FabTouch is the second user interface of FabGL2, made for touch screens: pages that scroll under the finger,
+antialiased texts, themes and animations. It is separate from the windows of the previous chapter, and the same program runs on a
+VGA monitor with a mouse, on a 480x320 SPI display and on an 800x480 RGB panel. In this chapter we build the control panel of a
+greenhouse.</p>
+
+<figure class="shot w80"><img src="docs/tutorial/images/greenhouse_1.png"><figcaption>The finished application on the 800x480
+display</figcaption></figure>
+
+<h2>The first page</h2>
+
+<pre class="cpp">
+#include "touch/fabtouch.h"                // not included by fabgl.h
+
+using namespace fabgl::touch;
+
+static App        app;
+static Value<int> volume = 60;
+
+extern "C" void app_main()
+{
+  if (!app.begin())                        // display, touch screen, mouse, keyboard
+    return;
+
+  auto & page = app.page();
+  page.add<Label>("Volume", TextStyle::Title);
+  page.add<Slider>(0, 100).bind(volume);
+  page.add<Label>().bind(volume, "%d%%");
+  page.add<Button>("Mute").onClick([] { volume = 0; });
+
+  app.run();                               // never returns
+}
+</pre>
+
+<p>Three ideas are enough to read every FabTouch program:</p>
+
+<ul>
+  <li><b>No coordinates.</b> <code>add&lt;T>()</code> creates a control inside a container, which finds its position and deletes it at the
+    end. A page puts its children one below the other, and scrolls when they don't fit.</li>
+  <li><b>Values.</b> A <code>Value</code> is a variable that the controls follow. Here the slider writes it, the label shows it and the
+    button sets it to zero: the slider moves by itself.</li>
+  <li><b>One task.</b> <code>app.run()</code> starts the task of the user interface, and every callback runs there. Values are the
+    exception: every task may read and write them.</li>
+</ul>
+
+<p>For the configuration copy the three <code>sdkconfig.defaults</code> files of the TouchUI app: common, ESP32 (PSRAM for the frame buffer)
+and ESP32-S3 (PSRAM, Bluetooth mouse and keyboard).</p>
+
+<h2>Containers</h2>
+
+<table>
+<thead><tr><th>Container</th><th>Children</th></tr></thead>
+<tbody>
+<tr><td><code>Page</code></td><td>One below the other; it scrolls</td></tr>
+<tr><td><code>Row</code>, <code>Column</code></td><td>Side by side, one below the other</td></tr>
+<tr><td><code>Grid</code></td><td>In columns with the same width; <code>setSpan()</code> gives more cells to a child</td></tr>
+<tr><td><code>Flow</code></td><td>Side by side, on more rows when needed</td></tr>
+<tr><td><code>Card</code></td><td>A column on a raised background</td></tr>
+</tbody>
+</table>
+
+<p><code>setGrow(1)</code> gives a child the space left by the others: a label that grows pushes what follows to the right border.
+Sizes, when needed, are in units that become larger with the display; <code>app.wide()</code> tells if there is room for one more
+column.</p>
+
+<h2>A complete application: Greenhouse</h2>
+
+<p>The greenhouse has a temperature sensor, a humidity sensor and a heater. The application has three sections: the current state, the
+history and the settings. The sensors are simulated, so it runs on a bare board.</p>
+
+<p>First the state, and the task that reads the sensors and works the heater:</p>
+
+<pre class="cpp">
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "preferences.h"
+#include "touch/fabtouch.h"
+
+using namespace fabgl::touch;
+
+// the state of the greenhouse: every task may read and write it, the controls follow
+static Value<int>  temperature = 185;     // tenths of a degree
+static Value<int>  target      = 220;
+static Value<int>  humidity    = 55;
+static Value<bool> automatic   = true;
+static Value<bool> heater      = false;
+static Value<int>  theme       = 0;
+
+static App                app;
+static fabgl::Preferences preferences;
+
+
+// reads the sensors and works the heater once per second (here they are simulated)
+static void controlTask(void *)
+{
+  while (true) {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    if (automatic)
+      heater = temperature < target;
+    temperature = temperature + (heater ? 3 : -2);
+    humidity    = 55 + (temperature - 200) / 10;
+  }
+}
+</pre>
+
+<p>The page with the current state:</p>
+
+<pre class="cpp">
+static void buildHome(Page & page)
+{
+  auto & header = page.add<Row>();
+  header.add<Label>("Greenhouse", TextStyle::Title).setGrow(1);
+  header.add<Led>(Role::Danger).bind(heater);
+
+  auto & grid = page.add<Grid>(app.wide() ? 3 : 2);
+  grid.setGrow(1);                         // it takes the height left on the page
+
+  auto & gauge = grid.add<Card>().add<Gauge>(0, 400);
+  gauge.addZone(150, Role::Accent);
+  gauge.addZone(300, Role::Ok);
+  gauge.addZone(400, Role::Danger);
+  gauge.setFormat("%.1f", 0.1f);
+  gauge.setCaption("°C");
+  gauge.bind(temperature);
+  gauge.setGrow(1);
+
+  auto & arc = grid.add<Card>().add<ArcSlider>(100, 300);
+  arc.setFormat("%.1f°", 0.1f);
+  arc.setCaption("Target");
+  arc.bind(target);
+  arc.setGrow(1);
+
+  auto & more = grid.add<Card>();
+  more.setSpan(app.wide() ? 1 : 2);
+  more.add<Label>("").bind(humidity, "Humidity %d%%");
+  more.add<Progress>().bind(humidity);
+  auto & row = more.add<Row>();
+  row.add<Label>("Automatic").setGrow(1);
+  row.add<Switch>().bind(automatic);
+  auto & button = more.add<Button>("Heater", ButtonStyle::Tonal, Icon::Sun);
+  button.bind(heater);
+  auto manual = [&button] { button.setEnabled(!automatic); };
+  automatic.listen(&button, manual);
+  manual();
+}
+</pre>
+
+<p>The history. The card takes the height left on the page, and the chart the height of the card:</p>
+
+<pre class="cpp">
+static void buildHistory(Page & page)
+{
+  page.add<Label>("Last two minutes", TextStyle::Title);
+  auto & card  = page.add<Card>();
+  card.setGrow(1);
+  auto & chart = card.add<Chart>(120);
+  chart.setGrow(1);
+  auto & measured = chart.addSeries("Temperature", Role::Accent, ChartStyle::Area);
+  auto & wanted   = chart.addSeries("Target", Role::Accent2);
+  app.every(1000, [&measured, &wanted] {
+    measured.push(temperature / 10.0f);
+    wanted.push(target / 10.0f);
+  });
+}
+</pre>
+
+<p>The settings:</p>
+
+<pre class="cpp">
+static void buildSettings(Page & page)
+{
+  page.add<Label>("Settings", TextStyle::Title);
+  auto & list = page.add<SettingsList>();
+
+  std::vector<std::string> names;
+  for (int i = 0; i < Themes::Count; ++i)
+    names.push_back(Themes::get(i).name);
+  auto & choice = list.addRow(Icon::Palette, "Theme").add<Dropdown>(names);
+  choice.setPlace(Place::Fill, Place::Center);
+  choice.bind(theme);
+
+  list.addSwitch(Icon::Gear, "Automatic", "The heater follows the target").bind(automatic);
+
+  list.addLink(Icon::Trash, "Default settings", "", [] {
+    auto & dialog = app.show<Dialog>("Default settings?", "Target and theme will change.");
+    dialog.addButton("Cancel", nullptr, ButtonStyle::Tonal);
+    dialog.addButton("Reset", [] {
+      target = 220;
+      theme  = 0;
+      app.toast("Done");
+    });
+  });
+}
+</pre>
+
+<p>At last <code>app_main()</code>, which reads the settings from the flash memory and puts the pages together:</p>
+
+<pre class="cpp">
+extern "C" void app_main()
+{
+  if (!app.begin())                        // display, touch screen, mouse, keyboard
+    return;
+
+  preferences.begin("greenhouse");
+  target = preferences.getInt("target", 220);
+  theme  = preferences.getInt("theme", 0);
+  app.setTheme(Themes::get(theme));
+  theme.onChange([] (int value) {
+    app.setTheme(Themes::get(value));
+    preferences.putInt("theme", value);
+  });
+  // the slider moves quickly: saved once, when it has been still for a second
+  target.onChange([] (int) {
+    static int timer = 0;
+    app.stop(timer);
+    timer = app.after(1000, [] { preferences.putInt("target", target); });
+  });
+
+  app.page().setPadding(0);
+  auto & view = app.page().add<NavView>();
+  buildHome(view.addPage("Home", Icon::Home));
+  buildHistory(view.addPage("History", Icon::Clock));
+  buildSettings(view.addPage("Settings", Icon::Gear));
+
+  xTaskCreate(controlTask, "control", 3072, nullptr, 1, nullptr);
+  app.run();                               // never returns
+}
+</pre>
+
+<div class="shots2">
+  <figure class="shot"><img src="docs/tutorial/images/greenhouse_2.png"><figcaption>The history, 800x480</figcaption></figure>
+  <figure class="shot"><img src="docs/tutorial/images/greenhouse_3.png"><figcaption>The settings, 480x320</figcaption></figure>
+</div>
+
+<h2>How it works</h2>
+
+<ul>
+  <li><b>The control task</b> knows nothing about the user interface: it writes the values, and gauge, chart and light follow. It would
+    be the same with a real sensor read a thousand times per second: the controls are updated once per frame, with the last value.</li>
+  <li><b><code>NavView</code></b> makes the bar at the bottom and its pages. It fills the screen, so the main page has no padding. The
+    finger also moves from one page to the next.</li>
+  <li><b><code>Gauge</code> and <code>ArcSlider</code></b> work with integers: here tenths of a degree, and <code>setFormat()</code> divides
+    them by ten only to write them.</li>
+  <li><b><code>listen()</code></b> calls a function when a value changes, as long as a control exists: the button of the heater works only
+    when the switch <i>Automatic</i> is off. The same switch is also in the settings: both follow the same value.</li>
+  <li><b><code>app.every()</code></b> adds a point to the chart every second, also while another page is shown. With
+    <code>Chart(120)</code> the oldest point leaves.</li>
+  <li><b><code>app.show&lt;Dialog>()</code></b> opens a dialog and returns at once: the functions of the buttons do the rest.
+    <code>BottomSheet</code>, <code>Drawer</code> and <code>Menu</code> work in the same way.</li>
+  <li><b>Writing to the flash memory</b> at every movement of the arc would wear it and stop the picture: the timer saves the target once, a
+    second after the last change.</li>
+</ul>
+
+<h2>Themes</h2>
+
+<p>Six themes are included: Midnight, Porcelain, Studio, Neon, Paper and Contrast. <code>app.setTheme()</code> changes them at any moment, and a
+second parameter replaces the accent color. Controls never have a color of their own, but a role (<code>Role::Accent</code>,
+<code>Role::Danger</code>...), so they are right in every theme. A theme is a structure: copy one and change its colors, its corners,
+its shadows.</p>
+
+<div class="shots2">
+  <figure class="shot"><img src="apps/LibraryFeatures/TouchUI/screenshots/touchui_5.webp"><figcaption>Studio</figcaption></figure>
+  <figure class="shot"><img src="apps/LibraryFeatures/TouchUI/screenshots/touchui_3.webp"><figcaption>Neon</figcaption></figure>
+</div>
+
+<h2>Texts and lists</h2>
+
+<pre class="cpp">
+static Value<std::string>       network;
+static std::vector<std::string> found;     // networks found by the scan
+
+static void buildNetwork(Page & page)
+{
+  auto & name = page.add<TextField>("Network");
+  name.setIcon(Icon::Wifi);
+  name.bind(network);
+
+  auto & password = page.add<TextField>("Password", TextKind::Password);
+  password.onSubmit([&password] (std::string const & text) {
+    if (text.size() < 8)
+      password.setError("At least 8 characters");
+  });
+
+  auto & list = page.add<ListView>();
+  list.setGrow(1);
+  list.setRows(found.size(), [] (int i, ListRow & row) {
+    row.text = found[i];
+    row.icon = Icon::Wifi;
+  });
+  list.onSelect([] (int i) { network = found[i]; });
+}
+</pre>
+
+<p>Touching a field opens the keyboard on the screen, unless there is a real one. The list asks the content of a row only when the row is on the
+screen: a hundred thousand rows use the memory of ten. When the data changes call <code>list.setCount()</code> or
+<code>list.refresh()</code>.</p>
+
+<h2>Your own controls</h2>
+
+<p>A control is a class derived from <code>Widget</code> with two functions: <code>measure()</code> returns its natural size,
+<code>draw()</code> draws it with a <code>Painter</code> (rounded rectangles, arcs, lines, circles, gradients, texts, all antialiased).
+<code>invalidate()</code> asks for a new drawing. The clock of the TouchUI app, in <code>main/clock.h</code>, is a good start: a few dozen lines that
+work with every theme and every display.</p>
+
+<h2>Windows or touch?</h2>
+
+<p>Choose <code>uiApp</code> (Chapter 19) for a desktop with windows that overlap, a code editor, a menu bar, file dialogs, or for a board without
+PSRAM. Choose FabTouch for what fills the screen and is used with the fingers. Each application uses one of the two. The reference with all the
+controls is the chapter <i>Touch user interface</i> of the User Guide on www.fabglib.org.</p>
+
+</section>

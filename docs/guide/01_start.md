@@ -105,7 +105,7 @@ The macros `FABGL_HAS_VGA`, `FABGL_HAS_PS2_PORTS`, `FABGL_HAS_DAC`, `FABGL_HAS_I
 tell what is available. Graphics, GUI, terminal, emulated CPUs and network work on both targets. The ESP32-S3
 settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.defaults` when the target is
 `esp32s3` (see @ref app_BTKeyboardScanCodes). Apps that run on ESP32-S3 (tested on the FNK0104S and FNK0115Q):
-@ref app_TFTTest, @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes,
+@ref app_TFTTest, @ref app_GraphicalUserInterface, @ref app_TouchUI, @ref app_FileBrowser, @ref app_BTKeyboardScanCodes,
 @ref app_MacEmulator (Macintosh screen scaled or 1:1 on 480x320, 1:1 on 800x480),
 @ref app_PCEmulator (PC screen reduced on 480x320, 1:1 on 800x480),
 @ref app_ZXSpectrum (Spectrum screen enlarged 1.5 times on 480x320, 2 times on 800x480, or 1:1),

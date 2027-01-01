@@ -1,0 +1,9 @@
+# FabGL2 app - ESP-IDF configuration defaults for ESP32 (applied after sdkconfig.defaults)
+
+# PSRAM for the frame buffer, when the board has it. 80 MHz: 40 MHz is too slow for 640x480x16
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_USE_CAPS_ALLOC=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y

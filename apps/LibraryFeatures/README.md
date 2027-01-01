@@ -27,6 +27,7 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [Sprites](Sprites) | The simplest sprite example, with the supported bitmap formats | - |
 | [TerminalCharSet](TerminalCharSet) | Shows the terminal character set with codes | - |
 | [TFTTest](TFTTest) | ESP32-S3 TFT display test: controller speed, colors, orientation, touch screen and BLE mouse pointer | ESP32-S3 board with TFT, Bluetooth |
+| [TouchUI](TouchUI) | Tour of FabTouch, the touch user interface: seven pages with all its controls (buttons, gauges, wheels, dialogs, text fields with on-screen keyboard, charts, lists) and six themes, on VGA and touch displays | PSRAM, mouse or touch screen, keyboard (optional) |
 
 Small programs, each focused on one part of the library: they are the best starting point for your own code.
 Copy the one closest to what you need.
@@ -35,7 +36,7 @@ Copy the one closest to what you need.
 |---|---|
 | Display controllers and graphics | DirectVGA, DoubleBuffer, ModelineStudio, CompositeBaseExample, TFTTest |
 | Sprites | Sprites, CollisionDetection, MouseOnScreen |
-| Graphical user interface | GraphicalUserInterface, InputBox |
+| Graphical user interface | GraphicalUserInterface, InputBox, TouchUI (touch screens) |
 | Terminal | SimpleTerminalOut, SimpleTextTerminalOut, LoopbackTerminal, TerminalCharSet |
 | Sound | Audio |
 | Keyboard and mouse (PS/2) | KeyboardScanCodes, KeyboardVirtualKeys, MouseStudio |

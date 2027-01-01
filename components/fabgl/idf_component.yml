@@ -82,6 +82,7 @@ examples:
   - path: ../../apps/LibraryFeatures/Sprites
   - path: ../../apps/LibraryFeatures/TerminalCharSet
   - path: ../../apps/LibraryFeatures/TFTTest
+  - path: ../../apps/LibraryFeatures/TouchUI
   # Developing
   - path: ../../apps/Developing/CPUSimulator
   - path: ../../apps/Developing/FabBASIC

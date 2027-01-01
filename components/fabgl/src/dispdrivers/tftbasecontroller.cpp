@@ -174,7 +174,11 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_vsync(nullptr),
     m_extRows(nullptr),
     m_extConverter(nullptr),
-    m_extContext(nullptr)
+    m_extContext(nullptr),
+    m_direct(false),
+    m_directArea { -1, -1, -1, -1 },
+    m_directFrame(nullptr),
+    m_directNext(nullptr)
 {
 }
 
@@ -220,6 +224,18 @@ bool TFTBaseController::RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buff
   int y     = posPixels / W;
   int lines = bytes / (W * 2);
   auto dest = (uint16_t *) buffer;
+  if (ctrl->m_direct) {
+    if (posPixels == 0 && ctrl->m_directNext) {
+      ctrl->m_directFrame = ctrl->m_directNext;
+      ctrl->m_directNext  = nullptr;
+    }
+    if (ctrl->m_directFrame)
+      for (int i = 0; i < lines; ++i, dest += W)
+        memcpy(dest, ctrl->m_directFrame[y + i], W * 2);
+    else
+      memset(dest, 0, bytes);
+    return false;
+  }
   auto rows = ctrl->m_viewPortVisible;
   auto ext  = ctrl->m_extRows;
   int vpX   = ctrl->m_viewPortX, vpY = ctrl->m_viewPortY;
@@ -428,6 +444,7 @@ void TFTBaseController::end()
     m_renderTask = nullptr;
     xSemaphoreGiveRecursive(m_drawMutex);
   }
+  m_direct = false;
   if (m_spi) {
     setBacklight(0);
     waitTransactions();
@@ -522,7 +539,7 @@ void TFTBaseController::sendCommand(uint8_t cmd, uint8_t const * data, int len)
     heap_caps_free(buf);
   } else if (len > 0)
     queueTransaction(data, len, true);
-  if (!m_renderTask)
+  if (!m_renderTask && !m_direct)
     waitTransactions();   // init: the delays of the init table follow
 }
 
@@ -864,6 +881,79 @@ void TFTBaseController::sendWindow(int x1, int y1, int x2, int y2)
   sendCommand(TFT_CASET, d, 4);
   d[0] = y1 >> 8; d[1] = y1 & 0xff; d[2] = y2 >> 8; d[3] = y2 & 0xff;
   sendCommand(TFT_RASET, d, 4);
+}
+
+
+void TFTBaseController::beginDirect()
+{
+  if (!m_spi && !m_rgbPanel) {
+    ESP_LOGE(TAG, "beginDirect() called before begin()");
+    return;
+  }
+  int width, height;
+  getPanelSize(&width, &height);
+  m_orientation = TFTOrientation::Landscape;
+  setupOrientation();
+  setScreenSize(width, height);
+  m_viewPortWidth  = width;
+  m_viewPortHeight = height;
+  m_viewPortX      = 0;
+  m_viewPortY      = 0;
+  m_zoom           = 2;
+  m_directFrame    = nullptr;
+  m_directNext     = nullptr;
+  m_directArea[0]  = m_directArea[2] = -1;
+  if (!m_rgbPanel) {
+    fillScreen();
+    sendCommand(TFT_DISPON);
+  }
+  m_direct = true;
+}
+
+
+uint16_t * TFTBaseController::directBuffer(int * pixels)
+{
+  *pixels = m_bouncePixels;
+  return takeBounceBuffer(false);
+}
+
+
+void TFTBaseController::directSend(int x, int y, int width, int height, uint16_t * pixels)
+{
+  int o = (int) m_orientation;
+  x += m_panel->offsetX[o];
+  y += m_panel->offsetY[o];
+  // columns and rows are sent only when they change
+  auto setRange = [&] (uint8_t cmd, int16_t * last, int v1, int v2) {
+    if (last[0] == v1 && last[1] == v2)
+      return;
+    last[0] = v1;
+    last[1] = v2;
+    uint8_t d[4] = { (uint8_t) (v1 >> 8), (uint8_t) v1, (uint8_t) (v2 >> 8), (uint8_t) v2 };
+    sendCommand(cmd, d, 4);
+  };
+  setRange(TFT_CASET, m_directArea, x, x + width - 1);
+  setRange(TFT_RASET, m_directArea + 2, y, y + height - 1);
+  sendCommand(TFT_RAMWR);
+  bool first = pixels >= m_bounce[0] && pixels < m_bounce[0] + m_bouncePixels;
+  m_bounceTrans[first ? 0 : 1] = m_transQueued + 1;
+  queueTransaction(pixels, width * height * 2, true);
+  m_stats.windows += 1;
+  m_stats.pixels  += width * height;
+}
+
+
+void TFTBaseController::directShow(uint16_t * const * rows)
+{
+  m_directNext = rows;
+}
+
+
+void TFTBaseController::directWaitShown()
+{
+  // about 30 refreshes per second: m_vsync is given at every one
+  for (int i = 0; m_directNext && i < 10; ++i)
+    xSemaphoreTake(m_vsync, pdMS_TO_TICKS(50));
 }
 
 
