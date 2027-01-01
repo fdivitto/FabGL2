@@ -21,7 +21,7 @@ Which one to choose:
   file dialogs, or boards without PSRAM.
 
 They can't be on the screen together: choose one for each application. All the controls are in the app @ref app_TouchUI
-"TouchUI". The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
+"TouchUI"; @ref app_ChordFinder "ChordFinder" is a complete application made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
 the <a href="FabTouch_Reference.pdf">FabTouch Reference</a> (PDF) describes every class, with an example and its picture.
 
 
@@ -338,7 +338,8 @@ private:
 - To receive the finger redefine `touchDistance()`, `dragKind()`, `pressed()`, `moved()`, `released()`; for animations call
   `startAnimation()` and redefine `animate()`. The sources of the included controls (`ftcontrols.cpp`, `ftbasic.cpp`) are good examples.
 
-`clock.h` in the app @ref app_TouchUI "TouchUI" is a complete one, which follows a Value.
+`clock.h` in the app @ref app_TouchUI "TouchUI" is a complete one, which follows a Value. `views.h` in the app @ref app_ChordFinder
+"ChordFinder" has bigger ones: a chord chart that grows while it is written, made from fabgl::touch::ListView, and texts in fonts of its own.
 
 
 # How it draws, memory and speed {#touch_speed}

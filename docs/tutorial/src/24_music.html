@@ -121,7 +121,10 @@ voices, recognizing only the most common chords. The note names can be English o
   <li><code>Microphone</code> and <code>ChordRecognizer</code>: sound input and analysis in a task of their own.</li>
   <li>Measuring time with the samples: the metronome is a <code>WaveformGenerator</code>, and the attack of a chord is
     compared with its beats.</li>
-  <li>A touch interface with custom controls, painted in memory and copied to the screen at once.</li>
+  <li>A complete application made with FabTouch (Chapter 20): four pages, options, dialogs, and controls of its own in
+    <code>main/views.h</code>, such as the chord chart that scrolls while it is written.</li>
+  <li>Pages that don't know the hardware: they see microphone and metronome through a small interface (<code>Player</code> in
+    <code>main/pages.h</code>).</li>
 </ul>
 
 <p>The Freenove FNK0115Q has no microphone: the README of the app tells how to connect an external one.</p>

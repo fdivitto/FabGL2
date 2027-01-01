@@ -142,7 +142,7 @@ enum class FontFamily : uint8_t {
 enum class Icon : uint8_t {
   Home, Sliders, Lamp, Fan, Lock, Music, Wifi, Check, Close, Plus, Minus, Back, Forward, Menu, Sun,
   Up, Down, Gear, Bell, Search, Heart, Star, Trash, Edit, User, Power, Play, Pause, Stop, Clock, Calendar, Info, Warning, Moon,
-  Drop, Palette, Shift, Backspace, Return, Eye, KeyboardDown,
+  Drop, Palette, Shift, Backspace, Return, Eye, KeyboardDown, Microphone, Record,
   None = 255
 };
 

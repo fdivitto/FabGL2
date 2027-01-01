@@ -31,6 +31,8 @@
 
 #include "fabgl.h"
 
+#include "heard.h"
+
 using fabgl::Chord;
 using fabgl::ChordRecognizer;
 using fabgl::ChordStyle;
@@ -77,18 +79,6 @@ private:
   int              m_clickPos    = CLICKLEN;
   int              m_clickKind   = 0;
   volatile int64_t m_startTime   = 0;
-};
-
-
-// what is heard now
-struct Heard {
-  Chord    chord;
-  int64_t  chordTime;       // time of the attack of the chord, in microseconds (esp_timer)
-  uint64_t notes;           // bit N = MIDI note ChordRecognizer::FIRST_NOTE + N
-  int      confidence;
-  int      level;
-  bool     active;
-  float    tuning;
 };
 
 

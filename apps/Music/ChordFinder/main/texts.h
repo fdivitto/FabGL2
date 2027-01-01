@@ -39,11 +39,11 @@ enum class T {
   TabLive, TabRecord, TabSongs, TabOptions,
   PlayAChord, NoMicrophone, Listening,
   Tempo, Meter, Tap, CountIn, Metronome,
-  Play, Stop, Save, Export, Delete, Sure, New, Back,
-  Saved, SaveError, Exported, NoSDCard, ExportError, NoSongs, NoChords,
+  Play, Stop, Save, Export, Delete, New, Cancel, DeleteSong, LoseSong,
+  Saved, SaveError, Exporting, Exported, NoSDCard, ExportError, NoSongs, NoChords,
   SongName, Bars, Bar,
   Language, Source, Instrument, WholeSong, Notes, Chords, Complete, Simplified, FollowKey, Symbols, Sensitivity,
-  On, Off, GetReady,
+  GetReady,
   Count
 };
 
@@ -69,12 +69,14 @@ static char const * const Texts[(int) T::Count][LANGUAGES] = {
   { "Save",                    "Salva",                      "Sauver",                     "Guardar"                  },
   { "Export",                  "Esporta",                    "Exporter",                   "Exportar"                 },
   { "Delete",                  "Elimina",                    "Supprimer",                  "Eliminar"                 },
-  { "Sure?",                   "Sicuro?",                    "Sûr ?",                      "¿Seguro?"                 },
   { "New",                     "Nuovo",                      "Nouveau",                    "Nuevo"                    },
-  { "Back",                    "Indietro",                   "Retour",                     "Volver"                   },
+  { "Cancel",                  "Annulla",                    "Annuler",                    "Cancelar"                 },
+  { "Delete this song?",       "Eliminare questo brano?",    "Supprimer ce morceau ?",     "¿Eliminar esta canción?"  },
+  { "This recording has not been saved.", "Questa registrazione non è stata salvata.", "Cet enregistrement n'a pas été sauvé.", "Esta grabación no se ha guardado." },
 
   { "Saved",                   "Salvato",                    "Enregistré",                 "Guardada"                 },
   { "Unable to save",          "Impossibile salvare",        "Échec de l'enregistrement",  "No se pudo guardar"       },
+  { "Exporting...",            "Esportazione...",            "Exportation...",             "Exportando..."            },
   { "Exported to the SD card", "Esportato sulla scheda SD",  "Exporté sur la carte SD",    "Exportada a la tarjeta SD"},
   { "No SD card",              "Nessuna scheda SD",          "Aucune carte SD",            "Sin tarjeta SD"           },
   { "Unable to write the SD card", "Impossibile scrivere sulla scheda SD", "Échec d'écriture sur la carte SD", "No se pudo escribir la tarjeta SD" },
@@ -96,7 +98,5 @@ static char const * const Texts[(int) T::Count][LANGUAGES] = {
   { "Follow the key",          "Segui la tonalità",          "Suivre la tonalité",         "Seguir la tonalidad"      },
   { "Symbols",                 "Sigle",                      "Symboles",                   "Símbolos"                 },
   { "Sensitivity",             "Sensibilità",                "Sensibilité",                "Sensibilidad"             },
-  { "On",                      "Sì",                         "Oui",                        "Sí"                       },
-  { "Off",                     "No",                         "Non",                        "No"                       },
   { "Get ready",               "Preparati",                  "Préparez-vous",              "Prepárate"                },
 };
