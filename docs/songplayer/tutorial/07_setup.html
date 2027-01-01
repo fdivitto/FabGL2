@@ -1,0 +1,42 @@
+<section class="chapter">
+<h1>Setup and sounds</h1>
+
+<p class="lead">What happens at the end of a song, and where the instruments come from.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/setup.webp"><figcaption>The Setup page</figcaption></figure>
+
+<h2>At the end of a song</h2>
+
+<table class="compact">
+<thead><tr><th>Choice</th><th>What happens</th><th>Good for</th></tr></thead>
+<tbody>
+<tr><td>Stop</td><td>The song goes back to its start</td><td>Studying</td></tr>
+<tr><td>Cue next</td><td>The next song is loaded, and waits for you</td><td>The stage: you decide when to start</td></tr>
+<tr><td>Play next</td><td>The next song starts</td><td>Background music</td></tr>
+<tr><td>Repeat</td><td>The same song again</td><td>Studying</td></tr>
+</tbody></table>
+
+<h2>Count-in</h2>
+
+<p>One or two bars of clicks before the song, to start together. It works with MIDI files.</p>
+
+<h2>Another bank of sounds</h2>
+
+<p>The included bank is a reduced version of MuseScore General, small enough for the memory of the board. The larger one of the ESP32-S3 has more recordings of the same instruments. With an SD card
+you can use another SoundFont.</p>
+
+<ol class="steps">
+<li>Copy a <code>.sf2</code> file to the root of the card, or to the <code>SoundFonts</code> folder. Choose a General MIDI bank, or the instruments will be in the wrong places.</li>
+<li>In the Setup page touch the name beside <b>Sounds</b>, then the bank.</li>
+<li>Wait until the sounds are loaded.</li>
+</ol>
+
+<figure class="shot w70"><img src="docs/songplayer/images/bank.webp"><figcaption>The banks found on the SD card</figcaption></figure>
+
+<p>Only the sounds used by the song are loaded, so large banks work too. A song then takes a second or two to open. If the memory isn't enough, the app tells you, and takes the missing
+sounds from the included bank.</p>
+
+<h2>State</h2>
+
+<p>The last line is for the curious: how many voices are playing, how much of a processor core the sound uses, the free memory, and the gaps in the sound. The gaps should always be zero.</p>
+</section>

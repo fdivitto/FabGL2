@@ -1,0 +1,54 @@
+<section class="chapter">
+<h1>Your own songs</h1>
+
+<p class="lead">Copy your files to an SD card, find them, and put them in the order you want.</p>
+
+<h2>Preparing the card</h2>
+
+<p>Copy the files to a micro SD card with your computer, then put it in the board before turning it on. The folders are up to you. This card is a
+good starting point:</p>
+
+<pre class="text">
+Saturday gig/      01 Night Drive.mid, 02 Corner Cafe.mid ...
+Modules/           Copper Sky.mod ...
+SoundFonts/        other banks of sounds (.sf2), see chapter 7
+SongPlayer/        made by the app: set list and mixer settings
+</pre>
+
+<p>SongPlayer opens MIDI files (<code>.mid</code>, <code>.midi</code>, <code>.kar</code>, <code>.rmi</code>) and modules (<code>.mod</code>). The name of the file is the
+title you see, so choose names that you can read from a distance.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/sdcard.webp"><figcaption>The folders and the songs of the SD card</figcaption></figure>
+
+<p>In the Songs page touch <span class="btn">SD card</span>, then a folder to open it. <span class="btn">Up</span> goes back. A touch on a song plays it, and when
+it ends the next one of the same folder starts. You can change this in the Setup page (chapter 7).</p>
+
+<h2>The set list</h2>
+
+<p>A set list is the sequence of the songs of an evening, taken from any folder.</p>
+
+<ol class="steps">
+<li>Touch the <span class="btn">+</span> at the right of a song: it becomes a green check mark, and the song is in the list. Another touch removes it.</li>
+<li>Do the same with the other songs, also the included ones.</li>
+<li>Touch <span class="btn">Set list</span>, then <span class="btn">Edit</span>. The arrows move a song up or down, the red cross removes it from the list. The file stays on
+the card.</li>
+<li>Touch <span class="btn">Done</span>.</li>
+</ol>
+
+<figure class="shot w70"><img src="docs/songplayer/images/setlist.webp"><figcaption>Changing the order of the set list</figcaption></figure>
+
+<p>The set list is a text file, <code>SongPlayer/setlist.txt</code>, that you can also write on a computer: a file for each line, starting from the root of the card. A line that
+begins with <code>#</code> is ignored.</p>
+
+<pre class="text">
+# Saturday, first set
+Saturday gig/01 Night Drive.mid
+Saturday gig/02 Corner Cafe.mid
+Modules/Copper Sky.mod
+</pre>
+
+<p>Without an SD card the app keeps the set list in its own memory.</p>
+
+<div class="note"><p>From the set list a song is only <i>prepared</i>: the app opens the Live page and waits for you to press play. From the other lists a song starts
+at once.</p></div>
+</section>

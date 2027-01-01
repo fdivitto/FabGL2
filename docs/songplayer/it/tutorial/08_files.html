@@ -1,0 +1,41 @@
+<section class="chapter">
+<h1>Preparare un file per il palco</h1>
+
+<p class="lead">Qualsiasi file MIDI suona. Un file con i marker e il testo rende la pagina Live molto più utile, e bastano dieci minuti con un sequencer.</p>
+
+<h2>Tracce e canali</h2>
+
+<p>Il MIDI ha 16 canali, e SongPlayer crea una striscia per ogni canale che contiene note.</p>
+
+<ul>
+<li><b>Uno strumento, un canale.</b> Due strumenti sullo stesso canale hanno la stessa striscia: non puoi zittirne solo uno.</li>
+<li><b>Batteria sul canale 10.</b> È la regola del General MIDI, ed è anche il modo in cui l'app sa che cosa non deve seguire la tonalità.</li>
+<li><b>Dai un nome alle tracce.</b> I nomi si vedono quando apri gli effetti o gli strumenti di una traccia.</li>
+<li><b>Imposta la divisione della battuta.</b> Da lei dipendono le battute, il metronomo e i salti.</li>
+<li><b>Lascia la tua parte nel file,</b> su un canale suo. Zittiscila sul palco, e ascoltala a casa.</li>
+</ul>
+
+<h2>I marker</h2>
+
+<p>Metti un <b>marker</b> sul primo tempo di ogni parte, con un nome breve: <i>Intro, Strofa, Ritornello, Solo, Finale</i>. Nella maggior parte dei sequencer c'è una traccia, o una lista, dei marker. Ognuno
+diventa un pulsante nella pagina Live, e una tacca sulla linea del tempo.</p>
+
+<p>Anche un file senza marker funziona: l'app lo divide in parti di 4 battute (8 o 16 quando è lungo), chiamate <i>Bar 1, Bar 5, Bar 9...</i></p>
+
+<h2>Il testo</h2>
+
+<p>SongPlayer mostra gli <b>eventi lyric</b> del file MIDI, e li illumina mentre vengono cantati. I file per karaoke (<code>.kar</code>) tengono le parole negli eventi di testo: vengono letti anche quelli. Una
+<code>/</code> o una <code>\</code> all'inizio di una sillaba comincia una nuova riga, come nei file per karaoke.</p>
+
+<h2>Esportare</h2>
+
+<p>Esporta uno <b>Standard MIDI File</b>, formato 0 o 1. Poi aprilo con SongPlayer e controlla tre cose:</p>
+
+<ol class="steps">
+<li>Nel <b>Mixer</b>: c'è una striscia per ogni strumento?</li>
+<li>Nella pagina <b>Live</b>: le parti sono al posto giusto?</li>
+<li>Con <span class="btn">Click</span> acceso: il metronomo cade sui tempi?</li>
+</ol>
+
+<div class="tip"><p>Se il metronomo non coincide, la musica è stata registrata senza seguire il tempo del sequencer. Il brano suona bene, ma battute, ripetizioni e salti non possono essere a tempo.</p></div>
+</section>

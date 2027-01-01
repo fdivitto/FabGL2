@@ -1,0 +1,52 @@
+<section class="chapter">
+<h1>For programmers: a player in your app</h1>
+
+<p class="lead">SongPlayer is an interface built on classes of the FabGL library. This complete program plays a MIDI file with its own bank of sounds, in about sixty lines.</p>
+
+<h2>The classes</h2>
+
+<table class="compact">
+<thead><tr><th>Class</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>SoundFont</code></td><td>Opens a bank of sounds, in flash or on the SD card</td></tr>
+<tr><td><code>SampleSynth</code></td><td>Synthesizer with 16 MIDI channels, reverb and chorus</td></tr>
+<tr><td><code>MIDIFile</code>, <code>MIDIPlayer</code></td><td>Reads a MIDI file, and plays it with the synthesizer</td></tr>
+<tr><td><code>MODPlayer</code></td><td>Plays a module. It has the same functions as MIDIPlayer</td></tr>
+<tr><td><code>MixerStrip</code>, <code>TrackFilter</code></td><td>Volume, mute, solo, effects and filter of a track</td></tr>
+<tr><td><code>StreamGenerator</code></td><td>Brings the sound calculated by a task to the audio output</td></tr>
+</tbody></table>
+
+<h2>The program</h2>
+
+<p>Put <code>gm_small.sf2</code> and <code>night_drive.mid</code> beside the source file: they are in <code>main/banks</code> and <code>main/songs</code> of SongPlayer. Copy from SongPlayer also <code>partitions.csv</code>,
+<code>sdkconfig.defaults</code> and <code>sdkconfig.defaults.esp32</code>. The bank is large, and the standard partition of 1 MB isn't enough.</p>
+
+<pre class="cpp long">
+@@PROGRAM@@
+</pre>
+
+<p>It was compiled for the ESP32 and executed on a TTGO VGA32. There is no video: the position is printed on the serial console.</p>
+
+<pre class="text">
+1.1 s, bar 1 beat 3, 13 voices
+2.1 s, bar 1 beat 4, 13 voices
+3.1 s, bar 2 beat 2, 20 voices
+4.1 s, bar 2 beat 4, 19 voices
+</pre>
+
+<h2>How it works</h2>
+
+<p>The synthesizer uses floating point numbers, which an interrupt can't use. For this reason a task calculates the samples, and <code>StreamGenerator</code> gives them to the interrupt. <code>write()</code> waits when
+the buffer is full, so the task needs no other timing.</p>
+
+<h2>What to try</h2>
+
+<ul>
+<li><code>player.setSpeed(0.8f)</code>: slower, at the same pitch.</li>
+<li><code>synth.setTranspose(2)</code>: two semitones higher. The drums don't change.</li>
+<li><code>player.strip(0).mute = true</code>: without the bass.</li>
+<li><code>player.jumpAtBar(tick)</code>: jumps to another position at the end of the bar.</li>
+</ul>
+
+<p>All the functions are described in the FabGL2 documentation, www.fabglib.org, in the page about sound of the User Guide.</p>
+</section>

@@ -1,0 +1,52 @@
+<section class="chapter">
+<h1>I tuoi brani</h1>
+
+<p class="lead">Copia i file su una scheda SD, trovali, e mettili nell'ordine che vuoi.</p>
+
+<h2>Preparare la scheda SD</h2>
+
+<p>Copia i file su una micro SD con il computer, poi inseriscila nella scheda prima di accenderla. Le cartelle le decidi tu. Questa è una buona base di partenza:</p>
+
+<pre class="text">
+Saturday gig/      01 Night Drive.mid, 02 Corner Cafe.mid ...
+Modules/           Copper Sky.mod ...
+SoundFonts/        altri banchi di suoni (.sf2), vedi il capitolo 7
+SongPlayer/        creata dall'app: scaletta e regolazioni del mixer
+</pre>
+
+<p>SongPlayer apre i file MIDI (<code>.mid</code>, <code>.midi</code>, <code>.kar</code>, <code>.rmi</code>) e i moduli (<code>.mod</code>). Il titolo che vedi è il nome del file: scegli nomi che si leggono anche
+da lontano.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/sdcard.webp"><figcaption>Le cartelle e i brani della scheda SD</figcaption></figure>
+
+<p>Nella pagina Songs tocca <span class="btn">SD card</span>, poi una cartella per aprirla. <span class="btn">Up</span> torna indietro. Tocca un brano per suonarlo: quando finisce parte il successivo della
+stessa cartella. Questo comportamento si cambia nella pagina Setup (capitolo 7).</p>
+
+<h2>La scaletta</h2>
+
+<p>La scaletta (<i>set list</i>) è la sequenza dei brani di una serata, presi da qualsiasi cartella.</p>
+
+<ol class="steps">
+<li>Tocca il <span class="btn">+</span> a destra di un brano: diventa un segno di spunta verde, e il brano è in scaletta. Un altro tocco lo toglie.</li>
+<li>Fai lo stesso con gli altri brani, anche con quelli inclusi.</li>
+<li>Tocca <span class="btn">Set list</span>, poi <span class="btn">Edit</span>. Le frecce spostano un brano in su o in giù, la croce rossa lo toglie dalla scaletta. Il file resta sulla
+scheda SD.</li>
+<li>Tocca <span class="btn">Done</span>.</li>
+</ol>
+
+<figure class="shot w70"><img src="docs/songplayer/images/setlist.webp"><figcaption>Cambiare l'ordine della scaletta</figcaption></figure>
+
+<p>La scaletta è un file di testo, <code>SongPlayer/setlist.txt</code>, che puoi scrivere anche con il computer: un file per ogni riga, a partire dalla cartella principale della scheda SD. Una riga che
+comincia con <code>#</code> viene ignorata.</p>
+
+<pre class="text">
+# Sabato, prima parte
+Saturday gig/01 Night Drive.mid
+Saturday gig/02 Corner Cafe.mid
+Modules/Copper Sky.mod
+</pre>
+
+<p>Senza una scheda SD l'app conserva la scaletta nella propria memoria.</p>
+
+<div class="note"><p>Dalla scaletta un brano viene solo <i>preparato</i>: l'app apre la pagina Live e aspetta che tu prema play. Dalle altre liste un brano parte subito.</p></div>
+</section>

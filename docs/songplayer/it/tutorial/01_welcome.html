@@ -1,0 +1,44 @@
+<section class="chapter">
+<h1>Benvenuto</h1>
+
+<p class="lead">SongPlayer trasforma una scheda ESP32 in un lettore di file MIDI e di moduli Amiga, con un mixer. Puoi zittire uno strumento e suonarlo tu,
+rallentare un passaggio difficile, cambiare la tonalità per un cantante, e salire sul palco con la tua scaletta.</p>
+
+<h2>Due tipi di brani</h2>
+
+<p>Un <b>file MIDI</b> non contiene suoni. È una partitura: quale nota, con quale strumento, quando e quanto forte. SongPlayer la esegue con strumenti registrati, presi da un banco
+<i>SoundFont</i>. Per questo puoi cambiare la velocità senza cambiare l'altezza delle note, o mettere un organo al posto del pianoforte.</p>
+
+<p>Un <b>modulo</b> (un file MOD) era la musica dell'Amiga. Anche lui contiene una partitura, ma insieme ai propri brevi suoni registrati. Un modulo suona sempre come voleva il suo autore, anche
+senza un banco.</p>
+
+<h2>Che cosa serve</h2>
+
+<table class="compact">
+<thead><tr><th>Scheda</th><th>Schermo</th><th>Come si comanda</th></tr></thead>
+<tbody>
+<tr><td>ESP32 con PSRAM, come la TTGO VGA32</td><td>Monitor VGA, 640x480</td><td>Mouse e tastiera PS/2</td></tr>
+<tr><td>Freenove ESP32-S3 Display FNK0104S</td><td>Integrato, 480x320</td><td>Le dita</td></tr>
+<tr><td>Freenove ESP32-S3 Display FNK0115Q</td><td>Integrato, 800x480</td><td>Le dita. Non ancora provato su questa scheda</td></tr>
+</tbody></table>
+
+<ul>
+<li><b>Cuffie, casse o un mixer</b> collegati all'uscita audio della scheda. Il suono è mono.</li>
+<li><b>Una scheda micro SD</b> (facoltativa), formattata FAT, per i tuoi brani. Otto brani sono inclusi: puoi cominciare anche senza.</li>
+</ul>
+
+<p>Le figure di questo tutorial mostrano lo schermo da 640x480. Quello più piccolo ha le stesse pagine e gli stessi pulsanti.</p>
+
+<div class="tip"><p>Non hai ancora una scheda? Su un Mac, il FabGL Emulator (www.fabglib.org) esegue la stessa app in una finestra. Una cartella del Mac prende il posto della scheda SD.</p></div>
+
+<h2>Installazione</h2>
+
+<p>Collega la scheda al computer, apri www.fabglib.org/flasher con Chrome o Edge, scegli <i>SongPlayer</i> e premi Install. Per compilarla da te con ESP-IDF, l'app è nella cartella
+<code>apps/Music/SongPlayer</code> del repository FabGL2:</p>
+
+<pre class="sh">
+cd apps/Music/SongPlayer
+idf.py build flash                       # ESP32
+idf.py set-target esp32s3 build flash    # ESP32-S3
+</pre>
+</section>

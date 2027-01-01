@@ -138,6 +138,9 @@ Musical instruments and sound effects built on SoundGenerator: polyphonic synthe
 | @subpage app_SoundScope "SoundScope" | Spectrum analyzer (bars, line, sonogram, cascade, harmonics), tuner for synthesizers, guitar and bass, and waveform display (scope, envelope, phase) with the microphone, touch interface in four languages (ESP32-S3 only) |
 | @subpage app_Synth "Synth" | 8-voice polyphonic synthesizer with ADSR, resonant ladder filter (with envelope), LFO, arpeggiator with latch and 64 presets, played from the PS/2 keyboard or a Bluetooth MIDI keyboard |
 
+The <a href="SongPlayer_Tutorial.pdf">SongPlayer Tutorial</a> (PDF, in Italian: <a href="SongPlayer_Tutorial_it.pdf">Tutorial di SongPlayer</a>) teaches how to
+practice with a song, use the mixer and the effects, and play live.
+
 # Input/Output {#apps_inputoutput}
 
 Terminals, files and network: serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTTP/HTTPS downloads. Folder `apps/InputOutput`.

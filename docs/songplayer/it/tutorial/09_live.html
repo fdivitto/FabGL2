@@ -1,0 +1,69 @@
+<section class="chapter">
+<h1>Suonare dal vivo</h1>
+
+<p class="lead">Sul palco non hai tempo di leggere. La pagina Live ha numeri grandi, pulsanti grandi, e perdona un tocco sbagliato.</p>
+
+<figure class="shot w70"><img src="apps/Music/SongPlayer/screenshots/songplayer_3.webp"><figcaption>La pagina Live: battuta e tempo, testo, parti del brano</figcaption></figure>
+
+<h2>Che cosa vedi</h2>
+
+<p>In alto a sinistra la battuta e il tempo, abbastanza grandi da leggerli a distanza. A destra il testo; quando il brano non ce l'ha, il titolo del prossimo. Al centro le parti del brano: quella
+arancione sta suonando.</p>
+
+<h2>Cambiare la struttura mentre suoni</h2>
+
+<p>Il pubblico canta, e tu vuoi un altro ritornello. Tocca <span class="btn">Chorus</span>: il pulsante diventa giallo, il gruppo finisce la battuta, e il ritornello parte esattamente sul primo tempo.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/jump.webp"><figcaption>Il ritornello aspetta la fine della battuta</figcaption></figure>
+
+<p>Per un assolo senza una lunghezza fissa usa <span class="btn">Loop part</span>: la parte corrente si ripete finché non tocchi di nuovo il pulsante, poi il brano prosegue. Anche un salto a un'altra parte
+chiude la ripetizione.</p>
+
+<div class="note"><p>In un modulo le parti sono le posizioni della sua lista di pattern, e il salto è immediato.</p></div>
+
+<h2>Gli altri pulsanti</h2>
+
+<table class="compact">
+<thead><tr><th>Pulsante</th><th>Che cosa fa</th></tr></thead>
+<tbody>
+<tr><td>Click</td><td>Il metronomo. Esce insieme alla musica: lo sente anche il pubblico</td></tr>
+<tr><td>Count-in</td><td>Nessuna, una o due battute a vuoto prima del brano</td></tr>
+<tr><td>Silence</td><td>Ferma le note che stanno suonando, per esempio quando un file ne lascia una accesa</td></tr>
+</tbody></table>
+
+<h2>Un tocco sbagliato</h2>
+
+<p>Mentre un brano suona, toccarne un altro nella scaletta non lo cambia. L'app chiede un secondo tocco, entro tre secondi.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/confirm.webp"><figcaption>Il brano che sta suonando non si ferma</figcaption></figure>
+
+<h2>Una serata, passo per passo</h2>
+
+<h3>A casa</h3>
+<ol class="steps">
+<li>Copia i file sulla scheda SD, e prepara la scaletta.</li>
+<li>Per ogni brano: zittisci quello che suoni tu, equilibra i volumi, scegli la tonalità. Ferma il brano, e aspetta che le regolazioni siano salvate.</li>
+<li>In Setup scegli <b>Cue next</b>, e le battute a vuoto se ti servono.</li>
+<li>Suona tutta la scaletta dal primo all'ultimo brano, in ordine, senza toccare altro.</li>
+<li>Fai una copia della scheda SD. È l'assicurazione più economica che ci sia.</li>
+</ol>
+
+<h3>Alla prova dei suoni</h3>
+<ol class="steps">
+<li>Collega l'uscita audio della scheda a un canale del mixer del locale. Il suono è mono: ne basta uno.</li>
+<li>Fai suonare il brano più forte, e regola il livello con il master e con il mixer.</li>
+<li>Se la sala rimbomba, abbassa il riverbero generale in Setup.</li>
+</ol>
+
+<h3>Durante lo spettacolo</h3>
+<ol class="steps">
+<li>Apri la scaletta e tocca il primo brano. Si apre la pagina Live, e il brano aspetta.</li>
+<li>Premi play. Quando finisce il brano seguente è pronto, e il suo titolo è in alto.</li>
+<li>Parla con il pubblico quanto vuoi, poi premi play.</li>
+</ol>
+
+<h2>Senza mani</h2>
+
+<p>Alle schede ESP32-S3 puoi collegare una tastiera Bluetooth LE. I pedali usati per girare le pagine di uno spartito si comportano come una tastiera: mandano Pagina su e Pagina giù, che qui vogliono dire
+play / pausa e brano seguente. Dovrebbero funzionare, ma nessun pedale è stato ancora provato: prova il tuo prima del concerto.</p>
+</section>

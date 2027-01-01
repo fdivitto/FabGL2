@@ -1,0 +1,52 @@
+<section class="chapter">
+<h1>Per chi programma: un lettore nella tua app</h1>
+
+<p class="lead">SongPlayer è un'interfaccia costruita sulle classi della libreria FabGL. Questo programma completo suona un file MIDI con il proprio banco di suoni, in circa sessanta righe.</p>
+
+<h2>Le classi</h2>
+
+<table class="compact">
+<thead><tr><th>Classe</th><th>Che cosa fa</th></tr></thead>
+<tbody>
+<tr><td><code>SoundFont</code></td><td>Apre un banco di suoni, nella flash o sulla scheda SD</td></tr>
+<tr><td><code>SampleSynth</code></td><td>Sintetizzatore con 16 canali MIDI, riverbero e chorus</td></tr>
+<tr><td><code>MIDIFile</code>, <code>MIDIPlayer</code></td><td>Legge un file MIDI, e lo suona con il sintetizzatore</td></tr>
+<tr><td><code>MODPlayer</code></td><td>Suona un modulo. Ha le stesse funzioni di MIDIPlayer</td></tr>
+<tr><td><code>MixerStrip</code>, <code>TrackFilter</code></td><td>Volume, mute, solo, effetti e filtro di una traccia</td></tr>
+<tr><td><code>StreamGenerator</code></td><td>Porta il suono calcolato da un task all'uscita audio</td></tr>
+</tbody></table>
+
+<h2>Il programma</h2>
+
+<p>Metti <code>gm_small.sf2</code> e <code>night_drive.mid</code> accanto al sorgente: sono in <code>main/banks</code> e <code>main/songs</code> di SongPlayer. Copia da SongPlayer anche <code>partitions.csv</code>,
+<code>sdkconfig.defaults</code> e <code>sdkconfig.defaults.esp32</code>. Il banco è grande, e la partizione standard da 1 MB non basta.</p>
+
+<pre class="cpp long">
+@@PROGRAM@@
+</pre>
+
+<p>È stato compilato per l'ESP32 ed eseguito su una TTGO VGA32. Non c'è video: la posizione viene stampata sulla console seriale.</p>
+
+<pre class="text">
+1.1 s, battuta 1 tempo 3, 13 voci
+2.1 s, battuta 1 tempo 4, 13 voci
+3.1 s, battuta 2 tempo 2, 20 voci
+4.1 s, battuta 2 tempo 4, 19 voci
+</pre>
+
+<h2>Come funziona</h2>
+
+<p>Il sintetizzatore usa i numeri in virgola mobile, che un interrupt non può usare. Per questo un task calcola i campioni, e <code>StreamGenerator</code> li passa all'interrupt. <code>write()</code> aspetta quando il
+buffer è pieno, quindi il task non ha bisogno di altre temporizzazioni.</p>
+
+<h2>Che cosa provare</h2>
+
+<ul>
+<li><code>player.setSpeed(0.8f)</code>: più lento, alla stessa altezza.</li>
+<li><code>synth.setTranspose(2)</code>: due semitoni più in alto. La batteria non cambia.</li>
+<li><code>player.strip(0).mute = true</code>: senza il basso.</li>
+<li><code>player.jumpAtBar(tick)</code>: salta a un'altra posizione alla fine della battuta.</li>
+</ul>
+
+<p>Tutte le funzioni sono descritte nella documentazione di FabGL2, www.fabglib.org, nella pagina sul suono della User Guide (in inglese).</p>
+</section>

@@ -74,6 +74,10 @@ BASIC_HASH="$(python3 "${ROOT}/tools/build_basic_docs.py" --hash)" || fail "tool
 CPUSIM_HASH="$(python3 "${ROOT}/tools/build_cpusim_docs.py" --hash)" || fail "tools/build_cpusim_docs.py --hash failed"
 [ "${CPUSIM_HASH}" = "$(cat "${DOCS}/cpusimulator/sources.sha256" 2>/dev/null)" ] || \
   fail "the CPU Simulator manuals (docs/cpusimulator/CPUSimulator_Manual.pdf, CPUSimulator_Manuale.pdf) are older than their sources: run tools/build_cpusim_docs.py"
+# the same for SongPlayer (tools/build_songplayer_docs.py)
+SONGPLAYER_HASH="$(python3 "${ROOT}/tools/build_songplayer_docs.py" --hash)" || fail "tools/build_songplayer_docs.py --hash failed"
+[ "${SONGPLAYER_HASH}" = "$(cat "${DOCS}/songplayer/sources.sha256" 2>/dev/null)" ] || \
+  fail "the SongPlayer tutorials (docs/songplayer/SongPlayer_Tutorial.pdf, SongPlayer_Tutorial_it.pdf) are older than their sources: run tools/build_songplayer_docs.py"
 
 echo "FabGL2 documentation ${VERSION}"
 echo "  doxygen $(doxygen --version), $(dot -V 2>&1 | head -1)"

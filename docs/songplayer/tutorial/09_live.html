@@ -1,0 +1,67 @@
+<section class="chapter">
+<h1>Playing live</h1>
+
+<p class="lead">On stage you have no time to read. The Live page has large numbers, large buttons, and it forgives a wrong touch.</p>
+
+<figure class="shot w70"><img src="apps/Music/SongPlayer/screenshots/songplayer_3.webp"><figcaption>The Live page: bar and beat, lyrics, parts of the song</figcaption></figure>
+
+<h2>What you see</h2>
+
+<p>At the top left, the bar and the beat, large enough to be read from a distance. At the right, the lyrics; when the song has none, the title of the next song. In the middle, the parts of the song: the orange one is playing.</p>
+
+<h2>Changing the structure while you play</h2>
+
+<p>The audience sings, and you want another chorus. Touch <span class="btn">Chorus</span>: the button turns yellow, the band finishes the bar, and the chorus starts exactly on the first beat.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/jump.webp"><figcaption>The chorus is waiting for the end of the bar</figcaption></figure>
+
+<p>For a solo without a fixed length use <span class="btn">Loop part</span>: the current part repeats until you touch the button again, then the song goes on. A jump to another part ends the repetition too.</p>
+
+<div class="note"><p>In a module the parts are the positions of its list of patterns, and the jump is immediate.</p></div>
+
+<h2>The other buttons</h2>
+
+<table class="compact">
+<thead><tr><th>Button</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>Click</td><td>Metronome. It goes to the same output as the music: the audience hears it too</td></tr>
+<tr><td>Count-in</td><td>Off, one bar or two bars before the song</td></tr>
+<tr><td>Silence</td><td>Stops the notes that are sounding, for example when a file leaves one on</td></tr>
+</tbody></table>
+
+<h2>A wrong touch</h2>
+
+<p>While a song plays, a touch on another one in the set list doesn't change it. The app asks for a second touch, within three seconds.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/confirm.webp"><figcaption>The song that is playing doesn't stop</figcaption></figure>
+
+<h2>An evening, step by step</h2>
+
+<h3>At home</h3>
+<ol class="steps">
+<li>Copy the files to the card, and build the set list.</li>
+<li>For each song: mute what you play, balance the volumes, choose the key. Stop the song, and wait for the settings to be saved.</li>
+<li>In Setup choose <b>Cue next</b>, and the count-in if you need it.</li>
+<li>Play the whole set from the first to the last song, in order, without touching anything else.</li>
+<li>Make a copy of the card. It is the cheapest insurance you can have.</li>
+</ol>
+
+<h3>At the sound check</h3>
+<ol class="steps">
+<li>Connect the audio output of the board to a channel of the desk. The sound is mono: one channel is enough.</li>
+<li>Play the loudest song, and set the level with the master and with the desk.</li>
+<li>If the room echoes, lower the general reverb in Setup.</li>
+</ol>
+
+<h3>During the show</h3>
+<ol class="steps">
+<li>Open the set list and touch the first song. The Live page opens, and the song waits.</li>
+<li>Press play. When it ends the next song is ready, and its title is at the top.</li>
+<li>Speak to the audience as long as you want, then press play.</li>
+</ol>
+
+<h2>Without hands</h2>
+
+<p>On the ESP32-S3 boards you can connect a Bluetooth LE keyboard. The pedals used to turn the pages of a score behave like a keyboard: they send Page Up and Page Down, that here mean play / pause and
+next song. They should work, but no pedal has been tried yet: try yours before the concert.</p>
+</section>

@@ -133,7 +133,7 @@ Arcade and retro games with sprites, collision detection, sampled sounds and sca
 <div class="fabgl-feature">
 <b>@ref apps_music "Music"</b><br>
 A polyphonic synthesizer with Bluetooth MIDI, a drum machine, chord recognition, a spectrum analyzer with tuner, a player of MIDI files and modules, songs and retro sound effects.<br>
-@ref app_Synth "Synth" &middot; @ref app_DrumMachine "Drum machine" &middot; @ref app_ChordFinder "Chord finder" &middot; @ref app_SoundScope "Spectrum analyzer and tuner" &middot; @ref app_SongPlayer "MIDI and MOD player" &middot; @ref app_Songs "Songs" &middot; @ref app_SoundChipSimulator "Sound effects"
+@ref app_Synth "Synth" &middot; @ref app_DrumMachine "Drum machine" &middot; @ref app_ChordFinder "Chord finder" &middot; @ref app_SoundScope "Spectrum analyzer and tuner" &middot; @ref app_SongPlayer "MIDI and MOD player" (<a href="SongPlayer_Tutorial.pdf">tutorial</a>, <a href="SongPlayer_Tutorial_it.pdf">Italiano</a>) &middot; @ref app_Songs "Songs" &middot; @ref app_SoundChipSimulator "Sound effects"
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_inputoutput "Input/Output"</b><br>

@@ -6,6 +6,9 @@ buttons, parts of the song to jump to, lyrics, count-in, set list.
 
 Everything can be done with the fingers only, on the boards with a touch display, or with mouse and keyboard.
 
+**Tutorial (PDF):** the [SongPlayer Tutorial](../../../docs/songplayer/SongPlayer_Tutorial.pdf) starts from the first song and goes on with practicing,
+mixer, effects, playing live, and a MIDI player in your own program. Italian translation: [Tutorial di SongPlayer](../../../docs/songplayer/SongPlayer_Tutorial_it.pdf).
+
 ## Screenshots
 
 | | |
@@ -44,8 +47,9 @@ MIDI file). The pages are on the left.
 
 ### Songs
 
-**Included** (8 songs), **SD card** (every folder of the card: `.mid`, `.midi`, `.kar`, `.mod`) and **Set list**. Touch a song to play it. While
-another one is playing a second touch is asked: a wrong touch doesn't stop the music.
+**Included** (8 songs), **SD card** (every folder of the card: `.mid`, `.midi`, `.kar`, `.mod`) and **Set list**. Touch a song to play it: it
+starts at once. From the set list it is only prepared, and the Live page opens; while another song is playing the set list asks for a second touch: a wrong
+touch doesn't stop the music.
 
 `+` adds the song to the set list. In the Set list, **Edit** shows the buttons to change the order and to remove the songs. The set list is saved on the SD
 card (`/SD/SongPlayer/setlist.txt`, a path for each line), or in the flash when there is no card.

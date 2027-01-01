@@ -1,0 +1,41 @@
+<section class="chapter">
+<h1>Preparing a file for the stage</h1>
+
+<p class="lead">Any MIDI file plays. A file with markers and lyrics makes the Live page much more useful, and it takes ten minutes in a sequencer.</p>
+
+<h2>Tracks and channels</h2>
+
+<p>MIDI has 16 channels, and SongPlayer makes a strip for each channel that has notes.</p>
+
+<ul>
+<li><b>One instrument, one channel.</b> Two instruments on the same channel share the same strip: you can't silence only one of them.</li>
+<li><b>Drums on channel 10.</b> It is the rule of General MIDI, and it is also how the app knows what must not follow the key.</li>
+<li><b>Name the tracks.</b> The names appear when you open the effects or the instruments of a track.</li>
+<li><b>Set the time signature.</b> The bars, the click and the jumps depend on it.</li>
+<li><b>Leave your part in the file,</b> on its own channel. Mute it on stage, and listen to it at home.</li>
+</ul>
+
+<h2>Markers</h2>
+
+<p>Put a <b>marker</b> at the first beat of every part, with a short name: <i>Intro, Verse, Chorus, Solo, Outro</i>. In most sequencers there is a track, or a list, of markers. Each one becomes a
+button on the Live page, and a mark on the time line.</p>
+
+<p>A file without markers works too: the app divides it in parts of 4 bars (8 or 16 when it is long), called <i>Bar 1, Bar 5, Bar 9...</i></p>
+
+<h2>Lyrics</h2>
+
+<p>SongPlayer shows the <b>lyric events</b> of the MIDI file, and lights them up while they are sung. The karaoke files (<code>.kar</code>) keep the words in the text events: they are read as well. A
+<code>/</code> or a <code>\</code> at the beginning of a syllable starts a new line, as in the karaoke files.</p>
+
+<h2>Exporting</h2>
+
+<p>Export a <b>Standard MIDI File</b>, format 0 or 1. Then open it with SongPlayer and check three things:</p>
+
+<ol class="steps">
+<li>In the <b>Mixer</b>: is there a strip for each instrument?</li>
+<li>In the <b>Live</b> page: are the parts in the right places?</li>
+<li>With <span class="btn">Click</span> on: does the metronome fall on the beats?</li>
+</ol>
+
+<div class="tip"><p>If the click doesn't match, the music was recorded without following the tempo of the sequencer. The song plays well, but bars, loops and jumps can't be in time.</p></div>
+</section>

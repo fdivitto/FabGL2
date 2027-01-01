@@ -1,0 +1,43 @@
+<section class="chapter">
+<h1>Impostazioni e suoni</h1>
+
+<p class="lead">Che cosa succede alla fine di un brano, e da dove vengono gli strumenti.</p>
+
+<figure class="shot w70"><img src="docs/songplayer/images/setup.webp"><figcaption>La pagina Setup</figcaption></figure>
+
+<h2>Alla fine di un brano</h2>
+
+<table class="compact">
+<thead><tr><th>Scelta</th><th>Che cosa succede</th><th>Adatta a</th></tr></thead>
+<tbody>
+<tr><td>Stop</td><td>Il brano torna all'inizio</td><td>Studiare</td></tr>
+<tr><td>Cue next</td><td>Il brano seguente viene caricato, e ti aspetta</td><td>Il palco: decidi tu quando partire</td></tr>
+<tr><td>Play next</td><td>Parte il brano seguente</td><td>La musica di sottofondo</td></tr>
+<tr><td>Repeat</td><td>Di nuovo lo stesso brano</td><td>Studiare</td></tr>
+</tbody></table>
+
+<h2>Le battute a vuoto</h2>
+
+<p><b>Count-in</b>: una o due battute di metronomo prima del brano, per partire insieme. Funziona con i file MIDI.</p>
+
+<h2>Un altro banco di suoni</h2>
+
+<p>Il banco incluso è una versione ridotta di MuseScore General, abbastanza piccola per la memoria della scheda. Quello più grande dell'ESP32-S3 ha più registrazioni degli stessi strumenti. Con una scheda
+SD puoi usare un altro SoundFont.</p>
+
+<ol class="steps">
+<li>Copia un file <code>.sf2</code> nella cartella principale della scheda SD, o nella cartella <code>SoundFonts</code>. Scegli un banco General MIDI, altrimenti gli strumenti saranno al posto sbagliato.</li>
+<li>Nella pagina Setup tocca il nome accanto a <b>Sounds</b>, poi il banco.</li>
+<li>Aspetta che i suoni siano caricati.</li>
+</ol>
+
+<figure class="shot w70"><img src="docs/songplayer/images/bank.webp"><figcaption>I banchi trovati sulla scheda SD</figcaption></figure>
+
+<p>Vengono caricati solo i suoni usati dal brano, quindi vanno bene anche i banchi grandi. Un brano impiega allora un secondo o due ad aprirsi. Se la memoria non basta l'app ti avvisa, e prende i suoni
+mancanti dal banco incluso.</p>
+
+<h2>Lo stato</h2>
+
+<p>L'ultima riga è per i curiosi: quante voci suonano, quanto il suono occupa un core del processore, la memoria libera e le interruzioni del suono (<i>gaps</i>). Le interruzioni dovrebbero essere sempre
+zero.</p>
+</section>

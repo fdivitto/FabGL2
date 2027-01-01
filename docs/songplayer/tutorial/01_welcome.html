@@ -1,0 +1,46 @@
+<section class="chapter">
+<h1>Welcome</h1>
+
+<p class="lead">SongPlayer turns an ESP32 board into a player of MIDI files and Amiga modules, with a mixer. You can silence an
+instrument and play it yourself, slow down a difficult passage, change the key for a singer, and go on stage with a set list.</p>
+
+<h2>Two kinds of songs</h2>
+
+<p>A <b>MIDI file</b> contains no sound. It is a score: which note, on which instrument, when and how loud. SongPlayer performs it
+with recorded instruments, taken from a <i>SoundFont</i> bank. This is why you can change the tempo without changing the pitch, or replace
+the piano with an organ.</p>
+
+<p>A <b>module</b> (a MOD file) was the music of the Amiga. It contains a score too, but also its own short recorded sounds. A module
+always sounds as its author wanted, even without a bank.</p>
+
+<h2>What you need</h2>
+
+<table class="compact">
+<thead><tr><th>Board</th><th>Screen</th><th>How you control it</th></tr></thead>
+<tbody>
+<tr><td>ESP32 with PSRAM, like the TTGO VGA32</td><td>VGA monitor, 640x480</td><td>PS/2 mouse and keyboard</td></tr>
+<tr><td>Freenove ESP32-S3 Display FNK0104S</td><td>Built in, 480x320</td><td>Your fingers</td></tr>
+<tr><td>Freenove ESP32-S3 Display FNK0115Q</td><td>Built in, 800x480</td><td>Your fingers. Not tried on this board yet</td></tr>
+</tbody></table>
+
+<ul>
+<li><b>Headphones, speakers or a mixing desk</b> on the audio output of the board. The sound is mono.</li>
+<li><b>A micro SD card</b> (optional), formatted as FAT, for your own songs. Eight songs are included, so you can start without it.</li>
+</ul>
+
+<p>The pictures of this tutorial show the 640x480 screen. The smaller screen has the same pages and the same buttons.</p>
+
+<div class="tip"><p>No board yet? On a Mac, the FabGL Emulator (www.fabglib.org) runs the same app in a window. A folder of the Mac
+takes the place of the SD card.</p></div>
+
+<h2>Installing it</h2>
+
+<p>Connect the board to the computer, open www.fabglib.org/flasher with Chrome or Edge, choose <i>SongPlayer</i> and press Install. To
+build it yourself with ESP-IDF, the app is in <code>apps/Music/SongPlayer</code> of the FabGL2 repository:</p>
+
+<pre class="sh">
+cd apps/Music/SongPlayer
+idf.py build flash                       # ESP32
+idf.py set-target esp32s3 build flash    # ESP32-S3
+</pre>
+</section>

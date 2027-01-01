@@ -1,0 +1,38 @@
+/* SongPlayer tutorial: added to docs/tutorial/tutorial.css by tools/build_songplayer_docs.py */
+
+:root {
+  --accent:     #c2208f;
+  --accent-dk:  #8d1467;
+}
+
+.cover .shots.two { grid-template-columns: 1fr 1fr; }
+.cover .band { background: linear-gradient(90deg, #ffaa00, #c2208f 45%, #5a2ac0 75%, #2fb866); }
+
+/* exercises: what to do, step by step */
+ol.steps { list-style: none; counter-reset: step; padding-left: 0; }
+ol.steps > li { counter-increment: step; position: relative; padding-left: 9mm; margin-bottom: 2.2mm; break-inside: avoid; }
+ol.steps > li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0.2mm;
+  width: 5.6mm; height: 5.6mm; border-radius: 50%;
+  background: var(--accent); color: #ffffff;
+  font-size: 8pt; font-weight: 700; line-height: 5.6mm; text-align: center;
+}
+
+.btn {
+  font-weight: 600; font-size: 8.8pt;
+  background: #eceef2; border-radius: 1mm; padding: 0.3mm 1.6mm; white-space: nowrap;
+}
+
+/* short book: contents in one page, smaller pictures */
+figure.w70 img { width: 57%; }
+figure { margin: 2mm 0 4mm 0; }
+.toc-ch { margin-top: 1.1mm; font-size: 9.6pt; }
+.toc-s { font-size: 8.2pt; line-height: 1.38; }
+h1.toc-title { margin-bottom: 4mm; }
+table.compact { break-inside: avoid; }
+pre.code.long { font-size: 7.4pt; line-height: 1.38; }
+body { line-height: 1.42; }
+h2 { margin-top: 6mm; }
+.toc-ch { margin-top: 0.6mm; font-size: 9.2pt; }
+.toc-s { font-size: 7.9pt; line-height: 1.25; }
