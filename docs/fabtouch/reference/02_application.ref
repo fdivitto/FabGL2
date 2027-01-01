@@ -40,7 +40,37 @@ member stats: Number of frames, times, delay from the touch to the picture, sinc
 member resetStats: Sets the counters to zero.
 member width: Width of the display, in pixels.
 member height: Height of the display, in pixels.
-see: Page, Value, Theme, Stats, Output
+see: Page, Value, Theme, Stats, Output, KeyPress
+
+### KeyPress
+
+A key of the real keyboard, as the function of `App::onKey()` receives it: the shortcuts of an application.
+
+example:
+  static Value<bool> playing = false;
+  page.add<Button>("Play").bind(playing);
+  page.add<Label>("SPACE: play    1...9: track    CTRL+S: save");
+
+  app.onKey([] (KeyPress const & k) {
+    if (k.key == Key::Space && !k.repeated)
+      playing = !playing;
+    else if (k.key == Key::Character && !k.ctrl && k.text[0] >= '1' && k.text[0] <= '9')
+      printf("track %c\n", k.text[0]);
+    else if (k.key == Key::Character && k.ctrl && k.text[0] == 's')
+      app.toast("Saved");
+    else
+      return false;                 // not a shortcut: it goes to the controls
+    return true;
+  });
+
+- The function is called only when a key goes down, also many times while it is held: see `repeated`.
+- A letter typed with SHIFT, or with CAPS LOCK, is a capital letter.
+- The pedals for page turning are Bluetooth keyboards that send PAGE UP and PAGE DOWN, or the arrows.
+
+member key: The key. The letters, the digits and the symbols are all `Key::Character`.
+member shift: SHIFT is down.
+member ctrl: CTRL is down.
+see: App, Key
 
 ### Value, ValueBase
 

@@ -129,7 +129,7 @@ public:
   /** @brief Color behind the rows: Role::Background (default), or Role::Card when the list is in a Card */
   void setBackground(Role value) { m_back = value; invalidate(); }
 
-  /** @brief Scrolls as much as needed to see a row */
+  /** @brief Scrolls as much as needed to see a row, also just after changing the rows or making the list visible */
   void showRow(int index, bool animated = true);
 
 protected:

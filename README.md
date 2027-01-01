@@ -30,7 +30,7 @@ If you find FabGL2 useful, you can support its development through [GitHub Spons
 
 ## Screenshots
 
-All the pictures are taken from the apps included in this repository, running on a TTGO VGA32 board, on an ESP32-S3 board or in the FabGL Emulator (click a picture to open its app).
+All the pictures are taken from the apps included in this repository, running on a TTGO VGA32 board, on an ESP32-S3 board, in the FabGL Emulator, or drawn on a computer by the same code (click a picture to open its app).
 
 | | |
 |:---:|:---:|

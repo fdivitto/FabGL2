@@ -67,6 +67,8 @@ The board is detected when the program starts. The same program runs on all of t
 | long press | right button | |
 | tap outside a panel | the same | ESC |
 
+The other keys, and these ones too, can be shortcuts of the application: see `App::onKey()`.
+
 Two fingers can move two controls at the same time. On the FNK0104S this doesn't work when the fingers are one above the other (in
 landscape): its touch controller reports one point.
 

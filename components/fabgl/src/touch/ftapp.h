@@ -288,6 +288,14 @@ public:
   /** @brief Used by the controls that show many colors: on a VGA a part of the palette is given to red, green, blue... */
   void useManyColors(bool value);
 
+  /**
+   * @brief Colors (0xRRGGBB) drawn by the controls of the application, besides the ones of the theme
+   *
+   * On a VGA they get a place in the palette, else they would be drawn by mixing other colors. There is room for about 6: the ones already in
+   * the theme don't count. Only 00, 55, AA and FF are exact. On the other displays it does nothing.
+   */
+  void setExtraColors(std::vector<uint32_t> colors);
+
   /** @brief Time of the last frame, in milliseconds */
   uint32_t time() const                       { return m_time; }
 
@@ -359,6 +367,26 @@ public:
   /** @brief Called when ESC is pressed and no control has the focus */
   void onBack(std::function<void()> callback) { m_onBack = std::move(callback); }
 
+  /**
+   * @brief Shortcuts of the application: the function receives every key pressed, before the controls
+   *
+   * It returns true when it has used the key, which then does nothing else. It isn't called while a Dialog, a Menu... is open, nor for the
+   * keys that a field being edited may need: then only for F1...F12.
+   *
+   * Example:
+   *
+   *     app.onKey([] (KeyPress const & k) {
+   *       if (k.key == Key::Space && !k.repeated)
+   *         play();
+   *       else if (k.key == Key::F1)
+   *         showHelp();
+   *       else
+   *         return false;
+   *       return true;
+   *     });
+   */
+  void onKey(std::function<bool(KeyPress const &)> callback)  { m_onKey = std::move(callback); }
+
   /** @brief True when the calling task may use the widgets */
   bool inTask() const                         { return !m_output || !m_task || m_output->currentTask() == m_task; }
 
@@ -382,6 +410,9 @@ public:
   /** @brief Processes a key. shift = the arrows select the text */
   void key(Key key, bool down, bool shift = false);
 
+  /** @brief Gives a key to the function of onKey(). True when it has been used: key() and type() must not be called */
+  bool shortcut(KeyPress const & press);
+
   /** @brief Processes the characters (UTF-8) typed with a real keyboard */
   void type(char const * text);
 
@@ -404,6 +435,7 @@ private:
   friend class Pager;
   friend class TextField;
   friend class Keyboard;
+  friend class ListView;
 
   struct Open {
     Layer *  layer;
@@ -541,12 +573,15 @@ private:
   Widget *       m_lastTapped   = nullptr;   // for the double tap
   uint32_t       m_lastTapTime  = 0;
   std::function<void()> m_onBack;
+  std::function<bool(KeyPress const &)> m_onKey;
+  int            m_lastKey = -1;       // real keyboard: the last key pressed, to know when it is held
   std::vector<Open> m_layers;          // open over the page, the last one is on top
   Layer *        m_focusLayer = nullptr;     // the keyboard is in use: the focus goes to its first control
   Layer *        m_toast   = nullptr;
   Layer *        m_tip     = nullptr;
   int            m_tipTimer   = 0;
   int            m_manyColors = 0;
+  std::vector<uint32_t> m_extraColors;
   TextField *    m_editor     = nullptr;
   KeyboardLayer * m_keyboard  = nullptr;
   Scroll *       m_insetScroll = nullptr;    // container with a part under the keyboard

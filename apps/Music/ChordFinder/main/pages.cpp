@@ -48,6 +48,8 @@ static ft::Theme const Theme = { "ChordFinder",
 void Pages::setTheme(ft::App & app)
 {
   app.setTheme(Theme);
+  // the violet of the lowest key and of the count-in
+  app.setExtraColors({ 0xaa55ff, 0xaaaaff });
 }
 
 

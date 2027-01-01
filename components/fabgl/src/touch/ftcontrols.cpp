@@ -228,6 +228,8 @@ void Button::pressed(int, int)
   m_press = .6f;
   setDown(true);
   invalidate();
+  if (auto f = m_onPress)
+    f();
 }
 
 

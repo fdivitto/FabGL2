@@ -244,6 +244,32 @@ static void board(std::string const & name, int w, int h, float scale, Kind kind
     }
   }
   while (app.isModal()) { app.topModal()->close(); app.frame(now += 16); }
+  // the end of a touch has been lost: the control before doesn't stay pressed
+  {
+    app.touch(0, TouchAction::Up, 0, 0, now);
+    int clicks = 0;
+    auto & box = app.show<Dialog>("Lost");
+    auto & b1 = box.add<Button>("1"), & b2 = box.add<Button>("2");
+    b1.onClick([&clicks] { ++clicks; });
+    settle(app);
+    auto a1 = b1.screenArea(), a2 = b2.screenArea();
+    app.touch(0, TouchAction::Down, a1.x + 9, a1.y + 9, now);
+    CHECK(b1.m_down);
+    app.touch(0, TouchAction::Down, a2.x + 9, a2.y + 9, now);
+    CHECK(!b1.m_down && b2.m_down);
+    app.touch(0, TouchAction::Up, a2.x + 9, a2.y + 9, now);
+    CHECK(!b2.m_down && clicks == 0);
+    box.close();
+    settle(app);
+  }
+  if (kind == Kind::VGA) {
+    auto has = [&] (uint32_t c) { return memchr(out.palette, VGAQuantizer::pack(rgb(c)), 16) != nullptr; };
+    CHECK(!has(0xaa55ff));
+    app.setExtraColors({ 0xaa55ff, 0x55aaff });
+    CHECK(has(0xaa55ff) && has(0x55aaff));
+    app.setExtraColors({ });
+    CHECK(!has(0xaa55ff));
+  }
   demoValues.theme = 0;
   demoValues.section = 0;
   app.setTheme(Themes::Midnight);
@@ -436,6 +462,48 @@ static void features()
   app.touch(0, TouchAction::Down, 5, 5, now); CHECK(!app.focus()); app.touch(0, TouchAction::Up, 5, 5, now);
   page.clear(); settle(app);
 
+  // shortcuts of the application
+  {
+    auto & field = page.add<TextField>("Name"); run(50);
+    KeyPress space { Key::Space }, f1 { Key::F1 }, a { Key::Character, "a" }, ctrlA { Key::Character, "a", false, true };
+    CHECK(a.is('a') && !a.is('b') && !ctrlA.is('a') && !space.is(' '));
+    CHECK(!app.shortcut(space));
+    int keys = 0;
+    app.onKey([&] (KeyPress const & k) { ++keys; return k.key != Key::F1; });
+    CHECK(app.shortcut(space) && app.shortcut(a) && keys == 2 && !app.shortcut(f1) && keys == 3);
+    app.edit(&field, false); run(50);
+    CHECK(!app.shortcut(space) && !app.shortcut(a) && keys == 3); app.shortcut(f1); CHECK(keys == 4);
+    app.edit(nullptr); run(50); CHECK(app.shortcut(a) && keys == 5);
+    auto & d = app.show<Dialog>("Title", "Text"); settle(app);
+    CHECK(!app.shortcut(space) && !app.shortcut(f1) && keys == 5);
+    d.close(); settle(app); CHECK(app.shortcut(space) && keys == 6);
+    app.toast("Message"); run(300); CHECK(app.shortcut(space) && keys == 7); settle(app);
+    // it may replace itself
+    app.onKey([&] (KeyPress const &) { app.onKey(nullptr); return true; });
+    CHECK(app.shortcut(space) && !app.shortcut(space));
+    page.clear(); settle(app);
+  }
+
+  // button that acts when touched
+  {
+    int down = 0, click = 0;
+    auto & b = page.add<Button>("Play"); auto & c = page.add<Button>("Clear");
+    b.onPress([&] { ++down; }); b.onClick([&] { ++click; });
+    c.onPress([&] { page.clear(); });
+    run(50);
+    auto r = b.screenArea();
+    app.touch(0, TouchAction::Down, r.x + 5, r.y + 5, now); CHECK(down == 1 && click == 0);
+    app.touch(0, TouchAction::Up, r.x + 5, r.y + 5, now); CHECK(down == 1 && click == 1); run(300);
+    app.touch(0, TouchAction::Down, r.x + 5, r.y + 5, now); app.touch(0, TouchAction::Move, r.x + 5, r.y + 200, now); app.touch(0, TouchAction::Up, r.x + 5, r.y + 200, now);
+    CHECK(down == 2 && click == 1); run(300);
+    app.setFocus(b); app.key(Key::Enter, true); CHECK(down == 3 && click == 1); app.key(Key::Enter, false); CHECK(down == 3 && click == 2);
+    b.setEnabled(false); tap(b); CHECK(down == 3 && click == 2);
+    // the function removes the button under the finger
+    r = c.screenArea();
+    app.touch(0, TouchAction::Down, r.x + 5, r.y + 5, now); run(50); app.touch(0, TouchAction::Move, r.x + 9, r.y + 5, now); app.touch(0, TouchAction::Up, r.x + 9, r.y + 5, now); run(300);
+    CHECK(!page.hasChildren());
+  }
+
   // exclusive choices
   static Value<int> choice = 1;
   auto & group = page.add<RadioGroup>(); auto & o0 = group.addOption("a"); auto & o1 = group.addOption("b"); auto & o2 = group.addOption("c");
@@ -592,7 +660,10 @@ static void features()
     list.setRows(100000, [&] (int i, ListRow & r) { ++fills; asked[i] = true; CHECK(r.text.empty()); r.text = std::to_string(i); r.header = i % 10 == 0; }); list.onSelect([&] (int i) { chosen = i; }); list.onHold([&] (int i) { held = i; });
     run(50); CHECK(fills <= 8); int h = list.rowHeight(); auto at = [&] (int y, int ms) { app.touch(0, TouchAction::Down, 100, y, now); run(ms); app.touch(0, TouchAction::Up, 100, y, now); };
     at(h * 2 + 5, 50); CHECK(chosen == 2); at(5, 50); CHECK(chosen == 2); at(h * 3 + 5, 700); CHECK(chosen == 2 && held == 3);
-    list.showRow(99999, false); run(50); CHECK(list.position() == 100000 * h - list.area().h && asked[99999]); CHECK(std::count(asked.begin(), asked.end(), true) < 20);
+    list.setCount(50); list.showRow(49, false); run(50); CHECK(list.position() == 50 * h - list.area().h); list.setCount(100000); list.showRow(70000, false); run(50);
+    CHECK(list.position() == 70001 * h - list.area().h); list.setCount(100000); list.showRow(10, false); list.scrollTo(0, false); run(50); CHECK(list.position() == 0);
+    list.setVisible(false); run(50); list.setCount(100000); list.setVisible(true); list.showRow(500, false); run(50); CHECK(list.position() == 501 * h - list.area().h);
+    asked.assign(100000, false); list.showRow(99999, false); run(50); CHECK(list.position() == 100000 * h - list.area().h && asked[99999]); CHECK(std::count(asked.begin(), asked.end(), true) < 20);
     drag(app, 0, 475, 300, 475, 5, 20); run(50); CHECK(list.position() == 0);
     chosen = -1; app.setFocus(list); for (int i = 0; i < 12; ++i) press(Key::Down); press(Key::Enter); CHECK(chosen == 15);           // 2 + 12, and one title CHECK(chosen * h >= list.m_target && (chosen + 1) * h <= list.m_target + list.area().h); press(Key::Escape);
     run(500); list.scrollTo(0, false); drag(app, 0, 100, 250, 100, 100, 5); CHECK(list.position() > 100); settle(app); list.setCount(3); run(300); CHECK(list.position() == 0); list.setCount(0); run(50); at(20, 50); page.clear(); page.setPadding(10); run(50); }
@@ -627,6 +698,32 @@ static void features()
   while (spring.step(.016f) && steps < 1000) { ++steps; top = std::max(top, spring.value); }
   CHECK(spring.value == 1 && top > 1 && top < 1.05f && steps < 60);
   Spring late; late.target = 1; for (int i = 0; i < 30; ++i) late.step(.1f); CHECK(late.value == 1);
+
+  // mouse wheel: for the control under the pointer, else for the page that contains it
+  {
+    struct Wheel : Widget {
+      int turned = 0; bool takes = true;
+      Size measure(int w) override { return Size { w, 60 }; }
+      void draw(Painter & p) override { p.fill(Area(0, 0, m_area.w, m_area.h), app().color(Role::Card)); }
+      int touchDistance(int x, int y) const override { return rectDistance(x, y); }
+      bool wheelTurned(int steps) override { if (takes) turned += steps; return takes; }
+    };
+    MemoryOutput o2(480, 320, 1, Kind::RGB, 480 * 12);
+    App a2;
+    a2.setOutput(&o2);
+    auto & s = a2.page();
+    auto & w = s.add<Wheel>();
+    for (int i = 0; i < 12; ++i) s.add<Wheel>();
+    settle(a2);
+    auto r = w.screenArea();
+    a2.wheel(r.x + 20, r.y + 20, 2);
+    settle(a2);
+    CHECK(w.turned == 2 && s.position() == 0);
+    w.takes = false;
+    a2.wheel(r.x + 20, r.y + 20, 1);
+    settle(a2);
+    CHECK(w.turned == 2 && s.position() > 0);
+  }
 }
 
 int main(int argc, char * * argv)

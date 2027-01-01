@@ -448,11 +448,74 @@ void App::pollMouse()
 }
 
 
+// the key as App::onKey() receives it. False for the keys that have no name there (SHIFT, CTRL...)
+static bool toKeyPress(VirtualKeyItem const & item, KeyPress & press)
+{
+  press.shift = item.SHIFT;
+  press.ctrl  = item.CTRL && !item.RALT;
+  press.alt   = item.LALT;
+  switch (item.vk) {
+    case VK_TAB:         press.key = item.SHIFT ? Key::BackTab : Key::Tab; return true;
+    case VK_LEFT:
+    case VK_KP_LEFT:     press.key = Key::Left;      return true;
+    case VK_RIGHT:
+    case VK_KP_RIGHT:    press.key = Key::Right;     return true;
+    case VK_UP:
+    case VK_KP_UP:       press.key = Key::Up;        return true;
+    case VK_DOWN:
+    case VK_KP_DOWN:     press.key = Key::Down;      return true;
+    case VK_RETURN:
+    case VK_KP_ENTER:    press.key = Key::Enter;     return true;
+    case VK_SPACE:       press.key = Key::Space;     return true;
+    case VK_BACKSPACE:   press.key = Key::Backspace; return true;
+    case VK_DELETE:
+    case VK_KP_DELETE:   press.key = Key::Delete;    return true;
+    case VK_ESCAPE:      press.key = Key::Escape;    return true;
+    case VK_PAGEUP:
+    case VK_KP_PAGEUP:   press.key = Key::PageUp;    return true;
+    case VK_PAGEDOWN:
+    case VK_KP_PAGEDOWN: press.key = Key::PageDown;  return true;
+    case VK_HOME:
+    case VK_KP_HOME:     press.key = Key::Home;      return true;
+    case VK_END:
+    case VK_KP_END:      press.key = Key::End;       return true;
+    default:
+      break;
+  }
+  if (item.vk >= VK_F1 && item.vk <= VK_F12) {
+    press.key = (Key) ((int) Key::F1 + item.vk - VK_F1);
+    return true;
+  }
+  // with CTRL the ASCII code is a control character, or there is none
+  char c = item.ASCII;
+  if (item.vk >= VK_a && item.vk <= VK_z)
+    c = 'a' + (item.vk - VK_a);
+  else if (item.vk >= VK_A && item.vk <= VK_Z)
+    c = 'A' + (item.vk - VK_A);
+  else if (item.vk >= VK_0 && item.vk <= VK_9)
+    c = '0' + (item.vk - VK_0);
+  if ((uint8_t) c < 0x20 || c == 0x7f)
+    return false;
+  press.key = Key::Character;
+  press.text[codePageToUTF8(&c, 1, press.text, 1252)] = 0;
+  return true;
+}
+
+
 void App::pollKeyboard()
 {
   auto keyboard = PS2Controller::keyboard();
   VirtualKeyItem item;
   while (keyboard && keyboard->virtualKeyAvailable() > 0 && keyboard->getNextVirtualKey(&item, 0)) {
+    KeyPress press { };
+    if (!item.down)
+      m_lastKey = -1;
+    else if (toKeyPress(item, press)) {
+      press.repeated = m_lastKey == item.vk;
+      m_lastKey      = item.vk;
+      if (shortcut(press))
+        continue;
+    }
     Key k;
     switch (item.vk) {
       case VK_TAB:        k = item.SHIFT ? Key::BackTab : Key::Tab; break;

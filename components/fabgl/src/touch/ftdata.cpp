@@ -138,6 +138,8 @@ void ListView::showRow(int index, bool animated)
     scrollTo(y, animated);
   else if (y + rowHeight() > position() + viewHeight())
     scrollTo(y + rowHeight() - viewHeight(), animated);
+  // the height of the list or of its content isn't known yet
+  m_rowToShow = app().m_layout ? index : -1;
 }
 
 
@@ -156,6 +158,8 @@ void ListView::layout()
       s.index = -1;
   }
   Scroll::layout();
+  if (m_rowToShow >= 0)
+    showRow(m_rowToShow, false);
 }
 
 

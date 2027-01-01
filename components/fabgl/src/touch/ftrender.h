@@ -143,6 +143,7 @@ enum class Icon : uint8_t {
   Home, Sliders, Lamp, Fan, Lock, Music, Wifi, Check, Close, Plus, Minus, Back, Forward, Menu, Sun,
   Up, Down, Gear, Bell, Search, Heart, Star, Trash, Edit, User, Power, Play, Pause, Stop, Clock, Calendar, Info, Warning, Moon,
   Drop, Palette, Shift, Backspace, Return, Eye, KeyboardDown, Microphone, Record,
+  Previous, Next, List, Notes, Mixer, Folder,
   None = 255
 };
 

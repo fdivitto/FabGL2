@@ -793,6 +793,7 @@ void Scroll::drop(float speed)
 void Scroll::scrollTo(int y, bool animated)
 {
   m_target = minOf(maxOf(y, 0), maxPosition());
+  m_rowToShow = -1;
   m_speed  = 0;
   if (animated) {
     m_state = State::Target;

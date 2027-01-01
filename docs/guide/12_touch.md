@@ -21,7 +21,7 @@ Which one to choose:
   file dialogs, or boards without PSRAM.
 
 They can't be on the screen together: choose one for each application. All the controls are in the app @ref app_TouchUI
-"TouchUI"; @ref app_ChordFinder "ChordFinder" is a complete application made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
+"TouchUI"; @ref app_ChordFinder "ChordFinder" and @ref app_SongPlayer "SongPlayer" are complete applications made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
 the <a href="FabTouch_Reference.pdf">FabTouch Reference</a> (PDF) describes every class, with an example and its picture.
 
 
@@ -302,6 +302,24 @@ Two fingers work two controls at the same time (on the FNK0104S not when they ar
 @ref fabgl::touch::Widget "Widget::setTooltip()" shows a text when the mouse stays over a control, or with a long press. @ref fabgl::touch::App::onBack "App::onBack()" is called by ESC
 when there is nothing to close.
 
+@ref fabgl::touch::App::onKey "App::onKey()" gives every key to the application before the controls: letters, digits, F1...F12, and the pedals for
+page turning, which send PAGE UP and PAGE DOWN. It is the place for the shortcuts:
+
+```cpp
+app.onKey([] (KeyPress const & k) {
+  if (k.key == Key::Space && !k.repeated)
+    play();
+  else if (k.key == Key::F1)
+    showHelp();
+  else
+    return false;       // not a shortcut: it goes to the controls
+  return true;
+});
+```
+
+A button calls @ref fabgl::touch::Button::onClick "onClick()" when the finger leaves it. For a command that must be in time, such as play or stop, use
+@ref fabgl::touch::Button::onPress "onPress()".
+
 
 # New controls {#touch_custom}
 
@@ -339,7 +357,8 @@ private:
   `startAnimation()` and redefine `animate()`. The sources of the included controls (`ftcontrols.cpp`, `ftbasic.cpp`) are good examples.
 
 `clock.h` in the app @ref app_TouchUI "TouchUI" is a complete one, which follows a Value. `views.h` in the app @ref app_ChordFinder
-"ChordFinder" has bigger ones: a chord chart that grows while it is written, made from fabgl::touch::ListView, and texts in fonts of its own.
+"ChordFinder" has bigger ones: a chord chart that grows while it is written, made from fabgl::touch::ListView, and texts in fonts of its own. The ones of
+@ref app_SongPlayer "SongPlayer" are mixer strips moved with more fingers, and notes that scroll with the music.
 
 
 # How it draws, memory and speed {#touch_speed}

@@ -24,46 +24,83 @@
  */
 
 
-#include "esp_heap_caps.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 
+#include <algorithm>
+
+#include "digits.h"
+#include "engine.h"
 #include "songs.h"
 #include "views.h"
 
-using fabgl::SongState;
+
+using ft::Align;
+using ft::Area;
+using ft::Icon;
+using ft::Painter;
+using ft::RGB565;
+using ft::Role;
+using ft::TextStyle;
 
 
-Ink trackInk(int track)
+static constexpr int TracksColors = 7;
+
+// for the VGA only 00, 55, AA, FF
+static uint32_t const TrackTFT[TracksColors] = { 0xff981e, 0x4a9eff, 0x3edc88, 0xa482ff, 0xffde5a, 0xff5458, 0xaeb7c8 };
+static uint32_t const TrackVGA[TracksColors] = { 0xffaa00, 0x55aaff, 0x55ff55, 0xaa55ff, 0xffff55, 0xff5555, 0xaaaaaa };
+
+static constexpr uint32_t ChosenTFT = 0x4c2e10;
+static constexpr uint32_t ChosenVGA = 0x550000;
+
+
+RGB565 trackColor(int track)
 {
-  static Ink const Inks[] = { Accent, Blue, Green, Violet, Yellow, Red, Soft };
-  return Inks[track % 7];
+  return ft::rgb((ft::App::instance()->isVGA() ? TrackVGA : TrackTFT)[track % TracksColors]);
+}
+
+
+RGB565 chosenColor()
+{
+  return ft::rgb(ft::App::instance()->isVGA() ? ChosenVGA : ChosenTFT);
+}
+
+
+std::vector<uint32_t> extraColors()
+{
+  std::vector<uint32_t> r(TrackVGA, TrackVGA + TracksColors);
+  r.push_back(ChosenVGA);
+  return r;
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// texts
+// StateButton
 
 
-void Label::paint(Surface & s)
+void StateButton::set(char const * text, bool on, Role role)
 {
-  s.fill(Background);
-  auto & f = fontAt(H >= 44 ? UI18 : UI15);
-  s.text(4, middle(0, H, f), m_text, f, Soft, Background);
+  setText(text);
+  if (role != m_role)
+    setRole(role);
+  if (on != checked())
+    setChecked(on);
 }
 
 
-void TextLine::set(std::string const & text)
+// the space is shared equally, the texts change
+ft::Size StateButton::measure(int)
 {
-  if (text != m_text) {
-    m_text = text;
-    refresh();
-  }
+  return ft::Size { dp(38), dp(38) };
 }
 
 
-void TextLine::paint(Surface & s)
+void StateButton::clicked()
 {
-  s.fill(Background);
-  s.textInRect(4, 0, W - 8, H, m_text.c_str(), H >= 34 ? UI18 : UI15, Soft, Background);
+  // the function may replace itself
+  if (auto f = m_onClick)
+    f();
 }
 
 
@@ -71,61 +108,53 @@ void TextLine::paint(Surface & s)
 // Header
 
 
+void Header::setSong(std::string const & title, std::string const & details)
+{
+  if (title != m_title || details != m_details) {
+    m_title   = title;
+    m_details = details;
+    invalidate();
+  }
+}
+
+
 void Header::setMessage(std::string const & text)
 {
   if (text != m_message) {
     m_message = text;
-    refresh();
+    invalidate();
   }
 }
 
 
-void Header::setPlace(int index, int count)
+void Header::setInfo(std::string const & text)
 {
-  m_index = index;
-  m_count = count;
-}
-
-
-void Header::tick()
-{
-  char t[48] = "";
-  if (engine.isMIDI()) {
-    int bar, beat;
-    engine.file().barAt(engine.tick(), &bar, &beat);
-    snprintf(t, sizeof(t), "%.0f BPM  ·  %d.%d", engine.tempo(), bar + 1, beat + 1);
-  } else if (engine.isMOD())
-    snprintf(t, sizeof(t), "%.0f BPM  ·  %d:%02d", engine.tempo(), engine.mod().order() + 1, engine.mod().row());
-  if (m_info != t) {
-    m_info = t;
-    refresh(W - infoWidth(), 0, infoWidth(), H);
+  if (text != m_info) {
+    m_info = text;
+    invalidate(Area(m_area.w - infoWidth(), 0, infoWidth(), m_area.h));
   }
 }
 
 
-void Header::paint(Surface & s)
+ft::Size Header::measure(int width)
 {
-  s.fill(Background);
-  bool big   = H >= 44;
-  int  w     = W - infoWidth() - 18;
-  int  x     = 12;
-  auto title = engine.loaded() ? engine.title() : "No song";
-  auto & f   = fontAt(big ? UI22 : UI18);
-  std::string sub = engine.details();
-  if (m_index >= 0 && m_count > 1)
-    sub = std::to_string(m_index + 1) + "/" + std::to_string(m_count) + (sub.empty() ? "" : " · " + sub);
-  if (!m_message.empty())
-    sub = m_message;
-  Ink subInk = m_message.empty() ? Dim : Red;
-  if (big) {
-    s.text(x, 24, fitText(title, w, f).c_str(), f, Text, Background);
-    s.text(x, 43, fitText(sub, w, fontAt(UI15)).c_str(), fontAt(UI15), subInk, Background);
-  } else {
-    s.text(x, 16, fitText(title, w, f).c_str(), f, Text, Background);
-    s.text(x, 31, fitText(sub, w, fontAt(UI15)).c_str(), fontAt(UI15), subInk, Background);
-  }
-  auto & fi = fontAt(big ? UI18 : UI15);
-  s.text(W - 12, middle(0, H, fi), m_info.c_str(), fi, Accent, Background, Align::Right);
+  return ft::Size { width, dp(36) };
+}
+
+
+void Header::draw(Painter & painter)
+{
+  auto & a     = app();
+  auto & title = a.font(TextStyle::Strong), & small = a.font(TextStyle::Small);
+  int w = m_area.w - infoWidth() - dp(8);
+  int y = (m_area.h - title.lineHeight - small.lineHeight) / 2;
+  painter.textIn(Area(dp(4), y, w, title.lineHeight), m_title.c_str(), title, a.color(Role::Text));
+  y += title.lineHeight;
+  if (m_message.empty())
+    painter.textIn(Area(dp(4), y, w, small.lineHeight), m_details.c_str(), small, a.color(Role::Dim));
+  else
+    painter.textIn(Area(dp(4), y, w, small.lineHeight), m_message.c_str(), small, a.color(Role::Danger));
+  painter.textIn(Area(m_area.w - infoWidth(), 0, infoWidth() - dp(4), m_area.h), m_info.c_str(), a.font(TextStyle::Strong), a.color(Role::Accent), Align::Right);
 }
 
 
@@ -136,38 +165,48 @@ void Header::paint(Surface & s)
 void Rail::select(int index)
 {
   if (m_index != index) {
+    invalidate(item(m_index));
     m_index = index;
-    refresh();
+    invalidate(item(m_index));
   }
 }
 
 
-void Rail::paint(Surface & s)
+ft::Size Rail::measure(int)
 {
-  static Icon const         Icons[5] = { Icon::List, Icon::Roll, Icon::Sliders, Icon::Stage, Icon::Gear };
-  static char const * const Names[5] = { "Songs", "Player", "Mixer", "Live", "Setup" };
-  s.fill(Card);
-  bool big = W >= 60;
-  int  h   = H / 5;
-  for (int i = 0; i < 5; ++i) {
-    bool sel = i == m_index;
-    int  y   = i * h;
-    if (sel) {
-      s.rect(0, y, W, h, AccentDark);
-      s.rect(0, y, 4, h, Accent);
+  return ft::Size { dp(52), dp(52) * Count };
+}
+
+
+void Rail::draw(Painter & painter)
+{
+  static Icon const         Icons[Count] = { Icon::List, Icon::Notes, Icon::Mixer, Icon::Microphone, Icon::Gear };
+  static char const * const Names[Count] = { "Songs", "Player", "Mixer", "Live", "Setup" };
+  auto & a    = app();
+  auto & font = a.font(TextStyle::Small);
+  painter.fill(Area(0, 0, m_area.w, m_area.h), a.color(Role::Card));
+  for (int i = 0; i < Count; ++i) {
+    auto r = item(i);
+    if (!painter.visible(r))
+      continue;
+    bool chosen = i == m_index;
+    if (chosen) {
+      painter.fill(r, chosenColor());
+      painter.fill(Area(r.x, r.y, dp(3), r.h), a.color(Role::Accent));
     }
-    Ink back = sel ? AccentDark : Card;
-    drawIcon(s, Icons[i], W / 2, y + h / 2 - (big ? 11 : 9), big ? 26 : 20, sel ? Accent : Soft, back);
-    auto & f = fontAt(big ? UI18 : UI15);
-    s.text(W / 2, y + h / 2 + (big ? 24 : 20), Names[i], f, sel ? Accent : Soft, back, Align::Center);
+    auto color = a.color(chosen ? Role::Accent : Role::Dim);
+    int  size  = dp(24), y = r.y + (r.h - size - font.lineHeight) / 2;
+    painter.icon((r.w - size) / 2, y, Icons[i], size, color);
+    painter.textIn(Area(0, y + size, r.w, font.lineHeight), Names[i], font, color, Align::Center);
   }
 }
 
 
-void Rail::touchDown(int x, int y)
+void Rail::pressed(int, int y)
 {
+  int i = fabgl::iclamp(y * Count / std::max(1, m_area.h), 0, Count - 1);
   if (onSelect)
-    onSelect(iclamp(y * 5 / H, 0, 4));
+    onSelect(i);
 }
 
 
@@ -175,70 +214,228 @@ void Rail::touchDown(int x, int y)
 // Timeline
 
 
-int Timeline::knobX(float position) const
+void Timeline::setSong(float duration, std::vector<float> const & marks)
 {
-  float d = engine.duration();
-  return 8 + (d > 0 ? (int) (fminf(position / d, 1) * (W - 16)) : 0);
+  m_duration = duration;
+  m_marks    = marks;
+  m_drag     = -1;
+  m_loopTo   = 0;
+  m_position = 0;
+  m_lastX    = knobX(0);
+  m_lastSec  = 0;
+  invalidate();
 }
 
 
-void Timeline::tick()
+void Timeline::setLoop(float from, float to)
+{
+  if (from != m_loopFrom || to != m_loopTo) {
+    m_loopFrom = from;
+    m_loopTo   = to;
+    invalidate();
+  }
+}
+
+
+void Timeline::setPosition(float seconds)
+{
+  m_position = seconds;
+  update();
+}
+
+
+void Timeline::update()
 {
   int x = knobX(shown()), sec = (int) shown();
+  if (x != m_lastX) {
+    int r = dp(8) + 1;
+    invalidate(Area(std::min(x, m_lastX) - r, lineY() - r, abs(x - m_lastX) + 2 * r, 2 * r));
+  }
   if (sec != m_lastSec)
-    refresh();
-  else if (x != m_lastX)
-    refresh(imin(x, m_lastX) - 9, H / 2 - 4, abs(x - m_lastX) + 19, H / 2 + 4);
+    invalidate(Area(0, 0, dp(60), lineY() - dp(8)));
   m_lastX   = x;
   m_lastSec = sec;
 }
 
 
-void Timeline::paint(Surface & s)
+int Timeline::knobX(float seconds) const
 {
-  s.fill(Background);
-  int  y = H * 7 / 10, x = knobX(shown());
+  int margin = dp(8);
+  return margin + (m_duration > 0 ? (int) (std::clamp(seconds / m_duration, 0.0f, 1.0f) * (m_area.w - 2 * margin)) : 0);
+}
+
+
+ft::Size Timeline::measure(int width)
+{
+  return ft::Size { std::min(width, dp(100)), dp(42) };
+}
+
+
+void Timeline::draw(Painter & painter)
+{
+  auto & a    = app();
+  auto & font = a.font(TextStyle::Strong);
+  int  y = lineY(), x = knobX(shown()), margin = dp(6), line = dp(5);
   char t[16];
-  auto time = [&](float v) {
+  auto time = [&] (float v) {
     snprintf(t, sizeof(t), "%d:%02d", (int) v / 60, (int) v % 60);
     return t;
   };
-  auto & f = fontAt(H >= 50 ? UI22 : UI18);
-  s.text(6, H * 4 / 10, time(shown()), f, m_drag >= 0 ? Accent : Text, Background);
-  s.text(W - 6, H * 4 / 10, time(engine.duration()), f, Dim, Background, Align::Right);
-  s.roundRect(6, y - 3, W - 12, 6, 3, Raised, Background);
-  if (engine.isMIDI()) {
-    if (engine.loopEnd()) {
-      int a = knobX(engine.file().seconds(engine.loopStart())), b = knobX(engine.file().seconds(engine.loopEnd()));
-      s.rect(a, y - 7, b - a, 14, AccentDark);
-    }
-    s.rect(6, y - 3, x - 6, 6, Accent);
-    for (auto & p : engine.sections())
-      s.rect(knobX(engine.file().seconds(p.tick)), y - 6, 1, 12, Soft);
-  } else
-    s.rect(6, y - 3, x - 6, 6, Accent);
-  s.circle(x, y, 8, Text, Background);
+  Area top(margin, 0, m_area.w - 2 * margin, y - dp(8));
+  painter.textIn(top, time(shown()), font, a.color(m_drag >= 0 ? Role::Accent : Role::Text));
+  painter.textIn(top, time(m_duration), font, a.color(Role::Dim), Align::Right);
+  if (m_loopTo > 0)
+    painter.fill(Area(knobX(m_loopFrom), y - dp(7), knobX(m_loopTo) - knobX(m_loopFrom), 2 * dp(7)), chosenColor());
+  painter.fillRound(Area(margin, y - line / 2, m_area.w - 2 * margin, line), line / 2, a.color(Role::Raised));
+  painter.fillRound(Area(margin, y - line / 2, x - margin, line), line / 2, a.color(Role::Accent));
+  for (auto m : m_marks)
+    painter.fill(Area(knobX(m), y - dp(5), 1, 2 * dp(5)), a.color(Role::Dim));
+  painter.circle(x, y, dp(8), a.color(Role::Text));
 }
 
 
-void Timeline::touchDown(int x, int y)
+void Timeline::pressed(int x, int y)
 {
-  touchMove(x, y);
+  moved(x, y);
+  invalidate(Area(0, 0, dp(60), lineY() - dp(8)));
 }
 
 
-void Timeline::touchMove(int x, int y)
+void Timeline::moved(int x, int)
 {
-  m_drag = fmaxf(0, fminf(1, (x - 8.0f) / (W - 16))) * engine.duration();
-  refresh();
+  int margin = dp(8);
+  m_drag = std::clamp((x - margin) / (float) std::max(1, m_area.w - 2 * margin), 0.0f, 1.0f) * m_duration;
+  update();
 }
 
 
-void Timeline::touchUp(int x, int y)
+void Timeline::released(int, int)
 {
-  engine.seek(m_drag);
+  float to = m_drag;
+  canceled();
+  if (to >= 0 && m_duration > 0) {
+    setPosition(to);
+    if (onSeek)
+      onSeek(to);
+  }
+}
+
+
+void Timeline::canceled()
+{
   m_drag = -1;
-  refresh();
+  update();
+  invalidate(Area(0, 0, dp(60), lineY() - dp(8)));
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// ValueStepper
+
+
+void ValueStepper::setText(std::string const & text)
+{
+  if (text != m_text) {
+    m_text = text;
+    invalidate();
+  }
+}
+
+
+ft::Size ValueStepper::measure(int)
+{
+  return ft::Size { dp(38), dp(38) };
+}
+
+
+int ValueStepper::focusRadius() const
+{
+  return dp(std::min<int>(app().theme().radius, 19));
+}
+
+
+void ValueStepper::draw(Painter & painter)
+{
+  auto & a    = app();
+  int  w = m_area.w, h = m_area.h, side = w * 3 / 10, size = dp(18);
+  painter.fillRound(Area(0, 0, w, h), focusRadius(), a.color(Role::Raised));
+  for (int i : { -1, 1 }) {
+    Area b(i < 0 ? 0 : w - side, 0, side, h);
+    if (m_side == i)
+      painter.fillRound(b, focusRadius(), a.color(Role::Accent));
+    painter.icon(b.x + (b.w - size) / 2, (h - size) / 2, i < 0 ? Icon::Minus : Icon::Plus, size, a.color(m_side == i ? Role::OnAccent : Role::Text));
+  }
+  auto & small = a.font(TextStyle::Small), & value = a.font(TextStyle::Strong);
+  int  y = (h - small.lineHeight - value.lineHeight) / 2;
+  painter.textIn(Area(side, y, w - 2 * side, small.lineHeight), m_name, small, a.color(Role::Dim), Align::Center);
+  painter.textIn(Area(side, y + small.lineHeight, w - 2 * side, value.lineHeight), m_text.c_str(), value, a.color(Role::Text), Align::Center);
+}
+
+
+void ValueStepper::step(int direction)
+{
+  if (onStep)
+    onStep(direction);
+}
+
+
+void ValueStepper::pressed(int x, int)
+{
+  int side = m_area.w * 3 / 10;
+  m_side = x < side ? -1 : (x >= m_area.w - side ? 1 : 0);
+  invalidate();
+  if (m_side) {
+    m_time = .5f;
+    startAnimation();
+    step(m_side);
+  }
+}
+
+
+bool ValueStepper::wheelTurned(int steps)
+{
+  step(-steps);
+  return true;
+}
+
+
+void ValueStepper::released(int x, int y)
+{
+  if (!m_side && rectDistance(x, y) == 0 && onReset)
+    onReset();
+  canceled();
+}
+
+
+void ValueStepper::canceled()
+{
+  m_side = 0;
+  invalidate();
+}
+
+
+bool ValueStepper::animate(float seconds)
+{
+  if (!m_side || !m_repeat)
+    return false;
+  m_time -= seconds;
+  if (m_time <= 0) {
+    m_time = .08f;
+    step(m_side);
+  }
+  return true;
+}
+
+
+bool ValueStepper::keyPressed(ft::Key key)
+{
+  if (key == ft::Key::Left || key == ft::Key::Right)
+    step(key == ft::Key::Left ? -1 : 1);
+  else if (key == ft::Key::Enter && onReset)
+    onReset();
+  else
+    return false;
+  return true;
 }
 
 
@@ -246,10 +443,28 @@ void Timeline::touchUp(int x, int y)
 // SongView
 
 
+ft::Size SongView::measure(int width)
+{
+  return ft::Size { width, dp(80) };
+}
+
+
+void SongView::clear()
+{
+  m_kind = Kind::None;
+  m_notes.clear();
+  invalidate();
+}
+
+
 void SongView::songChanged()
 {
-  m_order = m_row = m_playX = -1;
+  clear();
+  m_order = m_row = m_playX = m_firstBar = -1;
+  if (engine.isMOD())
+    m_kind = Kind::MOD;
   if (engine.isMIDI()) {
+    m_kind = Kind::MIDI;
     auto & file = engine.file();
     m_minKey = 127;
     m_maxKey = 0;
@@ -261,8 +476,8 @@ void SongView::songChanged()
       if (c.drums)
         m_drums = true;
       else {
-        m_minKey = imin(m_minKey, c.minKey);
-        m_maxKey = imax(m_maxKey, c.maxKey);
+        m_minKey = std::min<int>(m_minKey, c.minKey);
+        m_maxKey = std::max<int>(m_maxKey, c.maxKey);
       }
     }
     if (m_minKey > m_maxKey) {
@@ -274,141 +489,77 @@ void SongView::songChanged()
       ++m_maxKey;
       --m_minKey;
     }
-    m_bars     = W >= 500 ? 4 : 2;
-    m_firstBar = -1;
-    setWindow();
   }
-  refresh();
+  m_off = offTracks();
+  tick();
+}
+
+
+void SongView::layout()
+{
+  // the size may have changed
+  if (m_kind == Kind::MIDI)
+    setWindow(true);
 }
 
 
 // the window doesn't scroll: it moves of m_bars bars when the song reaches its end
-void SongView::setWindow()
+void SongView::setWindow(bool always)
 {
+  if (m_area.empty())
+    return;
+  m_bars = app().wide() ? 4 : 2;
   int bar, beat;
   auto & file = engine.file();
   file.barAt(engine.tick(), &bar, &beat);
   int first = bar / m_bars * m_bars;
-  if (first != m_firstBar) {
+  if (always || first != m_firstBar) {
     m_firstBar = first;
     m_start    = file.barTick(first);
     m_end      = file.barTick(first + m_bars);
-    refresh();
+    findNotes();
+    invalidate();
   }
 }
 
 
 int SongView::tickX(uint32_t tick) const
 {
-  return tick <= m_start ? 0 : (int) ((int64_t) (tick - m_start) * W / imax(1, m_end - m_start));
+  return tick <= m_start ? 0 : (int) ((int64_t) (tick - m_start) * m_area.w / std::max<int64_t>(1, m_end - m_start));
 }
 
 
-void SongView::tick()
+int SongView::keyY(int key) const
 {
-  if (engine.isMIDI()) {
-    setWindow();
-    int x = tickX(engine.tick());
-    if (x != m_playX) {
-      int a = m_playX < 0 ? x : imin(x, m_playX), b = imax(x, m_playX);
-      m_playX = x;
-      if (b - a < W / 4)
-        refresh(a - 1, 0, b - a + 3, H);
-      else
-        refresh();
-    }
-  } else if (engine.isMOD()) {
-    int order = engine.mod().order(), row = engine.mod().row();
-    int n     = rowsShown();
-    if (order != m_order || row / n != m_row / n)
-      refresh();
-    else if (row != m_row) {
-      int h = rowHeight(), a = m_row % n, b = row % n;
-      if (abs(a - b) == 1)
-        refresh(0, TITLE + imin(a, b) * h, W, 2 * h);
-      else {
-        refresh(0, TITLE + a * h, W, h);
-        refresh(0, TITLE + b * h, W, h);
-      }
-    }
-    m_order = order;
-    m_row   = row;
-  }
+  int rollH = m_area.h - drumsHeight() - topHeight();
+  return topHeight() + (m_maxKey - key) * rollH / (m_maxKey - m_minKey + 1);
 }
 
 
-void SongView::paint(Surface & s)
+// what the notes of the window look like: draw() is called for every strip
+void SongView::findNotes()
 {
-  if (engine.isMIDI())
-    paintRoll(s);
-  else if (engine.isMOD())
-    paintPattern(s);
-  else
-    s.fill(Card);
-}
+  struct Started { uint32_t tick; uint8_t channel; uint8_t key; };
+  std::vector<Started> started;
+  m_notes.clear();
 
-
-void SongView::paintRoll(Surface & s)
-{
-  auto & file = engine.file();
-  int drumsH  = m_drums ? H / 6 : 0;
-  int rollH   = H - drumsH - 18;
-  s.fill(Background);
-  s.rect(0, 0, W, H, Card);
-
-  // octaves
-  auto keyY = [&](int key) { return 18 + (int) ((int64_t) (m_maxKey - key) * rollH / (m_maxKey - m_minKey + 1)); };
-  for (int k = (m_minKey + 11) / 12 * 12; k <= m_maxKey; k += 12)
-    s.rect(0, keyY(k - 1), W, 1, Raised);
-  if (drumsH)
-    s.rect(0, H - drumsH - 1, W, 1, Line);
-
-  // repeated part
-  if (engine.loopEnd() && engine.loopStart() < m_end && engine.loopEnd() > m_start) {
-    int a = tickX(engine.loopStart()), b = imin(W, tickX(engine.loopEnd()));
-    s.rect(a, 0, b - a, 18, AccentDark);
-  }
-
-  // bars and beats
-  for (int b = 0; b < m_bars; ++b) {
-    uint32_t t1 = file.barTick(m_firstBar + b), t2 = file.barTick(m_firstBar + b + 1);
-    uint32_t step = imax(1, file.beatTicks(t1));
-    for (uint32_t t = t1; t < t2; t += step)
-      s.rect(tickX(t), t == t1 ? 0 : 18, 1, H, t == t1 ? Dim : Raised);
-    char n[16];
-    snprintf(n, sizeof(n), "%d", m_firstBar + b + 1);
-    if (m_firstBar + b < file.barsCount()) {
-      int  x  = tickX(t1) + 5;
-      bool in = engine.loopEnd() && t1 >= engine.loopStart() && t1 < engine.loopEnd();
-      s.text(x, 14, n, fontAt(UI15), Soft, in ? AccentDark : Card);
-    }
-  }
-
-  // notes: the ones that start before the window too
-  static uint32_t * started = nullptr;       // tick + 1 for each channel and key
-  if (!started)
-    started = (uint32_t *) heap_caps_malloc_prefer(16 * 128 * sizeof(uint32_t), 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_8BIT);
-  if (!started)
-    return;
-  memset(started, 0, 16 * 128 * sizeof(uint32_t));
-  auto & tracks = engine.tracks();
   uint8_t track[16] = { };
+  auto & tracks = engine.tracks();
   for (int i = 0; i < (int) tracks.size(); ++i)
     track[tracks[i].index] = i;
-  int noteH = imax(3, rollH / (m_maxKey - m_minKey + 1));
+  int const noteH = std::max(dp(3), (m_area.h - drumsHeight() - topHeight()) / (m_maxKey - m_minKey + 1));
 
-  auto note = [&](int ch, int key, uint32_t t1, uint32_t t2) {
-    if (t2 <= m_start || t1 >= m_end)
+  auto note = [&] (Started const & s, uint32_t end) {
+    if (end <= m_start || s.tick >= m_end)
       return;
-    int  x1  = tickX(t1), x2 = imin(W, tickX(t2));
-    auto & strip = engine.strip(track[ch]);
-    bool off = strip.mute || strip.gain == 0;
-    s.rect(x1, keyY(key), imax(3, x2 - x1 - 1), noteH, off ? Line : trackInk(track[ch]));
+    int x1 = tickX(s.tick), x2 = std::min(m_area.w, tickX(end));
+    m_notes.push_back({ (int16_t) x1, (int16_t) keyY(s.key), (int16_t) std::max(3, x2 - x1 - 1), (uint8_t) noteH, track[s.channel] });
   };
 
-  uint32_t from = file.barTick(imax(0, m_firstBar - 4));
-  int      n    = file.eventsCount();
-  for (int i = file.find(from); i < n; ++i) {
+  // the notes that start before the window too
+  auto & file = engine.file();
+  int const n = file.eventsCount(), drumsH = drumsHeight(), size = dp(4);
+  for (int i = file.find(file.barTick(std::max(0, m_firstBar - 4))); i < n; ++i) {
     auto & e  = file.event(i);
     int    ch = e.status & 15, type = e.status >> 4;
     if (e.tick >= m_end)
@@ -419,150 +570,508 @@ void SongView::paintRoll(Surface & s)
     if (file.channel(ch).drums) {
       if (on && e.tick >= m_start) {
         // drums from the low ones to the cymbals
-        int k = iclamp(e.data1, 35, 82);
-        int y = H - 5 - (k - 35) * (drumsH - 8) / 47;
-        s.rect(tickX(e.tick), y, 4, 4, engine.strip(track[ch]).mute ? Line : trackInk(track[ch]));
+        int k = fabgl::iclamp(e.data1, 35, 82);
+        int y = m_area.h - size - 1 - (k - 35) * (drumsH - 2 * size) / 47;
+        m_notes.push_back({ (int16_t) tickX(e.tick), (int16_t) y, (int16_t) size, (uint8_t) size, track[ch] });
       }
       continue;
     }
-    auto & t = started[ch * 128 + e.data1];
-    if (t)
-      note(ch, e.data1, t - 1, e.tick);
-    t = on ? e.tick + 1 : 0;
+    auto s = std::find_if(started.begin(), started.end(), [&] (Started const & s) { return s.channel == ch && s.key == e.data1; });
+    if (s != started.end()) {
+      note(*s, e.tick);
+      *s = started.back();
+      started.pop_back();
+    }
+    if (on)
+      started.push_back({ e.tick, (uint8_t) ch, e.data1 });
   }
-  for (int ch = 0; ch < 16; ++ch)
-    for (int k = 0; k < 128; ++k)
-      if (auto t = started[ch * 128 + k])
-        note(ch, k, t - 1, m_end);
-
-  s.rect(tickX(engine.tick()), 0, 2, H, Text);
+  for (auto & s : started)
+    note(s, m_end);
 }
 
 
-int SongView::rowsShown() const
+uint32_t SongView::offTracks() const
 {
-  int n = (H - TITLE) / 17;
-  return n >= 16 ? 16 : 8;
+  uint32_t r = 0;
+  for (int i = 0; i < (int) engine.tracks().size(); ++i) {
+    auto & s = engine.strip(i);
+    if (s.mute || s.gain == 0)
+      r |= 1u << i;
+  }
+  return r;
+}
+
+
+void SongView::tick()
+{
+  if (m_kind == Kind::None || m_area.empty())
+    return;
+  if (auto off = offTracks(); off != m_off) {
+    m_off = off;
+    invalidate();
+  }
+  if (m_kind == Kind::MIDI) {
+    setWindow(false);
+    int x = tickX(engine.tick());
+    if (x != m_playX) {
+      if (m_playX >= 0 && abs(x - m_playX) < m_area.w / 4)
+        invalidate(Area(std::min(x, m_playX), 0, abs(x - m_playX) + dp(2), m_area.h));
+      else
+        invalidate();
+      m_playX = x;
+    }
+  } else {
+    int order = engine.mod().order(), row = engine.mod().row(), n = rowsShown();
+    if (order != m_order || row / n != m_row / n)
+      invalidate();
+    else if (row != m_row)
+      for (int r : { row, m_row })
+        invalidate(Area(0, dp(22) + r % n * rowHeight(), m_area.w, rowHeight()));
+    m_order = order;
+    m_row   = row;
+  }
+}
+
+
+void SongView::draw(Painter & painter)
+{
+  painter.fillRound(Area(0, 0, m_area.w, m_area.h), dp(6), app().color(Role::Card));
+  if (m_kind == Kind::MIDI)
+    drawRoll(painter);
+  else if (m_kind == Kind::MOD)
+    drawPattern(painter);
+}
+
+
+void SongView::drawRoll(Painter & painter)
+{
+  auto & a    = app();
+  auto & file = engine.file();
+  auto & font = a.font(TextStyle::Small);
+  int const w = m_area.w, h = m_area.h, top = topHeight(), drumsH = drumsHeight();
+  auto const line = a.color(Role::Raised), strong = a.color(Role::Dim), off = a.color(Role::Raised);
+  auto const clip = painter.clipArea();
+
+  // octaves
+  for (int k = (m_minKey + 11) / 12 * 12; k <= m_maxKey; k += 12)
+    painter.fill(Area(0, keyY(k - 1), w, 1), line);
+  if (drumsH)
+    painter.fill(Area(0, h - drumsH - 1, w, 1), strong);
+
+  // repeated part
+  uint32_t const from = engine.loopStart(), to = engine.loopEnd();
+  if (to && from < m_end && to > m_start)
+    painter.fill(Area(tickX(from), 0, std::min(w, tickX(to)) - tickX(from), top), chosenColor());
+
+  // bars and beats
+  for (int b = m_firstBar; b < m_firstBar + m_bars; ++b) {
+    uint32_t t1 = file.barTick(b), t2 = file.barTick(b + 1), step = std::max<uint32_t>(1, file.beatTicks(t1));
+    for (uint32_t t = t1; t < t2; t += step)
+      painter.fill(Area(tickX(t), t == t1 ? 0 : top, 1, h), t == t1 ? strong : line);
+    if (b < file.barsCount()) {
+      char n[16];
+      snprintf(n, sizeof(n), "%d", b + 1);
+      painter.textIn(Area(tickX(t1) + dp(5), 0, dp(40), top), n, font, strong);
+    }
+  }
+
+  for (auto & n : m_notes)
+    if (n.x < clip.right() && n.x + n.w > clip.x && n.y < clip.bottom() && n.y + n.h > clip.y)
+      painter.fill(Area(n.x, n.y, n.w, n.h), (m_off >> n.track) & 1 ? off : trackColor(n.track));
+
+  painter.fill(Area(m_playX, 0, dp(2), h), a.color(Role::Text));
 }
 
 
 int SongView::channelsShown() const
 {
-  return imin(engine.mod().tracks(), W / 74);
+  return fabgl::iclamp(m_area.w / dp(74), 1, std::max(1, engine.mod().tracks()));
 }
 
 
-static void noteName(int note, char * dest)
+void SongView::drawPattern(Painter & painter)
 {
-  static char const Names[] = "C-C#D-D#E-F-F#G-G#A-A#B-";
-  dest[0] = Names[(note % 12) * 2];
-  dest[1] = Names[(note % 12) * 2 + 1];
-  dest[2] = '0' + note / 12;
-  dest[3] = 0;
-}
-
-
-void SongView::paintPattern(Surface & s)
-{
+  auto & a   = app();
   auto & mod = engine.mod();
-  int  n = rowsShown(), h = rowHeight(), channels = channelsShown();
-  int  first = mod.row() / n * n, now = mod.row();
-  int  x0 = 34, cw = (W - x0) / channels;
-  auto & f = fontAt(UI15);
-  s.fill(Background);
-  s.rect(0, 0, W, H, Card);
+  auto & font = a.font(TextStyle::Small), & bold = a.font(TextStyle::Strong);
+  int const title = dp(22), left = dp(32), n = rowsShown(), h = rowHeight(), channels = channelsShown(), cw = columnWidth();
+  int const now = std::max(0, m_row), first = now / n * n, pattern = mod.pattern(std::max(0, m_order));
+  char t[24];
+
   for (int c = 0; c < channels; ++c) {
-    bool off = engine.strip(c).mute;
-    char t[24];
-    snprintf(t, sizeof(t), off ? "%d off" : "%d", c + 1);
-    s.rect(x0 + c * cw + 2, 0, cw - 4, TITLE - 4, off ? Raised : trackInk(c));
-    s.textInRect(x0 + c * cw + 2, 0, cw - 4, TITLE - 4, t, UI15, off ? Soft : Background, off ? Raised : trackInk(c));
-  }
-  int  pattern = mod.pattern(mod.order());
-  // columns of a cell
-  bool all = cw >= 96;
-  int  nx  = all ? (cw - 84) / 2 : (cw - 48) / 2;
-  for (int i = 0; i < n; ++i) {
-    int row = first + i, y = TITLE + i * h;
-    if (!s.touches(0, y, W, h))
+    bool off = (m_off >> c) & 1;
+    Area box(left + c * cw + 2, 0, cw - 4, title - dp(3));
+    if (!painter.visible(box))
       continue;
-    bool cur  = row == now;
-    Ink  back = cur ? AccentDark : (row % 4 == 0 ? Raised : Card);
-    s.rect(0, y, W, h - 1, back);
-    char t[16];
+    snprintf(t, sizeof(t), off ? "%d off" : "%d", c + 1);
+    painter.fillRound(box, dp(4), off ? a.color(Role::Raised) : trackColor(c));
+    painter.textIn(box, t, bold, off ? a.color(Role::Dim) : ft::App::textOn(trackColor(c)), Align::Center);
+  }
+
+  // columns of a cell: note, sample, effect
+  bool const all = cw >= dp(92);
+  int const  x1  = (cw - dp(all ? 82 : 50)) / 2, x2 = x1 + dp(30), x3 = x2 + dp(26);
+  for (int i = 0; i < n; ++i) {
+    int  row = first + i;
+    Area r(0, title + i * h, m_area.w, h);
+    if (!painter.visible(r))
+      continue;
+    bool current = row == now;
+    if (current || row % 4 == 0)
+      painter.fill(Area(r.x, r.y, r.w, r.h - 1), current ? chosenColor() : a.color(Role::Raised));
     snprintf(t, sizeof(t), "%02d", row);
-    int  base = middle(y, h, f);
-    s.text(17, base, t, f, cur ? Accent : Dim, back, Align::Center);
+    painter.textIn(Area(0, r.y, left, h), t, font, a.color(current ? Role::Accent : Role::Dim), Align::Center);
     for (int c = 0; c < channels; ++c) {
       auto cell = mod.cell(pattern, row, c);
-      int  x    = x0 + c * cw + nx;
-      bool off  = engine.strip(c).mute;
+      int  x    = left + c * cw;
+      bool off  = (m_off >> c) & 1;
       if (cell.note != 0xFF) {
-        noteName(cell.note, t);
-        s.text(x, base, t, f, off ? Dim : Text, back);
+        static char const Names[] = "C-C#D-D#E-F-F#G-G#A-A#B-";
+        snprintf(t, sizeof(t), "%.2s%d", Names + (cell.note % 12) * 2, cell.note / 12);
+        painter.textIn(Area(x + x1, r.y, dp(30), h), t, font, a.color(off ? Role::Dim : Role::Text));
       } else
-        s.text(x + 6, base, "·", f, Line, back);
+        painter.fill(Area(x + x1 + dp(8), r.y + h / 2, dp(3), 1), a.color(Role::Dim));
       if (cell.sample) {
         snprintf(t, sizeof(t), "%02d", cell.sample);
-        s.text(x + 30, base, t, f, off ? Dim : trackInk(c), back);
+        painter.textIn(Area(x + x2, r.y, dp(24), h), t, font, off ? a.color(Role::Dim) : trackColor(c));
       }
       if (all && (cell.effect || cell.parameter)) {
         snprintf(t, sizeof(t), "%X%02X", cell.effect, cell.parameter);
-        s.text(x + 55, base, t, f, off ? Dim : Soft, back);
+        painter.textIn(Area(x + x3, r.y, dp(30), h), t, font, a.color(Role::Dim));
       }
     }
   }
 }
 
 
-// a touch moves the song: to that bar, or to that row. The titles of the channels: mute
-void SongView::touchUp(int x, int y)
+void SongView::released(int x, int y)
 {
-  if (!inside(x, y))
+  if (rectDistance(x, y) != 0)
     return;
-  if (engine.isMIDI()) {
+  if (m_kind == Kind::MIDI) {
     int  bar, beat;
     auto & file = engine.file();
-    file.barAt(m_start + (uint32_t) ((int64_t) (m_end - m_start) * x / W), &bar, &beat);
+    file.barAt(m_start + (uint32_t) ((int64_t) (m_end - m_start) * x / std::max(1, m_area.w)), &bar, &beat);
     engine.seekTick(file.barTick(bar));
-  } else if (engine.isMOD() && y < TITLE && x >= 34) {
-    int c = (x - 34) * channelsShown() / (W - 34);
-    engine.toggleMute(c);
-    refresh();
+  } else if (m_kind == Kind::MOD && y < dp(22) && x >= dp(32)) {
+    int c = (x - dp(32)) / columnWidth();
+    if (c < channelsShown() && onMute)
+      onMute(c);
   }
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// StripView
+// SongList
 
 
-StripView::StripView(fabgl::uiWindow * parent, int x, int y, int w, int h, bool big)
-  : Widget(parent, x, y, w, h),
-    m_big(big)
+SongList::SongList()
+  : ListView(RowHeight)
 {
-  m_nameH   = big ? 56 : 44;
-  m_buttonY = m_nameH + 2;
-  m_buttonH = big ? 40 : 30;
-  m_faderY  = m_buttonY + m_buttonH + 6;
-  // the button of the effects. Small screens: the volume in dB is in its place while the fader moves
-  m_effectsH = big ? 34 : 28;
-  m_effectsY = h - m_effectsH - 3;
-  m_faderH   = m_effectsY - m_faderY - (big ? 22 : 5);
+  setVisibleRows(1);       // and the free space
+  onDrawRow([this] (int row, Painter & painter, Area const & area) { drawSong(row, painter, area); });
+  onSelect([this] (int row) {
+    int zone = m_zone;
+    m_zone = -1;
+    if (onRow)
+      onRow(row, zone);
+  });
 }
 
 
-void StripView::setTrack(int track)
+void SongList::update()
+{
+  if (count() != (int) rows.size())
+    setCount(rows.size());
+  else
+    invalidate();
+}
+
+
+int SongList::zones(int row) const
+{
+  return state.numbered ? (state.editing ? 3 : 0) : (rows[row].folder ? 0 : 1);
+}
+
+
+void SongList::setDown(int row)
+{
+  int h = dp(RowHeight);
+  for (int i : { m_down, row })
+    if (i >= 0)
+      invalidate(Area(0, i * h - position(), m_area.w, h));
+  m_down = row;
+}
+
+
+void SongList::pressed(int x, int y)
+{
+  ListView::pressed(x, y);
+  int row = (y + position()) / dp(RowHeight);
+  setDown(!ListView::dragging() && row < (int) rows.size() ? row : -1);
+}
+
+
+void SongList::released(int x, int y)
+{
+  int row = m_down;
+  setDown(-1);
+  m_zone = -1;
+  if (row >= 0 && row < (int) rows.size()) {
+    int zone = (m_area.w - dp(8) - x) / zoneWidth();
+    m_zone = zone < zones(row) ? std::max(0, zone) : -1;
+  }
+  ListView::released(x, y);
+}
+
+
+void SongList::canceled()
+{
+  setDown(-1);
+  ListView::canceled();
+}
+
+
+void SongList::draw(Painter & painter)
+{
+  ListView::draw(painter);
+  if (rows.empty())
+    painter.textIn(Area(0, 0, m_area.w, m_area.h), emptyText.c_str(), app().font(TextStyle::Body), app().color(Role::Dim), Align::Center);
+}
+
+
+void SongList::drawSong(int i, Painter & painter, Area const & area)
+{
+  auto & a    = app();
+  auto & row  = rows[i];
+  bool const now = i == state.playing;
+  Area box(0, area.y + dp(2), area.w - dp(8), area.h - dp(4));
+  painter.fillRound(box, dp(8), now ? chosenColor() : a.color(i == selection() || i == m_down ? Role::Raised : Role::Card));
+  if (i == selection() && now)
+    painter.frameRound(box, dp(8), dp(1), a.color(Role::Accent));
+
+  int const z = zoneWidth(), size = dp(20);
+  int right = box.right();
+  auto icon = [&] (int zone, Icon icon, Role role) {
+    painter.icon(box.right() - zone * z - (z + size) / 2, box.y + (box.h - size) / 2, icon, size, a.color(role));
+  };
+  if (int n = zones(i); n == 3) {
+    icon(2, Icon::Up,    i > 0 ? Role::Text : Role::Raised);
+    icon(1, Icon::Down,  i + 1 < (int) rows.size() ? Role::Text : Role::Raised);
+    icon(0, Icon::Close, Role::Danger);
+    right -= 3 * z;
+  } else if (n == 1) {
+    bool in = i < (int) state.inList.size() && state.inList[i];
+    icon(0, in ? Icon::Check : Icon::Plus, in ? Role::Ok : Role::Dim);
+    right -= z;
+  }
+
+  int x = box.x + dp(8);
+  if (state.numbered) {
+    char n[16];
+    snprintf(n, sizeof(n), "%d", i + 1);
+    painter.textIn(Area(x, box.y, dp(26), box.h), n, a.font(TextStyle::Strong), a.color(now ? Role::Accent : Role::Dim), Align::Center);
+  } else
+    painter.icon(x + dp(3), box.y + (box.h - size) / 2, row.folder ? Icon::Folder : (now ? Icon::Play : Icon::Notes), size,
+                 a.color(row.folder || now ? Role::Accent : Role::Dim));
+  x += dp(34);
+
+  auto & body = a.font(TextStyle::Strong), & small = a.font(TextStyle::Small);
+  if (i == state.confirm) {
+    painter.textIn(Area(x, box.y, right - x, box.h), "Touch again to change song", body, a.color(Role::Warning));
+    return;
+  }
+  if (!row.folder) {
+    auto kind = isModule(row.path) ? "MOD" : "MIDI";
+    int  w    = small.textWidth(kind) + dp(8);
+    painter.textIn(Area(right - w, box.y, w - dp(6), box.h), kind, small, a.color(Role::Dim), Align::Right);
+    right -= w + dp(4);
+  }
+  if (auto inc = includedSong(row.path)) {
+    int y = box.y + (box.h - body.lineHeight - small.lineHeight) / 2;
+    painter.textIn(Area(x, y, right - x, body.lineHeight), row.title.c_str(), body, a.color(Role::Text));
+    painter.textIn(Area(x, y + body.lineHeight, right - x, small.lineHeight), inc->author, small, a.color(Role::Dim));
+  } else
+    painter.textIn(Area(x, box.y, right - x, box.h), row.title.c_str(), body, a.color(Role::Text));
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// ChoiceList
+
+
+ChoiceList::ChoiceList(bool strong)
+  : ListView(RowHeight),
+    m_strong(strong)
+{
+  setVisibleRows(1);
+  onDrawRow([this] (int i, Painter & painter, Area const & area) {
+    auto & a  = app();
+    bool   on = i == chosen;
+    Area   box(0, area.y + dp(2), area.w - dp(8), area.h - dp(4));
+    painter.fillRound(box, dp(8), on && m_strong ? a.color(Role::Accent) : (on ? chosenColor() : a.color(Role::Card)));
+    painter.textIn(Area(box.x + dp(10), box.y, box.w - dp(16), box.h), rows[i].c_str(), a.font(TextStyle::Strong),
+                   a.color(on && m_strong ? Role::OnAccent : (on ? Role::Accent : Role::Text)));
+  });
+  onSelect([this] (int i) {
+    if (onChoose)
+      onChoose(i);
+  });
+}
+
+
+void ChoiceList::update()
+{
+  if (count() != (int) rows.size())
+    setCount(rows.size());
+  else
+    invalidate();
+}
+
+
+void ChoiceList::draw(Painter & painter)
+{
+  ListView::draw(painter);
+  if (rows.empty())
+    painter.textIn(Area(0, 0, m_area.w, m_area.h), "Not in this bank", app().font(TextStyle::Body), app().color(Role::Dim), Align::Center);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// SampleList
+
+
+SampleList::SampleList()
+  : ListView(42)
+{
+  setVisibleRows(1);
+  onDrawRow([this] (int i, Painter & painter, Area const & area) {
+    auto & a    = app();
+    auto & row  = rows[i];
+    auto & font = a.font(TextStyle::Strong);
+    Area   box(0, area.y + dp(2), area.w - dp(8), area.h - dp(4));
+    int    w    = dp(84);
+    Area   kind(box.right() - w - dp(4), box.y + dp(4), w, box.h - dp(8));
+    char   t[16];
+    snprintf(t, sizeof(t), "%02d", (row.sample + 1) & 31);
+    painter.fillRound(box, dp(8), a.color(Role::Card));
+    painter.textIn(Area(box.x + dp(10), box.y, dp(28), box.h), t, font, a.color(Role::Dim));
+    painter.textIn(Area(box.x + dp(42), box.y, kind.x - box.x - dp(50), box.h), row.name.empty() ? "(no name)" : row.name.c_str(), font,
+                   a.color(row.name.empty() ? Role::Dim : Role::Text));
+    painter.fillRound(kind, dp(6), a.color(row.drum ? Role::Accent : Role::Raised));
+    painter.textIn(kind, row.drum ? "Drum" : "Notes", font, a.color(row.drum ? Role::OnAccent : Role::Text), Align::Center);
+  });
+  onSelect([this] (int i) {
+    if (onChoose)
+      onChoose(i);
+  });
+}
+
+
+void SampleList::update()
+{
+  if (count() != (int) rows.size())
+    setCount(rows.size());
+  else
+    invalidate();
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// Strip
+
+
+// area of a line of text centered in some rows: as high as the font, or a strip with only its last rows wouldn't be drawn
+static Area lineArea(Area const & a, ft::Font const & font)
+{
+  return Area(a.x, a.y + (a.h - font.lineHeight) / 2, a.w, font.lineHeight);
+}
+
+
+Strip::Strip()
+{
+  onDoubleTap([this] {
+    if (m_last == Part::Fader)
+      setValue(75);
+  });
+}
+
+
+ft::Size Strip::measure(int)
+{
+  return ft::Size { dp(40), dp(150) };
+}
+
+
+void Strip::layout()
+{
+  m_nameH    = dp(46);
+  m_buttonY  = m_nameH + dp(2);
+  m_buttonH  = dp(30);
+  m_faderY   = m_buttonY + m_buttonH + dp(6);
+  // the button of the effects. Small screens: the volume in dB is in its place while the fader moves
+  m_effectsH = dp(28);
+  m_effectsY = m_area.h - m_effectsH - dp(3);
+  m_tall     = m_area.h >= dp(196);
+  m_faderH   = std::max(knob() + 1, m_effectsY - m_faderY - dp(m_tall ? 20 : 5));
+  splitName();
+}
+
+
+void Strip::setTrack(int track)
 {
   m_track = track;
+  m_part  = m_last = Part::None;
   m_level = 0;
-  m_shown = 0;
-  m_text  = track >= 0 ? engine.instrumentName(track) : "";
-  refresh();
+  m_meter = 0;
+  m_mute  = m_solo = m_own = false;
+  m_text  = track == Master ? "MASTER" : "";
+  m_value = track == Master ? engine.masterFader() : 0;
+  splitName();
+  if (track >= 0) {
+    m_number = engine.tracks()[track].index + 1;
+    tick();
+  }
+  invalidate();
 }
 
 
-void StripView::tick()
+// name of the instrument, on two lines
+void Strip::splitName()
+{
+  m_line[0] = m_line[1] = "";
+  m_nameFont = &app().font(TextStyle::Small);
+  if (m_track < 0 || m_text.empty() || m_area.empty())
+    return;
+  char const * next = nullptr;
+  // a smaller font when a word is longer than the line
+  int const room = m_area.w - 4;
+  auto fits = [&] {
+    for (size_t a = 0; a < m_text.size(); ) {
+      size_t b = std::min(m_text.find(' ', a), m_text.size());
+      if (m_nameFont->textWidth(m_text.substr(a, b - a).c_str()) > room)
+        return false;
+      a = b + 1;
+    }
+    return true;
+  };
+  for (int size : { 15, 13 })
+    if (size < m_nameFont->size && !fits())
+      m_nameFont = &ft::findFont(ft::FontFamily::Text, size);
+  int n = m_nameFont->lineLength(m_text.c_str(), room, &next);
+  m_line[0] = m_text.substr(0, n);
+  m_line[1] = next ? next : "";
+}
+
+
+void Strip::invalidateFader()
+{
+  invalidate(Area(0, m_faderY - 2, meterX() - 1, m_faderH + 4));
+  invalidate(Area(0, m_faderY + m_faderH, m_area.w, m_area.h - m_faderY - m_faderH));      // value in dB
+}
+
+
+void Strip::tick()
 {
   if (m_track == Empty)
     return;
@@ -570,193 +1079,315 @@ void StripView::tick()
   float level = m_track == Master ? engine.takeMasterLevel() : engine.strip(m_track).takeLevel();
   m_level = fmaxf(level, m_level * 0.86f);
   int px  = m_level > 0.001f ? (int) ((60 + 20 * log10f(m_level)) * m_faderH / 60) : 0;
-  px      = iclamp(px, 0, m_faderH);
-  if (px != m_shown) {
-    int a = imin(px, m_shown), b = imax(px, m_shown);
-    m_shown = px;
-    refresh(W - 16, m_faderY + m_faderH - b, 9, b - a);
+  px      = fabgl::iclamp(px, 0, m_faderH);
+  if (px != m_meter) {
+    int a = std::min(px, m_meter), b = std::max(px, m_meter);
+    m_meter = px;
+    invalidate(Area(meterX(), m_faderY + m_faderH - b, meterWidth(), b - a));
+  }
+  int value = m_track == Master ? engine.masterFader() : engine.fader(m_track);
+  if (value != m_value) {
+    m_value = value;
+    invalidateFader();
+  }
+  if (m_track < 0)
+    return;
+  auto & s = engine.strip(m_track);
+  if (s.mute != m_mute) {
+    m_mute = s.mute;
+    invalidate();
+  }
+  if (s.solo != m_solo) {
+    m_solo = s.solo;
+    invalidateButtons();
+  }
+  if (bool own = engine.ownEffects(m_track); own != m_own) {
+    m_own = own;
+    invalidate(effectsArea());
   }
   // the instrument can change during the song
-  if (m_track >= 0) {
-    auto text = engine.instrumentName(m_track);
-    if (text != m_text) {
-      m_text = text;
-      refresh(0, 0, W, m_nameH);
-    }
+  if (auto text = engine.instrumentName(m_track); text != m_text) {
+    m_text = text;
+    splitName();
+    invalidate(Area(0, 0, m_area.w, m_buttonY));
   }
 }
 
 
-void StripView::paint(Surface & s)
+void Strip::draw(Painter & painter)
 {
-  s.fill(Background);
-  if (m_track == Empty) {
-    s.roundRect(0, 0, W, H, 8, Card, Background);
-    s.rect(1, 6, W - 2, H - 12, Card);
+  auto & a = app();
+  int const w = m_area.w;
+  auto const card = a.color(Role::Card), dim = a.color(Role::Dim), raised = a.color(Role::Raised), back = a.color(Role::Background), text = a.color(Role::Text);
+  painter.fillRound(Area(0, 0, w, m_area.h), dp(8), card);
+  if (m_track == Empty)
     return;
-  }
-  bool master = m_track == Master;
-  auto strip  = master ? nullptr : &engine.strip(m_track);
-  Ink  color  = master ? Text : trackInk(m_track);
-  bool off    = strip && strip->mute;
-  s.roundRect(0, 0, W, H, 8, Card, Background);
-  s.rect(8, 0, W - 16, 3, off ? Line : color);
+  bool const master = m_track == Master;
+  auto const color  = m_mute ? raised : (master ? text : trackColor(m_track));
+  auto & strong = a.font(TextStyle::Strong), & small = a.font(TextStyle::Small);
 
-  // name: number and instrument, on two lines
-  if (s.touches(0, 0, W, m_nameH)) {
+  // level
+  int const bottom = m_faderY + m_faderH, yellow = m_faderH * 50 / 60, red = m_faderH * 57 / 60;
+  painter.fill(Area(meterX(), m_faderY, meterWidth(), m_faderH), back);
+  auto level = [&] (int from, int to, Role role) {
+    to = std::min(to, m_meter);
+    if (to > from)
+      painter.fill(Area(meterX(), bottom - to, meterWidth(), to - from), a.color(role));
+  };
+  level(0, yellow, Role::Ok);
+  level(yellow, red, Role::Warning);
+  level(red, m_faderH, Role::Danger);
+
+  if (painter.visible(Area(0, 0, w, m_buttonY))) {
+    painter.fill(Area(dp(8), 0, w - 2 * dp(8), dp(3)), color);
     if (master)
-      s.textInRect(2, 6, W - 4, m_nameH - 8, "MASTER", UI18, Text, Card);
+      painter.textIn(Area(dp(2), dp(4), w - 2 * dp(2), m_nameH - dp(4)), m_text.c_str(), small, text, Align::Center);
     else {
-      auto & t   = engine.tracks()[m_track];
-      auto & f   = fontAt(UI15);
-      char   n[16];
-      snprintf(n, sizeof(n), "%d", t.index + 1);
-      std::string a = m_text, b;
-      if (Surface::textWidth(a.c_str(), f) > W - 6) {
-        // at the last space that fits
-        size_t cut = std::string::npos;
-        for (size_t i = 0; i < a.size(); ++i)
-          if (a[i] == ' ' && Surface::textWidth(a.substr(0, i).c_str(), f) <= W - 6)
-            cut = i;
-        if (cut != std::string::npos) {
-          b = a.substr(cut + 1);
-          a.resize(cut);
-        }
-      }
-      int y = m_big ? 20 : 15;
-      s.text(W / 2, y, n, f, color, Card, Align::Center);
-      s.text(W / 2, y + (m_big ? 16 : 13), fitText(a, W - 4, f).c_str(), f, off ? Dim : Text, Card, Align::Center);
-      s.text(W / 2, y + (m_big ? 32 : 26), fitText(b, W - 4, f).c_str(), f, off ? Dim : Text, Card, Align::Center);
+      char n[16];
+      snprintf(n, sizeof(n), "%d", m_number);
+      int h = (m_nameH - dp(4)) / 3;
+      painter.textIn(lineArea(Area(0, dp(4), w, h), small), n, small, m_mute ? dim : color, Align::Center);
+      for (int i = 0; i < 2; ++i)
+        painter.textIn(lineArea(Area(1, dp(4) + (i + 1) * h, w - 2, h), *m_nameFont), m_line[i].c_str(), *m_nameFont, m_mute ? dim : text, Align::Center);
     }
   }
 
-  // mute and solo
-  if (strip) {
-    int bw = (W - 9) / 2;
-    s.roundRect(3, m_buttonY, bw, m_buttonH, 6, strip->mute ? Red : Raised, Card);
-    s.textInRect(3, m_buttonY, bw, m_buttonH, "M", UI18, strip->mute ? Background : Text, strip->mute ? Red : Raised);
-    s.roundRect(W - 3 - bw, m_buttonY, bw, m_buttonH, 6, strip->solo ? Yellow : Raised, Card);
-    s.textInRect(W - 3 - bw, m_buttonY, bw, m_buttonH, "S", UI18, strip->solo ? Background : Text, strip->solo ? Yellow : Raised);
+  if (!master && painter.visible(Area(0, m_buttonY, w, m_buttonH))) {
+    int bw = (w - 3 * dp(3)) / 2;
+    Area m(dp(3), m_buttonY, bw, m_buttonH), s(w - dp(3) - bw, m_buttonY, bw, m_buttonH);
+    painter.fillRound(m, dp(6), m_mute ? a.color(Role::Danger) : raised);
+    painter.textIn(m, "M", strong, m_mute ? ft::App::textOn(a.color(Role::Danger)) : text, Align::Center);
+    painter.fillRound(s, dp(6), m_solo ? a.color(Role::Warning) : raised);
+    painter.textIn(s, "S", strong, m_solo ? ft::App::textOn(a.color(Role::Warning)) : text, Align::Center);
   }
 
   // fader
-  int cx = (W - 16) / 2, v = value(), y = faderY(v);
-  s.rect(cx - 2, m_faderY, 4, m_faderH, Background);
-  s.rect(cx - 2, y, 4, m_faderY + m_faderH - y, off ? Line : color);
-  int zero = faderY(75);
-  s.rect(4, zero, 6, 1, Soft);
-  int kw = imin(W - 26, 44);
-  s.roundRect(cx - kw / 2, y - KNOB / 2, kw, KNOB, 5, m_fader ? Text : Soft, Card);
-  s.rect(cx - kw / 2 + 4, y - 1, kw - 8, 2, Background);
-
-  // level
-  int bottom = m_faderY + m_faderH;
-  s.rect(W - 16, m_faderY, 9, m_faderH, Background);
-  int yellow = m_faderH * 50 / 60, red = m_faderH * 57 / 60;
-  s.rect(W - 16, bottom - imin(m_shown, yellow), 9, imin(m_shown, yellow), Green);
-  if (m_shown > yellow)
-    s.rect(W - 16, bottom - imin(m_shown, red), 9, imin(m_shown, red) - yellow, Yellow);
-  if (m_shown > red)
-    s.rect(W - 16, bottom - m_shown, 9, m_shown - red, Red);
+  bool const held = m_part == Part::Fader;
+  int const cx = (w - dp(15)) / 2, y = faderY(m_value), kw = std::min(w - dp(24), dp(44)), line = dp(4);
+  painter.fill(Area(cx - line / 2, m_faderY, line, m_faderH), back);
+  painter.fill(Area(cx - line / 2, y, line, bottom - y), color);
+  painter.fill(Area(dp(3), faderY(75), dp(5), 1), dim);
+  painter.fillRound(Area(cx - kw / 2, y - knob() / 2, kw, knob()), dp(5), held ? text : dim);
+  painter.fill(Area(cx - kw / 2 + dp(4), y - 1, kw - 2 * dp(4), 2), back);
 
   // value
-  char t[16];
-  if (v <= 0)
-    strcpy(t, "off");
-  else
-    snprintf(t, sizeof(t), "%+.1f", Engine::faderDecibel(v));
-  if (m_big || master || m_fader)
-    s.text(W / 2, m_big ? m_effectsY - 6 : H - 9, v == 75 ? "0 dB" : t, fontAt(UI15), m_fader ? Accent : Soft, Card, Align::Center);
-  if (strip && (m_big || !m_fader)) {
-    bool own  = engine.ownEffects(m_track);
-    Ink  face = m_fx ? Line : (own ? Accent : Raised);
-    s.roundRect(3, m_effectsY, W - 6, m_effectsH, 6, face, Card);
-    s.textInRect(3, m_effectsY, W - 6, m_effectsH, "FX", UI18, own && !m_fx ? Background : Text, face);
+  if (m_tall || master || held) {
+    char t[16];
+    if (m_value <= 0)
+      strcpy(t, "off");
+    else if (m_value == 75)
+      strcpy(t, "0 dB");
+    else
+      snprintf(t, sizeof(t), "%+.1f", Engine::faderDecibel(m_value));
+    Area r = m_tall ? Area(0, bottom + dp(2), w, m_effectsY - bottom - dp(4)) : Area(0, m_effectsY, w, m_effectsH);
+    painter.textIn(lineArea(r, small), t, small, held ? a.color(Role::Accent) : dim, Align::Center);
+  }
+  if (!master && (m_tall || !held)) {
+    bool down = m_part == Part::Effects;
+    painter.fillRound(effectsArea(), dp(6), down ? dim : (m_own ? a.color(Role::Accent) : raised));
+    painter.textIn(effectsArea(), "FX", strong, m_own && !down ? a.color(Role::OnAccent) : text, Align::Center);
   }
 }
 
 
-void StripView::setValue(int value)
+void Strip::setValue(int value)
 {
-  value = iclamp(value, 0, 100);
-  if (value == this->value())
+  value = fabgl::iclamp(value, 0, 100);
+  if (m_track == Empty || value == m_value)
     return;
+  m_value = value;
   if (m_track == Master) {
     engine.setMasterFader(value);
     if (onMaster)
       onMaster();
   } else
     engine.setFader(m_track, value);
-  refresh(0, m_faderY - 2, W - 17, H - m_faderY + 2);
+  invalidateFader();
 }
 
 
-void StripView::touchDown(int x, int y)
+void Strip::pressed(int x, int y)
 {
-  m_name = m_fader = m_fx = false;
+  m_part = Part::None;
   if (m_track == Empty)
     return;
-  if (y >= m_effectsY - 1 && m_track != Master) {
-    m_fx = true;
-    refresh(0, m_effectsY, W, m_effectsH);
-    return;
-  }
-  if (y >= m_faderY - 3 || m_track == Master) {
-    // the fader moves with the finger, without jumping where it has been touched
-    m_fader      = true;
+  if (m_track == Master || (y >= m_faderY - dp(3) && y < m_effectsY - 1)) {
+    m_part       = Part::Fader;
     m_startY     = y;
-    m_startValue = value();
-    refresh();
-  } else if (y >= m_buttonY - 2) {
-    if (x < W / 2)
+    m_startValue = m_value;
+    invalidateFader();
+  } else if (y >= m_effectsY - 1) {
+    m_part = Part::Effects;
+    invalidate(effectsArea());
+  } else if (y >= m_buttonY - dp(2)) {
+    // at the touch, as on a real mixer
+    m_part = x < m_area.w / 2 ? Part::Mute : Part::Solo;
+    if (m_part == Part::Mute)
       engine.toggleMute(m_track);
     else
       engine.toggleSolo(m_track);
-    refresh();
+    tick();
     if (onChange)
       onChange();
   } else
-    m_name = true;
+    m_part = Part::Name;
+  m_last = m_part;
 }
 
 
-void StripView::touchMove(int x, int y)
+void Strip::moved(int, int y)
 {
-  if (m_fader)
-    setValue(m_startValue + (m_startY - y) * 100 / (m_faderH - KNOB));
+  if (m_part == Part::Fader)
+    setValue(m_startValue + (m_startY - y) * 100 / (m_faderH - knob()));
 }
 
 
-void StripView::touchUp(int x, int y)
+void Strip::released(int x, int y)
 {
-  if (m_fader) {
-    m_fader = false;
-    refresh();
-  } else if (m_fx) {
-    m_fx = false;
-    refresh(0, m_effectsY, W, m_effectsH);
-    if (inside(x, y) && y >= m_effectsY - 12 && onEffects)
-      onEffects(m_track);
-  } else if (m_name && inside(x, y) && onInstrument)
+  auto part = m_part;
+  canceled();
+  if (rectDistance(x, y) != 0)
+    return;
+  if (part == Part::Effects && y >= m_effectsY - dp(12) && onEffects)
+    onEffects(m_track);
+  else if (part == Part::Name && y < m_buttonY + m_buttonH && onInstrument)
     onInstrument(m_track);
-  m_name = false;
 }
 
 
-void StripView::doubleTap(int x, int y)
+void Strip::canceled()
 {
-  if (m_track != Empty && y >= m_faderY && m_fader) {
-    setValue(75);
-    m_startY     = y;
-    m_startValue = 75;
+  auto part = m_part;
+  m_part = Part::None;
+  if (part == Part::Fader)
+    invalidateFader();
+  else if (part == Part::Effects)
+    invalidate(effectsArea());
+}
+
+
+bool Strip::wheelTurned(int steps)
+{
+  if (m_track == Empty)
+    return false;
+  setValue(m_value - steps * 2);
+  return true;
+}
+
+
+bool Strip::keyPressed(ft::Key key)
+{
+  if (key == ft::Key::Up || key == ft::Key::Down)
+    setValue(m_value + (key == ft::Key::Up ? 2 : -2));
+  else if (key == ft::Key::Enter && m_track >= 0 && onInstrument)
+    onInstrument(m_track);
+  else
+    return false;
+  return true;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// NamedSlider
+
+
+NamedSlider::NamedSlider(char const * name)
+  : m_name(name)
+{
+  onDoubleTap([this] {
+    if (enabled() && onReset)
+      onReset();
+  });
+}
+
+
+void NamedSlider::set(int value, std::string const & text, bool own)
+{
+  if (value != m_value || text != m_text || own != m_own) {
+    m_value = value;
+    m_text  = text;
+    m_own   = own;
+    invalidate();
   }
 }
 
 
-void StripView::wheel(int delta)
+ft::Size NamedSlider::measure(int width)
 {
-  if (m_track != Empty)
-    setValue(value() + delta * 2);
+  return ft::Size { width, dp(30) };
+}
+
+
+void NamedSlider::draw(Painter & painter)
+{
+  auto & a    = app();
+  auto & font = a.font(TextStyle::Strong);
+  bool on = enabled();
+  int  w = m_area.w, h = m_area.h, x0 = left(), x1 = right(), x = x0 + (x1 - x0) * m_value / 100, line = dp(6), kw = dp(20), kh = std::min(h - dp(8), dp(32));
+  painter.fillRound(Area(0, 0, w, h), dp(8), a.color(Role::Card));
+  painter.textIn(Area(dp(10), 0, x0 - dp(20), h), m_name, font, a.color(on ? Role::Text : Role::Dim));
+  painter.fillRound(Area(x0, (h - line) / 2, x1 - x0, line), line / 2, a.color(Role::Background));
+  painter.fillRound(Area(x0, (h - line) / 2, x - x0, line), line / 2, a.color(!on ? Role::Raised : (m_own ? Role::Accent : Role::Dim)));
+  painter.fillRound(Area(x - kw / 2, (h - kh) / 2, kw, kh), dp(5), a.color(!on ? Role::Raised : (m_drag ? Role::Text : Role::Dim)));
+  if (on)
+    painter.fill(Area(x - 1, (h - kh) / 2 + dp(4), 2, kh - 2 * dp(4)), a.color(Role::Background));
+  painter.textIn(Area(x1 + dp(14), 0, w - x1 - dp(18), h), on ? m_text.c_str() : "", font, a.color(m_own ? Role::Text : Role::Dim), Align::Center);
+}
+
+
+void NamedSlider::change(int value)
+{
+  value = fabgl::iclamp(value, 0, 100);
+  if (value != m_value && onChange)
+    onChange(value);
+}
+
+
+void NamedSlider::pressed(int x, int)
+{
+  m_drag       = x > left() - dp(20);
+  m_startX     = x;
+  m_startValue = m_value;
+  invalidate();
+}
+
+
+void NamedSlider::moved(int x, int)
+{
+  if (m_drag)
+    change(m_startValue + (x - m_startX) * 100 / std::max(1, right() - left()));
+}
+
+
+void NamedSlider::released(int, int)
+{
+  canceled();
+}
+
+
+void NamedSlider::canceled()
+{
+  m_drag = false;
+  invalidate();
+}
+
+
+bool NamedSlider::wheelTurned(int steps)
+{
+  change(m_value - steps * 2);
+  return true;
+}
+
+
+bool NamedSlider::keyPressed(ft::Key key)
+{
+  if (key == ft::Key::Left || key == ft::Key::Right)
+    change(m_value + (key == ft::Key::Left ? -2 : 2));
+  else if (key == ft::Key::Enter && onReset)
+    onReset();
+  else
+    return false;
+  return true;
 }
 
 
@@ -764,54 +1395,54 @@ void StripView::wheel(int delta)
 // BeatView
 
 
-void BeatView::read(int * bar, int * beat, int * beats) const
+ft::Size BeatView::measure(int)
 {
-  *bar   = 0;
-  *beat  = 0;
-  *beats = 4;
-  if (engine.isMIDI()) {
-    engine.file().barAt(engine.tick(), bar, beat, beats);
-    if (engine.state() == SongState::CountIn) {
-      *beat = imax(0, engine.countInBeat() - 1) % *beats;
-      *bar  = -1;
-    }
-  } else if (engine.isMOD()) {
-    *bar  = engine.mod().order();
-    *beat = engine.mod().row() / 4 % 4;
-  }
+  return ft::Size { dp(150), dp(72) };
 }
 
 
 void BeatView::tick()
 {
-  int bar, beat, beats;
-  read(&bar, &beat, &beats);
-  if (bar != m_bar || beat != m_beat) {
-    m_bar  = bar;
-    m_beat = beat;
-    refresh();
+  int bar = 0, beat = 0, beats = 4;
+  if (engine.isMIDI()) {
+    engine.file().barAt(engine.tick(), &bar, &beat, &beats);
+    if (engine.state() == fabgl::SongState::CountIn) {
+      beat = std::max(0, engine.countInBeat() - 1) % std::max(1, beats);
+      bar  = -1;
+    }
+  } else if (engine.isMOD()) {
+    bar  = engine.mod().order();
+    beat = engine.mod().row() / 4 % 4;
+  }
+  bool playing = engine.isPlaying();
+  if (bar != m_bar || beat != m_beat || beats != m_beats || playing != m_playing) {
+    // the number doesn't change at every beat
+    if (bar == m_bar && bar >= 0 && playing == m_playing && beats == m_beats)
+      invalidate(Area(0, m_area.h - m_area.h / 7 - dp(7), m_area.w, m_area.h / 7 + dp(7)));
+    else
+      invalidate();
+    m_bar     = bar;
+    m_beat    = beat;
+    m_beats   = beats;
+    m_playing = playing;
   }
 }
 
 
-void BeatView::paint(Surface & s)
+void BeatView::draw(Painter & painter)
 {
-  int bar, beat, beats;
-  read(&bar, &beat, &beats);
-  s.fill(Background);
-  s.roundRect(0, 0, W, H, 10, Card, Background);
-  int  lampH = H / 7;
+  auto & a = app();
+  int const w = m_area.w, h = m_area.h, lampH = h / 7, lampY = h - lampH - dp(6);
+  painter.fillRound(Area(0, 0, w, h), dp(10), a.color(Role::Card));
   char t[16];
-  snprintf(t, sizeof(t), "%d", bar + 1);
-  if (bar < 0) {
-    snprintf(t, sizeof(t), "%d", beat - beats);
-    s.textInRect(0, 0, W, H - lampH - 6, t, H >= 100 ? Digits96 : Digits64, Yellow, Card);
-  } else
-    s.textInRect(0, 0, W, H - lampH - 6, t, H >= 100 ? Digits96 : Digits64, engine.isPlaying() ? Text : Soft, Card);
-  int n = imin(beats, 12), g = 4, w = (W - 20 + g) / n - g;
+  snprintf(t, sizeof(t), "%d", m_bar < 0 ? m_beat - m_beats : m_bar + 1);
+  auto & digits = lampY >= 76 ? Digits96 : Digits64;
+  // the figures are in the lower part of the line
+  painter.textIn(Area(0, lampY / 2 - digits.size * 64 / 100, w, digits.lineHeight), t, digits, a.color(m_bar < 0 ? Role::Warning : (m_playing ? Role::Text : Role::Dim)), Align::Center);
+  int n = fabgl::iclamp(m_beats, 1, 12), g = dp(4), lw = (w - 2 * dp(10) + g) / n - g;
   for (int i = 0; i < n; ++i) {
-    bool on = i == beat && engine.isPlaying();
-    s.roundRect(10 + i * (w + g), H - lampH - 6, w, lampH, 4, on ? (i == 0 ? Accent : Green) : Raised, Card);
+    bool on = i == m_beat && m_playing;
+    painter.fillRound(Area(dp(10) + i * (lw + g), lampY, lw, lampH), dp(4), a.color(on ? (i == 0 ? Role::Accent : Role::Ok) : Role::Raised));
   }
 }
 
@@ -820,75 +1451,99 @@ void BeatView::paint(Surface & s)
 // WordsView
 
 
-void WordsView::find(int * line, int * syllable) const
+ft::Size WordsView::measure(int width)
 {
-  *line = *syllable = -1;
-  auto & l = engine.lyrics();
-  uint32_t t = engine.tick();
-  for (int i = 0; i < (int) l.size() && l[i].tick <= t; ++i)
-    *line = i;
-  if (*line >= 0)
-    for (auto & x : l[*line].syllables)
-      if (x.tick <= t)
-        ++*syllable;
-  // the line has been sung: after two bars shows the next one (line = count after the last one)
-  if (*line >= 0 && t > l[*line].syllables.back().tick + engine.file().division() * 8) {
-    ++*line;
-    *syllable = -1;
-  }
+  return ft::Size { width, dp(72) };
+}
+
+
+void WordsView::songChanged(std::string const & next)
+{
+  m_next = next;
+  m_line = m_syllable = -1;
+  tick();
+  prepare();
+  invalidate();
 }
 
 
 void WordsView::tick()
 {
-  int line, syllable;
-  find(&line, &syllable);
-  if (line != m_line || syllable != m_syllable) {
+  int line = -1, syllable = -1;
+  auto & l = engine.lyrics();
+  uint32_t t = engine.tick();
+  for (int i = 0; i < (int) l.size() && l[i].tick <= t; ++i)
+    line = i;
+  if (line >= 0) {
+    for (auto & x : l[line].syllables)
+      if (x.tick <= t)
+        ++syllable;
+    // the line has been sung: after two bars shows the next one (line = count after the last one)
+    if (!l[line].syllables.empty() && t > l[line].syllables.back().tick + engine.file().division() * 8) {
+      ++line;
+      syllable = -1;
+    }
+  }
+  if (line != m_line) {
     m_line     = line;
     m_syllable = syllable;
-    refresh();
+    prepare();
+    invalidate();
+  } else if (syllable != m_syllable) {
+    m_syllable = syllable;
+    invalidate(Area(0, 0, m_area.w, m_area.h / 3 + dp(4)));
   }
 }
 
 
-void WordsView::paint(Surface & s)
+// the lines shown, with the largest font that fits
+void WordsView::prepare()
 {
-  s.fill(Background);
-  s.roundRect(0, 0, W, H, 10, Card, Background);
   auto & l = engine.lyrics();
-  bool big = H >= 100;
-  int line, syllable;
-  find(&line, &syllable);
-  if (line >= (int) l.size() || l.empty()) {
-    int h = H / 3;
-    s.textInRect(8, h / 3, W - 16, h, m_next.empty() ? "Last song" : "Next", UI18, Soft, Card);
-    s.textInRect(8, h + h / 6, W - 16, h, fitText(m_next, W - 16, fontAt(big ? UI28 : UI22)).c_str(), big ? UI28 : UI22, Text, Card);
+  int const first = std::max(0, m_line);
+  for (auto & line : m_lines)
+    line.clear();
+  m_words = first < (int) l.size();
+  if (!m_words || m_area.empty())
+    return;
+  int const room = m_area.w - 2 * dp(8);
+  std::string whole[3];
+  for (int i = 0; i < 3 && first + i < (int) l.size(); ++i)
+    for (auto & x : l[first + i].syllables)
+      whole[i] += x.text;
+  for (auto style : { TextStyle::Title, TextStyle::Strong, TextStyle::Body, TextStyle::Small }) {
+    m_font = &app().font(style);
+    if (m_font->lineHeight <= m_area.h / 3 && std::all_of(whole, whole + 3, [&] (std::string const & s) { return m_font->textWidth(s.c_str()) <= room; }))
+      break;
+  }
+  for (int i = 0; i < 3 && first + i < (int) l.size(); ++i) {
+    int x = std::max(dp(8), (m_area.w - m_font->textWidth(whole[i].c_str())) / 2);
+    for (auto & s : l[first + i].syllables) {
+      m_lines[i].push_back({ x, s.text });
+      x += m_font->textWidth(s.text.c_str());
+    }
+  }
+}
+
+
+void WordsView::draw(Painter & painter)
+{
+  auto & a = app();
+  int const w = m_area.w, h = m_area.h;
+  painter.fillRound(Area(0, 0, w, h), dp(10), a.color(Role::Card));
+  if (!m_words) {
+    painter.textIn(lineArea(Area(dp(8), h / 9, w - 2 * dp(8), h / 3), a.font(TextStyle::Body)), m_next.empty() ? "Last song" : "Next", a.font(TextStyle::Body), a.color(Role::Dim), Align::Center);
+    painter.textIn(lineArea(Area(dp(8), h * 4 / 9, w - 2 * dp(8), h * 4 / 9), a.font(TextStyle::Title)), m_next.c_str(), a.font(TextStyle::Title), a.color(Role::Text), Align::Center);
     return;
   }
-  int lineH = (H - 8) / 3;
-  auto whole = [&](int k) {
-    std::string all;
-    for (auto & x : l[k].syllables)
-      all += x.text;
-    return all;
-  };
-  // the same font for the lines shown together
-  int font = big ? UI28 : UI22;
-  for (int i = 0; i < 3; ++i)
-    if (imax(0, line) + i < (int) l.size())
-      while (font > 0 && Surface::textWidth(whole(imax(0, line) + i).c_str(), fontAt(font)) > W - 16)
-        --font;
+  painter.clip(Area(dp(4), 0, w - 2 * dp(4), h));
+  int lineH = (h - dp(8)) / 3;
   for (int i = 0; i < 3; ++i) {
-    int k = imax(0, line) + i;
-    if (k >= (int) l.size())
-      break;
-    auto all = whole(k);
-    auto & f = fontAt(font);
-    int x = (W - Surface::textWidth(all.c_str(), f)) / 2, y = middle(4 + i * lineH, lineH, f), n = 0;
+    int y = dp(4) + i * lineH + (lineH - m_font->lineHeight) / 2, n = 0;
     // the part already sung has another color
-    for (auto & part : l[k].syllables) {
-      Ink ink = k == line ? (n <= syllable ? Accent : Text) : Dim;
-      x += s.text(x, y, part.text.c_str(), f, ink, Card);
+    for (auto & p : m_lines[i]) {
+      bool now = i == 0 && m_line >= 0;
+      painter.text(p.x, y, p.text.c_str(), *m_font, a.color(now ? (n <= m_syllable ? Role::Accent : Role::Text) : Role::Dim));
       ++n;
     }
   }
@@ -899,62 +1554,87 @@ void WordsView::paint(Surface & s)
 // PadsView
 
 
+ft::Size PadsView::measure(int width)
+{
+  return ft::Size { width, dp(40) * m_rows };
+}
+
+
 void PadsView::songChanged()
 {
   m_page    = 0;
   m_current = m_pending = -1;
-  refresh();
+  m_names.clear();
+  for (auto & s : engine.sections())
+    m_names.push_back(s.name);
+  tick();
+  invalidate();
+}
+
+
+Area PadsView::pad(int i) const
+{
+  int g = dp(4), w = (m_area.w + g) / Columns - g, h = (m_area.h + g) / m_rows - g;
+  return Area(i % Columns * (w + g), i / Columns * (h + g), w, h);
 }
 
 
 void PadsView::tick()
 {
   int current = engine.currentSection(), pending = engine.pendingSection();
-  if (current != m_current || pending != m_pending) {
-    // the page follows the song
-    if (current != m_current && current >= 0 && paged())
-      m_page = current / (pads() - 1);
-    m_current = current;
-    m_pending = pending;
-    refresh();
-  }
+  if (current == m_current && pending == m_pending)
+    return;
+  int was[2] = { m_current, m_pending }, page = m_page;
+  // the page follows the song
+  if (current != m_current && current >= 0 && paged())
+    m_page = current / perPage();
+  m_current = current;
+  m_pending = pending;
+  if (page != m_page)
+    invalidate();
+  else
+    for (int i : { was[0], was[1], current, pending })
+      if (i >= 0 && i / perPage() == m_page)
+        invalidate(pad(i % perPage()));
 }
 
 
-void PadsView::paint(Surface & s)
+void PadsView::draw(Painter & painter)
 {
-  s.fill(Background);
-  auto & l = engine.sections();
-  int g = W >= 500 ? 8 : 4, w = (W + g) / COLUMNS - g, h = (H + g) / m_rows - g;
-  int n = paged() ? pads() - 1 : pads();
+  auto & a    = app();
+  auto & font = a.font(TextStyle::Strong);
   for (int i = 0; i < pads(); ++i) {
-    int x = i % COLUMNS * (w + g), y = i / COLUMNS * (h + g), k = m_page * n + i;
-    if (paged() && i == n) {
-      s.roundRect(x, y, w, h, 8, Raised, Background);
-      s.textInRect(x, y, w, h, "More...", UI18, Soft, Raised);
-      break;
-    }
-    if (k >= (int) l.size()) {
-      s.roundRect(x, y, w, h, 8, Card, Background);
+    auto r = pad(i);
+    if (!painter.visible(r))
       continue;
+    int k = m_page * perPage() + i;
+    if (paged() && i == perPage()) {
+      painter.fillRound(r, dp(8), a.color(Role::Card));
+      painter.textIn(r, "More...", font, a.color(Role::Dim), Align::Center);
+    } else if (k >= (int) m_names.size())
+      painter.fillRound(r, dp(8), a.color(Role::Card));
+    else {
+      bool now = k == m_current, next = k == m_pending;
+      auto role = next ? Role::Warning : (now ? Role::Accent : Role::Raised);
+      painter.fillRound(r, dp(8), a.color(role));
+      // the next one is the same color on the VGA
+      if (next)
+        painter.frameRound(r, dp(8), dp(3), a.color(Role::Text));
+      painter.textIn(Area(r.x + dp(5), r.y, r.w - 2 * dp(5), r.h), m_names[k].c_str(), font, now || next ? ft::App::textOn(a.color(role)) : a.color(Role::Text), Align::Center);
     }
-    bool now = k == m_current, next = k == m_pending;
-    Ink back = next ? Yellow : (now ? Accent : Raised);
-    s.roundRect(x, y, w, h, 8, back, Background);
-    s.textInRect(x + 4, y, w - 8, h, fitText(l[k].name, w - 10, fontAt(UI15)).size() == l[k].name.size() ? l[k].name.c_str() :
-                 fitText(l[k].name, w - 10, fontAt(UI15)).c_str(), H >= 150 ? UI22 : UI18, now || next ? Background : Text, back);
   }
 }
 
 
-void PadsView::touchDown(int x, int y)
+void PadsView::pressed(int x, int y)
 {
-  int i = iclamp(y * m_rows / H, 0, m_rows - 1) * COLUMNS + iclamp(x * COLUMNS / W, 0, COLUMNS - 1);
-  int n = paged() ? pads() - 1 : pads();
-  if (paged() && i == n) {
-    int pages = ((int) engine.sections().size() + n - 1) / n;
+  int i = fabgl::iclamp(y * m_rows / std::max(1, m_area.h), 0, m_rows - 1) * Columns + fabgl::iclamp(x * Columns / std::max(1, m_area.w), 0, Columns - 1);
+  if (paged() && i == perPage()) {
+    int pages = ((int) m_names.size() + perPage() - 1) / perPage();
     m_page = (m_page + 1) % pages;
-    refresh();
-  } else
-    engine.jumpToSection(m_page * n + i);
+    invalidate();
+  } else if (m_page * perPage() + i < (int) m_names.size()) {
+    engine.jumpToSection(m_page * perPage() + i);
+    tick();
+  }
 }

@@ -15,7 +15,7 @@ mixer, effects, playing live, and a MIDI player in your own program. Italian tra
 |:---:|:---:|
 | ![Player: the notes of a MIDI file](screenshots/songplayer_1.webp)<br>Player: the notes of a MIDI file | ![Mixer: volume, mute and solo of every track](screenshots/songplayer_2.webp)<br>Mixer: volume, mute and solo of every track |
 | ![Live: bar, beats, lyrics and parts of the song](screenshots/songplayer_3.webp)<br>Live: bar, beats, lyrics and parts of the song | ![Player: the patterns of an Amiga module](screenshots/songplayer_4.webp)<br>Player: the patterns of an Amiga module |
-| ![Songs: included, on the SD card, set list](screenshots/songplayer_5.webp)<br>Songs: included, on the SD card, set list | ![Live on a 480x320 touch display, with the lyrics](screenshots/songplayer_6.webp)<br>Live on a 480x320 touch display, with the lyrics |
+| ![Songs: included, on the SD card, set list](screenshots/songplayer_5.webp)<br>Songs: included, on the SD card, set list | ![Mixer on a VGA monitor, 640x480 with 16 colors](screenshots/songplayer_6.webp)<br>Mixer on a VGA monitor, 640x480 with 16 colors |
 | ![FX: reverb, chorus and filter of a track](screenshots/songplayer_7.webp)<br>FX: reverb, chorus and filter of a track | |
 
 ## What it demonstrates
@@ -24,7 +24,8 @@ mixer, effects, playing live, and a MIDI player in your own program. Italian tra
 - `fabgl::SampleSynth`: 16 channel synthesizer driven by MIDI messages, with filters, envelopes, reverb and chorus. `fabgl::TrackFilter` and `fabgl::SendEffects`: effects for each track
 - `fabgl::MIDIFile`, `fabgl::MIDIPlayer` and `fabgl::MODPlayer`: players of Standard MIDI Files and of modules
 - `fabgl::StreamGenerator`: sound prepared by a task and played by `SoundGenerator`
-- a user interface with its own controls, for fingers (more than one at a time) and mouse, that adapts to 640x480, 800x480 and 480x320
+- a complete application made with FabTouch (`fabgl::touch`), for fingers (more than one at a time), mouse and keyboard: the same pages at 480x320, 640x480 and
+  800x480, with controls of its own (`main/views.h`): notes and patterns that scroll, mixer strips, list of the songs, large digits
 
 ## Hardware
 
@@ -68,12 +69,12 @@ The notes of the MIDI file, or the patterns of the module, scroll while playing.
 A strip for each MIDI channel or module channel in use, plus the master.
 
 - **M** silences the track, **S** leaves only the tracks in solo
-- the fader moves from where it is: no jumps when it is touched. A double touch returns to 0 dB
+- the fader moves from where it is: no jumps when it is touched. A double touch returns to 0 dB. The mouse wheel works too
 - touch the name of the instrument (MIDI files) to select another one of the 128 General MIDI instruments; **Original** goes back to the one of the song
 - in a module (MOD) touch the name of the sample to see all its samples: the ones marked **Drum** don't follow the key. A module doesn't tell which samples are drums, so the
   app looks at their names and at how they are played; touch a sample to correct it, **Auto** goes back to the automatic choice
 - **FX** opens the effects of the track, see below. It is highlighted when the track has effects different from the ones of the song
-- **All on** removes mutes and solos, **Reset mix** (two touches) brings everything back as in the file
+- **All on** removes mutes and solos, **Reset mix**, after a confirmation, brings everything back as in the file
 
 The effects of a track (**FX**), for MIDI files and modules:
 
@@ -120,6 +121,8 @@ the included ones in the flash. They are written when the song isn't playing.
 | L | Loop part |
 | C | Click |
 | P | Silence |
+| Delete | Remove the selected song (set list, **Edit**) |
+| Tab | Choose a control: then the arrows and Enter act on it, Esc leaves it |
 | Esc | Back |
 
 The Bluetooth pedals for page turning send Page Up and Page Down, or the arrows: they should start and change the songs without hands (not tried).
@@ -130,6 +133,12 @@ The Bluetooth pedals for page turning send Page Up and Page Down, or the arrows:
 - MIDI files: General MIDI (with the drum kits and the main GS / XG messages). MIDI input from an instrument is not supported
 - Modules: ProTracker and compatible, 4 to 32 channels, 31 samples. Not XM, S3M or IT
 
+## Sources
+
+- `main/SongPlayer.cpp`: start, loading task, timer of the pages
+- `main/pages.h`: the pages and what their commands do; `main/views.h`: the controls of this app
+- `main/engine.h`: loaded song, synthesizer and sound task; `main/songs.h`: included songs and sounds; `main/options.h`: options and set list
+
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps) in the main README.
@@ -139,7 +148,7 @@ To try it without building it, install it from the browser (Chrome or Edge) with
 
 - `main/banks/*.sf2` are made by `tools/make_bank.py` from MuseScore_General.sf2
 - `main/songs`: `tools/make_songs.py` writes the original songs
-- `main/fonts.h` is made by `tools/make_fonts.py` from the Barlow Semi Condensed fonts (SIL Open Font License, see `tools/fonts/OFL.txt`)
+- `main/digits.h` (large digits of the Live page) is made by `tools/make_digits.py` from the Barlow Semi Condensed fonts (SIL Open Font License, see `tools/fonts/OFL.txt`)
 
 ## Credits
 

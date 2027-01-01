@@ -200,6 +200,16 @@ void App::setTheme(Theme const & theme, uint32_t accent)
 }
 
 
+void App::setExtraColors(std::vector<uint32_t> colors)
+{
+  m_extraColors = std::move(colors);
+  if (isVGA()) {
+    updatePalette();
+    addDirty(Area(0, 0, m_width, m_height));
+  }
+}
+
+
 void App::useManyColors(bool value)
 {
   bool before = m_manyColors > 0;
@@ -230,6 +240,8 @@ void App::updatePalette()
   };
   for (auto c : m_colors)
     add(c);
+  for (auto c : m_extraColors)
+    add(rgb(c));
   if (m_manyColors > 0)
     for (uint32_t c : { 0x000000, 0xffffff, 0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff, 0x00ffff })
       add(rgb(c));
@@ -573,6 +585,9 @@ void App::touch(int finger, TouchAction action, int x, int y, uint32_t timeMS)
   switch (action) {
 
     case TouchAction::Down: {
+      // the end of the previous touch has been lost
+      if (f.active && f.target)
+        f.target->canceled();
       f = Finger();
       f.active = true;
       f.startX = f.x = x;
@@ -811,6 +826,8 @@ void App::wheel(int x, int y, int delta)
   if (!w)
     w = inputRoot();
   for (; w; w = w->m_parent) {
+    if (w->active() && w->wheelTurned(delta))
+      return;
     auto s = w->asScroll();
     if (s && s->maxPosition() > 0) {
       s->wheel(delta * dp(48));
@@ -934,6 +951,19 @@ void App::type(char const * text)
     hideKeyboard();
     m_editor->insert(text);
   }
+}
+
+
+bool App::shortcut(KeyPress const & press)
+{
+  if (!m_page || !m_onKey || isModal())
+    return false;
+  bool function = press.key >= Key::F1;
+  if (!function && m_editor && m_editor->isInside(inputRoot()))
+    return false;
+  // the callback may replace itself
+  auto callback = m_onKey;
+  return callback(press);
 }
 
 

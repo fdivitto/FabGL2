@@ -130,6 +130,13 @@ public:
   /** @brief Called when the finger leaves the button (or the left mouse button is released on it) */
   void onClick(std::function<void()> callback)      { m_onClick = std::move(callback); }
 
+  /**
+   * @brief Called as soon as the button is touched, for the commands that must be in time: play, stop...
+   *
+   * The finger can't change its mind: where the page scrolls, the command is given also when the finger wanted to move the page.
+   */
+  void onPress(std::function<void()> callback)      { m_onPress = std::move(callback); }
+
   /** @brief A checkable button changes its state at every click: when checked it has the accent color */
   void setCheckable(bool value)  { m_checkable = value; }
 
@@ -179,6 +186,7 @@ protected:
   float       m_check     = 0;
   Role        m_role      = Role::Accent;
   std::function<void()>     m_onClick;
+  std::function<void()>     m_onPress;
   std::function<void(bool)> m_onChange;
   Value<bool> *             m_source = nullptr;
 };

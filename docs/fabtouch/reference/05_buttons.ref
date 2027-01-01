@@ -16,6 +16,7 @@ example:
   row.add<Button>(Icon::Heart).bind(favorite);                  // checkable
 
 `onClick()` is called when the finger leaves the button while still on it: moving away cancels the click.
+For a command that must be in time, such as the play button of a player, use `onPress()`.
 
 member setChecked: Changes the state without calling `onChange()`.
 member checked: The state.

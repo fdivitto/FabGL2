@@ -103,6 +103,21 @@ enum class Justify : uint8_t { Start, Center, End, Between };
 enum class Key : uint8_t {
   Tab, BackTab, Left, Right, Up, Down, Enter, Escape, PageUp, PageDown, Home, End,
   Backspace, Delete, SelectAll, Cut, Copy, Paste,      // only for the field being edited
+  Space, Character, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,     // only for App::onKey()
+};
+
+
+/** @brief A key pressed on a real keyboard, see App::onKey() */
+struct KeyPress {
+  Key  key;
+  char text[5] = "";       /**< Key::Character: the character (UTF-8). With CTRL or ALT too: "a", "1" */
+  bool shift    = false;
+  bool ctrl     = false;
+  bool alt      = false;   /**< Left ALT. The characters typed with AltGr have only their text */
+  bool repeated = false;   /**< The key is being held */
+
+  /** @brief True when it is this character, without CTRL and ALT */
+  bool is(char c) const    { return key == Key::Character && !ctrl && !alt && text[0] == c && !text[1]; }
 };
 
 
@@ -273,6 +288,9 @@ protected:
   virtual void moved(int x, int y)               { (void) x; (void) y; }
   virtual void released(int x, int y)            { (void) x; (void) y; }
   virtual void canceled()                        { }
+
+  // mouse wheel over the widget, steps > 0 = towards the user. false: for the page that contains it
+  virtual bool wheelTurned(int steps)            { (void) steps; return false; }
 
   // called at every frame after startAnimation(), until it returns false
   virtual bool animate(float seconds)            { (void) seconds; return false; }
@@ -530,6 +548,9 @@ protected:
   void drop(float speed);
   void wheel(int dy);
   Area thumb() const;
+
+  // row to show after the next layout, -1 = none (ListView::showRow())
+  int  m_rowToShow = -1;
 
 private:
 

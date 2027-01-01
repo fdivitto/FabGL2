@@ -52,6 +52,7 @@ Rules of `draw()`:
 | `void moved(int x, int y)` | the finger has moved |
 | `void released(int x, int y)` | the finger has left |
 | `void canceled()` | the finger is no longer for this control: the page is scrolling |
+| `bool wheelTurned(int steps)` | mouse wheel over the control, more than zero towards the user. `false` = the page scrolls |
 | `bool animate(float seconds)` | called at every frame after `startAnimation()`, until it returns false |
 | `bool focusable()` | true: the keyboard can reach the control |
 | `bool keyPressed(Key key)` | a key, when it has the focus. True = it has been used |
@@ -123,7 +124,7 @@ member Any: The page never scrolls from this control.
 
 ### Key
 
-Given to `App::key()` and to `keyPressed()`.
+Given to `App::key()` and to `keyPressed()`. `Space`, `Character` and `F1`...`F12` arrive only to the function of `App::onKey()`.
 
 member values: .
 

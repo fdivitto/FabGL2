@@ -59,10 +59,10 @@ run:
   static char const * const NAMES[] = { "Home", "Sliders", "Lamp", "Fan", "Lock", "Music", "Wifi", "Check", "Close", "Plus", "Minus", "Back",
     "Forward", "Menu", "Sun", "Up", "Down", "Gear", "Bell", "Search", "Heart", "Star", "Trash", "Edit", "User", "Power", "Play", "Pause", "Stop",
     "Clock", "Calendar", "Info", "Warning", "Moon", "Drop", "Palette", "Shift", "Backspace", "Return", "Eye", "KeyboardDown",
-    "Microphone", "Record" };
-  static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == (int) Icon::Record + 1);
+    "Microphone", "Record", "Previous", "Next", "List", "Notes", "Mixer", "Folder" };
+  static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == (int) Icon::Folder + 1);
   auto & grid = page.add<Grid>(7);
-  for (int i = 0; i <= (int) Icon::Record; ++i) {
+  for (int i = 0; i <= (int) Icon::Folder; ++i) {
     auto & c = grid.add<Column>();
     c.setGap(2);
     c.add<IconView>((Icon) i, 24).setPlace(Place::Center, Place::Start);
