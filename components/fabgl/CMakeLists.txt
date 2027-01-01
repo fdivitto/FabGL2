@@ -60,3 +60,9 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -fno-strict-aliasing)
 # goes through a chain of comparisons
 set_source_files_properties(src/emudevs/i8086.cpp src/emudevs/i80286.cpp src/emudevs/i8087.cpp src/emudevs/MOS6502.cpp
                             PROPERTIES COMPILE_OPTIONS "-fjump-tables;-ftree-switch-conversion;-fno-bit-tests")
+
+# defect of the C library of ESP-IDF 6.1.1, corrected in src/stdiofix.cpp: one byte written out of the buffer of a file by
+# fprintf() / fputc() after a fwrite() that filled it (-u: the function is found whatever the order of the libraries)
+if(CONFIG_LIBC_PICOLIBC)
+  target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=__bufio_put" "-u __wrap___bufio_put")
+endif()
