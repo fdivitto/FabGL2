@@ -101,8 +101,13 @@ public:
 
   Keyboard(KeyboardLayout const & layout = KeyboardLayouts::English);
 
-  /** @brief A long press on the space bar goes to the next one */
-  void setLayouts(std::vector<KeyboardLayout const *> layouts);
+  /**
+   * @brief Keyboards in use: a long press on the space bar goes to the next one
+   *
+   * @param layouts The keyboards
+   * @param first The one to start from, nullptr = the first of the list
+   */
+  void setLayouts(std::vector<KeyboardLayout const *> layouts, KeyboardLayout const * first = nullptr);
   void setLayout(KeyboardLayout const & layout)     { setLayouts({ &layout }); }
 
   KeyboardLayout const & keys() const               { return *m_layouts[m_current]; }

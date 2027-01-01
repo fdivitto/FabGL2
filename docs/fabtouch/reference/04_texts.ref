@@ -1,0 +1,137 @@
+= Texts and pictures
+
+### Label
+
+One line: a longer text ends with "...". For more lines use `Paragraph`.
+
+picture: w=330 gallery
+example:
+  static Value<int> speed = 72;
+
+  page.add<Label>("Cruise control", TextStyle::Title);
+  page.add<Label>("Normal text");
+  page.add<Label>("Small and dimmed", TextStyle::Small);
+  page.add<Label>().bind(speed, "%d km/h");
+  page.add<Label>("88", TextStyle::Huge, Align::Center);
+
+Texts are UTF-8: the included fonts have the characters of Western European languages.
+
+member setText: Changes the text. It is drawn again only if it is different.
+member bind: Shows a value, now and every time it changes. `format` is a printf() format: "%d" for an int, "%.1f" for a float.
+see: TextStyle, Paragraph, Value
+
+### TextStyle
+
+picture: w=300
+example:
+  page.add<Label>("Body", TextStyle::Body);
+  page.add<Label>("Small", TextStyle::Small);
+  page.add<Label>("Strong", TextStyle::Strong);
+  page.add<Label>("Title", TextStyle::Title);
+  page.add<Label>("21.5°", TextStyle::Huge);
+
+member Body: Normal text.
+member Title: Large, semibold.
+
+### Align
+
+Alignment of a text inside the width of its control.
+
+member values: .
+
+### Paragraph
+
+picture: w=320 gallery
+example:
+  page.add<Paragraph>("A longer text goes on as many lines as needed, and is divided between the words.\n"
+                      "A line feed starts a new line.");
+
+### Icon
+
+The icons are part of the library, in four sizes. They take the color of the text or of the role.
+
+picture: w=560
+example:
+  page.add<Button>("Save", ButtonStyle::Filled, Icon::Check);      // an icon in a button
+  page.add<IconView>(Icon::Heart, 30, Role::Danger);               // alone
+run:
+  page.clear();
+  static char const * const NAMES[] = { "Home", "Sliders", "Lamp", "Fan", "Lock", "Music", "Wifi", "Check", "Close", "Plus", "Minus", "Back",
+    "Forward", "Menu", "Sun", "Up", "Down", "Gear", "Bell", "Search", "Heart", "Star", "Trash", "Edit", "User", "Power", "Play", "Pause", "Stop",
+    "Clock", "Calendar", "Info", "Warning", "Moon", "Drop", "Palette", "Shift", "Backspace", "Return", "Eye", "KeyboardDown" };
+  static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == (int) Icon::KeyboardDown + 1);
+  auto & grid = page.add<Grid>(7);
+  for (int i = 0; i <= (int) Icon::KeyboardDown; ++i) {
+    auto & c = grid.add<Column>();
+    c.setGap(2);
+    c.add<IconView>((Icon) i, 24).setPlace(Place::Center, Place::Start);
+    c.add<Label>(NAMES[i], TextStyle::Small, Align::Center);
+  }
+
+`Icon::None` means no icon.
+
+member values: .
+
+### IconView
+
+picture: w=200 gallery
+example:
+  auto & row = page.add<Row>();
+  row.add<IconView>(Icon::Wifi);
+  row.add<IconView>(Icon::Bell, 30, Role::Accent);
+  row.add<IconView>(Icon::Warning, 36, Role::Warning);
+
+### Image, Picture
+
+`tools/fabtouch/make_picture.py` converts a PNG file, transparency included, to a header with a `Picture`. It is not enlarged on the
+larger displays.
+
+picture: w=240 gallery
+example:
+  #include "sunset.h"                  // static const fabgl::touch::Picture Sunset
+  page.add<Image>(Sunset);
+
+member setPicture: Shows another picture.
+member pixels: Colors, one row after the other.
+
+### Led
+
+picture: w=220 gallery
+example:
+  static Value<bool> online = true;
+
+  auto & row = page.add<Row>();
+  row.add<Led>().bind(online);
+  row.add<Led>(Role::Warning, true);
+  row.add<Led>(Role::Danger);          // off
+
+member setOn: Switches it on or off.
+
+### Badge
+
+Above 99 it shows "99+". `NavBar` has its own badges.
+
+picture: w=220 gallery
+example:
+  auto & row = page.add<Row>();
+  row.add<Label>("Messages");
+  row.add<Badge>(4).setPlace(Place::Start, Place::Center);
+  row.add<Badge>(120, Role::Accent).setPlace(Place::Start, Place::Center);
+
+### Spinner
+
+It works only while it is on the screen. When the duration is known use `Progress`.
+
+picture: w=200 gallery
+example:
+  auto & row = page.add<Row>();
+  row.add<Spinner>();
+  row.add<Label>("Connecting...");
+
+### Divider
+
+picture: w=240
+example:
+  page.add<Label>("Above");
+  page.add<Divider>();
+  page.add<Label>("Below");

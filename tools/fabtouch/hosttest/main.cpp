@@ -672,7 +672,9 @@ static void features()
     for (auto & c : k.m_caps) if (c.action == Keyboard::Action::Space) { auto a = k.screenArea(); int x = a.x + c.area.x + c.area.w / 2, y = a.y + c.area.y + 9; f3.setText("abcdefghij"); drag(app, 0, x, y, x - 60, y, 10); CHECK(f3.text() == "abcdefghij" && f3.m_caret < 8); break; }
     app.setKeyboards({ &KeyboardLayouts::Italian, &KeyboardLayouts::German }); tap(f3); CHECK(k.keys().name == KeyboardLayouts::Italian.name);
     for (auto & c : k.m_caps) if (c.action == Keyboard::Action::Space) { auto a = k.screenArea(); int x = a.x + c.area.x + c.area.w / 2, y = a.y + c.area.y + 9; app.touch(0, TouchAction::Down, x, y, now); run(600); app.touch(0, TouchAction::Up, x, y, now); break; }
-    CHECK(k.keys().name == KeyboardLayouts::German.name && f3.text() == "abcdefghij"); app.setKeyboards({});
+    CHECK(k.keys().name == KeyboardLayouts::German.name && f3.text() == "abcdefghij");
+    auto lang = [&] { return app.m_keyboard->keyboard().keys().name; }; app.edit(nullptr); run(400); tap(f3); CHECK(lang() == KeyboardLayouts::German.name);       // the choice of the user stays
+    app.edit(nullptr); run(400); app.setKeyboards({ &KeyboardLayouts::Italian, &KeyboardLayouts::English }); tap(f3); CHECK(lang() == KeyboardLayouts::Italian.name); app.setKeyboards({});
     app.type("x"); CHECK(!app.keyboardShown() && app.editor() == &f3);        // a real key: the keyboard leaves the screen
     f3.select(0, 2); tap(f3, 700); CHECK(app.isModal() && app.editor() == &f3); press(Key::Escape); run(400); CHECK(app.editor() == &f3 && !app.isModal()); CHECK(app.keyboardShown());
     page.reveal(bt); run(400); CHECK(bt.screenArea().bottom() < app.m_keyboard->m_panel->screenArea().y); tap(bt); CHECK(!app.editor() && !app.keyboardShown()); run(400);

@@ -1,0 +1,99 @@
+= Over the page
+
+These classes are not added to a page: `App::show()` creates them, opens them and returns a reference. They are deleted after they close. The
+program doesn't wait: what happens next is in the callbacks. While one is open the page below doesn't receive the input.
+
+### Dialog
+
+picture: screen gallery
+example:
+  auto & dialog = app.show<Dialog>("Delete the file?", "The file \"holiday.txt\" can't be recovered.");
+  dialog.addButton("Cancel", nullptr, ButtonStyle::Tonal);
+  dialog.addButton("Delete", [] { app.toast("Deleted"); }).setRole(Role::Danger);
+run:
+  page.add<Label>("Files", TextStyle::Title);
+  auto & list = page.add<SettingsList>(); for (auto n : { "holiday.txt", "recipes.txt", "music.txt" }) list.addRow(Icon::Edit, n, "1 KB");
+
+`add()` puts other controls between the text and the buttons. A field works too: the dialog moves above the keyboard.
+
+example:
+  static Value<std::string> name = std::string("Garden");
+
+  auto & dialog = app.show<Dialog>("Rename");
+  dialog.add<TextField>("Name").bind(name);
+  dialog.addButton("OK");
+
+### BottomSheet
+
+picture: screen gallery
+example:
+  auto & sheet = app.show<BottomSheet>("Sound");
+  sheet.add<Label>("Volume");
+  sheet.add<Slider>(0, 100, 60);
+  sheet.add<Checkbox>("Night mode", true);
+run:
+  page.add<Label>("Player", TextStyle::Title);
+
+### Drawer
+
+picture: screen gallery
+example:
+  auto & drawer = app.show<Drawer>("My app");
+  drawer.addItem("Home", Icon::Home, [] { }, true);            // the current section
+  drawer.addItem("Music", Icon::Music, [] { app.toast("Music"); });
+  drawer.addItem("Settings", Icon::Gear, [] { app.toast("Settings"); });
+run:
+  page.add<Label>("Home", TextStyle::Title);
+
+### Menu
+
+The list opens near the control given to the constructor.
+
+picture: w=340 h=230 gallery
+example:
+  auto & more = page.add<Button>(Icon::Menu);
+  more.setPlace(Place::Start, Place::Start);
+  more.onClick([&more] {
+    auto & menu = app.show<Menu>(more);
+    menu.addItem("Rename", [] { app.toast("Rename"); }, Icon::Edit);
+    menu.addItem("Delete", [] { app.toast("Delete"); }, Icon::Trash);
+  });
+run:
+  tap(more);
+
+member addItem: Adds a command: the menu closes, then the function is called.
+see: Dropdown, Drawer
+
+### MenuItem
+
+Made by `Menu::addItem()` and `Drawer::addItem()`. It is a `Button`.
+
+### Toast
+
+Use `App::toast()`. A toast doesn't block the page.
+
+picture: w=400 h=130 gallery
+example:
+  app.toast("Message deleted", 4000, "Undo", [] { app.toast("Here it is again"); });
+
+### Tooltip
+
+Use `Widget::setTooltip()`: the text appears when the mouse stays over the control, or with a long press.
+
+picture: w=260 h=110 gallery
+example:
+  auto & button = page.add<Button>(Icon::Power);
+  button.setPlace(Place::Start, Place::Start);
+  button.setTooltip("Switch off");
+run:
+  hold(button, 1000);
+
+### Layer
+
+Common part of everything that opens over the page.
+
+example:
+  auto & dialog = app.show<Dialog>("Updating", "Don't switch off.");
+  dialog.setDismissable(false);                // only the program can close it
+  dialog.onClose([] { printf("closed\n"); });
+  app.after(3000, [&dialog] { dialog.close(); });

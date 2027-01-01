@@ -348,7 +348,7 @@ public:
   /**
    * @brief Keyboards for the fields, instead of KeyboardLayouts::English. They must not be deleted
    *
-   * With more than one, a long press on the space bar goes to the next one.
+   * The first one is used, until the user goes to the next one with a long press on the space bar.
    */
   void setKeyboards(std::vector<KeyboardLayout const *> layouts);
 
@@ -557,6 +557,7 @@ private:
   int            m_caretTimer  = 0;
   std::string    m_clipboard;
   std::vector<KeyboardLayout const *> m_keyboards;
+  KeyboardLayout const * m_language = nullptr;      // chosen by the user among them
 };
 
 

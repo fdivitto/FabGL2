@@ -63,7 +63,7 @@ def fixLink(m):
   if full == os.path.join(repoRoot, "README.md") and anchor == "esp32-or-esp32-s3":
     return "[%s](@ref apps_build_s3)" % label
   # PDF manuals copied to the root of the site (HTML_EXTRA_FILES)
-  if full.endswith(".pdf") and os.path.dirname(full) in [os.path.join(repoRoot, "docs", d) for d in ("fabbasic", "cpusimulator", "songplayer", "tutorial")]:
+  if full.endswith(".pdf") and os.path.dirname(full) in [os.path.join(repoRoot, "docs", d) for d in ("fabbasic", "cpusimulator", "songplayer", "fabtouch", "tutorial")]:
     return '<a href=%s>%s</a>' % (os.path.basename(full), label)     # no quotes: escaped below
   # another app (its folder or its README)
   folder = os.path.dirname(full) if os.path.basename(full) == "README.md" else full

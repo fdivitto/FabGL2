@@ -1,0 +1,75 @@
+= Displays and outputs
+
+An application on one of the supported boards doesn't need this chapter: `App::begin()` chooses the output. It is for another display, or for a
+program on a computer.
+
+At every frame only the areas that changed are drawn, in strips of a few lines. A strip goes to the display when it is finished: half drawn
+controls are never shown.
+
+- **SPI display**: no frame buffer. A code for each block of 16x4 pixels tells which ones are different from what is on the screen: only those
+  are sent.
+- **RGB panel**: two frames in PSRAM, exchanged during the refresh.
+- **VGA**: one frame with 16 colors. Gradients and edges are dithered.
+
+On the last two, scrolling a page moves the pointers of the rows instead of the pixels: only the rows that appear are drawn.
+
+### Output
+
+The smallest output: pixels in memory.
+
+example:
+  struct MemoryOutput : Output {
+    std::vector<RGB565> strip, screen;
+    MemoryOutput() : strip(480 * 12), screen(480 * 320)  { }
+    int width() override                       { return 480; }
+    int height() override                      { return 320; }
+    float scale() override                     { return 1; }
+    int64_t micros() override                  { return 0; }
+    RGB565 * buffer(int * pixels) override     { *pixels = strip.size(); return strip.data(); }
+    void push(Area const & a, RGB565 * p) override
+    {
+      for (int y = 0; y < a.h; ++y)
+        std::copy(p + y * a.w, p + (y + 1) * a.w, &screen[(a.y + y) * 480 + a.x]);
+    }
+  };
+run:
+  MemoryOutput o; (void) o; (void) page;
+
+Then `App::setOutput()`, and in a loop `App::touch()` and `App::frame()` with the time in milliseconds. `tools/fabtouch/hosttest` does this to check
+the library.
+
+member width: Width in pixels.
+member height: Height in pixels.
+member endFrame: Called after the last strip of a frame.
+
+### TouchAction
+
+For `App::touch()`.
+
+member values: .
+
+### Motion
+
+member region: What moves: whole rows.
+member dy: Pixels, positive = down.
+
+### DoubleFrame
+
+Used by the RGB panels.
+
+member beginFrame: Brings the frame to draw up to date, with the changes of the previous one.
+member push: Copies a strip.
+
+### BlockFilter
+
+Used by the SPI displays.
+
+member BlockWidth: Width of a block.
+member BlockHeight: Height of a block.
+member begin: Uses an array of `codesCount()` codes.
+
+### VGAQuantizer
+
+### Panel
+
+The card of a dialog, of a sheet or of a menu. Applications don't create it.

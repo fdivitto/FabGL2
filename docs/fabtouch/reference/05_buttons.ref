@@ -1,0 +1,112 @@
+= Buttons and choices
+
+### Button
+
+Text, icon or both. `Switch`, `Checkbox`, `Chip` and `Tile` are buttons too: everything in this entry works with them.
+
+picture: w=440 gallery
+example:
+  static Value<bool> favorite = true;
+
+  auto & row = page.add<Flow>();
+  row.add<Button>("Save").onClick([] { app.toast("Saved"); });
+  row.add<Button>("Share", ButtonStyle::Tonal);
+  row.add<Button>("Skip", ButtonStyle::Plain);
+  row.add<Button>("Delete", ButtonStyle::Filled, Icon::Trash).setRole(Role::Danger);
+  row.add<Button>(Icon::Heart).bind(favorite);                  // checkable
+
+`onClick()` is called when the finger leaves the button while still on it: moving away cancels the click.
+
+member setChecked: Changes the state without calling `onChange()`.
+member checked: The state.
+see: ButtonStyle, Role, Icon
+
+### ButtonStyle
+
+picture: w=440
+example:
+  auto & row = page.add<Flow>();
+  row.add<Button>("Filled");
+  row.add<Button>("Tonal", ButtonStyle::Tonal);
+  row.add<Button>("Outline", ButtonStyle::Outline);
+  row.add<Button>("Plain", ButtonStyle::Plain);
+
+### Chip
+
+picture: w=340 gallery
+example:
+  auto & row = page.add<Flow>();
+  for (auto name : { "All", "Songs", "Albums" }) {
+    auto & chip = row.add<Chip>(name);
+    chip.setCheckable(true);
+    chip.setChecked(name[0] == 'S');
+  }
+  row.add<Chip>("Search", Icon::Search);
+
+### Tile
+
+picture: w=340 gallery
+example:
+  static Value<bool> lamp = true, fan = false;
+
+  auto & grid = page.add<Grid>(2);
+  grid.add<Tile>("Lamp", Icon::Lamp, "On").bind(lamp);
+  grid.add<Tile>("Fan", Icon::Fan, "Off").bind(fan);
+
+### Switch
+
+picture: w=200 gallery
+example:
+  auto & row = page.add<Row>();
+  row.add<Switch>(true).onChange([] (bool on) { printf("%d\n", on); });
+  row.add<Switch>();
+
+### Checkbox
+
+picture: w=240 gallery
+example:
+  page.add<Checkbox>("Notifications", true);
+  page.add<Checkbox>("Sounds");
+
+### RadioGroup, Radio
+
+One choice among some, one below the other. A `Radio` alone is useful when the options are not in a column: it is checked when the value is
+equal to its index.
+
+picture: w=240 gallery
+example:
+  static Value<int> quality = 1;
+
+  auto & group = page.add<RadioGroup>();
+  group.addOption("Low");
+  group.addOption("Medium");
+  group.addOption("High");
+  group.bind(quality);
+
+### Segmented
+
+picture: w=320 gallery
+example:
+  auto & mode = page.add<Segmented>(std::initializer_list<char const *> { "Eco", "Comfort", "Boost" });
+  mode.setIndex(1);
+  mode.onChange([] (int index) { printf("%d\n", index); });
+
+`addItem()` adds an item with an icon.
+
+see: Dropdown, RadioGroup, Tabs
+
+### Choice
+
+Common part of `Segmented`, `TabBar` and `NavBar`: it isn't used alone.
+
+### Dropdown
+
+One choice among many: the list opens near the button, and scrolls when it is long.
+
+picture: w=340 h=230 gallery
+example:
+  auto & country = page.add<Dropdown>(std::vector<std::string> { "Italy", "France", "Germany", "Spain" }, 1);
+  country.setPlace(Place::Start, Place::Start);
+  country.onSelect([] (int index) { printf("%d\n", index); });
+run:
+  tap(country);

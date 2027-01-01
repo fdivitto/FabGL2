@@ -1,0 +1,126 @@
+= Numbers, times, colors
+
+### ValueControl
+
+Common part of `Slider`, `ArcSlider`, `Knob`, `Stepper` and `Roller`: an integer between two limits. For a number with decimals use a
+larger range and a format, as in `ArcSlider::setFormat()`.
+
+example:
+  static Value<int> level = 30;
+
+  auto & slider = page.add<Slider>(0, 200, 50);
+  slider.setStep(10);
+  slider.onChange([] (int value) { printf("%d\n", value); });     // called while the finger moves
+  slider.bind(level);
+
+member value: The value.
+member setRange: Changes the limits. 
+
+### Slider
+
+The knob moves from the point where the finger is: a touch doesn't make it jump. A tap on the line brings it there.
+
+picture: w=300 gallery
+example:
+  page.add<Slider>(0, 100, 60);
+
+### VSlider
+
+Natural height 140 units. With the keyboard: UP, DOWN.
+
+picture: w=260 gallery
+example:
+  auto & row = page.add<Row>();
+  for (int v : { 80, 55, 30, 65 })
+    row.add<VSlider>(0, 100, v);
+
+### RangeSlider
+
+picture: w=300 gallery
+example:
+  static Value<int> from = 20, to = 70;
+  page.add<RangeSlider>(0, 100).bind(from, to);
+
+With the keyboard ENTER passes from a knob to the other one.
+
+member low: Lower value.
+member high: Higher value.
+member onChange: Called at every change made by the user.
+
+### ArcSlider
+
+picture: w=180 gallery
+example:
+  auto & arc = page.add<ArcSlider>(150, 300, 215);
+  arc.setFormat("%.1f°", 0.1);         // 215 = 21.5°
+  arc.setCaption("Heating");
+
+It takes the size it receives: `setGrow(1)` or `setSize()` make it larger.
+
+### Knob
+
+picture: w=260 gallery
+example:
+  auto & row = page.add<Row>();
+  row.add<Knob>(0, 100, 70);
+  row.add<Knob>(-50, 50, 20);          // from the middle
+
+### Stepper
+
+picture: w=220 gallery
+example:
+  page.add<Stepper>(1, 20, 4).setFormat("%d min");
+
+### Roller
+
+picture: w=200 gallery
+example:
+  auto & size = page.add<Roller>(std::vector<std::string> { "Small", "Medium", "Large", "Extra" });
+  size.select(1, false);
+  size.onChange([] (int index) { printf("%d\n", index); });
+
+The second constructor asks a function for the texts: a wheel of 1000 numbers needs no list.
+
+picture: w=200
+example:
+  auto & year = page.add<Roller>(200, [] (int i) { return std::to_string(1900 + i); });
+  year.select(127, false);
+  year.setRows(5);
+
+member setCount: Changes the number of items.
+
+### TimePicker
+
+picture: w=220 gallery
+example:
+  static Value<int> alarm = 7 * 60 + 30;       // minutes from midnight
+  page.add<TimePicker>().bind(alarm);
+
+member hour: 0..23.
+member minute: 0..59.
+member setTime: Changes the time without calling `onChange()`.
+
+### DatePicker
+
+picture: w=260 gallery
+example:
+  page.add<DatePicker>(2027, 1, 14).onChange([] (int year, int month, int day) { printf("%d-%d-%d\n", year, month, day); });
+
+The names of the months are in English: `setMonthNames()` changes them, for the calendars too.
+
+member year: The year.
+member month: 1..12.
+member day: 1..31.
+member setDate: Changes the date without calling `onChange()`.
+member monthNames: The names in use.
+member daysOf: Number of days of a month (1..12).
+see: Calendar
+
+### ColorPicker
+
+picture: w=300 gallery
+example:
+  page.add<ColorPicker>(0x2f80ed).onChange([] (uint32_t color) { printf("%06x\n", (unsigned) color); });
+
+member color: The color, 0xRRGGBB.
+member setColor: Changes the color without calling `onChange()`.

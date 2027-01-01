@@ -21,7 +21,8 @@ Which one to choose:
   file dialogs, or boards without PSRAM.
 
 They can't be on the screen together: choose one for each application. All the controls are in the app @ref app_TouchUI
-"TouchUI". The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application.
+"TouchUI". The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
+the <a href="FabTouch_Reference.pdf">FabTouch Reference</a> (PDF) describes every class, with an example and its picture.
 
 
 # First program {#touch_start}

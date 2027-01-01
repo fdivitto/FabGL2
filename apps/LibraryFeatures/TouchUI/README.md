@@ -53,6 +53,8 @@ picture and the free internal RAM.
 
 The pages have no hardware dependency: `tools/fabtouch/hosttest/run.sh` draws them on a computer and checks the library.
 
+All the controls are described in the [FabTouch Reference](../../../docs/fabtouch/FabTouch_Reference.pdf) (PDF).
+
 ## Build
 
 See [Building the apps](../../../README.md#building-the-apps).

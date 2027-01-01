@@ -78,6 +78,10 @@ CPUSIM_HASH="$(python3 "${ROOT}/tools/build_cpusim_docs.py" --hash)" || fail "to
 SONGPLAYER_HASH="$(python3 "${ROOT}/tools/build_songplayer_docs.py" --hash)" || fail "tools/build_songplayer_docs.py --hash failed"
 [ "${SONGPLAYER_HASH}" = "$(cat "${DOCS}/songplayer/sources.sha256" 2>/dev/null)" ] || \
   fail "the SongPlayer tutorials (docs/songplayer/SongPlayer_Tutorial.pdf, SongPlayer_Tutorial_it.pdf) are older than their sources: run tools/build_songplayer_docs.py"
+# the same for the FabTouch reference (tools/build_touch_docs.py)
+FABTOUCH_HASH="$(python3 "${ROOT}/tools/build_touch_docs.py" --hash)" || fail "tools/build_touch_docs.py --hash failed"
+[ "${FABTOUCH_HASH}" = "$(cat "${DOCS}/fabtouch/sources.sha256" 2>/dev/null)" ] || \
+  fail "the FabTouch reference (docs/fabtouch/FabTouch_Reference.pdf) is older than its sources: run tools/build_touch_docs.py"
 
 echo "FabGL2 documentation ${VERSION}"
 echo "  doxygen $(doxygen --version), $(dot -V 2>&1 | head -1)"

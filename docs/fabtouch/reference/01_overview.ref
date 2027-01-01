@@ -1,0 +1,75 @@
+= Overview
+
+FabTouch is the touch user interface of FabGL2: pages that scroll under the finger, antialiased texts and controls, themes, animations.
+It works with a mouse and a keyboard too. It is separate from the windows of `fabgl::uiApp`: an application uses one or the other.
+
+This book describes every class of `touch/fabtouch.h`. Each picture is the result of the example printed next to it: when the book is
+built, the library compiled for a computer executes the examples and draws them as on an 800x480 display. To learn FabTouch step by step
+read chapter 20 of the FabGL2 Tutorial; to see everything move, install the app TouchUI.
+
+== A complete program
+
+program:
+  #include "touch/fabtouch.h"
+
+  using namespace fabgl::touch;
+
+  static App        app;
+  static Value<int> volume = 60;
+
+  extern "C" void app_main()
+  {
+    if (!app.begin())                                     // display, touch screen, mouse, keyboard
+      return;
+
+    auto & page = app.page();
+    page.add<Label>("Volume", TextStyle::Title);
+    page.add<Slider>(0, 100).bind(volume);                // the slider changes the value...
+    page.add<Label>().bind(volume, "%d%%");               // ...and the text follows it
+    page.add<Button>("Mute").onClick([] { volume = 0; });
+
+    app.run();                                            // never returns
+  }
+
+- `fabgl.h` doesn't include FabTouch: include `touch/fabtouch.h`.
+- The names are short (`Button`, `Label`, `Page`...). When `using namespace fabgl::touch` causes conflicts, put it inside the functions
+  that build the pages.
+- `sdkconfig.defaults`: copy the three files of the app TouchUI (common, `.esp32`, `.esp32s3`). They enable the PSRAM and, on the
+  ESP32-S3, the Bluetooth keyboard and mouse.
+
+== Boards
+
+The board is detected when the program starts. The same program runs on all of them.
+
+| | VGA boards (TTGO VGA32...) | Freenove FNK0104S | Freenove FNK0115Q |
+| Display | 640x480, 16 colors with dithering | 480x320 SPI, 65536 colors | 800x480 RGB panel, 65536 colors |
+| Pixels for one unit | 1.3 | 1 | 1.42 |
+| Input | PS/2 mouse and keyboard | touch, Bluetooth LE mouse and keyboard | touch, Bluetooth LE mouse and keyboard |
+| Frame buffer | one, in PSRAM | none | two, in PSRAM |
+
+== Rules to remember
+
+- **Ownership.** `add()` creates a control inside another one and returns a reference to it. The parent deletes it.
+- **Units.** Sizes given by the application are in units: a control has about the same size under the finger on every display. Positions read
+  from the library (`area()`, the coordinates of `draw()`) are in pixels. `App::dp()` converts units to pixels.
+- **Tasks.** Controls belong to the task of `App::run()`: all the callbacks are called there. Other tasks write a `Value`, or call
+  `App::post()`. Before `App::run()` the task that builds the page may use everything.
+- **Silent changes.** Changing a control from the program doesn't call its `onChange()`, which tells what the user does.
+- **Lifetime.** Values, pictures and keyboards used by the controls must live as long as the controls: make them static or global.
+- **Callbacks.** They must be short: nothing is drawn while they work. A callback may remove the control that is calling it.
+
+== Finger, mouse, keyboard
+
+| Finger | Mouse | Keyboard |
+| tap | left button | TAB, SHIFT+TAB and the arrows choose the control, ENTER or SPACE press it |
+| drag a slider, a knob | the same | LEFT, RIGHT (UP, DOWN on a vertical slider and on a wheel) |
+| drag the page | wheel | PAGE UP, PAGE DOWN, HOME, END |
+| long press | right button | |
+| tap outside a panel | the same | ESC |
+
+Two fingers can move two controls at the same time. On the FNK0104S this doesn't work when the fingers are one above the other (in
+landscape): its touch controller reports one point.
+
+== The controls at a glance
+
+@@GALLERY@@

@@ -17,6 +17,7 @@ with a code editor, and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000). On 
   (Italian: https://github.com/fdivitto/FabGL2/blob/main/docs/cpusimulator/CPUSimulator_Manuale.pdf)
 - SongPlayer tutorial (PDF): https://github.com/fdivitto/FabGL2/blob/main/docs/songplayer/SongPlayer_Tutorial.pdf
   (Italian: https://github.com/fdivitto/FabGL2/blob/main/docs/songplayer/SongPlayer_Tutorial_it.pdf)
+- FabTouch reference (PDF): https://github.com/fdivitto/FabGL2/blob/main/docs/fabtouch/FabTouch_Reference.pdf
 - Community (Facebook group): https://www.facebook.com/groups/1140890122094049
 
 Requires **ESP-IDF v6.1** or newer. Targets: classic **ESP32** (VGA, composite, PS/2, DAC) and **ESP32-S3** (TFT,

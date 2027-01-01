@@ -1,0 +1,65 @@
+/* FabTouch reference: added to docs/tutorial/tutorial.css by tools/build_touch_docs.py */
+
+:root {
+  --accent:     #4f6ef2;
+  --accent-dk:  #2f49b8;
+}
+
+.cover .shots.two { grid-template-columns: 1fr 1fr; }
+.cover .band { background: linear-gradient(90deg, #4fd6c8, #6d8bff 50%, #b06dff); }
+body { line-height: 1.42; }
+a.ref { color: inherit; text-decoration: none; }
+a.ref code { color: var(--accent-dk); }
+
+/* entries */
+.entry { margin-top: 7mm; }
+.entry h3 {
+  font-size: 14pt; color: var(--accent-dk); border-top: 0.4mm solid var(--accent); padding-top: 2.5mm; margin: 0;
+  break-after: avoid;
+}
+.kind { font-size: 8pt; color: var(--ink-soft); margin: 0 0 2mm 0; break-after: avoid; }
+.kind .hdr { float: right; font-family: Menlo, monospace; font-size: 7.4pt; }
+.kind .base { font-family: Menlo, monospace; font-size: 7.6pt; }
+p.see, p.inh { font-size: 8.4pt; color: var(--ink-soft); }
+p.inh { break-before: avoid; }
+p.inh code { font-size: 7.4pt; }
+p.vals code { font-size: 8pt; }
+
+.keep { break-inside: avoid; }
+
+/* example and its picture */
+.side { display: grid; grid-template-columns: 1fr auto; gap: 5mm; align-items: center; break-inside: avoid; margin-bottom: 2.5mm; }
+.side pre { margin: 0; }
+.shot img { display: block; border: 0.2mm solid #cfd6df; border-radius: 1.2mm; }
+.shot.wide { margin: 0 0 4mm 0; break-inside: avoid; break-before: avoid; }
+pre.code { break-inside: avoid; }
+
+/* members */
+.tcap { font-weight: 700; margin-top: 3mm; break-after: avoid; }
+table.mem { width: 100%; table-layout: fixed; margin: 2mm 0 3mm 0; font-size: 8.6pt; }
+table.mem td { padding: 1mm 2mm; vertical-align: top; }
+table.mem td:first-child { width: 50%; }
+table.mem.en td:first-child { width: 24%; }
+table.mem tr { break-inside: avoid; }
+code.sig { background: none; padding: 0; font-size: 7.3pt; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: #1f2933; }
+.par { margin-top: 0.6mm; color: var(--ink-soft); }
+table.compact { font-size: 8.6pt; break-inside: avoid; }
+table.compact tr { break-inside: avoid; }
+
+/* visual index */
+.gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+.gc { text-decoration: none; color: var(--ink); break-inside: avoid; border: 0.2mm solid var(--rule); border-radius: 1.2mm; overflow: hidden; }
+.gi { height: 24mm; display: flex; align-items: center; justify-content: center; background: #e7efef; overflow: hidden; }
+.gi img { max-width: 100%; max-height: 24mm; }
+.gn { font-size: 8.4pt; font-weight: 600; padding: 1mm 2mm; }
+.gn span { float: right; font-weight: 400; color: var(--ink-soft); }
+
+/* index */
+.index { columns: 3; column-gap: 7mm; font-size: 7.8pt; }
+.ix-letter { font-weight: 700; color: var(--accent-dk); margin: 2mm 0 0.3mm 0; break-after: avoid; }
+.ix { break-inside: avoid; line-height: 1.45; }
+.ix .tp { float: right; color: var(--ink-soft); }
+.ix .ow { color: var(--ink-soft); font-size: 7pt; }
+
+.toc-ch { margin-top: 1.2mm; font-size: 9.6pt; }
+.toc-s { font-size: 8.2pt; line-height: 1.3; }

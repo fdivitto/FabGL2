@@ -1,0 +1,135 @@
+= Lists, charts, calendar
+
+### ListView
+
+A function fills the rows when they are needed, so that only the ones on the screen use memory.
+
+picture: w=400 h=270 gallery
+example:
+  auto & list = page.add<ListView>();
+  list.setGrow(1);                                             // takes the free space
+  list.setRows(100000, [] (int i, ListRow & row) {
+    row.text   = "Song " + std::to_string(i + 1);
+    row.detail = "Artist " + std::to_string(i % 50 + 1);
+    row.value  = "3:20";
+    row.icon   = Icon::Music;
+  });
+  list.setSelectable(true);
+  list.setSelection(1);
+  list.onSelect([] (int i) { printf("%d\n", i); });
+  list.onSwipeRow(Icon::Trash, Role::Danger, [] (int i) { printf("delete %d\n", i); });
+
+- After changing the data call `refresh()`; when the number of rows changes, `setCount()`.
+- The scroll bar on the right can be dragged: a long list moves quickly, with a text that tells where it is (`setIndex()`).
+- In a page that scrolls give it a height, with `setVisibleRows()` or `setSize()`.
+- The function must be quick: no file is read there. Keep the data ready.
+
+member selection: The chosen row, -1 = none.
+member count: Number of rows.
+see: ListRow, Scroll
+
+### ListRow
+
+picture: w=380
+example:
+  auto & list = page.add<ListView>();
+  list.setVisibleRows(4);
+  list.setRows(4, [] (int i, ListRow & row) {
+    switch (i) {
+      case 0: row.text = "Devices"; row.header = true; break;
+      case 1: row.text = "Lamp"; row.detail = "Kitchen"; row.icon = Icon::Lamp; row.color = Role::Warning; row.value = "On"; break;
+      case 2: row.text = "Door"; row.icon = Icon::Lock; row.checked = true; break;
+      case 3: row.text = "Settings"; row.icon = Icon::Gear; row.end = Icon::Forward; break;
+    }
+  });
+
+member text: First line.
+member icon: At the left.
+member checked: Shows a check mark.
+
+### Chart
+
+picture: w=440 gallery
+example:
+  auto & chart = page.add<Chart>();
+  auto & sales = chart.addSeries("Sales", Role::Accent, ChartStyle::Bars);
+  auto & goal  = chart.addSeries("Goal", Role::Accent2);
+  sales.set({ 12, 19, 15, 26, 22, 30 });
+  goal.set({ 15, 17, 19, 21, 23, 25 });
+  chart.setLabels({ "Jan", "Feb", "Mar", "Apr", "May", "Jun" });
+
+With a number of points it is a chart that moves: the new values enter at the right, the oldest leave.
+
+picture: w=440
+example:
+  auto & chart = page.add<Chart>(60);
+  auto & level = chart.addSeries("Level", Role::Accent, ChartStyle::Area);
+  chart.setRange(0, 100);
+  app.every(100, [&level] { static int i = 0; level.push(50 + (i * 7) % 40 - 20 + i % 5 * 3); ++i; });
+run:
+  wait(7000);
+
+`setAxes(false)` leaves only the drawing, for a small chart inside a card.
+
+member addSeries: Adds a series. The reference is valid as long as the chart.
+
+### ChartSeries
+
+Values of a `Chart`, made by `Chart::addSeries()`.
+
+member clear: Removes all the values.
+member at: A value, 0 = the oldest.
+member count: Number of values.
+
+### ChartStyle
+
+picture: w=440
+example:
+  auto & grid = page.add<Grid>(3);
+  for (auto style : { ChartStyle::Line, ChartStyle::Area, ChartStyle::Bars }) {
+    auto & chart = grid.add<Chart>();
+    chart.setAxes(false);
+    chart.setSize(0, 80);
+    chart.addSeries("", Role::Accent, style).set({ 3, 6, 4, 8, 7, 9 });
+  }
+
+member Line: A line.
+member Area: A line with the area below it.
+member Bars: Columns, side by side when there are more series.
+
+### Calendar
+
+picture: w=330 gallery
+example:
+  auto & calendar = page.add<Calendar>(Date { 2027, 1, 14 });
+  calendar.setToday({ 2027, 1, 12 });
+  calendar.setMarks([] (Date const & d) { return d.day % 9 == 0 ? Role::Ok : Role::Count; });
+  calendar.onSelect([] (Date const & d) { printf("%d-%d-%d\n", d.year, d.month, d.day); });
+
+A period:
+
+picture: w=330
+example:
+  auto & calendar = page.add<Calendar>();
+  calendar.setPeriodMode(true);
+  calendar.setPeriod({ 2027, 1, 11 }, { 2027, 1, 20 });
+
+member date: The chosen day. In the period mode, the first one.
+member setPeriod: Changes the period without calling `onSelect()`.
+see: DatePicker, Date
+
+### Date
+
+example:
+  Date invoice = { 2027, 1, 14 };
+  Date due     = invoice.plus(30);
+  if (due.weekday() >= 5)                      // Saturday, Sunday
+    due = due.plus(7 - due.weekday());
+  page.add<Label>((std::to_string(due.day) + "/" + std::to_string(due.month)).c_str());
+
+member year: The year.
+member month: 1..12.
+member day: 1..31.
+member operator==: The same day.
+member operator!=: Another day.
+member operator<: An earlier day.

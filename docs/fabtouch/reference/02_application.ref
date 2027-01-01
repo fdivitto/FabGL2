@@ -1,0 +1,101 @@
+= Application and values
+
+The application object, the values shared with the controls, timers and animations.
+
+### App
+
+One object, usually static, for the whole program: it owns the page, the theme and everything that opens over the page.
+
+example:
+  // from the task of the user interface: timers and animations
+  auto & bar = page.add<Progress>();
+  app.every(1000, [] { printf("one second more\n"); });
+  app.after(5000, [] { app.toast("Five seconds"); });
+  app.animate(800, [&bar] (float t) { bar.setValue(t * 100, false); }, Ease::Out);
+
+Another task can't touch the controls. It asks the task of the user interface to do it:
+
+program:
+  #include "touch/fabtouch.h"
+
+  extern fabgl::touch::App app;
+
+  void downloadTask(void *)
+  {
+    // ... a long work ...
+    app.post([] { app.toast("Download finished"); });
+  }
+
+`begin()` and `run()` are for the boards. A program for a computer, or for another display, calls `setOutput()`, then `touch()` for the
+input and `frame()` for the pictures.
+
+member output: The display in use.
+member ThemeAccent: Value of the second parameter of `setTheme()`: the accent color of the theme.
+member theme: The theme in use.
+member color: Color of a role in the theme in use, for a control that draws by itself. During a change of theme it is the intermediate color.
+member font: Font of a style, already with the right size for the display.
+member shadowColor: Color of the shadow (or of the glow) of the theme.
+member setClipboard: Changes the text that Paste writes in a field.
+member stats: Number of frames, times, delay from the touch to the picture, since `resetStats()`.
+member resetStats: Sets the counters to zero.
+member width: Width of the display, in pixels.
+member height: Height of the display, in pixels.
+see: Page, Value, Theme, Stats, Output
+
+### Value, ValueBase
+
+A variable that the controls follow. It replaces most callbacks, and it is the simplest way to show what another task does.
+
+picture: w=340
+example:
+  static Value<int>  temperature = 215;        // tenths of a degree
+  static Value<bool> heater      = true;
+
+  page.add<Label>().bindWith(temperature, [] (int v) { return "Now: " + std::to_string(v / 10) + "°"; });
+  page.add<Slider>(100, 300).bind(temperature);
+  page.add<Switch>().bind(heater);
+  heater.onChange([] (bool on) { printf("heater: %d\n", on); });
+
+- More controls can be bound to the same value, on different pages too.
+- Every task can read it and write it, not an interrupt. A task may write it thousands of times per second: the controls are updated once
+  per frame, with the last value.
+- T can be a type of the application: it needs a copy and the operator `==`.
+
+| Type | Controls with `bind()` |
+| `Value<int>` | `Slider`, `ArcSlider`, `Knob`, `Stepper`, `Roller`, `RangeSlider` (two), `TimePicker` (minutes), `Progress`, `ProgressRing`, `Gauge`, `LevelMeter`, `Badge`, `Label`, `Segmented`, `RadioGroup`, `Dropdown`, `Pager` |
+| `Value<bool>` | `Switch`, `Checkbox`, `Button`, `Chip`, `Tile`, `Led` |
+| `Value<float>` | `Label` |
+| `Value<std::string>` | `TextField`, `Label` |
+| `Value<uint32_t>` | `ColorPicker` |
+| `Value<Date>` | `Calendar` |
+| any | `Label::bindWith()` |
+
+member get: Reads the value.
+member set: Changes the value. Nothing happens when it is equal to the current one.
+member operator T: Reads the value: `int v = volume;`
+member operator=: Changes the value: `volume = 60;`
+
+### Ease
+
+Course of `App::animate()`.
+
+member Linear: Constant speed.
+member In: Starts slowly.
+member Out: Ends slowly.
+member InOut: Starts and ends slowly. It is the default.
+
+### Stats
+
+Counters of `App::stats()`, from the last `App::resetStats()`. The app TouchUI prints them every 5 seconds.
+
+example:
+  app.every(5000, [] {
+    auto s = app.stats();
+    if (s.frames)
+      printf("%u frames, drawing %u us each\n", (unsigned) s.frames, (unsigned) (s.drawUS / s.frames));
+    app.resetStats();
+  });
+
+member strips: Strips sent to the display. A frame is made of one or more of them.
+member maxFrameUS: The longest frame, in microseconds.
+member maxLatencyUS: The longest time from an input event to the end of its frame.

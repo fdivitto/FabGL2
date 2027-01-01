@@ -1,0 +1,102 @@
+= Text input
+
+### TextField
+
+picture: w=360 gallery
+example:
+  static Value<std::string> name;
+
+  auto & field = page.add<TextField>("Your name");
+  field.bind(name);
+  field.setMaxLength(20);
+
+  auto & password = page.add<TextField>("Password", TextKind::Password);
+  password.setText("abc");
+  password.setError("At least 8 characters");
+
+  page.add<TextField>("Notes").setLines(3);
+
+- Touching a field opens the keyboard on the screen, and the page moves so that the field stays visible. The first key of a real keyboard closes
+  it; with a PS/2 keyboard connected it never opens: see `App::setPhysicalKeyboard()`.
+- Two taps select a word. A long press opens the menu with Cut, Copy and Paste.
+- Without `onSubmit()` the ENTER key goes to the next field.
+
+member editing: True while the field receives the characters.
+member selection: The selected text.
+see: Keyboard, KeyboardLayouts, App
+
+### TextKind
+
+picture: w=360
+example:
+  page.add<TextField>("Name").setText("Ada");
+  page.add<TextField>("Password", TextKind::Password).setText("secret");
+  page.add<TextField>("Age", TextKind::Integer).setText("36");
+  page.add<TextField>("Weight", TextKind::Decimal).setText("61.5");
+
+member Text: Any character.
+
+### Keyboard
+
+For the fields of a page nothing has to be done. This is the keyboard of a field:
+
+picture: screen gallery
+example:
+  auto & field = page.add<TextField>("City");
+  app.setKeyboards({ &KeyboardLayouts::Italian, &KeyboardLayouts::English });
+  app.edit(&field);                            // as if the user had touched it
+run:
+  field.setIcon(Icon::Home); field.insert("Rom");
+
+- Holding a letter shows its accents and its digit; the finger slides to the one it wants.
+- Two taps on Shift lock the capitals. Sliding on the space bar moves the cursor, holding it goes to the next language, which is kept for the next fields.
+- A second finger types the key of the first one: two thumbs can write quickly.
+
+As a control of a page, `onKey()` receives what is typed:
+
+picture: w=240
+example:
+  static KeyboardLayout const Phone = { "Phone", "1 2 3 {back}\n4 5 6 {hide}\n7 8 9 {none}\n* 0 # {enter}", nullptr, nullptr, "0+" };
+
+  auto & pad = page.add<Keyboard>(Phone);
+  pad.onKey([] (char const * key) { printf("%s", key); });
+
+member setLayout: Uses one keyboard.
+member keys: The keyboard in use.
+
+### KeyboardLayout
+
+Three texts describe the pages of a keyboard: rows separated by line feeds, keys separated by spaces.
+
+| Key | |
+| `a`, `.com` | types its own text |
+| `{shift}` `{back}` `{enter}` `{space}` | shift, delete, Enter, space |
+| `{left}` `{right}` | move the cursor |
+| `{hide}` | closes the keyboard |
+| `{abc}` `{123}` `{more}` | go to the first, second, third page |
+| `{none}` | empty space |
+| `{space:4}` | a number after the colon is the width (default 1) |
+
+member letters: First page.
+
+### KeyboardLayouts
+
+Included keyboards. Integer and Decimal are used by the fields of that kind.
+
+example:
+  app.setKeyboards({ &KeyboardLayouts::French, &KeyboardLayouts::German });
+  page.add<TextField>("PIN").setKeyboard(&KeyboardLayouts::Integer);
+
+member English: QWERTY.
+member Italian: QWERTY, with the Italian accents first.
+member French: AZERTY.
+member German: QWERTZ, with the umlauts.
+member Spanish: QWERTY with ñ.
+
+### KeyboardLayer, KeyPreview
+
+Parts of the keyboard: the panel that contains it, and the enlarged character above the finger. Applications don't create them.
+
+member hide: Hides it.
+member cell: Width of each character, in pixels.
+member keyboard: The keyboard inside.

@@ -1,0 +1,165 @@
+= Layout
+
+There are no coordinates. Each container gives a place to its children, and asks each child for its natural size. What the application
+can change is the share of the free space (`setGrow()`), a fixed size (`setSize()`) and the position in the place received (`setPlace()`).
+
+### Widget
+
+Everything on the screen is a `Widget`: what follows works with every control and container.
+
+picture: w=400
+example:
+  auto & row = page.add<Row>();
+  row.add<Label>("Living room", TextStyle::Title).setGrow(1);      // takes the free space
+  auto & more = row.add<Button>(Icon::Gear);
+  more.setTooltip("Settings");
+
+  auto & card = page.add<Card>();
+  card.add<Label>("Tap this card, or hold it");
+  card.onTap([] { app.toast("Tap"); });
+  card.onLongPress([] { app.toast("Long press"); });
+
+  page.add<Button>("Not now").setEnabled(false);
+
+- A control changes at once, and is drawn at the next frame: it can be changed many times without waste.
+- `setVisible(false)` also frees its place. `setEnabled(false)` works on a container with all its children.
+- To write a new control see the chapter "Making controls": the protected functions are there.
+
+member setVisible: An invisible widget takes no room.
+member visible: False after `setVisible(false)`. It doesn't look at the containers.
+member enabled: False after `setEnabled(false)`. It doesn't look at the containers: see `active()`.
+member parent: The container, nullptr for the page.
+member next: The next child of the same container, nullptr for the last one.
+member hasChildren: True when there is something inside.
+see: Value, Place
+
+### Row, Column, Box
+
+The children of a `Row` are side by side, the ones of a `Column` one below the other. `Box` is their common part, and the one of `Card` and
+`Page`. A Column gives the whole width to its children, a Row the whole height.
+
+picture: w=420 gallery
+example:
+  auto & row = page.add<Row>();
+  row.setGap(12);
+  row.add<Button>("One");
+  row.add<Button>("Two", ButtonStyle::Tonal).setGrow(1);
+  row.add<Button>("Three", ButtonStyle::Outline);
+
+  auto & last = page.add<Row>();
+  last.setJustify(Justify::End);
+  last.add<Button>("Cancel", ButtonStyle::Plain);
+  last.add<Button>("OK");
+
+`setGrow()` shares the free space: with 1 and 2 the second child takes twice the free space of the first one.
+
+### Spacer
+
+picture: w=340
+example:
+  auto & row = page.add<Row>();
+  row.add<Button>(Icon::Back);
+  row.add<Spacer>();
+  row.add<Button>(Icon::Forward);
+
+### Grid
+
+Columns with the same width. Rows are as tall as their tallest child.
+
+picture: w=440 gallery
+example:
+  auto & grid = page.add<Grid>(3);
+  for (auto name : { "A", "B", "C" })
+    grid.add<Card>().add<Label>(name);
+  auto & wide = grid.add<Card>();
+  wide.add<Label>("Two columns");
+  wide.setSpan(2);
+  grid.add<Card>().add<Label>("D");
+
+`setAutoColumns(150)` chooses the number of columns from the width: the same page has more of them on a larger display.
+
+member setColumns: Fixed number of columns, 1..8.
+
+### Flow
+
+picture: w=330
+example:
+  auto & flow = page.add<Flow>();
+  for (auto name : { "Jazz", "Rock", "Classical", "Blues", "Folk", "Electronic" })
+    flow.add<Chip>(name);
+
+### Stack
+
+picture: w=260
+example:
+  auto & stack = page.add<Stack>();
+  stack.setSize(0, 80);
+  stack.add<Card>();
+  stack.add<Label>("Below", TextStyle::Title).setPlace(Place::Center, Place::Center);
+  stack.add<Badge>(3).setPlace(Place::End, Place::Start);
+
+### Card
+
+A Column on a raised background, with 10 units around the children. The theme gives it corners, border, shadow.
+
+picture: w=300 gallery
+example:
+  auto & card = page.add<Card>();
+  card.add<Label>("Kitchen", TextStyle::Strong);
+  card.add<Label>("Two lights on", TextStyle::Small);
+  card.add<Slider>(0, 100, 40);
+
+see: Expander, SettingsList, Tile
+
+### Page, Scroll
+
+`Scroll` is a Column that scrolls when it is taller than its area; `Page` is a Scroll with the background of the theme and 10 units around the
+children. `App::page()` is the first one; `NavView`, `Tabs` and `Pager` make others.
+
+example:
+  page.add<Label>("Top", TextStyle::Title);
+  for (int i = 1; i <= 20; ++i)
+    page.add<Label>(("Line " + std::to_string(i)).c_str());
+  auto & last = page.add<Button>("Last");
+  page.reveal(last);                       // moves the page as much as needed
+  page.scrollTo(0);                        // back to the top
+
+A list with many rows must not be made with labels in a Scroll: use `ListView`.
+
+### Place
+
+Used by `Widget::setPlace()`.
+
+picture: w=400
+example:
+  auto & grid = page.add<Grid>(4);
+  Place const places[] = { Place::Fill, Place::Start, Place::Center, Place::End };
+  char const * names[] = { "Fill", "Start", "Center", "End" };
+  for (int i = 0; i < 4; ++i)
+    grid.add<Button>(names[i]).setPlace(places[i], Place::Center);
+
+member Center: Natural size, in the middle.
+member End: Natural size, at the right or at the bottom.
+
+### Justify
+
+Used by `Box::setJustify()`.
+
+member Start: At the left, or at the top (default).
+member Center: In the middle.
+member End: At the right, or at the bottom.
+member Between: The free space goes between the children.
+
+### Swipe
+
+Given to the function of `Widget::onSwipe()`.
+
+example:
+  auto & card = page.add<Card>();
+  card.add<Label>("Swipe here");
+  card.onSwipe([] (Swipe direction) {
+    if (direction == Swipe::Left)
+      app.toast("Next");
+  });
+
+member values: .

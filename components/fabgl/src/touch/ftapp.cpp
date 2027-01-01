@@ -1045,6 +1045,7 @@ void App::key(Key key, bool down, bool shift)
 void App::setKeyboards(std::vector<KeyboardLayout const *> layouts)
 {
   m_keyboards = std::move(layouts);
+  m_language  = nullptr;
 }
 
 
@@ -1080,7 +1081,7 @@ void App::edit(TextField * field, bool keyboard)
       m_keyboard = new KeyboardLayer;
       addLayer(m_keyboard);
     }
-    m_keyboard->keyboard().setLayouts(field->keyboards(m_keyboards));
+    m_keyboard->keyboard().setLayouts(field->keyboards(m_keyboards), m_language);
     m_placeEditor = true;
     requestLayout();
   } else

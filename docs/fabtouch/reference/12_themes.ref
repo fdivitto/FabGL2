@@ -1,0 +1,89 @@
+= Themes
+
+Controls have no colors of their own: they use the roles of the theme, so they are right in every theme. The theme can change while the
+application runs; on the TFT displays the colors change gradually.
+
+### Themes
+
+picture: w=560
+example:
+  app.setTheme(Themes::Porcelain);
+  app.setTheme(Themes::get(3));                // by number: Neon
+  app.setTheme(Themes::Midnight, 0xff7a1a);    // with another accent color
+run:
+  app.setTheme(Themes::Porcelain);
+  struct Sample : Widget { Theme const & t; Sample(Theme const & x) : t(x) { } Size measure(int w) override { return { w, dp(104) }; }
+    void draw(Painter & p) override { auto c = [this] (Role r) { return rgb(t.tft.colors[(int) r]); }; int w = m_area.w, h = m_area.h, r = dp(t.radius);
+      p.fillRound(Area(0, 0, w, h), dp(6), c(Role::Background)); Area k(dp(10), dp(10), w - dp(20), h - dp(20)); p.fillRound(k, r, c(Role::Card));
+      if (t.border > 0) p.frameRound(k, r, dp(t.border), c(Role::Border));
+      p.text(dp(20), dp(17), t.name, app().font(TextStyle::Strong), c(Role::Text)); p.text(dp(20), dp(36), "Small text", app().font(TextStyle::Small), c(Role::Dim));
+      int y = dp(66), x1 = dp(20), x2 = w - dp(62); p.fillRound(Area(x1, y, x2 - x1, dp(6)), dp(3), c(Role::Raised));
+      p.fillRound(Area(x1, y, (x2 - x1) * 2 / 3, dp(6)), dp(3), Paint::horizontal(c(Role::Accent2), c(Role::Accent), x1, x1 + (x2 - x1) * 2 / 3));
+      p.circle(x1 + (x2 - x1) * 2 / 3, y + dp(3), dp(8), c(Role::Accent)); p.fillRound(Area(w - dp(52), dp(56), dp(34), dp(24)), dp(6), c(Role::Accent));
+      p.textIn(Area(w - dp(52), dp(56), dp(34), dp(24)), "OK", app().font(TextStyle::Strong), c(Role::OnAccent), Align::Center); } };
+  auto & grid = page.add<Grid>(3);
+  for (int i = 0; i < Themes::Count; ++i) grid.add<Sample>(Themes::get(i));
+
+On a VGA every theme has colors of its own, chosen among the 64 that a VGA board can show:
+
+picture: vga theme=Midnight
+example:
+  page.add<Label>("The same theme on a VGA", TextStyle::Title);
+  auto & grid = page.add<Grid>(2);
+  auto & arc = grid.add<ArcSlider>(0, 100, 60);
+  auto & gauge = grid.add<Gauge>(0, 100, 64);
+  gauge.addZone(70, Role::Ok);
+  gauge.addZone(100, Role::Danger);
+  page.add<Slider>(0, 100, 50);
+  page.add<Button>("Continue");
+
+member Count: Number of included themes.
+
+### Theme
+
+To make a theme copy an included one, and change what is needed:
+
+picture: w=300
+example:
+  static Theme mine = Themes::Midnight;
+  mine.name   = "Mine";
+  mine.radius = 4;
+  mine.tft.colors[(int) Role::Accent] = 0x22cc88;
+  mine.vga.colors[(int) Role::Accent] = 0x00aa55;
+  app.setTheme(mine);
+
+  auto & card = page.add<Card>();
+  card.add<Label>("My theme", TextStyle::Strong);
+  card.add<Slider>(0, 100, 60);
+  card.add<Button>("OK");
+
+The theme is not copied: it must be static or global.
+
+member name: Name, for a list of themes.
+member tft: Colors for the TFT displays.
+member vga: Colors for the VGA: only the values 00, 55, AA, FF for each channel. A monitor shows 16 colors at the same time.
+member radius: Radius of the corners of the cards, in units.
+member border: Line around the cards on the TFT displays, in units. 0 = none.
+member borderVGA: The same on a VGA.
+member shadow: Shadow or glow around the cards, only on the TFT displays. `blur` is its width and `offset` its movement down (units), `strength`
+  goes from 0 (none) to 32, `glow` uses the accent color instead of `color`.
+
+### Palette
+
+### Role
+
+Meaning of a color. The controls with `setRole()` and the functions that draw use these names.
+
+picture: w=560
+example:
+  auto & row = page.add<Flow>();
+  row.add<Button>("Accent");
+  row.add<Button>("Ok").setRole(Role::Ok);
+  row.add<Button>("Warning").setRole(Role::Warning);
+  row.add<Button>("Danger").setRole(Role::Danger);
+
+member Background: Behind everything.
+member Card: Background of the cards and of the panels.
+member Text: Text.
+member Accent: The color of the application: main buttons, values, choices.
+member Count: Number of roles. `Calendar::setMarks()` uses it for "no mark".

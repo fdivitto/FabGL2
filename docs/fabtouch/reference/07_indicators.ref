@@ -1,0 +1,51 @@
+= Indicators
+
+They show a value and don't receive the finger.
+
+### Indicator
+
+Common part of `Progress`, `ProgressRing`, `Gauge` and `LevelMeter`. A new value is reached with a short movement.
+
+member value: The value.
+member setValue: Changes the value. With `animated` false it is shown at once.
+
+### Progress
+
+picture: w=300 gallery
+example:
+  static Value<int> done = 64;
+  page.add<Progress>().bind(done);
+  page.add<Progress>().setIndeterminate(true);         // the duration is not known
+
+### ProgressRing
+
+picture: w=240 gallery
+example:
+  auto & row = page.add<Row>();
+  row.add<ProgressRing>(0, 100, 72);
+  row.add<ProgressRing>(0, 10, 4).setFormat("%d/10");
+
+### Gauge
+
+picture: w=220 gallery
+example:
+  auto & gauge = page.add<Gauge>(0, 120, 64);
+  gauge.addZone(70, Role::Ok);
+  gauge.addZone(100, Role::Warning);
+  gauge.addZone(120, Role::Danger);
+  gauge.setCaption("km/h");
+  gauge.setTicks(12);
+
+### LevelMeter
+
+Write the level as often as you want: the meter falls gradually, and keeps the peak for a moment.
+
+picture: w=300 gallery
+example:
+  static Value<int> left = 75, right = 50;
+  page.add<LevelMeter>().bind(left);
+  auto & row = page.add<Row>();
+  row.add<LevelMeter>(true).bind(left);          // vertical
+  row.add<LevelMeter>(true).bind(right);
+run:
+  left = 88; right = 66; wait(300); left = 70; right = 45; wait(100);

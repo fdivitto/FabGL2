@@ -147,12 +147,11 @@ Keyboard::Keyboard(KeyboardLayout const & layout)
 }
 
 
-void Keyboard::setLayouts(std::vector<KeyboardLayout const *> layouts)
+void Keyboard::setLayouts(std::vector<KeyboardLayout const *> layouts, KeyboardLayout const * first)
 {
   if (layouts == m_layouts || layouts.empty())
     return;
-  // the one in use stays when it is among the new ones
-  auto i = std::find(layouts.begin(), layouts.end(), m_layouts[m_current]);
+  auto i = std::find(layouts.begin(), layouts.end(), first);
   release();
   m_current = i == layouts.end() ? 0 : i - layouts.begin();
   m_layouts = std::move(layouts);
@@ -564,6 +563,8 @@ bool Keyboard::animate(float seconds)
     if (cap.action == Action::Space && m_layouts.size() > 1 && !m_sliding) {
       release();
       m_current = (m_current + 1) % m_layouts.size();
+      if (m_preview)
+        app().m_language = m_layouts[m_current];       // also the next time that the keyboard opens
       m_page    = 0;
       parse();
       arrange();

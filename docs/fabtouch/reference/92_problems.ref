@@ -1,0 +1,11 @@
+= Appendix: Common problems
+
+| What happens | Why |
+| The program stops in a control after some time | A task other than the one of `App::run()` has used a control. Write a `Value`, or call `App::post()` |
+| A control bound to a value doesn't work, or the program stops when it changes | The `Value` was a local variable: make it static |
+| `bind()` and `onChange()` are both there, and one is not called | `onChange()` of a control tells what the user does. To know every change use `Value::onChange()` |
+| Nothing moves for a moment | A callback takes too long. Do the work in another task |
+| A `Tabs` or a `ListView` in a page is not as tall as the free space | In a page that scrolls there is no free space when the content is taller: use `setSize()` or `ListView::setVisibleRows()` |
+| A picture of a theme has wrong colors on a VGA | Its VGA colors are not among the 64 (00, 55, AA, FF for each channel) |
+| The keyboard on the screen never opens | A real keyboard has been found at the start: see `App::setPhysicalKeyboard()` |
+| Errors about `Button` or `Page` when compiling | Names in conflict with `using namespace`: put it inside the functions that build the pages |

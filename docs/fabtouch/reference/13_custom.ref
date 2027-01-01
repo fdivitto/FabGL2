@@ -1,0 +1,144 @@
+= Making controls
+
+A new control is a class derived from `Widget` with at least two functions: `measure()`, its natural size, and `draw()`.
+
+picture: w=240
+example:
+  class Signal : public Widget {
+
+  public:
+
+    void setBars(int value)      { m_bars = value; invalidate(); }     // drawn again at the next frame
+
+  protected:
+
+    Size measure(int) override   { return { dp(28), dp(20) }; }
+
+    void draw(Painter & painter) override
+    {
+      for (int i = 0; i < 4; ++i) {
+        int h = m_area.h * (i + 1) / 4;
+        painter.fillRound(Area(dp(7) * i, m_area.h - h, dp(5), h), dp(1),
+                          app().color(i < m_bars ? Role::Accent : Role::Raised));
+      }
+    }
+
+  private:
+
+    int m_bars = 0;
+  };
+
+  auto & row = page.add<Row>();
+  row.add<Signal>().setBars(3);
+  row.add<Label>("Good signal");
+
+Rules of `draw()`:
+
+- Coordinates start from the top left corner of the control, in pixels. `m_area.w` and `m_area.h` are its size.
+- It may be called more than once for a frame, each time for a strip of the screen: it must only draw, without changing anything.
+- It draws everything each time: `Painter` discards what falls outside. `Painter::visible()` avoids long calculations.
+
+== Functions to redefine
+
+| Function | |
+| `Size measure(int width)` | natural size, when `width` pixels are available |
+| `void draw(Painter & painter)` | draws the control |
+| `void drawOver(Painter & painter)` | the same, after the children |
+| `void layout()` | gives a place to the children (containers) |
+| `int touchDistance(int x, int y)` | 0 = the finger is on the control, a positive number = distance in pixels, -1 (default) = it doesn't receive the finger. `rectDistance(x, y)` is right for most controls |
+| `Drag dragKind()` | movements that the control keeps for itself: with the others the page scrolls |
+| `bool dragging()` | true while the finger is moving the control: the page doesn't scroll |
+| `void pressed(int x, int y)` | the finger has touched the control |
+| `void moved(int x, int y)` | the finger has moved |
+| `void released(int x, int y)` | the finger has left |
+| `void canceled()` | the finger is no longer for this control: the page is scrolling |
+| `bool animate(float seconds)` | called at every frame after `startAnimation()`, until it returns false |
+| `bool focusable()` | true: the keyboard can reach the control |
+| `bool keyPressed(Key key)` | a key, when it has the focus. True = it has been used |
+| `void hoverChanged()` | the mouse pointer has entered or left: `m_hovered` |
+| `int overflow()` | pixels drawn outside of the area, not more than `App::spread()` |
+
+Functions to call: `dp()` converts units to pixels, `app()` is the application, `invalidate()` asks to be drawn, `requestLayout()` tells that the
+natural size has changed, `startAnimation()` starts the calls to `animate()`, `active()` is false when the control is disabled.
+
+== A control that receives the finger
+
+picture: w=240
+example:
+  class Dial : public Widget {
+
+  public:
+
+    std::function<void(int)> onTurn;
+
+  protected:
+
+    Size measure(int) override                       { return { dp(80), dp(80) }; }
+    int  touchDistance(int x, int y) const override  { return rectDistance(x, y); }
+    Drag dragKind() const override                   { return Drag::Any; }
+    bool dragging() const override                   { return m_down; }
+    void pressed(int x, int y) override              { m_down = true; moved(x, y); }
+    void released(int, int) override                 { m_down = false; }
+    void canceled() override                         { m_down = false; }
+
+    void moved(int x, int) override
+    {
+      m_angle = x * 360 / m_area.w;
+      invalidate();
+      if (onTurn)
+        onTurn(m_angle);
+    }
+
+    void draw(Painter & p) override
+    {
+      float c = m_area.w * .5f;
+      p.arc(c, c, c - dp(8), dp(6), 0, 360, app().color(Role::Raised));
+      p.arc(c, c, c - dp(8), dp(6), 270, m_angle, app().color(Role::Accent));
+    }
+
+  private:
+
+    int  m_angle = 220;
+    bool m_down  = false;
+  };
+
+  page.add<Dial>().setPlace(Place::Center, Place::Start);
+
+`clock.h` in the app TouchUI is a complete control that follows a `Value`. The sources of the included controls (`ftcontrols.cpp`, `ftbasic.cpp`) are
+good examples too.
+
+== Types
+
+### Size
+
+member w: Width.
+member h: Height.
+
+### Drag
+
+member None: No movement: the page can always scroll.
+member Horizontal: For example a slider.
+member Vertical: For example a wheel.
+member Any: The page never scrolls from this control.
+
+### Key
+
+Given to `App::key()` and to `keyPressed()`.
+
+member values: .
+
+### Spring
+
+example:
+  struct Ball : Widget {
+    Spring x;
+    Size measure(int width) override     { return { width, dp(20) }; }
+    bool animate(float seconds) override { bool moving = x.step(seconds); invalidate(); return moving; }
+    void draw(Painter & p) override      { p.circle(x.value, dp(10), dp(8), app().color(Role::Accent)); }
+    void go(float where)                 { x.target = where; startAnimation(); }
+  };
+  page.add<Ball>().go(200);
+
+member value: Where it is now.
+member target: Where it goes.
+member speed: Current speed, per second.

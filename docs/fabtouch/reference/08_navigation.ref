@@ -1,0 +1,137 @@
+= Pages, tabs, settings
+
+### NavView
+
+The usual frame of an application: full screen pages, and a bar at the bottom. The finger also moves the pages sideways.
+
+picture: screen gallery
+example:
+  app.page().setPadding(0);
+  auto & view  = app.page().add<NavView>();
+  auto & home  = view.addPage("Home", Icon::Home);
+  auto & music = view.addPage("Music", Icon::Music);
+  auto & setup = view.addPage("Settings", Icon::Gear);
+  view.bar().setBadge(1, 3);
+
+  home.add<Label>("Good morning", TextStyle::Title);
+  auto & grid = home.add<Grid>(app.wide() ? 3 : 2);
+  grid.add<Tile>("Lamp", Icon::Lamp, "On").setChecked(true);
+  grid.add<Tile>("Fan", Icon::Fan, "Off");
+  grid.add<Tile>("Door", Icon::Lock, "Closed");
+  music.add<Label>("Music", TextStyle::Title);
+  setup.add<Label>("Settings", TextStyle::Title);
+
+member addPage: Adds a section and returns its page.
+member pager: The container of the pages.
+member bar: The bar at the bottom.
+member setIndex: Shows a section.
+member index: The current section, from 0.
+member onChange: Called when the section changes.
+
+### NavBar
+
+The bar of a `NavView`. It can also be used alone, with `onChange()` to change what is on the page.
+
+picture: w=440
+example:
+  auto & bar = page.add<NavBar>();
+  bar.addItem("Inbox", Icon::Bell);
+  bar.addItem("Search", Icon::Search);
+  bar.addItem("Profile", Icon::User);
+  bar.setBadge(0, 12);
+
+### Tabs
+
+In a page that scrolls it needs a height (`setSize()`); otherwise it takes the free space.
+
+picture: w=400 gallery
+example:
+  auto & tabs = page.add<Tabs>();
+  tabs.setSize(0, 150);
+  auto & sound = tabs.addTab("Sound");
+  sound.add<Slider>(0, 100, 50);
+  sound.add<Checkbox>("Mute when idle");
+  tabs.addTab("Display").add<Slider>(0, 100, 80);
+  tabs.addTab("About").add<Label>("Version 1.0");
+
+member addTab: Adds a tab and returns its page.
+member pager: The container of the pages.
+member setIndex: Shows a tab.
+member index: The current tab, from 0.
+member onChange: Called when the tab changes.
+
+### TabBar
+
+The names of a `Tabs`, which can be used alone with a `Pager`.
+
+example:
+  static Value<int> current = 0;
+  auto & bar   = page.add<TabBar>();
+  auto & pager = page.add<Pager>();
+  bar.addItem("One");
+  bar.addItem("Two");
+  pager.addPage();
+  pager.addPage();
+  bar.bind(current);                   // both follow the same value
+  pager.bind(current);
+
+### Pager
+
+picture: w=320 gallery
+example:
+  auto & pager = page.add<Pager>();
+  pager.setSize(0, 110);
+  pager.setDots(true);
+  for (auto title : { "Welcome", "Connect", "Done" }) {
+    auto & p = pager.add<Card>();
+    p.add<Label>(title, TextStyle::Title);
+    p.add<Label>("Slide to go on");
+  }
+
+On a VGA the pages don't slide: the next one appears when the finger has moved enough.
+
+member addPage: Adds a `Page`, which scrolls and has its own border.
+member count: Number of pages.
+member index: The page on the screen, from 0.
+
+### Accordion
+
+picture: w=320 gallery
+example:
+  auto & list = page.add<Accordion>();
+  auto & network = list.addSection("Network");
+  network.add<Label>("Connected to Home");
+  network.add<Button>("Disconnect", ButtonStyle::Tonal);
+  list.addSection("Display").add<Slider>(0, 100, 70);
+  network.setOpen(true, false);
+
+member addSection: Adds a closed section. What opens one closes the others.
+
+### Expander
+
+picture: w=320 gallery
+example:
+  page.add<Expander>("Advanced").add<Checkbox>("Debug messages");
+  auto & open = page.add<Expander>("Details", true);
+  open.add<Label>("Serial number 1234");
+
+member setOpen: Opens or closes it without calling `onChange()`.
+member isOpen: True when it is open.
+
+### SettingsList
+
+picture: w=400 gallery
+example:
+  static Value<bool> wifi       = true;
+  static Value<int>  brightness = 70;
+
+  auto & list = page.add<SettingsList>();
+  list.addSwitch(Icon::Wifi, "WiFi", "Connected").bind(wifi);
+  list.addRow(Icon::Sun, "Brightness").add<Slider>(0, 100).bind(brightness);
+  list.addLink(Icon::Info, "About", "Version 1.0", [] { app.toast("FabTouch"); });
+
+member addRow: Adds a row. Its control is added to what it returns: `list.addRow(...).add<Slider>()`.
+
+### SettingsRow
+
+Made by `SettingsList::addRow()` and `SettingsList::addLink()`.

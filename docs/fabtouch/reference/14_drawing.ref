@@ -1,0 +1,104 @@
+= Drawing
+
+Used by the `draw()` function of a control and by `ListView::onDrawRow()`.
+
+### Painter
+
+Shapes with soft edges, gradients, texts. Coordinates are in pixels.
+
+picture: w=460 gallery
+example:
+  struct Shapes : Widget {
+    Size measure(int width) override  { return { width, dp(110) }; }
+    void draw(Painter & p) override
+    {
+      auto c = [] (Role r) { return app().color(r); };
+      int  u = dp(1);
+      p.fillRound(Area(u * 6, u * 6, u * 70, u * 40), u * 10, Paint::horizontal(c(Role::Accent2), c(Role::Accent), u * 6, u * 76));
+      p.frameRound(Area(u * 90, u * 6, u * 70, u * 40), u * 10, u * 2, c(Role::Accent));
+      p.circle(u * 200, u * 26, u * 20, c(Role::Warning));
+      p.arc(u * 260, u * 26, u * 18, u * 5, 270, 250, c(Role::Ok));
+      p.line(u * 300, u * 42, u * 360, u * 10, u * 3, c(Role::Danger));
+      p.icon(u * 380, u * 10, Icon::Star, u * 30, c(Role::Accent));
+      p.textIn(Area(0, u * 60, m_area.w, u * 30), "Text centered in an area", app().font(TextStyle::Title), c(Role::Text), Align::Center);
+    }
+  };
+  page.add<Shapes>();
+
+member state: Current origin and clipping area.
+member setState: Restores them.
+member clipArea: The visible part, in the coordinates of the control.
+member fill: Rectangle.
+member fillRound: Rectangle with round corners.
+member circle: Full circle.
+member picture: Draws a picture, with its transparency.
+member icon: Draws an icon. `size` is in pixels: the nearest included size not above it is used.
+member PointerWidth: Width of the mouse pointer.
+member PointerHeight: Height of the mouse pointer.
+
+### Paint
+
+Where a function asks for a `Paint` a color can be given too.
+
+example:
+  RGB565 red = rgb(0xff0000), blue = rgb(0x0000ff);
+  Paint  flat   = red;
+  Paint  shaded = Paint::horizontal(red, blue, 0, 100);        // red at x = 0, blue at x = 100
+run:
+  (void) flat; (void) shaded; (void) page;
+
+member from: First color.
+member to: Second color.
+member start: Coordinate of the first color.
+member end: Coordinate of the second color.
+member vertical: The gradient goes from the top to the bottom.
+member gradient: False = only the first color.
+member Paint: One color.
+member horizontal: Gradient from left to right, between two coordinates.
+member vertically: Gradient from the top to the bottom.
+member at: Color in a coordinate.
+
+### Area
+
+member x: Left.
+member y: Top.
+member w: Width.
+member h: Height.
+member right: First column after the area.
+member bottom: First row after the area.
+member empty: True when it has no pixels.
+member contains: True when a point, or another area, is inside.
+member moved: The same area in another position.
+member inset: The area without a border of `d` pixels. A negative number makes it larger.
+member clipped: Part in common with another area.
+member joined: The smallest area with both inside.
+member operator==: Same position and size.
+member touches: True when there is a part in common.
+
+### Font, Glyph
+
+The application asks for a font with `App::font()`, or by family and size with `findFont(FontFamily family, int size)`.
+
+example:
+  Font const & font = app.font(TextStyle::Body);
+  int width = font.textWidth("Hello");           // pixels
+run:
+  (void) width; (void) page;
+
+member size: Size in pixels.
+member ascent: Rows above the base line.
+member lineHeight: Height of a line.
+member count: Number of characters.
+member glyphs: The characters, sorted by code.
+member data: Their pixels.
+member find: Looks for a character by its Unicode code.
+member code: Unicode code.
+member offset: Position of its pixels in the data of the font.
+member width: Width of the drawing.
+member height: Height of the drawing.
+member left: Columns before the drawing.
+member advance: Distance from the next character.
+
+### FontFamily
+
+member values: .
