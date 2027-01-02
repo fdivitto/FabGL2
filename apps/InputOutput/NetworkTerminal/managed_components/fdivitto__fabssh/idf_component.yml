@@ -1,0 +1,17 @@
+dependencies:
+  idf: '>=6.1'
+description: 'FabSSH - SSH client library: remote shells, commands and TCP tunnels,
+  with password and public key authentication'
+documentation: https://github.com/fdivitto/FabSSH
+issues: https://github.com/fdivitto/FabSSH/issues
+license: GPL-3.0-or-later
+repository: https://github.com/fdivitto/FabSSH.git
+repository_info:
+  commit_sha: fbc695de61e8503285fa3957b61e02747e2317a8
+tags:
+- ssh
+- network
+- security
+- terminal
+url: https://github.com/fdivitto/FabSSH
+version: 1.0.0

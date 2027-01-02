@@ -120,13 +120,13 @@ Every picture comes from one of the apps included in the repository, captured fr
 
 # Apps {#main_apps}
 
-The `apps/` folder of the repository contains more than thirty complete ESP-IDF projects, grouped by category.
+The `apps/` folder of the repository contains fifty complete ESP-IDF projects, grouped by category.
 Each one has a page with its purpose, how to use it and its source code (@ref guide_apps "all the apps").
 
 <div class="fabgl-features">
 <div class="fabgl-feature">
 <b>@ref apps_emulators "Emulators"</b><br>
-IBM PC/XT with DOS and Windows 3.x, Macintosh, Atari ST, Apple II, Commodore VIC-20, ZX Spectrum, Amstrad CPC 464, Altair 8800, multitasking CP/M, CHIP-8.<br>
+IBM PC/XT with DOS and Windows 3.x, Macintosh, Atari ST, Apple II, Commodore VIC-20, ZX Spectrum, Amstrad CPC 464, MSX, Altair 8800, multitasking CP/M, CHIP-8.<br>
 @ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AtariST "Atari ST" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_CPC464 "Amstrad CPC 464" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair 8800" &middot; @ref app_MultitaskingCPM "CP/M" &middot; @ref app_CHIP8 "CHIP-8"
 </div>
 <div class="fabgl-feature">
@@ -141,7 +141,7 @@ A polyphonic synthesizer with Bluetooth MIDI, a drum machine, chord recognition,
 </div>
 <div class="fabgl-feature">
 <b>@ref apps_inputoutput "Input/Output"</b><br>
-Serial and telnet terminals, a file manager for SD card and SPIFFS, WiFi and HTTPS downloads.<br>
+Serial, telnet and SSH terminals, a file manager for SD card and SPIFFS, WiFi and HTTPS downloads.<br>
 @ref app_AnsiTerminal "ANSI terminal" &middot; @ref app_NetworkTerminal "Network terminal" &middot; @ref app_FileBrowser "File browser"
 </div>
 <div class="fabgl-feature">
@@ -211,14 +211,14 @@ sound, files, web server, MQTT and language models (LLM), a code editor control 
 </div>
 <div class="fabgl-feature">
 <b>Emulation</b><br>
-Intel 8080, Zilog Z80, MOS 6502, Intel 8086/80286 (with the 8087/80287 coprocessor) and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
+Intel 8080, Zilog Z80, MOS 6502 and 65C02, Intel 8086/80286 (with the 8087/80287 coprocessor) and Motorola 68000 CPU cores and peripheral chips (VIA 6522,
 8250 UART, 8253 PIT, 8259 PIC, 8237 DMA, MC146818 RTC...). The CPU Simulator teaches assembly with the same cores:
 <a href="CPUSimulator_Manual.pdf">Manual (PDF)</a> (<a href="CPUSimulator_Manuale.pdf">Italiano</a>).<br>
 @ref app_PCEmulator "PC" &middot; @ref app_MacEmulator "Macintosh" &middot; @ref app_AtariST "Atari ST" &middot; @ref app_AppleII "Apple II" &middot; @ref app_VIC20 "VIC-20" &middot; @ref app_ZXSpectrum "ZX Spectrum" &middot; @ref app_CPC464 "Amstrad CPC 464" &middot; @ref app_MSX "MSX" &middot; @ref app_Altair8800 "Altair" &middot; @ref app_CPUSimulator "CPU Simulator"
 </div>
 <div class="fabgl-feature">
 <b>Utilities</b><br>
-SD card and SPIFFS file browser, NVS preferences, WiFi, HTTP/HTTPS downloads, TCP and ICMP, serial port, I2C,
+SD card and SPIFFS file browser, NVS preferences, WiFi, HTTP/HTTPS downloads, TCP and ICMP, web server, MQTT and LLM clients, serial port, I2C,
 DS3231 real-time clock and MCP23S17 GPIO expander.<br>
 @ref guide_tips "Memory and performance tips"
 </div>
@@ -282,21 +282,24 @@ everything on board; otherwise the circuits are simple:
 - **Audio**: GPIO 25 through the internal DAC (@ref confAudio "schema")
 - **Composite video**: no external components
 
+It also runs on ESP32-S3 boards with a TFT touch display, tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q: @ref start_esp32s3.
+
 
 # Main classes {#main_classes}
 
 | Area | Classes |
 |---|---|
-| Display | fabgl::VGAController (64 colors), fabgl::VGA2Controller, fabgl::VGA4Controller, fabgl::VGA8Controller, fabgl::VGA16Controller, fabgl::VGATextController, fabgl::VGADirectController, fabgl::CVBS16Controller |
+| Display | fabgl::VGAController (64 colors), fabgl::VGA2Controller, fabgl::VGA4Controller, fabgl::VGA8Controller, fabgl::VGA16Controller, fabgl::VGATextController, fabgl::VGADirectController, fabgl::CVBS16Controller, fabgl::TFT16Controller and fabgl::TFTController (ESP32-S3), fabgl::DisplayModes |
 | Drawing | fabgl::Canvas, fabgl::Bitmap, fabgl::Sprite, fabgl::Scene |
 | Input | fabgl::PS2Controller, fabgl::Keyboard, fabgl::Mouse, fabgl::GameController |
-| GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::InputBox |
+| GUI | fabgl::uiApp, fabgl::uiFrame and the other `ui` controls, fabgl::uiPageSet, fabgl::uiDarkTheme, fabgl::uiMenuBar, fabgl::uiCodeEditor, fabgl::InputBox |
 | Touch UI | fabgl::touch::App, fabgl::touch::Page, fabgl::touch::Value, fabgl::touch::Theme and the other classes of `fabgl::touch` (@ref touch "list") |
 | Terminal | fabgl::Terminal (see the @ref vttest "vttest score"), fabgl::LineEditor |
 | Sound | fabgl::SoundGenerator, fabgl::PolySynth, fabgl::DrumMachine, fabgl::BLEMIDI, fabgl::Microphone, fabgl::ChordRecognizer, fabgl::SampleSynth, fabgl::MIDIPlayer, fabgl::MODPlayer |
-| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::i8087, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO |
+| Emulation | fabgl::Z80, fabgl::i8080, fabgl::MOS6502, fabgl::MOS65C02, fabgl::i8086, fabgl::i80286, fabgl::i8087, fabgl::MC68000, fabgl::VIA6522, fabgl::MOS6561, fabgl::IECDrive, fabgl::DiskII, fabgl::Z8530, fabgl::MacIWM, fabgl::MacDiskDriver, fabgl::MacRTC, fabgl::MacKeyboard, fabgl::MITS88Disk, fabgl::MITS88SIO, fabgl::TMS9918, fabgl::AY38910, fabgl::AmstradCPCVideo, fabgl::TapeImage, fabgl::CHIP8, fabgl::MachineLauncher |
+| Scripting | fabgl::FabBasic, fabgl::BasicRuntime |
 | System | fabgl::FileBrowser, fabgl::Preferences, fabgl::PresetBank, fabgl::SerialPort, fabgl::UARTStream, fabgl::I2C, fabgl::DS3231, fabgl::MCP23S17 |
-| Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP |
+| Network | fabgl::WiFiScanner, fabgl::WiFiConnection, fabgl::TCPClient, fabgl::HTTPRequest, fabgl::ICMP, fabgl::WiFiManager, fabgl::Downloader, fabgl::WebServer, fabgl::MQTTClient, fabgl::LLMClient |
 
 The "Topics" section groups all the classes by subsystem.
 

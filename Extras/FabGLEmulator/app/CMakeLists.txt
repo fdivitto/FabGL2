@@ -15,7 +15,7 @@ set_target_properties(FabGLEmulatorApp PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER "org.fabglib.emulator"
   MACOSX_BUNDLE_BUNDLE_VERSION "2.0"
   MACOSX_BUNDLE_SHORT_VERSION_STRING "2.0"
-  MACOSX_BUNDLE_COPYRIGHT "Copyright (c) 2019-2026 Fabrizio Di Vittorio")
+  MACOSX_BUNDLE_COPYRIGHT "Copyright (c) 2019-2027 Fabrizio Di Vittorio")
 
 set(APP_CONTENTS "${CMAKE_BINARY_DIR}/${APP_NAME}.app/Contents")
 

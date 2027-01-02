@@ -32,7 +32,7 @@ Header names and namespaces are unchanged (`#include "fabgl.h"`, `fabgl::...`).
 | `Wire` based `fabgl::I2C`                 | `fabgl::I2C` (same API, ESP-IDF `driver/i2c_master.h`; added `writeRead()` and `probe()`) |
 | `fabgl::ICMP::hostIP()` (Arduino `IPAddress`) | `hostIP()` returns `esp_ip4_addr_t`, `hostIPString()` returns a dotted string |
 | `ESP.restart()`                           | `esp_restart()`                                             |
-| `disableCore0WDT()`                       | `esp_task_wdt_delete(xTaskGetIdleTaskHandleForCore(0))`     |
+| `disableCore0WDT()`                       | `CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n` in `sdkconfig.defaults` |
 
 ## Legacy ESP-IDF drivers replaced inside the library
 

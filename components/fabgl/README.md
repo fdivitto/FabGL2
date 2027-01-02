@@ -5,7 +5,7 @@
 FabGL2 turns an ESP32 into a complete retro-computing and embedded-UI platform: VGA and PAL/NTSC composite video
 output, PS/2 and Bluetooth (BLE) keyboard and mouse input, a multi-channel sound engine with a polyphonic synthesizer and a drum machine,
 a windowed graphical user interface, a touch user interface (FabTouch), a sprite and game engine, an ANSI/VT terminal, the FabBASIC scripting language
-with a code editor, and CPU emulators (8080, Z80, 6502, 8086, 80286, 68000). On ESP32-S3 boards (work in progress) it drives TFT displays (SPI ST7796 and
+with a code editor, and CPU emulators (8080, Z80, 6502, 65C02, 8086, 80286, 68000). On ESP32-S3 boards (work in progress) it drives TFT displays (SPI ST7796 and
 16 bit RGB panels), capacitive touch screens and I2S audio.
 
 - Documentation and user guide: https://www.fabglib.org
@@ -94,7 +94,7 @@ Altair8800, MultitaskingCPM and SpaceInvaders.
 
 ## License
 
-Copyright (c) 2019-2026 Fabrizio Di Vittorio. All rights reserved.
+Copyright (c) 2019-2027 Fabrizio Di Vittorio. All rights reserved.
 
 FabGL2 is released under the GNU General Public License v3 (GPL v3), see `LICENSE`. For a commercial license,
 please contact fdivitto2013@gmail.com.
