@@ -298,10 +298,10 @@ The @ref app_FabBASIC IDE lets the user choose variant and accent in its Options
 
 fabgl::MachineLauncher and fabgl::MachineConf (`emudevs/machinelauncher.h`, not included by `fabgl.h`) are the start
 screen of an emulator: the machine configurations on the left (icon, description, state), the details of the
-selected one on the right, the commands below (Run, Edit, New, Remove, Files, plus the ones added with
+selected one on the right, the commands below (Run, Edit, New, Clone, Remove, Files, plus the ones added with
 MachineLauncher::addCommand()). MachineLauncher::setAutoRun()
 optionally starts the selected machine after some seconds, unless a key is pressed.
-Edit and New open a configuration editor built from the field descriptions, with an optional "Create Disk Image"
+Edit, New and Clone (a copy of the selected machine) open a configuration editor built from the field descriptions, with an optional "Create Disk Image"
 button (FAT12 floppies, blank images).
 
 The configurations are a text file, one machine per line of `tag value` pairs
@@ -335,7 +335,7 @@ makes a field depend on another (the RAM sizes of the selected model in @ref app
 
 Configurations can also be part of the firmware: MachineConf::setBuiltIn() gives them in a packed form (zero
 terminated tags and values, used in place from flash, not copied to RAM), listed before the file ones and never saved or
-editable (MachineConfItem::isBuiltIn()). MachineLauncher::setGroupTag() groups
+editable (MachineConfItem::isBuiltIn()): the user edits a copy of them, made with Clone (MachineConf::clone()). MachineLauncher::setGroupTag() groups
 the list by the value of a tag, with a header row per group (for a Choice field the groups follow its options and
 take their labels), MachineLauncher::setListTitle() renames the list and MachineLauncherItem::setNotes() adds a text
 below the details. @ref app_CHIP8 lists its 104 included programs this way:

@@ -415,6 +415,30 @@ MachineConfItem * MachineConf::insert(int index, char const * desc)
 }
 
 
+int MachineConf::clone(int index)
+{
+  auto src = item(index);
+  if (!src)
+    return -1;
+  std::unique_ptr<char[]> desc(new char[MAXVALUELENGTH + 1]);
+  snprintf(desc.get(), MAXVALUELENGTH + 1, "Copy of %s", src->desc());
+  const int newIndex = src->isBuiltIn() ? m_count : index + 1;
+  auto copy = insert(newIndex, desc.get());
+  auto copyTag = [&](char const * tag, char const * value) {
+    if (strcmp(tag, "desc") != 0)
+      copy->set(tag, value);
+  };
+  if (src->m_packed) {
+    for (auto p = src->m_packed; *p; p = nextPacked(nextPacked(p)))
+      copyTag(p, nextPacked(p));
+  } else {
+    for (int i = 0; i < src->m_count; ++i)
+      copyTag(src->m_pairs[i].tag, src->m_pairs[i].value);
+  }
+  return newIndex;
+}
+
+
 void MachineConf::remove(int index)
 {
   if (index >= 0 && index < m_count) {
@@ -723,6 +747,7 @@ enum LauncherAction {
   ActionRun,
   ActionEdit,
   ActionNew,
+  ActionClone,
   ActionRemove,
   ActionFiles,
   ActionCommand,   // + index of the command
@@ -986,23 +1011,42 @@ public:
       { "Run",    ActionRun },
       { "Edit",   ActionEdit },
       { "New",    ActionNew },
+      { "Clone",  ActionClone },
       { "Remove", ActionRemove },
       { "Files",  ActionFiles },
     };
+    constexpr int CommandsCount = sizeof(Commands) / sizeof(Commands[0]);
+    constexpr int ButtonsGap    = 6;
     auto font = uiDarkTheme::normalFont();
+    const int buttonsCount = CommandsCount + m_launcher->m_commandsCount;
+    auto button = [&](int i) { return i < CommandsCount ? Commands[i] : Command { m_launcher->m_commands[i - CommandsCount].label, ActionCommand + i - CommandsCount }; };
+    // widths: when they don't fit in the screen the widest buttons are reduced first, down to their text
+    int textW[CommandsCount + MachineLauncher::MaxCommands];
+    int width[CommandsCount + MachineLauncher::MaxCommands];
+    int total = (buttonsCount - 1) * ButtonsGap;
+    for (int i = 0; i < buttonsCount; ++i) {
+      textW[i] = canvas()->textExtent(font, button(i).text);
+      width[i] = imax(button(i).action == ActionRun ? 84 : 64, textW[i] + 24);
+      total   += width[i];
+    }
+    while (total > W - 24) {
+      int widest = -1;
+      for (int i = 0; i < buttonsCount; ++i)
+        if (width[i] > textW[i] + 8 && (widest < 0 || width[i] > width[widest]))
+          widest = i;
+      if (widest < 0)
+        break;
+      --width[widest];
+      --total;
+    }
     int x = 12;
-    const int y = Top + listH + 8;
-    auto addButton = [&](char const * text, int action) {
-      int width = imax(action == ActionRun ? 84 : 64, canvas()->textExtent(font, text) + 24);
-      auto button = new uiButton(rootWindow(), text, Point(x, y), Size(width, 28), uiButtonKind::Button, true,
-                                 action == ActionRun ? Style::ButtonAccent : Style::Button);
-      button->onClick = [this, action]() { quitWith(action); };
-      x += width + 6;
-    };
-    for (auto const & cmd : Commands)
-      addButton(cmd.text, cmd.action);
-    for (int i = 0; i < m_launcher->m_commandsCount; ++i)
-      addButton(m_launcher->m_commands[i].label, ActionCommand + i);
+    for (int i = 0; i < buttonsCount; ++i) {
+      const int action = button(i).action;
+      auto btn = new uiButton(rootWindow(), button(i).text, Point(x, Top + listH + 8), Size(width[i], 28), uiButtonKind::Button, true,
+                              action == ActionRun ? Style::ButtonAccent : Style::Button);
+      btn->onClick = [this, action]() { quitWith(action); };
+      x += width[i] + ButtonsGap;
+    }
 
     // status line: hints or countdown on the left, status text on the right
     auto status = m_launcher->m_statusText;
@@ -1015,7 +1059,7 @@ public:
     if (m_launcher->m_hints) {
       strlcpy(m_hints, m_launcher->m_hints, sizeof(m_hints));
     } else {
-      strlcpy(m_hints, "Enter run  F2 edit  Ins new  Del remove  F3 files", sizeof(m_hints));
+      strlcpy(m_hints, "Enter run  F2 edit  Ins new  F5 clone  Del remove  F3 files", sizeof(m_hints));
       for (int i = 0; i < m_launcher->m_commandsCount; ++i) {
         auto const & cmd = m_launcher->m_commands[i];
         int len = strlen(m_hints);
@@ -1038,14 +1082,20 @@ public:
 
   void quitWith(int action)
   {
-    if (m_itemsCount == 0 && (action == ActionRun || action == ActionEdit || action == ActionRemove)) {
+    if (m_itemsCount == 0 && (action == ActionRun || action == ActionEdit || action == ActionClone || action == ActionRemove)) {
       messageBox("Machines", "There are no machine configurations: create one with New", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
       return;
     }
     if ((action == ActionEdit || action == ActionRemove) && m_selected >= 0 && m_items[m_selected].conf->isBuiltIn()) {
       stopCountdown();
-      messageBox(m_items[m_selected].conf->desc(), "This configuration is built in: it can't be changed or removed", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
-      return;
+      auto desc = m_items[m_selected].conf->desc();
+      if (action == ActionRemove) {
+        messageBox(desc, "This configuration is built in: it can't be removed", "OK", nullptr, nullptr, uiMessageBoxIcon::Info);
+        return;
+      }
+      if (messageBox(desc, "This configuration is built in. Edit a copy of it?", "Clone", "Cancel") != uiMessageBoxResult::Button1)
+        return;
+      action = ActionClone;
     }
     if (action == ActionRun && m_selected >= 0 && m_items[m_selected].m_cannotRun) {
       stopCountdown();
@@ -1079,6 +1129,9 @@ public:
         return;
       case VirtualKey::VK_F3:
         quitWith(ActionFiles);
+        return;
+      case VirtualKey::VK_F5:
+        quitWith(ActionClone);
         return;
       default:
         break;
@@ -1376,6 +1429,7 @@ public:
   Control            m_controls[MaxFields];
   int                m_controlsCount;
   bool               m_notifying;
+  bool               m_saved;
   char               m_value[MAXVALUELENGTH + 1];
 
 
@@ -1383,7 +1437,8 @@ public:
     : m_launcher(launcher),
       m_item(item),
       m_controlsCount(0),
-      m_notifying(false)
+      m_notifying(false),
+      m_saved(false)
   {
   }
 
@@ -1751,7 +1806,11 @@ public:
         v = nullptr;
       m_item->set(f->tag, v);
     }
-    m_launcher->m_conf->save();
+    if (!m_launcher->m_conf->save()) {
+      messageBox("Error", "Unable to save the configuration: check the SD card", "OK", nullptr, nullptr, uiMessageBoxIcon::Error);
+      return;
+    }
+    m_saved = true;
     justQuit();
   }
 
@@ -1843,8 +1902,28 @@ MachineConfItem * MachineLauncher::run(int selectedIndex)
         edit(m_conf->item(selected));
         break;
       case ActionNew:
-        edit(m_conf->insert(imax(selected, 0), "New Configuration"));
+      {
+        // after the built in configurations, that always come first. Selected only if saved
+        int index = imax(selected, 0);
+        while (m_conf->item(index) && m_conf->item(index)->isBuiltIn())
+          ++index;
+        if (edit(m_conf->insert(index, "New Configuration")))
+          selected = index;
         break;
+      }
+      case ActionClone:
+      {
+        bool builtIn = selected > -1 && m_conf->item(selected)->isBuiltIn();
+        int index = m_conf->clone(selected);
+        if (index < 0)
+          break;
+        // the groups of the built in configurations are theirs: the copy goes with the ones of the user
+        if (builtIn && m_groupTag)
+          m_conf->item(index)->set(m_groupTag, nullptr);
+        if (edit(m_conf->item(index)))
+          selected = index;
+        break;
+      }
       case ActionRemove:
         if (selected > -1 && m_ibox->message("Please confirm", "Remove Configuration?", "No", "Yes") == InputResult::Enter) {
           m_conf->remove(selected);
@@ -1862,12 +1941,14 @@ MachineConfItem * MachineLauncher::run(int selectedIndex)
 }
 
 
-void MachineLauncher::edit(MachineConfItem * item)
+// returns true if the configuration has been saved
+bool MachineLauncher::edit(MachineConfItem * item)
 {
-  if (item) {
-    MachineConfDialog dialog(this, item);
-    dialog.run(m_ibox->getDisplayController());
-  }
+  if (!item)
+    return false;
+  MachineConfDialog dialog(this, item);
+  dialog.run(m_ibox->getDisplayController());
+  return dialog.m_saved;
 }
 
 

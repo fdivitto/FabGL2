@@ -202,14 +202,27 @@ void describeMachine(fabgl::MachineLauncherItem * item)
   auto conf   = item->conf;
   auto config = machineConfig(conf);
 
-  // an included program
-  if (auto prog = conf->get("prog")) {
+  // ROM
+  char path[MAXPATH];
+  bool hasROM  = findROM(conf, path);
+  auto ROMInfo = conf->conf()->imageInfo(conf->get("rom"));
+  bool ROMDownload = ROMInfo.state == MachineImageState::Download || ROMInfo.state == MachineImageState::Resume;
+  if (!hasROM && !ROMDownload)
+    item->setCannotRun(config.model == a2::Model::AppleIIPlus
+                       ? "ROM not found: copy a 12 KB Apple II Plus ROM (.rom) to the SD card, or choose the Apple IIe Enhanced"
+                       : "ROM not found: copy a 16 KB Apple IIe ROM (.rom) to the SD card, or choose the Apple IIe Enhanced");
+
+  // an included program, in drive 1 (a copy of its configuration may have another disk there)
+  if (auto prog = conf->get("prog"); prog && !conf->get("fd0")) {
     if (int index = a2::findProgram(prog); index >= 0) {
       auto const & p = a2::IncludedPrograms[index];
       char author[64];
       snprintf(author, sizeof(author), "%s, %d", p.author, p.year);
       item->icon = fabgl::LauncherIcon::Floppy;
-      item->setState(LauncherColor::Good, p.kind);
+      if (hasROM || ROMDownload)
+        item->setState(LauncherColor::Good, p.kind);
+      else
+        item->setState(LauncherColor::Error, "ROM missing");
       item->addField("Author", author);
       item->addField("License", p.license);
       item->addField("Machine", modelName(config.model), LauncherColor::Dim);
@@ -217,12 +230,6 @@ void describeMachine(fabgl::MachineLauncherItem * item)
       return;
     }
   }
-
-  // ROM
-  char path[MAXPATH];
-  bool hasROM  = findROM(conf, path);
-  auto ROMInfo = conf->conf()->imageInfo(conf->get("rom"));
-  bool ROMDownload = ROMInfo.state == MachineImageState::Download || ROMInfo.state == MachineImageState::Resume;
 
   char ram[16];
   snprintf(ram, sizeof(ram), "%d KB", config.mainKB);
@@ -275,9 +282,6 @@ void describeMachine(fabgl::MachineLauncherItem * item)
   // state, and why it can't start
   if (!hasROM && !ROMDownload) {
     item->setState(LauncherColor::Error, "ROM missing");
-    item->setCannotRun(config.model == a2::Model::AppleIIPlus
-                       ? "ROM not found: copy a 12 KB Apple II Plus ROM (.rom) to the SD card, or choose the Apple IIe Enhanced"
-                       : "ROM not found: copy a 16 KB Apple IIe ROM (.rom) to the SD card, or choose the Apple IIe Enhanced");
   } else if (invalid) {
     item->setState(LauncherColor::Error, "Disk image not valid");
     item->setCannotRun("A disk image is not valid: only 5.25\" disks (dsk, do, po, 2mg, nib, woz)");

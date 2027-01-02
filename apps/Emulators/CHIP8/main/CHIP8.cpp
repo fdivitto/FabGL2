@@ -116,7 +116,7 @@ static bool SDCardMounted = false;
 //   desc    title shown in the list
 //   group   arcade, action, puzzle, story, music, demo, tool, user (default)
 //   rom     the program file, relative to the SD card root (.ch8, .sc8, .xo8...)
-//   prog    name of an included program (instead of rom)
+//   prog    name of an included program, used when rom is missing
 //   plat    chip8 (default), schip, xochip
 //   ipf     speed: instructions per frame, 60 frames per second (default: 15 CHIP-8, 30 SUPER-CHIP, 1000 XO-CHIP)
 //   quirks  letters of the interpreter behaviors that are on (default: the ones of the platform, "-" = none):
@@ -131,7 +131,7 @@ static bool SDCardMounted = false;
 
 static const fabgl::MachineConfField ConfFields[] = {
   { "desc",   "Title",    fabgl::MachineConfFieldType::Text },
-  { "rom",    "Program",  fabgl::MachineConfFieldType::File, nullptr, nullptr, nullptr, "Program file on the SD card (.ch8)" },
+  { "rom",    "Program",  fabgl::MachineConfFieldType::File, nullptr, nullptr, nullptr, "Program file on the SD card (.ch8), empty in the copy of an included program" },
   { "group",  "Group",    fabgl::MachineConfFieldType::Choice,
     "user=My Programs;arcade=Arcade;action=Action & Adventure;puzzle=Puzzles & Strategy;story=Stories & RPG;"
     "music=Music & Rhythm;demo=Demos & Toys;tool=Tools & Languages", "user", nullptr, nullptr, 190 },
@@ -269,7 +269,7 @@ static void describeProgram(fabgl::MachineLauncherItem * item)
   snprintf(text, sizeof(text), "Space = %X, Ctrl = %X", s.pad[4], s.pad[5]);
   item->addField("Buttons", text);
 
-  if (conf->get("prog")) {
+  if (conf->get("prog") && !conf->get("rom")) {
     if (!findIncluded(conf->get("prog")))
       item->setCannotRun("This included program doesn't exist");
   } else if (item->addImage("ROM", true, conf->get("rom")) != fabgl::MachineImageState::Ready)
@@ -627,7 +627,7 @@ static void runProgram(fabgl::MachineConfItem * conf)
   void const * data = nullptr;
   int          size = 0;
   uint8_t *    buffer = nullptr;
-  if (auto prog = findIncluded(conf->get("prog"))) {
+  if (auto prog = conf->get("rom") ? nullptr : findIncluded(conf->get("prog"))) {
     data = prog->data;
     size = prog->size;
   } else if (auto rom = conf->get("rom")) {
@@ -794,7 +794,7 @@ extern "C" void app_main()
   launcher.setListTitle("Programs");
   launcher.setGroupTag("group");
   launcher.addCommand("Keys", VirtualKey::VK_F4, "F4", [&]() { showKeys(); });
-  launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  F4 keys");
+  launcher.setHints("Enter run  F2 edit  Ins new  F5 clone  Del remove  F3 files  F4 keys");
   launcher.setStatusText(SDCardMounted ? "SD card: mounted" : "SD card: none");
 
   int selected = preferences.getInt("dconf", 0);

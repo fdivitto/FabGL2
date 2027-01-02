@@ -32,8 +32,9 @@ and instructions. Choose a program with the cursor keys or the mouse and press `
 | Key | Command |
 |---|---|
 | `Enter` | Run the selected program |
-| `F2` | Edit the selected program (SD card programs only) |
+| `F2` | Edit the selected program. An included program can't be changed: the app proposes to edit a copy of it |
 | `Ins` | New: add a program of the SD card |
+| `F5` | Clone: edit a copy of the selected program, included or not |
 | `Del` | Remove the selected program (SD card programs only) |
 | `F3` | Files: browse the SD card (copy, rename, delete...) |
 | `F4` | Keys: the keyboard and gamepad mapping |
@@ -97,7 +98,9 @@ python3 tools/make_programs.py chip8Archive
 
 ## Programs on the SD card
 
-**New** (`Ins`) adds a program: choose the file on the SD card, its platform, speed and keys. The programs added are
+**New** (`Ins`) adds a program: choose the file on the SD card, its platform, speed and keys. **Clone** (`F5`) makes a
+copy of the selected program, for example to change the speed, the keys or the colors of an included one: the copy goes in
+**My Programs** and uses the included program as long as its **Program** field is empty. The programs added are
 saved in `/SD/chip8confs.txt`, one program per line with `tag value` pairs (values with spaces between double quotes):
 
 | Tag | Meaning |

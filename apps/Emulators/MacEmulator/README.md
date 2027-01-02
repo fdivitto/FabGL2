@@ -103,7 +103,8 @@ An SD card prepared by an older version keeps its `macconfs.txt`: delete it to g
 |---|---|---|
 | Run | `Enter` | Switches on the selected machine |
 | Edit | `F2` | Edits the configuration: description, model, RAM, ROM (empty = found by checksum), disk images of the two drives. **Create Disk Image** creates a blank 400K or 800K disk (the Macintosh asks to initialize it) |
-| New | `Ins` | Adds a configuration after the selected one |
+| New | `Ins` | Adds a new configuration |
+| Clone | `F5` | Edits a copy of the selected configuration, added after it |
 | Remove | `Del` | Removes the selected configuration |
 | Files | `F3` | Copies, renames and deletes files on the SD card |
 | WiFi | `F4` | Selects the WiFi network used for the downloads and saves its password |

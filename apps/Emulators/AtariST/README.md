@@ -32,8 +32,9 @@ Tried on the TTGO VGA32 and on the Freenove FNK0104; not yet on the FNK0115.
 
 ## Machines
 
-The launcher shows the machine configurations. Enter starts the selected one, F2 edits it, Ins creates a new one, Del
-removes it, F3 browses the files of the SD card, F4 configures the WiFi. A configuration has:
+The launcher shows the machine configurations. Enter starts the selected one, F2 edits it, Ins creates a new one, F5
+clones it (edits a copy), Del removes it, F3 browses the files of the SD card, F4 configures the WiFi. Without SD card the
+configurations can't be changed nor cloned. A configuration has:
 
 | Field | Values |
 |---|---|

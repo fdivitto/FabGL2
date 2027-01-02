@@ -595,7 +595,7 @@ static void selectMachine()
 
   fabgl::MachineLauncher launcher(&ibox, &theme, &mconf, "Atari ST Emulator", "www.fabgl.com - Fabrizio Di Vittorio");
   launcher.setListWidth(250);
-  launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  F4 WiFi");
+  launcher.setHints("Enter run  F2 edit  Ins new  F5 clone  Del remove  F3 files  F4 WiFi");
   launcher.setDiskImageFormats(DiskImageFormats, DiskImageFormatsCount, "newdisk.img");
   launcher.onLoadItem = describeMachine;
   launcher.addCommand("WiFi", fabgl::VirtualKey::VK_F4, "F4", [&]() {

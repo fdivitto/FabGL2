@@ -33,8 +33,9 @@ some examples). The last machine used is already selected: press Enter to start 
 | Key | Function |
 |---|---|
 | `Enter` | Run the selected machine or program |
-| `F2` | Edit |
+| `F2` | Edit. The items included in the firmware can't be changed: the app proposes to edit a copy |
 | `Ins` | New machine |
+| `F5` | Clone: edit a copy of the selected machine or program. The copy goes in **Machines**; the one of an included program keeps it in drive 1, unless you choose another disk |
 | `Del` | Remove |
 | `F3` | Files (SD card) |
 | `F4` | WiFi (only to download disk or ROM images) |

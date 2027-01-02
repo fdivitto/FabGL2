@@ -442,7 +442,7 @@ static void selectMachine()
   fabgl::MachineConf mconf(MachineConfFields, MachineConfFieldsCount, SD_MOUNT_PATH, MACHINE_CONF_FILENAME, DefaultConfFile);
   fabgl::MachineLauncher launcher(&ibox, &theme, &mconf, "Macintosh Emulator", "www.fabgl.com - Fabrizio Di Vittorio");
   launcher.setListWidth(250);
-  launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  F4 WiFi");
+  launcher.setHints("Enter run  F2 edit  Ins new  F5 clone  Del remove  F3 files  F4 WiFi");
   launcher.setDiskImageFormats(DiskImageFormats, DiskImageFormatsCount, "Blank.dsk");
   launcher.onLoadItem     = describeMachine;
   launcher.onEditorChange = editorChange;

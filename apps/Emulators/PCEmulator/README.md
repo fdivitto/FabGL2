@@ -79,6 +79,7 @@ When the board is switched on the last used machine is already selected: press E
 | **Run** | `Enter`, double click | Starts the selected machine (downloading its missing disk images) |
 | **Edit** | `F2` | Edits the selected configuration |
 | **New** | `Ins` | Creates a new configuration |
+| **Clone** | `F5` | Edits a copy of the selected configuration, added after it |
 | **Remove** | `Del` | Removes the selected configuration |
 | **Files** | `F3` | Browses the files and directories on the SD card |
 | **WiFi** | `F4` | Selects the WiFi network and saves its password (used when an image must be downloaded) |

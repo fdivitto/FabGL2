@@ -615,7 +615,7 @@ static void selectMachine()
   launcher.setListWidth(250);
   launcher.setListTitle("Programs and Machines");
   launcher.setGroupTag("group");
-  launcher.setHints("Enter run  F2 edit  Ins new  Del remove  F3 files  F4 WiFi");
+  launcher.setHints("Enter run  F2 edit  Ins new  F5 clone  Del remove  F3 files  F4 WiFi");
   launcher.setDiskImageFormats(DiskImageFormats, DiskImageFormatsCount, "Blank.dsk");
   launcher.onLoadItem     = describeMachine;
   launcher.onEditorChange = editorChange;
@@ -678,7 +678,7 @@ static void selectMachine()
   findROM(conf, romFile);
   for (int i = 0; i < fabgl::DiskII::DRIVES; ++i)
     imagePath(conf, conf->get(DriveTag[i]), diskFile[i]);
-  if (auto prog = conf->get("prog"))
+  if (auto prog = conf->get("prog"); prog && !conf->get("fd0"))
     snprintf(diskFile[0], MAXPATH, "@%d", a2::findProgram(prog));
 }
 

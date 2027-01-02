@@ -175,7 +175,7 @@ public:
   /**
    * @brief Determines whether the configuration is built in (see MachineConf::setBuiltIn())
    *
-   * Built in configurations are not saved, the launcher doesn't edit or remove them.
+   * Built in configurations are not saved, the launcher doesn't edit or remove them: it edits a copy (MachineConf::clone()).
    */
   bool isBuiltIn() const                     { return m_builtIn; }
 
@@ -296,6 +296,19 @@ public:
    * @return The new configuration
    */
   MachineConfItem * insert(int index, char const * desc);
+
+  /**
+   * @brief Creates a copy of a configuration, with all its tags (description "Copy of ...")
+   *
+   * The copy of a built in configuration is a normal one: it can be edited, removed and saved. Call save() to write it
+   * to the file.
+   *
+   * @param index Index of the configuration to copy
+   *
+   * @return Index of the copy: after the original, or at the end of the list if the original is built in. -1 if index is
+   *         out of range
+   */
+  int clone(int index);
 
   /**
    * @brief Removes a configuration
@@ -577,9 +590,10 @@ struct DiskImageFormat {
  * @brief Start screen of an emulator: chooses a machine configuration
  *
  * The launcher shows the configurations on the left (icon, description, state), the details of the selected one on
- * the right, the commands below (Run, Edit, New, Remove, Files and the ones added with addCommand()). With
- * setAutoRun() the selected configuration starts by itself, unless a key is pressed or the mouse is moved. Edit and New open
- * the configuration editor, built from the fields of MachineConf. run() returns when a configuration is started.
+ * the right, the commands below (Run, Edit, New, Clone, Remove, Files and the ones added with addCommand()). With
+ * setAutoRun() the selected configuration starts by itself, unless a key is pressed or the mouse is moved. Edit, New and
+ * Clone (a copy of the selected configuration, also of a built in one) open the configuration editor, built from the fields
+ * of MachineConf. run() returns when a configuration is started.
  *
  * The InputBox must be started (InputBox::begin()) with a palette prepared by the theme
  * (uiDarkTheme::setupPalette()). The dialogs opened through the InputBox (Remove, Files, the commands) use the
@@ -690,7 +704,8 @@ public:
    *
    * The list shows a header before the configurations of each group. When the tag is a Choice field the groups are
    * in the order of its options and the headers are the option labels (a missing tag is the default option),
-   * otherwise they are the values in the order they first appear.
+   * otherwise they are the values in the order they first appear. The copy of a built in configuration (Clone) doesn't
+   * have the tag: it goes in the default group.
    *
    * @param tag Tag name (not copied), nullptr = no groups (default)
    */
@@ -749,7 +764,7 @@ private:
 
   static constexpr int MaxCommands = 4;
 
-  void edit(MachineConfItem * item);
+  bool edit(MachineConfItem * item);
   void paintHeader(Canvas * canvas);
   void createDiskImage(InputBox * ibox);
 
