@@ -290,10 +290,12 @@ void Knob::released(int x, int y)
 Size Stepper::measure(int)
 {
   auto const & f = app().font(TextStyle::Strong);
-  char a[32], b[32];
-  snprintf(a, sizeof(a), m_format.c_str(), m_min);
-  snprintf(b, sizeof(b), m_format.c_str(), m_max);
-  return Size { 2 * dp(38) + maxOf(f.textWidth(a), f.textWidth(b)) + 2 * dp(10), dp(38) };
+  auto width = [&] (int value) {
+    char str[32];
+    snprintf(str, sizeof(str), m_format.c_str(), value);
+    return f.textWidth(m_onText ? m_onText(value).c_str() : str);
+  };
+  return Size { 2 * dp(38) + maxOf(width(m_min), width(m_max)) + 2 * dp(10), dp(38) };
 }
 
 
@@ -320,7 +322,7 @@ void Stepper::draw(Painter & painter)
   }
   char str[32];
   snprintf(str, sizeof(str), m_format.c_str(), m_value);
-  painter.textIn(Area(side, 0, m_area.w - 2 * side, m_area.h), str, a.font(TextStyle::Strong), a.color(active() ? Role::Text : Role::Dim), Align::Center);
+  painter.textIn(Area(side, 0, m_area.w - 2 * side, m_area.h), m_onText ? m_onText(m_value).c_str() : str, a.font(TextStyle::Strong), a.color(active() ? Role::Text : Role::Dim), Align::Center);
 }
 
 

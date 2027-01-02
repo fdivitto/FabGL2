@@ -21,7 +21,7 @@ Which one to choose:
   file dialogs, or boards without PSRAM.
 
 They can't be on the screen together: choose one for each application. All the controls are in the app @ref app_TouchUI
-"TouchUI"; @ref app_ChordFinder "ChordFinder" and @ref app_SongPlayer "SongPlayer" are complete applications made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
+"TouchUI"; @ref app_ChordFinder "ChordFinder", @ref app_SoundScope "SoundScope" and @ref app_SongPlayer "SongPlayer" are complete applications made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
 the <a href="FabTouch_Reference.pdf">FabTouch Reference</a> (PDF) describes every class, with an example and its picture.
 
 
@@ -352,13 +352,15 @@ private:
 
 - Coordinates start from the corner of the control. `draw()` may be called more than once for a frame, for a part of the control each
   time: it must only draw, without changing anything.
-- fabgl::touch::Painter has antialiased rounded rectangles, circles, arcs, lines, gradients, shadows, texts, icons and pictures.
+- fabgl::touch::Painter has antialiased rounded rectangles, circles, arcs, lines, gradients, shadows, texts, icons and pictures. `curve()`, `fillBelow()` and `columns()` draw
+  graphs with a value for each column, `pixels()` gives the single pixels to the application.
 - To receive the finger redefine `touchDistance()`, `dragKind()`, `pressed()`, `moved()`, `released()`; for animations call
   `startAnimation()` and redefine `animate()`. The sources of the included controls (`ftcontrols.cpp`, `ftbasic.cpp`) are good examples.
 
 `clock.h` in the app @ref app_TouchUI "TouchUI" is a complete one, which follows a Value. `views.h` in the app @ref app_ChordFinder
 "ChordFinder" has bigger ones: a chord chart that grows while it is written, made from fabgl::touch::ListView, and texts in fonts of its own. The ones of
-@ref app_SongPlayer "SongPlayer" are mixer strips moved with more fingers, and notes that scroll with the music.
+@ref app_SongPlayer "SongPlayer" are mixer strips moved with more fingers, and notes that scroll with the music, the ones of
+@ref app_SoundScope "SoundScope" spectrum, sonogram, tuner and oscilloscope, calculated when the data arrive and drawn 25 times per second.
 
 
 # How it draws, memory and speed {#touch_speed}

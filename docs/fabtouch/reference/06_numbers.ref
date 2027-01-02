@@ -71,6 +71,13 @@ picture: w=220 gallery
 example:
   page.add<Stepper>(1, 20, 4).setFormat("%d min");
 
+The value can also be the index of a list:
+
+picture: w=220
+example:
+  static char const * const SIZES[] = { "Small", "Medium", "Large" };
+  page.add<Stepper>(0, 2, 1).onText([] (int i) { return std::string(SIZES[i]); });
+
 ### Roller
 
 picture: w=200 gallery

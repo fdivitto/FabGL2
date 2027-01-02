@@ -1,37 +1,27 @@
 #!/usr/bin/env python3
-"""Builds main/fonts.h: antialiased (2 bits per pixel) fonts of SoundScope.
+"""Builds the fonts of the names of the notes: main/notefonts.h, in the format of FabTouch (4 bits per pixel).
 
     python3 tools/make_fonts.py        (requires Pillow)
 
-Letters: Barlow Semi Condensed (tools/fonts, SIL Open Font License, see tools/fonts/OFL.txt). The musical signs (flat,
-sharp, major seventh triangle) are drawn here: the font doesn't have them.
+Letters: Barlow Semi Condensed (tools/fonts, SIL Open Font License, see tools/fonts/OFL.txt). The sharp sign is drawn here:
+the font doesn't have it.
 """
 import os
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MEDIUM = os.path.join(HERE, "fonts", "BarlowSemiCondensed-Medium.ttf")
 BOLD = os.path.join(HERE, "fonts", "BarlowSemiCondensed-SemiBold.ttf")
 
-FLAT, SHARP, TRIANGLE = 0x266D, 0x266F, 0x25B3
-MUSIC = [FLAT, SHARP, TRIANGLE]
-# user interface: ASCII and the letters of the four languages
-TEXT = list(range(32, 127)) + [ord(c) for c in "ÀÁÂÇÈÉÊËÍÎÏÑÓÔÙÚÛÜàáâçèéêëìíîïñòóôùúûüøœ¿¡°·–…©"] + MUSIC
-# large sizes: only the characters of the note names and of the numbers
-CHORD = [ord(c) for c in " ABCDEFGILMORSTUadgijmsu0123456789()+/,–ø°"] + MUSIC
+SHARP = 0x266F
+NAMES = [ord(c) for c in "ABCDEFGILMORS"]
+DIGITS = [ord(c) for c in "-0123456789"]
 
-SIZES = [("UI", 15, MEDIUM, TEXT), ("UI", 18, MEDIUM, TEXT), ("UI", 22, BOLD, TEXT), ("UI", 28, BOLD, TEXT),
-         ("Chord", 36, BOLD, CHORD), ("Chord", 46, BOLD, CHORD), ("Chord", 60, BOLD, CHORD), ("Chord", 78, BOLD, CHORD),
-         ("Chord", 100, BOLD, CHORD), ("Chord", 128, BOLD, CHORD)]
+# the small ones only have the sharp sign: for the texts written with the fonts of FabTouch
+SIZES = [(n, [SHARP]) for n in range(12, 34, 2)] + [(36, DIGITS), (46, DIGITS), (100, NAMES + [SHARP]), (128, NAMES + [SHARP])]
 
 
-def bezier(p0, p1, p2, p3, n=24):
-    return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d
-                  for a, b, c, d in zip(p0, p1, p2, p3)) for t in (i / n for i in range(n + 1))]
-
-
-def sign(code, size):
-    """draws a musical sign: (image, left, top above the baseline, advance)"""
+def sharp(size):
+    """draws the sharp sign: (image, left, top above the baseline, advance)"""
     S = 8
     W, H = int(size * 0.8), int(size * 1.1)
     base = size * 0.9
@@ -41,83 +31,65 @@ def sign(code, size):
     def P(points):
         return [((x * size + 1) * S, (base - y * size) * S) for x, y in points]
 
-    if code == FLAT:
-        d.polygon(P([(0, .80), (.065, .80), (.065, 0), (0, -.02)]), fill=255)
-        outer = bezier((.03, .37), (.17, .53), (.36, .47), (.34, .30)) + bezier((.34, .30), (.32, .15), (.14, .05), (.0, -.02))
-        inner = bezier((.065, .30), (.13, .40), (.235, .39), (.225, .28)) + bezier((.225, .28), (.21, .19), (.13, .12), (.065, .08))
-        d.polygon(P(outer), fill=255)
-        d.polygon(P(inner), fill=0)
-        adv = .38
-    elif code == SHARP:
-        for x in (.10, .25):
-            d.polygon(P([(x, -.07 + x * .25), (x + .06, -.07 + x * .25), (x + .06, .72 + x * .25), (x, .72 + x * .25)]), fill=255)
-        for y in (.15, .43):
-            d.polygon(P([(0, y), (.41, y + .12), (.41, y + .225), (0, y + .105)]), fill=255)
-        adv = .45
-    else:
-        d.polygon(P([(0, 0), (.62, 0), (.31, .62)]), fill=255)
-        d.polygon(P([(.135, .08), (.485, .08), (.31, .43)]), fill=0)
-        adv = .66
+    for x in (.10, .25):
+        d.polygon(P([(x, -.07 + x * .25), (x + .06, -.07 + x * .25), (x + .06, .72 + x * .25), (x, .72 + x * .25)]), fill=255)
+    for y in (.15, .43):
+        d.polygon(P([(0, y), (.41, y + .12), (.41, y + .225), (0, y + .105)]), fill=255)
+    adv = .45
     img = img.resize((W, H), Image.LANCZOS)
     box = img.getbbox()
     return img.crop(box), box[0] - 1, round(base) - box[1], round(adv * size) + 1
 
 
 def build(size, path, codes):
+    """font of FabTouch: 4 bits per pixel, positions from the top of the line"""
     font = ImageFont.truetype(path, size)
     ascent, descent = font.getmetrics()
     glyphs, data = [], bytearray()
     for code in sorted(codes):
-        if code in MUSIC:
-            img, left, top, adv = sign(code, size)
+        if code == SHARP:
+            img, left, top, adv = sharp(size)
         else:
-            c = chr(code)
-            adv = round(font.getlength(c))
-            l, t, r, b = font.getbbox(c, anchor="ls")
-            if r <= l or b <= t:
-                img, left, top = None, 0, 0
-            else:
+            adv = round(font.getlength(chr(code)))
+            l, t, r, b = font.getbbox(chr(code), anchor="ls")
+            img, left, top = None, 0, ascent
+            if r > l and b > t:
                 img = Image.new("L", (r - l, b - t), 0)
-                ImageDraw.Draw(img).text((-l, -t), c, fill=255, font=font, anchor="ls")
+                ImageDraw.Draw(img).text((-l, -t), chr(code), fill=255, font=font, anchor="ls")
                 left, top = l, -t
-        offset, w, h = len(data), 0, 0
-        if img:
-            w, h = img.size
-            for y in range(h):
-                row = [min(3, (img.getpixel((x, y)) * 3 + 127) // 255) for x in range(w)]
-                row += [0] * (-w % 4)
-                for x in range(0, len(row), 4):
-                    data.append(row[x] << 6 | row[x + 1] << 4 | row[x + 2] << 2 | row[x + 3])
-        glyphs.append((code, offset, w, h, left, top, adv))
-    return round(ascent * 0.92), round(descent * 0.92), glyphs, bytes(data)
+        w, h = img.size if img else (0, 0)
+        glyph = (code, len(data), w, h, left, ascent - top, adv)
+        # limits of fabgl::touch::Glyph
+        assert w < 256 and h < 256 and adv < 256 and -128 <= left < 128 and -128 <= ascent - top < 128, glyph
+        glyphs.append(glyph)
+        for y in range(h):
+            row = [(img.getpixel((x, y)) * 15 + 127) // 255 for x in range(w)] + [0] * (w & 1)
+            data.extend(row[x] << 4 | row[x + 1] for x in range(0, len(row), 2))
+    return ascent, ascent + descent, glyphs, bytes(data)
 
 
 def main():
     out = ["// Generated by tools/make_fonts.py: don't edit.",
            "// Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow),",
-           "// SIL Open Font License 1.1 (tools/fonts/OFL.txt). Flat, sharp and triangle signs drawn by the script.",
-           "#pragma once", "", '#include "surface.h"', ""]
-    names, total = [], 0
-    for kind, size, path, codes in SIZES:
-        ascent, descent, glyphs, data = build(size, path, codes)
+           "// SIL Open Font License 1.1 (tools/fonts/OFL.txt). Sharp sign drawn by the script.",
+           "#pragma once", "", '#include "touch/ftrender.h"', ""]
+    fonts, total = [], 0
+    for size, codes in SIZES:
+        ascent, height, glyphs, data = build(size, BOLD, codes)
         total += len(data)
-        name = f"{kind}{size}"
-        names.append(name)
-        out.append(f"static const uint8_t {name}Data[] =")
+        out.append(f"static const uint8_t Note{size}Data[] =")
         for i in range(0, len(data), 48):
             out.append('  "' + "".join(f"\\{b:03o}" for b in data[i:i + 48]) + '"')
         out[-1] += ";"
-        out.append(f"static const Glyph {name}Glyphs[] = {{")
+        out.append(f"static const fabgl::touch::Glyph Note{size}Glyphs[] = {{")
         for i in range(0, len(glyphs), 6):
             out.append("  " + " ".join("{%d,%d,%d,%d,%d,%d,%d}," % g for g in glyphs[i:i + 6]))
-        out.append("};")
-        out.append(f"static const Font {name} = {{ {size}, {ascent}, {descent}, {len(glyphs)}, {name}Glyphs, {name}Data }};")
-        out.append("")
-    out.append("// from the smallest to the largest (the first four have every character)")
-    out.append("static const Font * const Fonts[] = { " + ", ".join("&" + n for n in names) + " };")
-    with open(os.path.join(HERE, "..", "main", "fonts.h"), "w") as f:
+        out += ["};", ""]
+        fonts.append(f"  {{ {size}, {ascent}, {height}, {len(glyphs)}, Note{size}Glyphs, Note{size}Data }},")
+    out += ["// from the smallest to the largest", "static const fabgl::touch::Font NoteFonts[] = {"] + fonts + ["};"]
+    with open(os.path.join(HERE, "..", "main", "notefonts.h"), "w") as f:
         f.write("\n".join(out) + "\n")
-    print(f"{len(names)} fonts, {total // 1024} KB")
+    print(f"{len(fonts)} fonts, {total // 1024} KB")
 
 
 main()

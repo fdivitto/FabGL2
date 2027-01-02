@@ -138,7 +138,10 @@ public:
   Stepper(int min = 0, int max = 100, int value = 0) : ValueControl(min, max, value) { }
 
   /** @brief printf() format of an int */
-  void setFormat(char const * value)                { m_format = value; invalidate(); }
+  void setFormat(char const * value)                { m_format = value; m_onText = nullptr; invalidate(); }
+
+  /** @brief Function that gives the text of a value, in place of the format: the value can be the index of a list */
+  void onText(std::function<std::string(int)> callback)  { m_onText = std::move(callback); invalidate(); }
 
 protected:
 
@@ -157,6 +160,7 @@ private:
 
   void step();
 
+  std::function<std::string(int)> m_onText;
   std::string m_format = "%d";
   int   m_side   = 0;            // -1, +1 = button held
   float m_repeat = 0;            // seconds to the next step

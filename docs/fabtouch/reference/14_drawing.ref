@@ -25,6 +25,38 @@ example:
   };
   page.add<Shapes>();
 
+Curves and pictures calculated by the application, for example the waveform of a sound. The values are calculated before, when they change:
+`draw()` is called for each strip.
+
+picture: w=460 gallery
+example:
+  struct Curves : Widget {
+    std::vector<float> wave, top, bottom;
+    Size measure(int width) override  { return { width, dp(90) }; }
+    void layout() override
+    {
+      float h = m_area.h * .5f;
+      for (int x = 0; x < m_area.w / 3 - dp(10); ++x) {
+        wave.push_back(h - h * .8f * sinf(x * .08f) * cosf(x * .013f));
+        top.push_back(h - h * .8f * fabsf(sinf(x * .03f)));
+        bottom.push_back(h + h * .6f * fabsf(sinf(x * .05f)));
+      }
+    }
+    void draw(Painter & p) override
+    {
+      auto c = [] (Role r) { return app().color(r); };
+      int  w = m_area.w / 3, n = wave.size();
+      p.fillBelow(0, wave.data(), n, m_area.h, Paint::vertically(mix(c(Role::Background), c(Role::Accent), 16), c(Role::Background), 0, m_area.h));
+      p.curve(0, wave.data(), n, dp(2), c(Role::Accent));
+      p.columns(w, top.data(), bottom.data(), n, c(Role::Ok));
+      p.pixels(Area(2 * w, 0, n, m_area.h), [&] (int x, int y, int count, RGB565 * colors) {
+        for (int i = 0; i < count; ++i)
+          colors[i] = rgb((((x + i - 2 * w) * 255 / n) << 16) | ((y * 255 / m_area.h) << 8) | 0x80);
+      });
+    }
+  };
+  page.add<Curves>();
+
 member state: Current origin and clipping area.
 member setState: Restores them.
 member clipArea: The visible part, in the coordinates of the control.

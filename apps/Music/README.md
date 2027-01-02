@@ -25,7 +25,7 @@ stored in NVS.
   `partitions.csv`; user sounds are WAV files on the SD card (loaded into PSRAM when the board has it).
 - Synth and DrumMachine use 16x oversampling of the 8 bit DAC (`SoundGenerator::setOversampling()`) for clean decays.
 - ChordFinder (`Microphone`, `ChordRecognizer`) and SoundScope (`Microphone`) listen instead of playing: they run on ESP32-S3
-  boards with a microphone and in the FabGL Emulator. The user interface of ChordFinder is made with FabTouch (`touch/fabtouch.h`).
+  boards with a microphone and in the FabGL Emulator. Their user interface is made with FabTouch (`touch/fabtouch.h`).
 - SongPlayer ([tutorial, PDF](../../docs/songplayer/SongPlayer_Tutorial.pdf), [Italiano](../../docs/songplayer/SongPlayer_Tutorial_it.pdf); `SoundFont`, `SampleSynth`, `MIDIPlayer`, `MODPlayer`) prepares the sound in a task, with the FPU, and gives it to the interrupt
   through `StreamGenerator`. Its sounds take up to 6 MB of flash and it needs PSRAM.
 - Songs and SoundChipSimulator show simpler ways to make music and sound effects for games.

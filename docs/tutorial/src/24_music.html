@@ -144,7 +144,7 @@ of a sawtooth wave, with its harmonics</figcaption></figure>
 
 <p>SoundScope shows the sound heard by the microphone: a spectrum analyzer with bars, line, sonogram, cascade and harmonics, a
 tuner for synthesizers, guitar and bass, and a waveform display with oscilloscope, envelope and phase views. The Hold button
-freezes the sound, that can then be examined with all the views.</p>
+freezes the sound, that can then be examined with all the views. The pages are made with FabTouch (Chapter 20).</p>
 
 <h3>What it teaches</h3>
 
@@ -153,6 +153,8 @@ freezes the sound, that can then be examined with all the views.</p>
     display is slow.</li>
   <li>A real time FFT: the buffers used by the inner loops are in the internal memory, the large ones in PSRAM.</li>
   <li>Finding the pitch of a note with the autocorrelation.</li>
+  <li>Controls that show new data 25 times per second: everything is calculated when the data arrive, <code>draw()</code> only draws, and only what has
+    changed is drawn again.</li>
 </ul>
 
 <h2>SongPlayer</h2>

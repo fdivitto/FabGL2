@@ -37,7 +37,7 @@
 #include "dsp.h"
 
 
-float * allocateFloats(int count, bool fast)
+float * allocateFloats(int count, [[maybe_unused]] bool fast)
 {
   #if __has_include("esp_heap_caps.h")
   if (fast) {

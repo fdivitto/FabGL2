@@ -52,10 +52,11 @@ bool Listener::begin()
   m_input    = (int16_t *) heap_caps_calloc(Spectrum::MAXSIZE, sizeof(int16_t), MALLOC_CAP_SPIRAM);
   m_heard    = (Heard *) heap_caps_calloc(1, sizeof(Heard), MALLOC_CAP_SPIRAM);
   m_work     = (Heard *) heap_caps_calloc(1, sizeof(Heard), MALLOC_CAP_SPIRAM);
+  m_shown    = (Heard *) heap_caps_calloc(1, sizeof(Heard), MALLOC_CAP_SPIRAM);
   m_holdTime = (float *) heap_caps_calloc(Spectrum::MAXCOLUMNS + Spectrum::MAXBANDS, sizeof(float), MALLOC_CAP_SPIRAM);
   m_fftWork  = allocateFloats(Spectrum::FASTSIZE, true);
   m_mutex    = xSemaphoreCreateMutex();
-  if (!m_buffer || !m_input || !m_heard || !m_work || !m_holdTime || !m_mutex || !m_fftWork ||
+  if (!m_buffer || !m_input || !m_heard || !m_work || !m_shown || !m_holdTime || !m_mutex || !m_fftWork ||
       !m_fft.begin(Spectrum::FASTSIZE, true) || !m_spectrum.begin(&m_fft, m_fftWork, SAMPLERATE) || !m_pitch.begin(&m_fft, m_fftWork, SAMPLERATE)) {
     ESP_LOGE(TAG, "not enough memory");
     return false;
@@ -111,26 +112,22 @@ void Listener::setAnalysis(Analysis value, int columns)
 }
 
 
-bool Listener::heard(Heard * result)
+Heard const * Listener::heard()
 {
   if (!m_ready)
-    return false;
+    return nullptr;
   xSemaphoreTake(m_mutex, portMAX_DELAY);
-  bool isNew = m_heard->serial != m_lastSerial;
-  if (isNew) {
-    *result      = *m_heard;
-    m_lastSerial = m_heard->serial;
-  }
+  bool isNew = m_heard->serial != m_shown->serial;
+  if (isNew)
+    *m_shown = *m_heard;
   xSemaphoreGive(m_mutex);
-  return isNew;
+  return isNew ? m_shown : nullptr;
 }
 
 
-void Listener::samples(int16_t * dest, int count, uint32_t * position) const
+void Listener::samples(int16_t * dest, int count) const
 {
   uint32_t end = m_position;
-  if (position)
-    *position = end;
   if (!m_buffer) {
     memset(dest, 0, count * sizeof(int16_t));
     return;

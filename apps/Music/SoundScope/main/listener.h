@@ -35,88 +35,35 @@
 
 #include "fabgl.h"
 
-#include "dsp.h"
+#include "heard.h"
 
 
-// what the visible page needs
-enum class Analysis {
-  Idle,          // only the level
-  Curve,         // curve and bands
-  Harmonics,     // pitch and harmonics
-  Pitch,
-};
-
-
-struct Heard {
-  uint32_t serial;                          // changes at every analysis
-
-  // Analysis::Curve
-  int      columns;
-  float    curve[Spectrum::MAXCOLUMNS];     // dB
-  float    curveHold[Spectrum::MAXCOLUMNS];
-  int      bands;
-  int      perOctave;
-  float    band[Spectrum::MAXBANDS];
-  float    bandHold[Spectrum::MAXBANDS];
-  float    peakFrequency;
-  float    peakLevel;
-
-  // Analysis::Harmonics
-  float    harmonics[Spectrum::HARMONICS];
-  float    distortion;
-
-  // Analysis::Harmonics and Analysis::Pitch
-  float    pitch;                           // Hz, 0 = none
-};
-
-
-struct Envelope {
-  uint16_t peak;
-  uint16_t rms;
-};
-
-
-class Listener {
+class Listener : public Sound {
 
 public:
 
-  static constexpr int SAMPLERATE     = 48000;
-  static constexpr int ENVELOPE_RATE  = 100;        // values per second
-  static constexpr int ENVELOPE_SIZE  = 1024;
-  static constexpr int BUFFER_SIZE    = 65536;      // samples kept, power of 2
+  static constexpr int BUFFER_SIZE = 65536;      // samples kept, power of 2
 
   Listener();
 
   // false = no microphone, or no memory
   bool begin();
 
-  bool ready() const { return m_ready; }
+  bool ready() const override        { return m_ready; }
 
-  // copies the last results. False when they are not new
-  bool heard(Heard * result);
-
-  // what to do. "columns" = points of the curve
-  void setAnalysis(Analysis value, int columns = 0);
-
-  // while held the last sound remains in memory, and can be analyzed in other ways
-  void hold(bool value)            { m_hold = value; }
-  bool held() const                { return m_hold; }
+  Heard const * heard() override;
+  void setAnalysis(Analysis value, int columns = 0) override;
+  void hold(bool value) override     { m_hold = value; }
+  bool held() const override         { return m_hold; }
+  void samples(int16_t * dest, int count) const override;
+  void envelope(Envelope * dest, int count) const override;
+  int  level() override;
 
   void setGain(int value);                     // 0..4
-  void setFFTSize(int value)       { m_fftSize = value; }
-  void setBands(int perOctave)     { m_perOctave = perOctave; }
-  void setResponse(float seconds)  { m_response = seconds; }
+  void setFFTSize(int value)         { m_fftSize = value; }
+  void setBands(int perOctave)       { m_perOctave = perOctave; }
+  void setResponse(float seconds)    { m_response = seconds; }
   void setWeighting(Weighting value) { m_weighting = value; }
-
-  // the last samples. "position" receives the number of the sample after the last one
-  void samples(int16_t * dest, int count, uint32_t * position = nullptr) const;
-
-  // the last values, the newest at the end
-  void envelope(Envelope * dest, int count) const;
-  uint32_t envelopePosition() const { return m_envelopePos; }
-
-  // highest sample since the last call, 0..32768
-  int level();
 
   // microseconds of the last analysis
   int analysisTime() const { return m_analysisTime; }
@@ -145,7 +92,7 @@ private:
   SemaphoreHandle_t      m_mutex       = nullptr;
   Heard *                m_heard       = nullptr;     // shared
   Heard *                m_work        = nullptr;     // of the analysis
-  uint32_t               m_lastSerial  = 0;
+  Heard *                m_shown       = nullptr;     // of the pages
   float *                m_holdTime    = nullptr;     // seconds from the maximum: curve, then bands
 
   volatile Analysis      m_analysis    = Analysis::Idle;

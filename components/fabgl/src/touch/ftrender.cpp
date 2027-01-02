@@ -573,6 +573,88 @@ void Painter::line(float x1, float y1, float x2, float y2, float thickness, RGB5
 }
 
 
+// ends(i, top, bottom) gives the ends of the line i
+template <typename Ends>
+void Painter::verticals(int x, int count, Paint const & paint, Ends ends)
+{
+  auto const clip = clipArea();
+  int const first = maxOf(clip.x - x, 0), last = minOf(clip.right() - x, count);
+  // a group of rows at a time, to calculate only once the colors of a gradient
+  constexpr int ROWS = 32;
+  RGB565 colors[ROWS];
+  for (int y0 = clip.y; y0 < clip.bottom() && first < last; y0 += ROWS) {
+    int const y1 = minOf(y0 + ROWS, clip.bottom());
+    for (int y = y0; y < y1; ++y)
+      colors[y - y0] = paint.at(paint.vertical ? y : paint.start);
+    for (int i = first; i < last; ++i) {
+      float top, bottom;
+      ends(i, top, bottom);
+      // comparisons: fminf() and fmaxf() are slow. Nothing is drawn where a value isn't a number
+      if (top < y0)
+        top = y0;
+      if (bottom > y1)
+        bottom = y1;
+      if (!(top < bottom))
+        continue;
+      int  a = (int) top, b = (int) bottom;        // not negative: inside the group
+      if (top < 0)
+        a = (int) floorf(top), b = (int) floorf(bottom);
+      auto p = row(a + m_oy) + m_ox + x + i;
+      // rows partially covered at the ends
+      auto blend = [&] (int y, float coverage) {
+        int alpha = (int) (coverage * 32 + .5f);
+        *p = alpha >= 32 ? colors[y - y0] : mix(*p, colors[y - y0], alpha);
+      };
+      if (a == b) {
+        blend(a, bottom - top);
+        continue;
+      }
+      if (top > a) {
+        blend(a, a + 1 - top);
+        ++a;
+        p += m_strip.w;
+      }
+      for (; a < b; ++a, p += m_strip.w)
+        *p = colors[a - y0];
+      if (bottom > b)
+        blend(b, bottom - b);
+    }
+  }
+}
+
+
+void Painter::columns(int x, float const * top, float const * bottom, int count, Paint const & paint)
+{
+  verticals(x, count, paint, [=] (int i, float & t, float & b) { t = top[i]; b = bottom[i]; });
+}
+
+
+void Painter::curve(int x, float const * y, int count, float thickness, Paint const & paint)
+{
+  float const half = thickness / 2;
+  verticals(x, count, paint, [=] (int i, float & t, float & b) {
+    // from the middle point with the previous column to the one with the next column
+    float v = y[i], m1 = i ? .5f * (v + y[i - 1]) : v, m2 = i < count - 1 ? .5f * (v + y[i + 1]) : v;
+    t = (m1 < m2 ? minOf(v, m1) : minOf(v, m2)) - half;
+    b = (m1 < m2 ? maxOf(v, m2) : maxOf(v, m1)) + half;
+  });
+}
+
+
+void Painter::fillBelow(int x, float const * y, int count, float bottom, Paint const & paint)
+{
+  verticals(x, count, paint, [=] (int i, float & t, float & b) { t = y[i]; b = bottom; });
+}
+
+
+void Painter::pixels(Area const & a, std::function<void(int, int, int, RGB565 *)> const & function)
+{
+  Area r = a.clipped(clipArea());
+  for (int y = r.y; y < r.bottom() && r.w > 0; ++y)
+    function(r.x, y, r.w, row(y + m_oy) + m_ox + r.x);
+}
+
+
 void Painter::picture(int x, int y, Picture const & p)
 {
   x += m_ox;

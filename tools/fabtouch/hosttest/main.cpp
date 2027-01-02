@@ -699,6 +699,34 @@ static void features()
   CHECK(spring.value == 1 && top > 1 && top < 1.05f && steps < 60);
   Spring late; late.target = 1; for (int i = 0; i < 30; ++i) late.step(.1f); CHECK(late.value == 1);
 
+  // curves: the same pixels drawn at once or in strips, and the coverage of each pixel
+  {
+    int const W = 70, H = 90;
+    float top[W], bottom[W];
+    for (int i = 0; i < W; ++i) { top[i] = 45 + 50 * sinf(i * .31f); bottom[i] = top[i] + 30 * cosf(i * .17f); }
+    for (int kind = 0; kind < 4; ++kind) {
+      auto paint = kind & 1 ? Paint::vertically(0xffff, 0x001f, -5, 80) : Paint(0xffff);
+      auto drawing = [&] (Painter & p) {
+        p.translate(3, -4);
+        if (kind < 2) p.columns(0, top, bottom, W, paint);
+        else { p.curve(0, top, W, 2.5f, paint); p.fillBelow(0, bottom, W, 70.5f, paint); }
+        p.pixels(Area(50, 60, 10, 12), [] (int x, int y, int n, RGB565 * c) { for (int i = 0; i < n; ++i) c[i] = (x + i) * 100 + y; });
+      };
+      std::vector<RGB565> whole(W * H, 0), parts(W * H, 0);
+      Painter all(whole.data(), Area(0, 0, W, H));
+      drawing(all);
+      for (int y = 0; y < H; y += 7) { int h = std::min(7, H - y); Painter p(&parts[y * W], Area(0, y, W, h)); drawing(p); }
+      CHECK(whole == parts);
+      if (kind == 0)
+        for (int y = 0; y < H; ++y) for (int x = 3; x < W; ++x) {
+          int wx = x - 3, wy = y + 4;
+          if (wx >= 50 && wx < 60 && wy >= 60 && wy < 72) { CHECK(whole[y * W + x] == wx * 100 + wy); continue; }
+          float c = std::clamp(std::min(bottom[wx], wy + 1.f) - std::max(top[wx], (float) wy), 0.f, 1.f);
+          CHECK(std::abs((whole[y * W + x] & 31) - c * 31) <= 1.6f);
+        }
+    }
+  }
+
   // mouse wheel: for the control under the pointer, else for the page that contains it
   {
     struct Wheel : Widget {

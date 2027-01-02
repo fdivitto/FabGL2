@@ -35,6 +35,7 @@
 
 
 #include <stdint.h>
+#include <functional>
 
 
 namespace fabgl {
@@ -143,7 +144,7 @@ enum class Icon : uint8_t {
   Home, Sliders, Lamp, Fan, Lock, Music, Wifi, Check, Close, Plus, Minus, Back, Forward, Menu, Sun,
   Up, Down, Gear, Bell, Search, Heart, Star, Trash, Edit, User, Power, Play, Pause, Stop, Clock, Calendar, Info, Warning, Moon,
   Drop, Palette, Shift, Backspace, Return, Eye, KeyboardDown, Microphone, Record,
-  Previous, Next, List, Notes, Mixer, Folder,
+  Previous, Next, List, Notes, Mixer, Folder, Spectrum, TuningFork, Wave,
   None = 255
 };
 
@@ -268,6 +269,30 @@ public:
   /** @brief Square of a color picker: from white to the color along x, to black along y. color = 0xRRGGBB */
   void colorSquare(Area const & a, uint32_t color);
 
+  /**
+   * @brief Vertical lines one pixel wide, side by side: each one with its own ends, with fractions of pixel
+   *
+   * @param x First column
+   * @param top Upper end of each line
+   * @param bottom Lower end of each line. Nothing is drawn where it isn't below the upper one
+   * @param count Number of lines
+   * @param paint Color, or gradient from the top to the bottom
+   */
+  void columns(int x, float const * top, float const * bottom, int count, Paint const & paint);
+
+  /** @brief Curve with a value for each column. y = middle of the line, in pixels from the top */
+  void curve(int x, float const * y, int count, float thickness, Paint const & paint);
+
+  /** @brief Fills from a curve down to the row "bottom" */
+  void fillBelow(int x, float const * y, int count, float bottom, Paint const & paint);
+
+  /**
+   * @brief Pixels calculated by the application: for each visible row calls function(x, y, count, colors)
+   *
+   * "colors" are the "count" pixels from the column x of the row y, to be written. They contain what has already been drawn.
+   */
+  void pixels(Area const & a, std::function<void(int, int, int, RGB565 *)> const & function);
+
   /** @brief UTF-8 text on one line, y = top of the line. length = bytes to draw, -1 = all. Returns the width */
   int text(int x, int y, char const * text, Font const & font, RGB565 color, int length = -1);
 
@@ -287,6 +312,7 @@ private:
   RGB565 * row(int y) { return m_pixels + (y - m_strip.y) * m_strip.w - m_strip.x; }
   void span(int y, int x1, int x2, Paint const & paint);
   void dot(int y, int x, float coverage, RGB565 color);
+  template <typename Ends> void verticals(int x, int count, Paint const & paint, Ends ends);
   void glyph(int x, int y, Glyph const & g, uint8_t const * data, RGB565 color);
 
   RGB565 * m_pixels;
