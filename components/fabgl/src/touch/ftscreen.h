@@ -64,8 +64,14 @@ template <typename T>
 void rotateRows(T * rows, int y, int height, int dy)
 {
   int k = ((-dy % height) + height) % height;
-  if (k)
-    std::rotate(rows + y, rows + y + k, rows + y + height);
+  // three reversals. Not std::rotate(): the pointers may be in memory that accepts only 32 bit accesses
+  auto reverse = [rows, y] (int a, int b) {
+    for (--b; a < b; ++a, --b)
+      std::swap(rows[y + a], rows[y + b]);
+  };
+  reverse(0, k);
+  reverse(k, height);
+  reverse(0, height);
 }
 
 
@@ -107,6 +113,13 @@ public:
    */
   void begin(RGB565 * const * pixels, RGB565 * * rows, int width, int height, bool volatile const * busy = nullptr);
 
+  /**
+   * @brief The same with the rows of two frames that already exist, and any size of the pixels
+   *
+   * back = the first one to be drawn. With less than 8 bits for each pixel, the areas start and end at whole bytes.
+   */
+  void begin(uint8_t * * back, uint8_t * * front, int bitsPerPixel, bool volatile const * busy = nullptr);
+
   void beginFrame(Area const * areas, int count, Motion const & motion);
 
   void push(Area const & area, RGB565 const * pixels);
@@ -115,14 +128,15 @@ public:
   RGB565 * const * endFrame();
 
   /** @brief Rows of the frame being drawn */
-  RGB565 * const * rows() const  { return m_rows[m_back]; }
+  RGB565 * const * rows() const  { return (RGB565 * const *) m_rows[m_back]; }
 
 private:
 
   void waitMemory() const  { while (m_busy && *m_busy) ; }
 
   bool volatile const * m_busy = nullptr;
-  RGB565 * * m_rows[2]   = { };
+  uint8_t * * m_rows[2]  = { };
+  int        m_bits      = 16;
   int        m_back      = 0;
   Area       m_last[MaxAreas];
   int        m_lastCount = 0;

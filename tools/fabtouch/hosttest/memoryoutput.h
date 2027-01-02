@@ -13,7 +13,7 @@ struct MemoryOutput : Output {
   std::vector<RGB565> strip, screen, raw, frames[2];
   std::vector<RGB565 *> rowPointers;
   std::vector<uint8_t> vgaMemory;
-  std::vector<uint8_t *> vgaRows;
+  std::vector<uint8_t *> vgaRows, vgaBack;      // on the screen, being drawn
   std::vector<int> phase;
   std::vector<uint32_t> codes;
   uint8_t palette[16] = { };
@@ -23,12 +23,13 @@ struct MemoryOutput : Output {
   RGB565 blank = 0xf81f;
   unsigned long sent = 0, motions = 0;
   MemoryOutput(int w_, int h_, float s_, Kind k, int c)
-    : w(w_), h(h_), s(s_), kind(k), capacity(c), strip(c), screen(w_ * h_), raw(w_ * h_), rowPointers(h_ * 2), vgaMemory(w_ * h_ / 2), codes(BlockFilter::codesCount(w_, h_)) {
+    : w(w_), h(h_), s(s_), kind(k), capacity(c), strip(c), screen(w_ * h_), raw(w_ * h_), rowPointers(h_ * 2), vgaMemory(w_ * h_), codes(BlockFilter::codesCount(w_, h_)) {
     for (auto & f : frames) f.resize(w * h);
     RGB565 * p[2] = { frames[0].data(), frames[1].data() };
     doubleFrame.begin(p, rowPointers.data(), w, h);
     filter.begin(codes.data(), w);
-    for (int y = 0; y < h; ++y) { vgaRows.push_back(&vgaMemory[y * w / 2]); phase.push_back(y & 3); }
+    for (int y = 0; y < h; ++y) { vgaRows.push_back(&vgaMemory[y * w / 2]); vgaBack.push_back(&vgaMemory[(h + y) * w / 2]); phase.push_back(y & 3); }
+    if (kind == Kind::VGA) doubleFrame.begin(vgaBack.data(), vgaRows.data(), 4);
   }
   int width() override { return w; }
   int height() override { return h; }
@@ -38,11 +39,8 @@ struct MemoryOutput : Output {
   bool canScroll(Area const & a) override { return kind != Kind::SPI && a.x == 0 && a.w == w; }
   void beginFrame(Area const * areas, int count, Motion const & m) override {
     if (m.dy) ++motions;
-    if (kind == Kind::RGB) doubleFrame.beginFrame(areas, count, m);
-    if (kind == Kind::VGA && m.dy) {
-      rotateRows(vgaRows.data(), m.region.y, m.region.h, m.dy);
-      movePattern(phase.data(), m.region.y, m.region.h, m.dy);
-    }
+    if (kind != Kind::SPI) doubleFrame.beginFrame(areas, count, m);
+    if (kind == Kind::VGA && m.dy) movePattern(phase.data(), m.region.y, m.region.h, m.dy);
   }
   RGB565 * buffer(int * p) override {
     *p = capacity;
@@ -60,9 +58,10 @@ struct MemoryOutput : Output {
         for (int y = 0; y < d.h; ++y) memcpy(&screen[(d.y + y) * w + d.x], src + y * stride, d.w * 2);
       });
     else if (kind == Kind::RGB) doubleFrame.push(a, p);
-    else for (int y = 0; y < a.h; ++y) quantizer.convert(p + y * a.w, vgaRows[a.y + y] + a.x / 2, a.x, phase[a.y + y], a.w);
+    else for (int y = 0; y < a.h; ++y) quantizer.convert(p + y * a.w, vgaBack[a.y + y] + a.x / 2, a.x, phase[a.y + y], a.w);
   }
   void endFrame() override {
+    if (kind == Kind::VGA) { doubleFrame.endFrame(); vgaRows.swap(vgaBack); }
     if (kind == Kind::RGB) { auto r = doubleFrame.endFrame(); for (int y = 0; y < h; ++y) memcpy(&screen[y * w], r[y], w * 2); }
   }
   std::vector<uint8_t> picture() {

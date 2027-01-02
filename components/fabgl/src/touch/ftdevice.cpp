@@ -84,7 +84,8 @@ struct Message {
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// VGA: 640x480, 16 colors. The strips are converted and written in the frame buffer
+// VGA: 640x480, 16 colors. The strips are converted and written in the frame buffer. Two frames in PSRAM: what is being drawn is
+// never on the screen. Without PSRAM there is one frame only
 
 
 #if FABGL_HAS_VGA
@@ -102,23 +103,57 @@ public:
     m_display.begin();
     // in PSRAM when there is one: the internal RAM (150 KB) is left to the application
     m_display.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    m_display.setResolution(VGA_640x480_60Hz);
+    m_double = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > 2 * 640 * 480 / 2 + 2 * FABGLIB_MINFREELARGESTBLOCK;
+    m_display.setResolution(VGA_640x480_60Hz, -1, -1, m_double);
     m_width  = m_display.getViewPortWidth();
     m_height = m_display.getViewPortHeight();
     if (m_height < 480)
       ESP_LOGW(TAG, "not enough memory: %d lines of 480", m_height);
     for (int y = 0; y < m_height; ++y)
       m_phase[y] = y & 3;
+    if (m_double)
+      m_frames.begin((uint8_t * *) m_display.frameRows(false), (uint8_t * *) m_display.frameRows(true), 4);
     return m_height > 0;
+  }
+
+  void wait() override
+  {
+    // the frame to draw is free when the last one is on the screen. 50 ms: the video may be stopped
+    for (int i = 0; i < 50 && m_display.framePending(); ++i)
+      vTaskDelay(pdMS_TO_TICKS(1));
   }
 
   // whole rows
   bool canScroll(Area const & area) override   { return area.x == 0 && area.w == m_width; }
 
-  void beginFrame(Area const *, int, Motion const & motion) override
+  void beginFrame(Area const * areas, int count, Motion const & motion) override
   {
-    if (!motion.dy)
-      return;
+    if (m_double) {
+      wait();
+      m_frames.beginFrame(areas, count, motion);
+    } else if (motion.dy)
+      scrollFrame(motion);
+    // the dithering pattern moves with the content
+    if (motion.dy)
+      movePattern(m_phase, motion.region.y, motion.region.h, motion.dy);
+  }
+
+  void endFrame() override
+  {
+    if (m_double) {
+      m_frames.endFrame();
+      m_display.showFrame();
+      if (m_colorsCount) {
+        // the new colors together with the picture drawn with them
+        wait();
+        applyColors();
+      }
+    }
+  }
+
+  // one frame: the rows are moved while it is on the screen
+  void scrollFrame(Motion const & motion)
+  {
     // just after the video interrupt has read the area: no broken picture, and the time of the vertical blank to draw
     // what appears at the top
     auto const & r = motion.region;
@@ -129,8 +164,6 @@ public:
       vTaskDelay(1);
     }
     m_display.rotateRows(r.y, r.h, motion.dy);
-    // the dithering pattern moves with the content
-    movePattern(m_phase, r.y, r.h, motion.dy);
   }
 
   int width() override           { return m_width; }
@@ -158,16 +191,29 @@ public:
   void setPalette(uint8_t const * colors, int count) override
   {
     m_quantizer.setPalette(colors, count);
-    for (int i = 0; i < count; ++i)
-      m_display.setPaletteItem(i, RGB888((colors[i] & 3) * 85, ((colors[i] >> 2) & 3) * 85, (colors[i] >> 4) * 85));
+    m_colorsCount = imin(count, 16);
+    memcpy(m_colors, colors, m_colorsCount);
+    if (!m_double)
+      applyColors();
   }
 
 private:
+
+  void applyColors()
+  {
+    for (int i = 0; i < m_colorsCount; ++i)
+      m_display.setPaletteItem(i, RGB888((m_colors[i] & 3) * 85, ((m_colors[i] >> 2) & 3) * 85, (m_colors[i] >> 4) * 85));
+    m_colorsCount = 0;
+  }
 
   static constexpr int STRIP_PIXELS = 640 * 8;
 
   VGA16Controller m_display;
   VGAQuantizer    m_quantizer;
+  DoubleFrame     m_frames;
+  bool            m_double = false;
+  uint8_t         m_colors[16];          // to be applied with the next frame
+  int             m_colorsCount = 0;
   RGB565 *        m_strip  = nullptr;
   int             m_width  = 0;
   int             m_height = 0;

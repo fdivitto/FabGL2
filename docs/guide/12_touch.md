@@ -371,7 +371,7 @@ is finished: half drawn controls are never shown.
 - **RGB panel**: two frame buffers in PSRAM, exchanged during the refresh. The panel has no memory: an interrupt copies 10 rows
   from the PSRAM every 0.6 ms, and if it is late the picture flickers. Keep `CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y` (it is in the
   files of TouchUI), and don't let other tasks write large blocks in PSRAM continuously.
-- **VGA**: one frame buffer with 16 colors, in PSRAM. Gradients and edges are dithered; the 16 colors are chosen by the theme.
+- **VGA**: two frame buffers with 16 colors in PSRAM (300 KB), exchanged at the start of a picture. Gradients and edges are dithered; the 16 colors are chosen by the theme.
 
 On the last two, scrolling a page moves the pointers of the rows instead of the pixels: only the rows that appear are drawn.
 
@@ -379,17 +379,18 @@ Measured with the app TouchUI and simulated fingers:
 
 | | TTGO VGA32 | FNK0104S | FNK0115Q |
 |---|---|---|---|
-| Page moved by the finger | 57 frames/s | 25 | 30 |
-| List of 1056 rows | 51 frames/s | 47 | 29 |
-| Chart that moves | 22 frames/s | 40 | 28 |
+| Page moved by the finger | 58 frames/s | 25 | 30 |
+| List of 1056 rows | 58 frames/s | 47 | 29 |
+| Chart that moves | 17 frames/s | 40 | 28 |
 | From a key of the keyboard to the picture, average | 20 ms | 6 ms | 13 ms |
-| Internal RAM free with the seven pages | 158 KB | 135 KB | 125 KB |
+| Internal RAM free with the seven pages | 170 KB | 135 KB | 125 KB |
 
 When nothing moves nothing is drawn and the CPU is free. On the VGA pages and panels appear at once, without sliding.
 
 @ref fabgl::touch::App "App::stats()" gives frames, times and delay from the touch to the picture: TouchUI prints them on the serial port.
 
-On an ESP32 board without PSRAM the frame buffer goes in internal RAM: the picture has fewer lines and little memory is left.
+On an ESP32 board without PSRAM the frame buffer goes in internal RAM: there is only one, the picture has fewer lines,
+little memory is left and scrolling may flicker.
 
 
 # Without a board {#touch_test}

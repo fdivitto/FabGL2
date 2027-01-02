@@ -480,6 +480,7 @@ void IRAM_ATTR VGA2Controller::ISRHandler(void * arg)
     syncScanLine(desc, linesCount / 2);
 
     int scanLine = (s_scanLine + linesCount / 2) % height;
+    checkNextFrame(scanLine);
 
     auto lineIndex = scanLine & (linesCount - 1);
 

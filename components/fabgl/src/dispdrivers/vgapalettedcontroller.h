@@ -120,6 +120,20 @@ public:
    */
   void rotateRows(int y, int height, int dy);
 
+  /**
+   * @brief With two frame buffers: shows the one that has been drawn, from the first row of the next picture
+   *
+   * For the applications that write the frame buffer directly (getScanline()). The other buffer can be drawn only when
+   * framePending() returns false.
+   */
+  void showFrame();
+
+  /** @brief Rows of the frame to draw, or of the one shown (the same with a single frame buffer) */
+  volatile uint8_t * * frameRows(bool visible)  { return visible ? m_viewPortVisible : m_viewPort; }
+
+  /** @brief True until the frame of showFrame() is on the screen */
+  static bool framePending()                    { return s_viewPortNext != nullptr; }
+
   /** @brief Returns the row that the video interrupt is going to prepare (a little ahead of the one on the screen) */
   static int currentScanLine()                  { return s_scanLine; }
 
@@ -202,6 +216,17 @@ protected:
   // optimization: clones of m_viewPort and m_viewPortVisible
   static volatile uint8_t * * s_viewPort;
   static volatile uint8_t * * s_viewPortVisible;
+
+  // frame that replaces s_viewPortVisible at the first row of the next picture (nullptr = none)
+  static volatile uint8_t * * volatile s_viewPortNext;
+
+  // called by the video interrupt with the first row that it is going to read
+  static inline __attribute__((always_inline)) void checkNextFrame(int scanLine) {
+    if (scanLine == 0 && s_viewPortNext) {
+      s_viewPortVisible = s_viewPortNext;
+      s_viewPortNext    = nullptr;
+    }
+  }
 
   static lldesc_t volatile *  s_frameResetDesc;
 

@@ -67,6 +67,7 @@ namespace fabgl {
 
 volatile uint8_t * * VGAPalettedController::s_viewPort;
 volatile uint8_t * * VGAPalettedController::s_viewPortVisible;
+volatile uint8_t * * volatile VGAPalettedController::s_viewPortNext;
 lldesc_t volatile *  VGAPalettedController::s_frameResetDesc;
 volatile int         VGAPalettedController::s_eofStride;
 volatile int         VGAPalettedController::s_scanLine;
@@ -205,10 +206,14 @@ void VGAPalettedController::setResolution(VGATimings const& timings, int viewPor
 
   s_viewPort        = m_viewPort;
   s_viewPortVisible = m_viewPortVisible;
+  s_viewPortNext    = nullptr;
 
   // fill view port
-  for (int i = 0; i < m_viewPortHeight; ++i)
+  for (int i = 0; i < m_viewPortHeight; ++i) {
     memset((void*)(m_viewPort[i]), 0, m_viewPortWidth / m_viewPortRatioDiv * m_viewPortRatioMul);
+    if (m_viewPortVisible != m_viewPort)
+      memset((void*)(m_viewPortVisible[i]), 0, m_viewPortWidth / m_viewPortRatioDiv * m_viewPortRatioMul);
+  }
 
   setupDefaultPalette();
   updateRGB2PaletteLUT();
@@ -390,6 +395,16 @@ void VGAPalettedController::swapBuffers()
   VGABaseController::swapBuffers();
   s_viewPort        = m_viewPort;
   s_viewPortVisible = m_viewPortVisible;
+}
+
+
+void VGAPalettedController::showFrame()
+{
+  if (!isDoubleBuffered())
+    return;
+  tswap(m_viewPort, m_viewPortVisible);
+  s_viewPort     = m_viewPort;
+  s_viewPortNext = m_viewPortVisible;     // the interrupt does the rest
 }
 
 

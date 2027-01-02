@@ -3,16 +3,17 @@
 Measured with the app TouchUI and simulated fingers.
 
 | | TTGO VGA32 | FNK0104S | FNK0115Q |
-| Page moved by the finger | 57 frames/s | 25 | 30 |
-| List of 1056 rows | 51 frames/s | 47 | 29 |
-| Chart that moves | 22 frames/s | 40 | 28 |
+| Page moved by the finger | 58 frames/s | 25 | 30 |
+| List of 1056 rows | 58 frames/s | 47 | 29 |
+| Chart that moves | 17 frames/s | 40 | 28 |
 | From a key of the keyboard to the picture, average | 20 ms | 6 ms | 13 ms |
-| Internal RAM free with the seven pages | 158 KB | 135 KB | 125 KB |
+| Internal RAM free with the seven pages | 170 KB | 135 KB | 125 KB |
 
 When nothing moves nothing is drawn.
 
 - The user interface works in a task of its own, with 8 KB of stack. Large buffers in a callback must not be local variables.
 - The fonts and the icons take about 112 KB of flash.
-- On an ESP32 without PSRAM the frame buffer goes in internal RAM: the picture has fewer lines and little memory is left.
+- On an ESP32 without PSRAM the frame buffer goes in internal RAM: there is only one, the picture has
+  fewer lines, little memory is left and scrolling may flicker.
 - On a VGA pages and panels appear at once, without sliding.
 - The RGB panel of the FNK0115Q refreshes about 30 times per second: no more pictures than that can be seen.

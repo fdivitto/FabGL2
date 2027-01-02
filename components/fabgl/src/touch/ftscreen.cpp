@@ -38,12 +38,19 @@ namespace touch {
 
 void DoubleFrame::begin(RGB565 * const * pixels, RGB565 * * rows, int width, int height, bool volatile const * busy)
 {
-  m_busy = busy;
-  for (int i = 0; i < 2; ++i) {
-    m_rows[i] = rows + i * height;
+  for (int i = 0; i < 2; ++i)
     for (int y = 0; y < height; ++y)
-      m_rows[i][y] = pixels[i] + y * width;
-  }
+      rows[i * height + y] = pixels[i] + y * width;
+  begin((uint8_t * *) rows, (uint8_t * *) (rows + height), 16, busy);
+}
+
+
+void DoubleFrame::begin(uint8_t * * back, uint8_t * * front, int bitsPerPixel, bool volatile const * busy)
+{
+  m_busy    = busy;
+  m_bits    = bitsPerPixel;
+  m_rows[0] = back;
+  m_rows[1] = front;
 }
 
 
@@ -71,7 +78,7 @@ void DoubleFrame::beginFrame(Area const * areas, int count, Motion const & motio
     if (!redrawn)
       for (int y = a.y; y < a.bottom(); ++y) {
         waitMemory();
-        memcpy(back[y] + a.x, front[y] + a.x, a.w * sizeof(RGB565));
+        memcpy(back[y] + a.x * m_bits / 8, front[y] + a.x * m_bits / 8, a.w * m_bits / 8);
       }
   }
   if (motion.dy)
@@ -85,7 +92,7 @@ void DoubleFrame::beginFrame(Area const * areas, int count, Motion const & motio
 
 void DoubleFrame::push(Area const & area, RGB565 const * pixels)
 {
-  auto back = m_rows[m_back];
+  auto back = (RGB565 * *) m_rows[m_back];
   for (int i = 0; i < area.h; ++i) {
     waitMemory();
     memcpy(back[area.y + i] + area.x, pixels + i * area.w, area.w * sizeof(RGB565));
@@ -95,7 +102,7 @@ void DoubleFrame::push(Area const & area, RGB565 const * pixels)
 
 RGB565 * const * DoubleFrame::endFrame()
 {
-  auto r = m_rows[m_back];
+  auto r = rows();
   m_back ^= 1;
   return r;
 }
