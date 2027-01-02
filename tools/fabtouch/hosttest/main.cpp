@@ -536,6 +536,81 @@ static void features()
     page.clear(); settle(app);
   }
 
+  // drum pads
+  {
+    std::string hits;
+    auto & p = page.add<Pads>(4, 2);
+    for (int i = 0; i < 8; ++i) { p.setText(i, i & 1 ? "Closed\nhat" : "Bass"); p.setLabel(i, "Q"); }
+    p.onPress([&] (int i) { hits += "+" + std::to_string(i); });
+    p.onRelease([&] (int i) { hits += "-" + std::to_string(i); });
+    run(50);
+    auto is = [&] (char const * s) { bool ok = hits == s; if (!ok) printf("  pads %s instead of %s\n", hits.c_str(), s); hits.clear(); return ok; };
+    auto r = p.screenArea();
+    auto x = [&] (int i) { auto a = p.padArea(i); return r.x + a.x + a.w / 2; };
+    auto y = [&] (int i) { auto a = p.padArea(i); return r.y + a.y + a.h / 2; };
+    for (int i = 0; i < 8; ++i) { app.touch(0, TouchAction::Down, x(i), y(i), now); CHECK(p.isDown(i)); app.touch(0, TouchAction::Up, x(i), y(i), now); }
+    CHECK(is("+0-0+1-1+2-2+3-3+4-4+5-5+6-6+7-7") && p.padArea(3).right() == r.w && p.padArea(7).bottom() == r.h);
+    // every point plays something
+    app.touch(0, TouchAction::Down, r.x, r.y, now); app.touch(1, TouchAction::Down, r.right() - 1, r.bottom() - 1, now); CHECK(is("+0+7"));
+    app.touch(1, TouchAction::Move, x(2), y(2), now); app.touch(1, TouchAction::Up, x(2), y(2), now); CHECK(is("-7"));
+    p.press(0); app.touch(0, TouchAction::Up, r.x, r.y, now); CHECK(is("") && p.isDown(0)); p.release(0); CHECK(is("-0"));
+    p.setLit(1, true); CHECK(!p.isDown(1)); p.setMuted(2, true); p.setSelection(3); p.press(-1); p.press(8); CHECK(is(""));
+    settle(app); auto before = out.picture(); page.invalidate(); app.frame(now += 16); CHECK(before == out.picture());
+    app.resetStats(); p.press(5); app.frame(now += 16); CHECK(app.stats().pixels > 0 && app.stats().pixels < (unsigned) (r.w * r.h / 5)); p.release(5);
+    app.touch(0, TouchAction::Down, x(1), y(1), now); hits.clear(); auto & d = app.show<Dialog>("Title", "Text"); CHECK(is("-1")); d.close();
+    app.touch(0, TouchAction::Up, x(1), y(1), now);
+    page.clear(); settle(app);
+  }
+
+  // step grid
+  {
+    std::string log;
+    auto & g = page.add<StepGrid>(16, 16);
+    g.setSize(0, 200);
+    for (int i = 0; i < 16; ++i) g.setLabel(i, ("Row " + std::to_string(i)).c_str());
+    g.onChange([&] (int r, int c, int v) { log += std::to_string(r) + "," + std::to_string(c) + "=" + std::to_string(v) + " "; });
+    g.onLabel([&] (int r) { log += "L" + std::to_string(r) + " "; });
+    g.onLabelHold([&] (int r) { log += "H" + std::to_string(r) + " "; });
+    run(50);
+    auto is = [&] (char const * s) { bool ok = log == s; if (!ok) printf("  grid %s instead of %s\n", log.c_str(), s); log.clear(); return ok; };
+    auto same = [&] { settle(app); auto before = out.picture(); page.invalidate(); app.frame(now += 16); return before == out.picture(); };
+    auto r = g.screenArea();
+    auto x = [&] (int c) { auto a = g.cellArea(g.m_first, c); return r.x + a.x + a.w / 2; };
+    auto y = [&] (int i) { auto a = g.rowArea(i); return r.y + a.y + a.h / 2; };
+    auto down = [&] (int c, int i) { app.touch(0, TouchAction::Down, x(c), y(i), now); };
+    auto move = [&] (int c, int i) { app.touch(0, TouchAction::Move, x(c), y(i), now); };
+    auto up = [&] (int c, int i) { app.touch(0, TouchAction::Up, x(c), y(i), now); };
+    for (int i : { 0, 7, 15 }) for (int c : { 0, 8, 15 }) { int a, b; CHECK(g.cellAt(x(c) - r.x, y(i) - r.y, a, b) && a == i && b == c); }
+    CHECK(g.cellArea(15, 15).right() == r.w && g.rowArea(15).bottom() == r.h);
+    // tap: normal, then empty
+    down(3, 2); CHECK(is("2,3=2 ")); up(3, 2); CHECK(is("")); down(3, 2); CHECK(is("")); up(3, 2); CHECK(is("2,3=0 "));
+    // slide: also the cells that were jumped, on the same row
+    down(3, 2); move(6, 3); CHECK(is("2,3=2 2,4=2 2,5=2 2,6=2 ")); move(5, 2); up(5, 2); CHECK(is(""));
+    down(4, 2); move(5, 2); up(5, 2); CHECK(is("2,4=0 2,5=0 "));
+    // long press and right button
+    down(6, 2); now += 600; app.frame(now); CHECK(is("2,6=3 ")); up(6, 2); CHECK(is(""));
+    app.contextClick(x(6), y(2)); app.contextClick(x(6), y(2)); app.contextClick(x(9), y(2)); CHECK(is("2,6=1 2,6=2 2,9=2 "));
+    down(10, 2); now += 600; app.frame(now); up(10, 2); CHECK(is("2,10=2 2,10=3 "));
+    app.wheel(x(10), y(2), 1); app.wheel(x(10), y(2), 2); app.wheel(x(10), y(2), 1); app.wheel(x(10), y(2), -1); CHECK(is("2,10=2 2,10=0 2,10=1 "));
+    // names
+    app.touch(0, TouchAction::Down, r.x + 9, y(5), now); CHECK(is("L5 ")); now += 600; app.frame(now); app.touch(0, TouchAction::Up, r.x + 9, y(5), now); CHECK(is("H5 "));
+    app.contextClick(r.x + 9, y(6)); CHECK(is("H6 "));
+    CHECK(same());
+    // what follows the music draws only its part
+    g.setPlayhead(4); app.frame(now += 16); app.resetStats(); g.setPlayhead(5); app.frame(now += 16);
+    CHECK(app.stats().pixels > 0 && app.stats().pixels < (unsigned) (r.w * r.h / 5)); CHECK(same());
+    g.setLit(2, true); g.setMuted(2, true); g.setSelection(3); g.setValue(3, 3, 3); g.setValue(2, 1, 1); CHECK(same() && is(""));
+    // fewer rows, shorter pattern
+    g.setVisibleRows(8, 8); CHECK(g.rowArea(2).empty() && g.rowArea(8).h > 20 && same());
+    g.setValue(2, 7, 2); CHECK(g.value(2, 7) == 2); down(0, 8); up(0, 8); CHECK(is("8,0=2 "));
+    g.setVisibleRows(12, 8); CHECK(g.firstRow() == 8);
+    g.setActiveColumns(12); g.setFirstNumber(17); down(13, 9); up(13, 9); CHECK(is("")); down(10, 9); move(15, 9); up(15, 9); CHECK(is("9,10=2 9,11=2 ") && same());
+    for (int i = 0; i < 400; ++i) { app.touch(rand() % 2, (TouchAction) (rand() % 3), r.x + rand() % r.w, r.y + rand() % r.h, now); app.frame(now += rand() % 200); if (i % 50 == 0) g.setVisibleRows(rand() % 16, 1 + rand() % 16); }
+    for (int f = 0; f < 2; ++f) app.touch(f, TouchAction::Up, 0, 0, now);
+    CHECK(same());
+    page.clear(); settle(app);
+  }
+
   // knob with its texts
   {
     auto & k = page.add<Knob>(0, 100, 50); run(50);

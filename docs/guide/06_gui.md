@@ -376,8 +376,8 @@ pages->onPageChange = [&](int page) { /* hide again the windows of a page that a
 pages->showPage(0);
 ```
 
-The frame paints the background of the current page in its onPaint handler (currentPage()). See
-@ref app_DrumMachine (ESP32-S3 layout).
+The frame paints the background of the current page in its onPaint handler (currentPage()). See the
+window Studio of @ref app_GraphicalUserInterface.
 
 
 # Synth and instrument controls {#gui_synth_controls}
@@ -444,7 +444,8 @@ auto display = new uiSegmentDisplay(frame, Point(100, 30), Size(64, 32), 3);
 display->setNumber(120);
 ```
 
-uiDarkTheme styles them too. The @ref app_DrumMachine app uses them with a custom style and palette.
+uiDarkTheme styles them too. The window Studio of @ref app_GraphicalUserInterface shows them. The app
+@ref app_DrumMachine uses the controls of FabTouch instead (see @ref guide_touch).
 
 
 # Splitter {#gui_splitter}

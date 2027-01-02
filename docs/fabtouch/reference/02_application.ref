@@ -38,6 +38,8 @@ member shadowColor: Color of the shadow (or of the glow) of the theme.
 member setClipboard: Changes the text that Paste writes in a field.
 member stats: Number of frames, times, delay from the touch to the picture, since `resetStats()`.
 member resetStats: Sets the counters to zero.
+member eventX: Column on the screen of the touch, long press, right click or mouse wheel that is calling a function. See also `eventY()`.
+member eventY: Row on the screen of the same event.
 member width: Width of the display, in pixels.
 member height: Height of the display, in pixels.
 see: Page, Value, Theme, Stats, Output, KeyPress
@@ -70,6 +72,7 @@ example:
 member key: The key. The letters, the digits and the symbols are all `Key::Character`.
 member shift: SHIFT is down.
 member ctrl: CTRL is down.
+member digit: Digit key, 0 to 9, -1 = another key. With SHIFT too, when the text is a symbol.
 see: App, Key
 
 ### Value, ValueBase

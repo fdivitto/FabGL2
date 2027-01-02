@@ -531,6 +531,8 @@ void App::longPressed(Finger & f)
 {
   auto target = f.target;
   auto longer = f.longer;
+  m_eventX = f.x;
+  m_eventY = f.y;
   f = Finger();
   if (target)
     target->canceled();
@@ -558,6 +560,8 @@ bool App::checkLongPress()
 
 void App::contextClick(int x, int y)
 {
+  m_eventX = x;
+  m_eventY = y;
   auto w = withGesture(hitTest(x, y, dp(12)), LongGesture);
   if (!w)
     return;
@@ -574,6 +578,8 @@ void App::touch(int finger, TouchAction action, int x, int y, uint32_t timeMS)
     return;
   auto & f = m_fingers[finger];
   m_finger = finger;
+  m_eventX = x;
+  m_eventY = y;
 
   // coordinates of the target
   auto local = [&] (int & lx, int & ly) {
@@ -822,6 +828,8 @@ void App::setHover(Widget * w)
 
 void App::wheel(int x, int y, int delta)
 {
+  m_eventX = x;
+  m_eventY = y;
   hideTip();
   Widget * w = hitTest(x, y, dp(12));
   if (!w)

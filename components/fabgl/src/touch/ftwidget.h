@@ -115,6 +115,7 @@ struct KeyPress {
   bool ctrl     = false;
   bool alt      = false;   /**< Left ALT. The characters typed with AltGr have only their text */
   bool repeated = false;   /**< The key is being held */
+  int8_t digit  = -1;      /**< Key of a digit, 0..9, also with SHIFT: on some keyboards the digits need it, on the others it writes something else */
 
   /** @brief True when it is this character, without CTRL and ALT */
   bool is(char c) const    { return key == Key::Character && !ctrl && !alt && text[0] == c && !text[1]; }

@@ -21,7 +21,7 @@ Which one to choose:
   file dialogs, or boards without PSRAM.
 
 They can't be on the screen together: choose one for each application. All the controls are in the app @ref app_TouchUI
-"TouchUI"; @ref app_ChordFinder "ChordFinder", @ref app_SoundScope "SoundScope", @ref app_Synth "Synth" and @ref app_SongPlayer "SongPlayer" are complete applications made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
+"TouchUI"; @ref app_ChordFinder "ChordFinder", @ref app_SoundScope "SoundScope", @ref app_Synth "Synth", @ref app_DrumMachine "DrumMachine" and @ref app_SongPlayer "SongPlayer" are complete applications made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
 the <a href="FabTouch_Reference.pdf">FabTouch Reference</a> (PDF) describes every class, with an example and its picture.
 
 
@@ -111,7 +111,7 @@ large.add<Label>("Second");
 | Wheels and colors | @ref fabgl::touch::Roller "Roller", @ref fabgl::touch::TimePicker "TimePicker", @ref fabgl::touch::DatePicker "DatePicker", @ref fabgl::touch::ColorPicker "ColorPicker" |
 | Text input | @ref fabgl::touch::TextField "TextField", @ref fabgl::touch::Keyboard "Keyboard" |
 | Data | @ref fabgl::touch::ListView "ListView", @ref fabgl::touch::Chart "Chart", @ref fabgl::touch::Calendar "Calendar" |
-| Music | @ref fabgl::touch::Piano "Piano" |
+| Music | @ref fabgl::touch::Piano "Piano", @ref fabgl::touch::Pads "Pads", @ref fabgl::touch::StepGrid "StepGrid" |
 | Navigation | @ref fabgl::touch::NavView "NavView", @ref fabgl::touch::Tabs "Tabs", @ref fabgl::touch::Pager "Pager", @ref fabgl::touch::Expander "Expander", @ref fabgl::touch::Accordion "Accordion", @ref fabgl::touch::SettingsList "SettingsList" |
 | Over the page | @ref fabgl::touch::Dialog "Dialog", @ref fabgl::touch::BottomSheet "BottomSheet", @ref fabgl::touch::Drawer "Drawer", @ref fabgl::touch::Menu "Menu", @ref fabgl::touch::Toast "Toast", @ref fabgl::touch::Tooltip "Tooltip" |
 
@@ -319,7 +319,7 @@ app.onKey([] (KeyPress const & k) {
 ```
 
 @ref fabgl::touch::App::onKeyUp "App::onKeyUp()" tells when a key is released, for the ones that do something as long as they are held: the notes of the
-app @ref app_Synth "Synth".
+app @ref app_Synth "Synth", the erase key of @ref app_DrumMachine "DrumMachine". `KeyPress::digit` tells which digit key it is also when SHIFT is pressed.
 
 A button calls @ref fabgl::touch::Button::onClick "onClick()" when the finger leaves it. For a command that must be in time, such as play or stop, use
 @ref fabgl::touch::Button::onPress "onPress()".

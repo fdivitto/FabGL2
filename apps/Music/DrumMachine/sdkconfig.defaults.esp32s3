@@ -4,6 +4,8 @@
 # amplifier, SD card on SDMMC, ESP32-S3R8, 16 MB flash, native USB. Input: touch screen and Bluetooth LE keyboard
 
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+# 6 MB app partition: kits, user interface and Bluetooth don't leave room in 4 MB
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_16mb.csv"
 
 # console on UART0 (FNK0115: CH340 USB-UART), output copied to the USB-Serial/JTAG port (FNK0104: native USB).
 # fabgl::UARTStream port 0 reads from the USB-Serial/JTAG port when a USB host is connected to it
@@ -13,12 +15,15 @@ CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 # no PS/2 ports on ESP32-S3: the ULP coprocessor is not needed
 CONFIG_ULP_COPROC_ENABLED=n
 
-# 8 MB octal PSRAM of the ESP32-S3R8: user sounds and, when internal RAM is short, the TFT frame buffer
+# 8 MB octal PSRAM of the ESP32-S3R8: user sounds and frames of the RGB panel
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y
 CONFIG_SPIRAM_USE_MALLOC=y
+
+# FNK0115: the pictures for the RGB panel are read from the PSRAM twice as fast
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
 
 # Bluetooth LE keyboard and mouse (see components/fabgl/sdkconfig.bluetooth)
 CONFIG_FABGL_BLUETOOTH_INPUT=y

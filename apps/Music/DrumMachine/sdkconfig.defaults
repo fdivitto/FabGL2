@@ -22,11 +22,9 @@ CONFIG_ULP_COPROC_ENABLED=y
 CONFIG_ULP_COPROC_TYPE_FSM=y
 CONFIG_ULP_COPROC_RESERVE_MEM=4096
 
-# PSRAM (optional) holds the user sounds loaded from the SD card: only explicit allocations
-# (heap_caps_malloc), DrumSample writes it with MEMW, so the cache workaround is not needed
+# PSRAM (optional): frame buffers and user sounds loaded from the SD card
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_USE_CAPS_ALLOC=y
-CONFIG_SPIRAM_CACHE_WORKAROUND=n
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y
 
 # SD card: long file names (kit folders: closedhat.wav, tambourine.wav...)

@@ -122,10 +122,10 @@ public:
   void setText(char const * value);
 
   /** @brief Changes the icon */
-  void setIcon(Icon value)       { m_icon = value; invalidate(); }
+  void setIcon(Icon value)       { if (m_icon != value) { m_icon = value; invalidate(); } }
 
   /** @brief Uses another color instead of the accent one. Example: Role::Danger for a button that deletes something */
-  void setRole(Role value)       { m_role = value; invalidate(); }
+  void setRole(Role value)       { if (m_role != value) { m_role = value; invalidate(); } }
 
   /** @brief Called when the finger leaves the button (or the left mouse button is released on it) */
   void onClick(std::function<void()> callback)      { m_onClick = std::move(callback); }

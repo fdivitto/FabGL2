@@ -508,6 +508,11 @@ static bool toKeyPress(VirtualKeyItem const & item, KeyPress & press)
   press.shift = item.SHIFT;
   press.ctrl  = item.CTRL && !item.RALT;
   press.alt   = item.LALT;
+  // scan codes of the digits, the same on every keyboard
+  static uint8_t const Digits[10] = { 0x45, 0x16, 0x1e, 0x26, 0x25, 0x2e, 0x36, 0x3d, 0x3e, 0x46 };
+  for (int i = 0; i < 10; ++i)
+    if (item.scancode[0] == Digits[i] || (item.scancode[0] == 0xf0 && item.scancode[1] == Digits[i]))
+      press.digit = i;
   switch (item.vk) {
     case VK_TAB:         press.key = item.SHIFT ? Key::BackTab : Key::Tab; return true;
     case VK_LEFT:

@@ -308,7 +308,7 @@ void app_main()
 }
 ```
 
-Used by @ref app_GraphicalUserInterface, @ref app_FileBrowser and @ref app_DrumMachine.
+Used by @ref app_GraphicalUserInterface and @ref app_FileBrowser.
 
 ## Monochrome frames on a TFT {#display_monoview}
 

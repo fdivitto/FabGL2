@@ -393,6 +393,10 @@ public:
   /** @brief The finger (0 or 1) that is calling pressed(), moved() or released() of a control. The mouse is 0 */
   int finger() const                          { return m_finger; }
 
+  /** @brief Position on the screen of the touch, long press, right click or mouse wheel that is calling a function */
+  int eventX() const                          { return m_eventX; }
+  int eventY() const                          { return m_eventY; }
+
   /** @brief True when the calling task may use the widgets */
   bool inTask() const                         { return !m_output || !m_task || m_output->currentTask() == m_task; }
 
@@ -585,6 +589,7 @@ private:
   std::function<bool(KeyPress const &)> m_onKey;
   std::function<void(KeyPress const &)> m_onKeyUp;
   int            m_finger = 0;
+  int            m_eventX = 0, m_eventY = 0;
   int            m_lastKey = -1;       // real keyboard: the last key pressed, to know when it is held
   std::vector<Open> m_layers;          // open over the page, the last one is on top
   Layer *        m_focusLayer = nullptr;     // the keyboard is in use: the focus goes to its first control

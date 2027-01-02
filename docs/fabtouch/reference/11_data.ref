@@ -1,4 +1,4 @@
-= Lists, charts, calendar, piano
+= Lists, charts, calendar, music
 
 ### ListView
 
@@ -169,3 +169,65 @@ member keys: Number of keys.
 member release: This source leaves the key.
 member isDown: True when somebody holds the key, or when it is shown with `setLit()`.
 see: App, KeyPress
+
+### Pads
+
+picture: w=440 gallery
+example:
+  auto & pads = page.add<Pads>(4, 2);
+  char const * const NAMES[8] = { "Bass", "Snare", "Claps", "Rim", "Closed\nhat", "Open\nhat", "Crash", "Cowbell" };
+  for (int i = 0; i < pads.count(); ++i)
+    pads.setText(i, NAMES[i]);
+  pads.setSize(0, 150);
+  pads.setSelection(1);
+  pads.onPress([] (int pad) { printf("play %d\n", pad); });
+  pads.setLit(4, true);
+
+A pad acts when it is touched, not when the finger leaves it, and two fingers press two pads.
+
+- `setLit()` lights a pad for a sound played by somebody else, for example by a sequencer. Switch it off after about a tenth of a second.
+- A key of the real keyboard can hold a pad: call `press()` from `App::onKey()` and `release()` from `App::onKeyUp()`. See Piano.
+
+member isDown: True while a finger or `press()` holds the pad.
+member release: Ends `press()`. The fingers that hold the pad don't change.
+member count: Number of pads, columns by rows.
+member selection: Pad with the line around it.
+see: Piano, StepGrid, App
+
+### StepGrid
+
+picture: w=440 gallery
+example:
+  auto & grid = page.add<StepGrid>(4, 16);
+  char const * const NAMES[4] = { "Bass", "Snare", "Claps", "Hi-hat" };
+  for (int row = 0; row < 4; ++row) {
+    grid.setLabel(row, NAMES[row]);
+    for (int i = row == 1 ? 4 : 0; i < 16; i += row == 3 ? 2 : 8)
+      if (row != 2)
+        grid.setValue(row, i, row == 3 ? 2 : 3);
+  }
+  grid.setSize(0, 130);
+  grid.setPlayhead(4);
+  grid.onChange([] (int row, int column, int value) { printf("%d %d = %d\n", row, column, value); });
+
+The value of a cell is 0 (empty), 1 (soft), 2 (normal) or 3 (accent). What the user does:
+
+| Finger | Mouse | Effect |
+| Tap | Click | An empty cell becomes normal, a full one is cleared |
+| Slide | Drag | The same for the other cells of the row |
+| Long press | Right click | Normal, accent, soft |
+| | Wheel | One step up or down |
+
+- For more than 8 rows on a small display show a part of them with `setVisibleRows()`, and give the user a button to change it.
+- A pattern of 32 steps can be shown in two times: change the values, and `setFirstNumber(17)`.
+- Call `setPlayhead()` often, for example every 20 ms: only the two columns that change are drawn.
+
+member rows: Number of rows, also the ones that are not shown.
+member columns: Number of columns.
+member value: Value of a cell.
+member playhead: Column being played.
+member activeColumns: Columns in use.
+member firstRow: First row shown.
+member visibleRows: Number of rows shown.
+member selection: Selected row.
+see: Pads, App

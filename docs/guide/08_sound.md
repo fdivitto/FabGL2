@@ -364,8 +364,8 @@ mixes into one SoundGenerator channel (DrumMachine::channel(): its volume is the
 The mix has 16 bit resolution: enable the oversampled output (see @ref sound_oversampling) to keep it on the 8 bit DAC,
 otherwise the tails of the tones (bass drum, toms) become a buzzing square wave at their pitch. Without oversampling a
 noise gate (DrumMachine::setNoiseGate()) stops a voice when its tail falls to the last steps of the output.
-The @ref app_DrumMachine app is a complete drum machine with the drum controls of the GUI (see
-@ref gui_drum_controls).
+The @ref app_DrumMachine app is a complete drum machine with a user interface made with FabTouch (see
+@ref guide_touch); the windows of the GUI have drum controls too (@ref gui_drum_controls).
 
 
 # MIDI files, SoundFont banks and modules {#sound_midi}

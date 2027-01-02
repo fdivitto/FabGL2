@@ -1,9 +1,9 @@
 <section class="chapter">
 <h1>Music</h1>
 
-<p class="lead">Two complete instruments show what the sound engine and the GUI can do together: an 8-voice
-polyphonic synthesizer and a drum machine in the style of the early eighties. Both are played from the PS/2 keyboard
-and the mouse, store their sounds in flash and run their audio engine inside the sound interrupt, so the timing never
+<p class="lead">Two complete instruments show what the sound engine and FabTouch can do together: an 8-voice
+polyphonic synthesizer and a drum machine in the style of the early eighties. Both are played from the PS/2 keyboard,
+with the mouse or with the fingers, store their sounds in flash and run their audio engine inside the sound interrupt, so the timing never
 depends on what the user interface is doing. With ChordFinder and SoundScope, that listen instead of
 playing, SongPlayer, Songs and SoundChipSimulator they are in <code>apps/Music</code>.</p>
 
@@ -57,13 +57,14 @@ for the list. In the page Setup, <b>Save preset</b> stores the sound (with its n
 
 <h2>FabGL Drum</h2>
 
-<figure class="shot"><img src="apps/Music/DrumMachine/screenshots/drummachine_2.webp"><figcaption>FabGL Drum
-playing: the highlighted column follows the sequencer</figcaption></figure>
+<figure class="shot"><img src="apps/Music/DrumMachine/screenshots/drummachine_1.webp"><figcaption>FabGL Drum
+playing: the lighter column follows the sequencer</figcaption></figure>
 
 <dl class="facts">
   <dt>Folder</dt><dd><code>apps/Music/DrumMachine</code></dd>
-  <dt>Video</dt><dd>VGA16Controller, custom palette, front panel look</dd>
+  <dt>Video</dt><dd>FabTouch: 640x480 with 16 colors (VGA), 480x320 or 800x480 touch display (ESP32-S3)</dd>
   <dt>Sound</dt><dd>DrumMachine, 22050 Hz, 16 bit samples, 16x oversampled output</dd>
+  <dt>Input</dt><dd>touch screen or mouse, PS/2 or Bluetooth LE keyboard</dd>
   <dt>Storage</dt><dd>patterns, song and settings in NVS; user sounds (WAV) from the SD card</dd>
 </dl>
 
@@ -85,7 +86,8 @@ LM-1, LM-2 and DMX) and 32 factory patterns; any instrument can load a WAV file 
 </tbody>
 </table>
 
-<p>In the step grid, click and drag to paint hits; the right button or the wheel changes the velocity. While
+<p>The pads play as soon as they are touched, two at a time. In the step grid a tap fills or clears a cell, and the finger that
+slides does the same to the others; a long press, the right button or the wheel of the mouse change the velocity. While
 recording, the pads are written into the pattern at the nearest step.</p>
 
 <h3>What it teaches</h3>
@@ -93,8 +95,10 @@ recording, the pads are written into the pattern at the nearest step.</p>
 <ul>
   <li><code>DrumMachine</code>, <code>DrumPattern</code>, <code>DrumSample</code> with the WAV loader, sequencing
     inside the sound interrupt (Chapter 22).</li>
-  <li>Front panel controls: <code>uiFader</code>, <code>uiPad</code>, <code>uiSegmentDisplay</code>,
-    <code>uiStepGrid</code>; dialogs with a file browser.</li>
+  <li>A user interface made with FabTouch (Chapter 20): <code>Pads</code>, <code>StepGrid</code>, faders made for the app that follow two
+    fingers, dialogs with lists.</li>
+  <li>How to keep apart what the application does (<code>studio.h</code>), its user interface (<code>pages.h</code>) and the
+    hardware (<code>DrumMachine.cpp</code>).</li>
   <li>Large constant data in flash (3 MB of samples) with a custom partition table.</li>
 </ul>
 
