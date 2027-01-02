@@ -225,8 +225,9 @@ classic ESP32 (VGA, PS/2, DAC: TTGO VGA32, Olimex ESP32-SBC-FabGL...), as before
 The apps with a `sdkconfig.defaults.esp32s3` file also run on ESP32-S3 boards with a TFT, touch screen,
 I2S audio, SD card and Bluetooth LE keyboard and mouse. They are tested on the Freenove ESP32-S3 Display FNK0104S (built-in 4"
 480x320 touch display, ES8311 codec) and FNK0115Q (5" 800x480 RGB touch panel, NS4168 amplifier): the same build runs on
-both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest, ChordFinder and SoundScope (ESP32-S3 only), GraphicalUserInterface, TouchUI, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth, DrumMachine and FabBASIC.
-AppleII, AtariST, CPC464, SongPlayer, VIC20, Freedoom, FabBASICRunner, CPUSimulator, AnsiTerminal, NetworkTerminal, Altair8800, MultitaskingCPM and SpaceInvaders run on ESP32-S3 too: they are tested only on the FNK0104S.
+both, the board is detected at startup (`fabgl::Board`) and its pins are the defaults, as the TTGO VGA32 pins are the ESP32 defaults: TFTTest, ChordFinder and SoundScope (ESP32-S3 only), GraphicalUserInterface, TouchUI, FileBrowser, BTKeyboardScanCodes, MacEmulator, PCEmulator, ZXSpectrum, MSX, CHIP8, Synth, DrumMachine, SongPlayer and FabBASIC.
+ChordFinder and SoundScope need a microphone: the FNK0104S has it, the FNK0115Q needs an external one (not tested).
+AppleII, AtariST, CPC464, VIC20, Freedoom, FabBASICRunner, CPUSimulator, AnsiTerminal, NetworkTerminal, Altair8800, MultitaskingCPM and SpaceInvaders run on ESP32-S3 too: they are tested only on the FNK0104S.
 With the `esp32s3` target ESP-IDF applies `sdkconfig.defaults` and then `sdkconfig.defaults.esp32s3`.
 Select the target in the same command that builds and flashes, inside the app folder:
 

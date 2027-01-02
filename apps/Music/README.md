@@ -6,12 +6,12 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 
 | App | Description | Uses |
 |---|---|---|
-| [ChordFinder](ChordFinder) | Real time chord recognition with the microphone: jazz chord symbols, metronome, chord charts exported to PDF, MusicXML and text, touch interface in four languages (ESP32-S3 only) | ESP32-S3 board with TFT, microphone, SD card (optional) |
+| [ChordFinder](ChordFinder) | Real time chord recognition with the microphone: jazz chord symbols, metronome, chord charts exported to PDF, MusicXML and text, touch interface in four languages (ESP32-S3 only) | ESP32-S3 board with TFT, microphone (built in the FNK0104S; the FNK0115Q has none: external one, not tested), SD card (optional) |
 | [DrumMachine](DrumMachine) | Sample based drum machine in the LinnDrum / LM Drum style: 16 instruments, faders, 32 step sequencer, song mode, 32 patterns, 8 kits (acoustic, TR-808, TR-909, CR-78, LM-1, LM-2, DMX style), user WAV sounds from SD card | PSRAM (optional), SD card (optional) |
 | [SongPlayer](SongPlayer) | Player of MIDI files (SoundFont instruments) and Amiga modules: mixer with volume, mute, solo, reverb, chorus and filter for every track, tempo and key, page for live performances with parts, lyrics and set list, touch interface | PSRAM, SD card (optional) |
 | [Songs](Songs) | Songs written as text strings, played with a software ADSR sound chip | - |
 | [SoundChipSimulator](SoundChipSimulator) | Catalog of retro sound effects (ADSR envelope + frequency sweep) | - |
-| [SoundScope](SoundScope) | Spectrum analyzer (bars, line, sonogram, cascade, harmonics), tuner for synthesizers, guitar and bass, and waveform display (scope, envelope, phase) with the microphone, touch interface in four languages (ESP32-S3 only) | ESP32-S3 board with TFT, microphone |
+| [SoundScope](SoundScope) | Spectrum analyzer (bars, line, sonogram, cascade, harmonics), tuner for synthesizers, guitar and bass, and waveform display (scope, envelope, phase) with the microphone, touch interface in four languages (ESP32-S3 only) | ESP32-S3 board with TFT, microphone (built in the FNK0104S; the FNK0115Q has none: external one, not tested) |
 | [Synth](Synth) | 8-voice polyphonic synthesizer with ADSR, resonant ladder filter (with envelope), LFO, arpeggiator with latch and 64 presets, played from the PS/2 keyboard or a Bluetooth MIDI keyboard | Bluetooth |
 
 Synth, DrumMachine and the simpler apps run their audio engine inside the sound interrupt (`SoundGenerator`), so the timing never

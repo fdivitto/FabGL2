@@ -33,7 +33,7 @@ mixer, effects, playing live, and a MIDI player in your own program. Italian tra
 |---|---|---|
 | ESP32 with PSRAM (TTGO VGA32) | VGA 640x480 | 22050 Hz, 32 voices |
 | Freenove ESP32-S3 Display FNK0104S | 480x320, touch | 32000 Hz, 48 voices, larger bank of sounds |
-| Freenove ESP32-S3 Display FNK0115Q | 800x480, touch | the same. **Not tested on the board yet**, only its screen layout in the FabGL Emulator |
+| Freenove ESP32-S3 Display FNK0115Q | 800x480, touch | the same. Tested on this board |
 
 - PSRAM is required, and 4 MB of flash (ESP32) or 16 MB (ESP32-S3)
 - Micro SD card, optional: songs, SoundFont banks, mixer settings and set list
