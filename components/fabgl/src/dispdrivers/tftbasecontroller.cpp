@@ -178,6 +178,7 @@ TFTBaseController::TFTBaseController(int bitsPerPixel)
     m_direct(false),
     m_directArea { -1, -1, -1, -1 },
     m_directFrame(nullptr),
+    m_directBusy(false),
     m_directNext(nullptr)
 {
 }
@@ -229,11 +230,13 @@ bool TFTBaseController::RGBBounceEmpty(esp_lcd_panel_handle_t panel, void * buff
       ctrl->m_directFrame = ctrl->m_directNext;
       ctrl->m_directNext  = nullptr;
     }
+    ctrl->m_directBusy = true;
     if (ctrl->m_directFrame)
       for (int i = 0; i < lines; ++i, dest += W)
         memcpy(dest, ctrl->m_directFrame[y + i], W * 2);
     else
       memset(dest, 0, bytes);
+    ctrl->m_directBusy = false;
     return false;
   }
   auto rows = ctrl->m_viewPortVisible;

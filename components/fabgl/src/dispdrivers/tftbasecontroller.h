@@ -421,6 +421,14 @@ public:
   /** @brief RGB panels: waits until the frame passed to directShow() is the one on the screen */
   void directWaitShown();
 
+  /**
+   * @brief RGB panels: true while the LCD interrupt copies some rows of the frame from the PSRAM
+   *
+   * The panel can't wait: whoever writes in the PSRAM from the other core should stop in the meantime (at most a row of pixels at a
+   * time), otherwise the copy takes too long and the picture flickers. Never wait for it in the core of the interrupt.
+   */
+  bool volatile const * directBusy() const      { return &m_directBusy; }
+
 
 
 protected:
@@ -541,6 +549,7 @@ private:
   bool                        m_direct;
   int16_t                     m_directArea[4];   // window of the panel: x1, x2, y1, y2
   uint16_t * const * volatile m_directFrame;     // RGB panels: frame on the screen
+  bool volatile               m_directBusy;      // the interrupt is reading m_directFrame
   uint16_t * const * volatile m_directNext;      // frame to show from the next refresh, nullptr = none
 };
 

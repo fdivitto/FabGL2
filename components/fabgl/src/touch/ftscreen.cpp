@@ -36,8 +36,9 @@ namespace fabgl {
 namespace touch {
 
 
-void DoubleFrame::begin(RGB565 * const * pixels, RGB565 * * rows, int width, int height)
+void DoubleFrame::begin(RGB565 * const * pixels, RGB565 * * rows, int width, int height, bool volatile const * busy)
 {
+  m_busy = busy;
   for (int i = 0; i < 2; ++i) {
     m_rows[i] = rows + i * height;
     for (int y = 0; y < height; ++y)
@@ -68,8 +69,10 @@ void DoubleFrame::beginFrame(Area const * areas, int count, Motion const & motio
     for (int j = 0; j < count && !redrawn; ++j)
       redrawn = areas[j].contains(now);
     if (!redrawn)
-      for (int y = a.y; y < a.bottom(); ++y)
+      for (int y = a.y; y < a.bottom(); ++y) {
+        waitMemory();
         memcpy(back[y] + a.x, front[y] + a.x, a.w * sizeof(RGB565));
+      }
   }
   if (motion.dy)
     rotateRows(back, motion.region.y, motion.region.h, motion.dy);
@@ -83,8 +86,10 @@ void DoubleFrame::beginFrame(Area const * areas, int count, Motion const & motio
 void DoubleFrame::push(Area const & area, RGB565 const * pixels)
 {
   auto back = m_rows[m_back];
-  for (int i = 0; i < area.h; ++i)
+  for (int i = 0; i < area.h; ++i) {
+    waitMemory();
     memcpy(back[area.y + i] + area.x, pixels + i * area.w, area.w * sizeof(RGB565));
+  }
 }
 
 

@@ -100,8 +100,12 @@ class DoubleFrame {
 
 public:
 
-  /** @brief pixels = two frames, rows = height * 2 pointers */
-  void begin(RGB565 * const * pixels, RGB565 * * rows, int width, int height);
+  /**
+   * @brief pixels = two frames, rows = height * 2 pointers
+   *
+   * busy = true while the display reads its frame (nullptr = never): nothing is written in the meantime, the memory is shared.
+   */
+  void begin(RGB565 * const * pixels, RGB565 * * rows, int width, int height, bool volatile const * busy = nullptr);
 
   void beginFrame(Area const * areas, int count, Motion const & motion);
 
@@ -115,6 +119,9 @@ public:
 
 private:
 
+  void waitMemory() const  { while (m_busy && *m_busy) ; }
+
+  bool volatile const * m_busy = nullptr;
   RGB565 * * m_rows[2]   = { };
   int        m_back      = 0;
   Area       m_last[MaxAreas];

@@ -20,6 +20,9 @@ CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+
+# faster copies from and to the PSRAM: without it the picture of the RGB panel (FNK0115) may flicker while a whole page is drawn
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
 CONFIG_SPIRAM_USE_MALLOC=y
 
 # Bluetooth LE keyboard and mouse (see components/fabgl/sdkconfig.bluetooth)

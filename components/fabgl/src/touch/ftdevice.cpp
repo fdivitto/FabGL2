@@ -206,7 +206,7 @@ public:
       auto rows = (RGB565 * *) heap_caps_malloc(m_height * 2 * sizeof(RGB565 *), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
       if (!rows)
         return false;
-      m_frames.begin(frames, rows, m_width, m_height);
+      m_frames.begin(frames, rows, m_width, m_height, m_display.directBusy());
     } else {
       auto codes = (uint32_t *) heap_caps_calloc(BlockFilter::codesCount(m_width, m_height), sizeof(uint32_t), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
       if (!codes)

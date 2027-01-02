@@ -368,7 +368,9 @@ is finished: half drawn controls are never shown.
 
 - **SPI display**: no frame buffer. A code for each block of 16x4 pixels tells which ones are different from what is on the screen:
   only those are sent.
-- **RGB panel**: two frame buffers in PSRAM, exchanged during the refresh.
+- **RGB panel**: two frame buffers in PSRAM, exchanged during the refresh. The panel has no memory: an interrupt copies 10 rows
+  from the PSRAM every 0.6 ms, and if it is late the picture flickers. Keep `CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y` (it is in the
+  files of TouchUI), and don't let other tasks write large blocks in PSRAM continuously.
 - **VGA**: one frame buffer with 16 colors, in PSRAM. Gradients and edges are dithered; the 16 colors are chosen by the theme.
 
 On the last two, scrolling a page moves the pointers of the rows instead of the pixels: only the rows that appear are drawn.
