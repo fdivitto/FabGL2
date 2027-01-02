@@ -484,6 +484,67 @@ static void features()
     page.clear(); settle(app);
   }
 
+  // keys released: also while a dialog is open
+  {
+    int up = 0; app.onKeyUp([&] (KeyPress const & k) { up += k.is('a'); });
+    KeyPress a { Key::Character, "a" };
+    app.keyUp(a); CHECK(up == 1);
+    auto & d = app.show<Dialog>("Title", "Text"); settle(app); app.keyUp(a); CHECK(up == 2);
+    d.close(); settle(app); app.onKeyUp(nullptr); app.keyUp(a); CHECK(up == 2);
+  }
+
+  // piano
+  {
+    std::string notes;
+    auto & p = page.add<Piano>(25, 60);
+    p.onNote([&] (int n, bool on) { notes += (on ? "+" : "-") + std::to_string(n); });
+    run(50);
+    auto is = [&] (char const * s) { bool ok = notes == s; if (!ok) printf("  notes %s instead of %s\n", notes.c_str(), s); notes.clear(); return ok; };
+    auto r = p.screenArea();
+    auto x = [&] (int n) { auto k = p.keyArea(n - 60); return r.x + k.x + k.w / 2; };
+    int low = r.bottom() - 5, high = r.y + 5;
+    // every key under its own point, and nothing outside
+    for (int i = 0; i < 25; ++i) { auto k = p.keyArea(i); CHECK(p.keyAt(k.x + k.w / 2, k.bottom() - 2) == i); }
+    CHECK(p.m_whites == 15 && p.keyArea(24).right() == r.w && p.keyAt(-1, 5) == -1 && p.keyAt(5, r.h) == -1);
+    // two fingers, then one slides
+    app.touch(0, TouchAction::Down, x(60), low, now); CHECK(is("+60"));
+    app.touch(1, TouchAction::Down, x(64), low, now); CHECK(is("+64") && p.isDown(60) && p.isDown(64));
+    app.touch(0, TouchAction::Move, x(61), high, now); CHECK(is("+61-60"));
+    app.touch(1, TouchAction::Move, x(64), r.bottom() + 40, now); CHECK(is("-64"));
+    app.touch(1, TouchAction::Move, x(65), low, now); CHECK(is("+65"));
+    app.touch(0, TouchAction::Up, x(61), high, now); CHECK(is("-61"));
+    app.touch(1, TouchAction::Up, x(65), low, now); CHECK(is("-65") && !p.isDown(65));
+    // the same key held by more than one
+    app.touch(0, TouchAction::Down, x(67), low, now); p.press(67, 1); p.press(67, 1); CHECK(is("+67"));
+    app.touch(1, TouchAction::Down, x(67), low, now); CHECK(is(""));
+    app.touch(0, TouchAction::Up, x(67), low, now); p.release(67, 1); CHECK(is("") && p.isDown(67));
+    app.touch(1, TouchAction::Up, x(67), low, now); CHECK(is("-67"));
+    // shown, not played
+    p.setLit(62, true); CHECK(p.isDown(62) && is("")); p.press(62); p.release(62); CHECK(is("+62-62") && p.isDown(62));
+    p.press(30); p.press(200); CHECK(is(""));
+    // another octave: everything is released, the finger starts again when it moves to another key
+    app.touch(0, TouchAction::Down, x(60), low, now); p.press(72, 1); CHECK(is("+60+72"));
+    p.setNote(36); CHECK(is("-60-72") && p.note() == 36 && !p.isDown(62)); app.touch(0, TouchAction::Up, x(60), low, now); CHECK(is(""));
+    // something opens: the notes end
+    app.touch(0, TouchAction::Down, x(60), low, now); app.touch(1, TouchAction::Down, x(64), low, now); CHECK(is("+36+40"));
+    auto & d = app.show<Dialog>("Title", "Text"); CHECK(is("-36-40")); d.close(); settle(app);
+    app.touch(0, TouchAction::Up, 1, 1, now); app.touch(1, TouchAction::Up, 1, 1, now); CHECK(is(""));
+    // only the key is drawn again
+    settle(app); p.setLabels({ "A", "W", "S" }); settle(app);
+    app.resetStats(); p.press(40); app.frame(now += 16); CHECK(app.stats().pixels > 0 && app.stats().pixels < (unsigned) (r.w * r.h / 5));
+    auto before = out.picture(); page.invalidate(); app.frame(now += 16); CHECK(before == out.picture());
+    page.clear(); settle(app);
+  }
+
+  // knob with its texts
+  {
+    auto & k = page.add<Knob>(0, 100, 50); run(50);
+    int h = k.area().h;
+    k.setCaption("Cutoff"); k.onText([] (int v) { return std::to_string(v) + " %"; }); run(50);
+    CHECK(k.area().h > h && k.discArea().h == h && k.discArea().y > 0);
+    page.clear(); settle(app);
+  }
+
   // button that acts when touched
   {
     int down = 0, click = 0;

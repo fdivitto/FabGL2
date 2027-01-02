@@ -113,7 +113,7 @@ settings of an app go in `sdkconfig.defaults.esp32s3`, applied after `sdkconfig.
 @ref app_CHIP8 (screen enlarged by the largest integer factor),
 @ref app_ChordFinder and @ref app_SoundScope (ESP32-S3 only, microphone: built in the FNK0104S, the FNK0115Q has none and needs an external one, not tested),
 @ref app_FabBASIC (the IDE uses the whole panel), @ref app_SongPlayer (touch screen), and
-@ref app_Synth and @ref app_DrumMachine (480x320 layouts split in pages, the VGA layout at 640x480 on the 800x480
+@ref app_Synth (the whole panel, touch screen) and @ref app_DrumMachine (480x320 layout split in pages, the VGA layout at 640x480 on the 800x480
 panel; touch screen, see @ref input_touch).
 @ref app_AppleII, @ref app_AtariST, @ref app_CPC464 (screens reduced on 480x320), @ref app_VIC20 (two display pixels for each VIC-20 pixel on 480x320), @ref app_Freedoom (65536 colors), @ref app_FabBASICRunner, @ref app_CPUSimulator, @ref app_AnsiTerminal (65536 colors, UART or USB port), @ref app_NetworkTerminal (65536 colors), @ref app_Altair8800, @ref app_MultitaskingCPM and @ref app_SpaceInvaders run on ESP32-S3 too: they are
 tested only on the FNK0104S.

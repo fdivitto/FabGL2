@@ -21,8 +21,7 @@ CONFIG_ULP_COPROC_TYPE_FSM=y
 CONFIG_ULP_COPROC_RESERVE_MEM=4096
 
 # BLE-MIDI input (fabgl::BLEMIDI): NimBLE host, BLE-only controller, one connection, peripheral role.
-# Pools and stacks reduced for MIDI (small packets): with the 400-line frame buffer about 19 KB of internal RAM stay
-# free (Bluetooth uses about 80 KB)
+# Pools and stacks reduced for MIDI (small packets): Bluetooth uses about 80 KB of internal RAM
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y

@@ -46,3 +46,4 @@
 #include "ftpanels.h"
 #include "fttext.h"
 #include "ftdata.h"
+#include "ftmusic.h"

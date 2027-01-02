@@ -14,9 +14,12 @@ CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 # no PS/2 ports on ESP32-S3: the ULP coprocessor is not needed
 CONFIG_ULP_COPROC_ENABLED=n
 
-# 8 MB octal PSRAM of the ESP32-S3R8 (the TFT frame buffer goes there when internal RAM is short)
+# 8 MB octal PSRAM of the ESP32-S3R8
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y
 CONFIG_SPIRAM_USE_MALLOC=y
+
+# faster copies from and to the PSRAM: without it the picture of the RGB panel (FNK0115) may flicker while a whole page is drawn
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y

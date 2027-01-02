@@ -273,7 +273,7 @@ synth.noteOn(60);                        // C major chord, arpeggiated
 synth.noteOn(64);
 synth.noteOn(67);
 ```
-The @ref app_Synth app combines the synthesizer with the synth controls of the GUI (see @ref gui_synth_controls).
+The @ref app_Synth app is a complete instrument made with it, with a user interface for the fingers and for the mouse (see @ref guide_touch).
 
 
 # MIDI input over Bluetooth {#sound_blemidi}
@@ -284,7 +284,7 @@ to it and sends MIDI messages. The packets are decoded (timestamps, running stat
 system exclusive and Active Sensing are discarded) and the messages (fabgl::MIDIMessage) are queued, read with
 BLEMIDI::getMessage(). When the central disconnects an "All Notes Off" (controller 123) is queued for every channel.
 BLEMIDI::onMessages is called in the Bluetooth task when new messages are queued: use it to wake the task that reads
-them, for example posting a `UIEVT_USER` event to a window (see @ref gui_events).
+them, for example posting a `UIEVT_USER` event to a window (see @ref gui_events), or with fabgl::touch::App::post() (see @ref guide_touch).
 
 ```cpp
 fabgl::BLEMIDI midi;
@@ -307,7 +307,7 @@ returns false. Bluetooth needs a lot of internal RAM: about 23 KB reserved at bo
 plus 13 KB of static data, then 30-40 KB allocated by NimBLE and the controller (less with smaller NimBLE pools: the
 @ref app_Synth sdkconfig.defaults uses about 80 KB in all). The reserved area also splits the internal RAM, so
 large buffers get smaller blocks. With a VGA16Controller at 640x480 (150 KB frame buffer) there is not enough
-memory: the Synth app uses a 640x400 viewport inside the 640x480 video mode.
+memory: put the frame buffer in PSRAM (see @ref display_psram), or use a smaller viewport.
 
 
 # Drum machine {#sound_drum}

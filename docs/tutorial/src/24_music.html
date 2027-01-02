@@ -10,13 +10,13 @@ playing, SongPlayer, Songs and SoundChipSimulator they are in <code>apps/Music</
 <h2>FabGL Synth</h2>
 
 <figure class="shot"><img src="apps/Music/Synth/screenshots/synth_2.webp"><figcaption>FabGL Synth while playing a
-chord: the pressed keys are highlighted, the VOICES leds show the active voices</figcaption></figure>
+chord: the pressed keys are lit, the dots above the piano show the active voices</figcaption></figure>
 
 <dl class="facts">
   <dt>Folder</dt><dd><code>apps/Music/Synth</code></dd>
-  <dt>Video</dt><dd>VGA16Controller, 640x400 viewport in a 640x480 video mode, custom 16-color palette</dd>
+  <dt>Video</dt><dd>FabTouch: 640x480 with 16 colors (VGA), 480x320 or 800x480 touch display (ESP32-S3)</dd>
   <dt>Sound</dt><dd>PolySynth, 16 kHz with 16x oversampled output</dd>
-  <dt>Input</dt><dd>PS/2 keyboard (as a piano), mouse, MIDI keyboard over Bluetooth LE</dd>
+  <dt>Input</dt><dd>PS/2 keyboard (as a piano), mouse or touch screen, MIDI keyboard over Bluetooth LE</dd>
   <dt>Storage</dt><dd>64 presets in NVS flash</dd>
 </dl>
 
@@ -33,7 +33,8 @@ keys, the row above (<kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U<
 <kbd>Z</kbd> and <kbd>X</kbd> move one octave down and up, <kbd>1</kbd>-<kbd>5</kbd> select the waveform,
 <kbd>PgUp</kbd>/<kbd>PgDn</kbd> the preset, <kbd>F1</kbd> and <kbd>F2</kbd> switch the arpeggiator and its latch.
 With the mouse you play the on-screen keyboard (drag for glissando) and turn the knobs (drag up and down, or use the
-wheel; a double click restores the default value).</p>
+wheel; a double click restores the default value). The graphs can be dragged too: the points of an envelope, the cutoff and the
+resonance on the response of the filter. On a touch display two fingers play two notes, or one plays while the other turns a knob.</p>
 
 <p>The synth is also a Bluetooth LE MIDI device named <b>FabGL Synth</b>: a MIDI keyboard connected through a BLE-MIDI
 adapter (such as CME WIDI), or an iPad or a Mac with a MIDI app, can play it.</p>
@@ -41,18 +42,17 @@ adapter (such as CME WIDI), or an iPad or a Mac with a MIDI app, can play it.</p
 <h3>Presets</h3>
 
 <p>64 factory presets cover brass, strings and pads, leads, basses, keys and organs, plucks and bells, sequencer
-sounds and effects. Every control can be changed while playing; <b>SAVE</b> stores the sound (with its name) in the
-flash, <b>RESET</b> recalls the factory sound.</p>
+sounds and effects. Every control can be changed while playing; touch the name of the preset
+for the list. In the page Setup, <b>Save preset</b> stores the sound (with its name) in the flash, <b>Factory sound</b> recalls the original one.</p>
 
 <h3>What it teaches</h3>
 
 <ul>
   <li><code>PolySynth</code>, <code>SynthArpeggiator</code>, oversampled sound output (Chapter 22).</li>
-  <li>Instrument controls: <code>uiKnob</code>, <code>uiToggleSwitch</code>, <code>uiLevelBar</code>,
-    <code>uiLedBar</code>, <code>uiTileSelector</code>, <code>uiGraph</code>, <code>uiPianoKeyboard</code>, all themed
-    with a custom <code>uiStyle</code> and palette (Chapter 19).</li>
-  <li><code>BLEMIDI</code> and the memory budget of Bluetooth plus a VGA frame buffer (Chapters 22 and 26).</li>
-  <li>Posting events from another task to the GUI (<code>UIEVT_USER</code>), presets in NVS with versioning.</li>
+  <li>A user interface made with FabTouch (Chapter 20): <code>Piano</code>, <code>Knob</code>, pages that change with the size of the display, a theme
+    of its own, and controls made for the app: graphs moved by the finger.</li>
+  <li><code>BLEMIDI</code> and the memory budget of Bluetooth (Chapters 22 and 26).</li>
+  <li>Work sent by another task to the user interface (<code>App::post()</code>), presets in NVS with versioning.</li>
 </ul>
 
 <h2>FabGL Drum</h2>

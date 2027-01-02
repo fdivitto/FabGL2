@@ -1,8 +1,7 @@
 # FabGL2 app - ESP-IDF configuration defaults for ESP32 (applied after sdkconfig.defaults)
-# Frame buffer in PSRAM when the board has it (VGAPalettedController::setFrameBufferCaps()): more internal RAM left
-# and a larger screen. Boards without PSRAM keep the frame buffer in internal RAM.
+# The frame buffer (fabgl::touch) is in PSRAM when the board has it
 
-# PSRAM: heap_caps_malloc(MALLOC_CAP_SPIRAM) for the frame buffer, 80 MHz (40 MHz is too slow for 640x480x16)
+# PSRAM at 80 MHz (40 MHz is too slow for 640x480 with 16 colors)
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_USE_CAPS_ALLOC=y
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y

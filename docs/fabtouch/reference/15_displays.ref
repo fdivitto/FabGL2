@@ -11,7 +11,7 @@ controls are never shown.
 - **RGB panel**: two frames in PSRAM, exchanged during the refresh. An interrupt copies 10 rows to the panel every 0.6 ms: if it
   is late the picture flickers. Keep `CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y` (it is in the files of TouchUI), and don't let other
   tasks write large blocks in PSRAM continuously.
-- **VGA**: two frames with 16 colors in PSRAM, exchanged at the start of a picture (one frame without PSRAM). Gradients and edges are dithered.
+- **VGA**: two frames with 16 colors in PSRAM, exchanged at the start of a picture (one frame of 480x320 without PSRAM). Gradients and edges are dithered.
 
 On the last two, scrolling a page moves the pointers of the rows instead of the pixels: only the rows that appear are drawn.
 

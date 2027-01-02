@@ -172,8 +172,8 @@ Notes:
 - If the application uses a PSRAM buffer heavily from core 0 in the same half as the frame buffer, the video
   interrupt slows down (56% -> 84% of core 1 in a test; 66% when the buffer was in the other half).
 - Good for user interfaces that need internal RAM for WiFi or Bluetooth (the
-  @ref app_GraphicalUserInterface "GraphicalUserInterface", @ref app_FileBrowser "FileBrowser" and
-  @ref app_Synth "Synth" apps use it when the board has PSRAM); not suited to games or animations
+  @ref app_GraphicalUserInterface "GraphicalUserInterface" and @ref app_FileBrowser "FileBrowser"
+  apps use it when the board has PSRAM); not suited to games or animations
   (slower drawing), nor to the emulators, which already use the PSRAM themselves.
 
 
@@ -308,7 +308,7 @@ void app_main()
 }
 ```
 
-Used by @ref app_GraphicalUserInterface, @ref app_FileBrowser, @ref app_Synth and @ref app_DrumMachine.
+Used by @ref app_GraphicalUserInterface, @ref app_FileBrowser and @ref app_DrumMachine.
 
 ## Monochrome frames on a TFT {#display_monoview}
 

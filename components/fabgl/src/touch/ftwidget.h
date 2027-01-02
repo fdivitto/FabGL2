@@ -280,6 +280,10 @@ protected:
   // (a keyboard), false = the second one is ignored
   virtual bool nextFinger() const                { return false; }
 
+  // true: every finger works the control (a piano). App::finger() tells which one is calling pressed(), moved(), released().
+  // canceled() is for all of them
+  virtual bool manyFingers() const               { return false; }
+
   // a touch here doesn't end the editing of a text
   virtual bool keepsEditing() const              { return false; }
 

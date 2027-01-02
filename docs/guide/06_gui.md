@@ -376,8 +376,8 @@ pages->onPageChange = [&](int page) { /* hide again the windows of a page that a
 pages->showPage(0);
 ```
 
-The frame paints the background of the current page in its onPaint handler (currentPage()). See @ref app_Synth
-and @ref app_DrumMachine (ESP32-S3 layout).
+The frame paints the background of the current page in its onPaint handler (currentPage()). See
+@ref app_DrumMachine (ESP32-S3 layout).
 
 
 # Synth and instrument controls {#gui_synth_controls}
@@ -409,7 +409,8 @@ piano->onNoteOn  = [&](int note) { synth.noteOn(note); };
 piano->onNoteOff = [&](int note) { synth.noteOff(note); };
 ```
 
-The @ref app_Synth app uses all of them, themed with a fabgl::uiStyle.
+The "New Controls" window of the @ref app_GraphicalUserInterface app shows them. An instrument played with the fingers is easier to make with
+@ref guide_touch "FabTouch", as the @ref app_Synth app is.
 
 
 # Drum machine controls {#gui_drum_controls}

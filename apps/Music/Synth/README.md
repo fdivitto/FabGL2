@@ -1,50 +1,48 @@
 # Synth
 
-**FabGL Synth**: an 8-voice polyphonic synthesizer played with the PS/2 keyboard (like a piano), with the mouse
-on an on-screen keyboard or from a MIDI keyboard over Bluetooth LE (BLE-MIDI). Each voice has its own ADSR envelopes and resonant low-pass filter, all computed in
-fixed point inside the sound generator interrupt. An arpeggiator with latch plays the held notes one at a time.
-64 presets with classic synthesizer sounds can be edited and saved.
+**FabGL Synth**: an 8-voice polyphonic synthesizer played with the fingers on a touch display, with the mouse on the
+on-screen piano, with the PS/2 keyboard (like a piano) or from a MIDI keyboard over Bluetooth LE (BLE-MIDI). Each voice
+has its own ADSR envelopes and resonant low-pass filter, all computed in fixed point inside the sound generator
+interrupt. An arpeggiator with latch plays the held notes one at a time. 64 presets with classic synthesizer sounds can
+be edited and saved.
 
 ## Screenshots
 
 | | |
 |:---:|:---:|
-| ![Oscillator, envelope and filter panels, presets, arpeggiator and piano keyboard (preset 01 BRASS SECTION)](screenshots/synth_1.webp)<br>Oscillator, envelope and filter panels, presets, arpeggiator and piano keyboard (preset 01 BRASS SECTION) | ![Playing a chord: the pressed keys are highlighted and the VOICES leds show the active voices](screenshots/synth_2.webp)<br>Playing a chord: the pressed keys are highlighted and the VOICES leds show the active voices |
+| ![Oscillator and LFO on the 480x320 display](screenshots/synth_1.webp)<br>Oscillator and LFO on the 480x320 display | ![Playing a chord while a finger moves cutoff and resonance on the response of the filter](screenshots/synth_2.webp)<br>Playing a chord while a finger moves cutoff and resonance on the response of the filter |
+| ![The two envelopes: the points of the graphs can be dragged](screenshots/synth_3.webp)<br>The two envelopes: the points of the graphs can be dragged | ![Arpeggiator](screenshots/synth_4.webp)<br>Arpeggiator |
+| ![List of the presets](screenshots/synth_5.webp)<br>List of the presets | ![The whole sound in one page on a VGA monitor, with the keys of the PS/2 keyboard on the piano](screenshots/synth_6.webp)<br>The whole sound in one page on a VGA monitor, with the keys of the PS/2 keyboard on the piano |
 
 ## Screen
 
-A dark "hardware synth" panel with a custom 16-color palette in a 640x480 video mode. With PSRAM the frame buffer
-goes there and has all the 480 lines (taller piano). Without PSRAM it has 400 lines, centered (black bands at the top
-and at the bottom: Bluetooth doesn't leave enough internal memory for 480 lines):
+The same program draws 640x480 on a VGA monitor, 800x480 and 480x320 on the touch displays. At the top there are the
+preset and the buttons of the pages, at the bottom the piano, always there. On the larger screens the pages are three:
+Sound (oscillator, amplitude envelope, filter), Modulation (LFO, filter envelope, arpeggiator) and Setup. At 480x320
+they are five: Osc, Env, Filter, Arp, Setup.
 
-- **Header**: the MIDI led is green while a BLE-MIDI device is connected; eight leds show the voices activity
-  (green = playing, amber = releasing)
-- **Oscillator**: the OSC / LFO selector chooses the page.
-  - OSC: the selected waveform and one tile for each waveform (Sine, Square, Pulse 25%, Triangle, Sawtooth)
-  - LFO (low frequency oscillator, shared by all voices): one tile for each LFO waveform (Triangle, Sine, Square,
-    Sawtooth, Random) and three knobs: Rate (0.1-20 Hz, logarithmic), Cutoff (0-100 %: how much the LFO moves the
-    filter cutoff; 100 % = up and down by half the cutoff range, about 3.5 octaves), Amp (0-100 %: tremolo depth;
-    100 % = from full level down to silence)
-- **Envelope (ADSR)**: the AMP / FILTER selector chooses the envelope to edit: the amplitude envelope or the filter
-  envelope (it moves the cutoff frequency). Envelope shape and four knobs: Attack (0-1000 ms), Decay (0-1000 ms),
-  Sustain (0-100 %), Release (0-2000 ms)
-- **Low-pass filter** (4-pole ladder, 24 dB/octave): the filter frequency response, the On/Off switch and three
-  knobs: Cutoff (50-7000 Hz, logarithmic), Resonance (0-100 %; above about 93 % the filter self-oscillates and
-  sings at the cutoff frequency), Env Amt (-100..+100 %: how much the filter envelope moves the cutoff; 100 % =
-  the whole range, about 7 octaves; negative values move it down)
-- **Preset**: number and name of the selected preset (a `*` follows the name when the sound has been changed),
-  the arrow buttons select the previous / next preset, SAVE and RESET (see Presets below)
-- **Octave**: the arrow buttons move the keyboard down and up one octave (from C1 to C6)
-- **Master volume**: a segmented level bar
-- **Arpeggiator** (see Arpeggiator below): ARP and LATCH switches, MODE and OCT tiles, TEMPO bar, RATE tiles,
-  GATE bar
-- **On-screen keyboard**: two octaves plus the final C. Keys pressed from the PS/2 keyboard, from the mouse and from
-  MIDI are highlighted; the letters of the PS/2 keys are drawn on the keys
+- **Preset**: number and name. A dot at the right tells that the sound has been changed. Touch the name for the list of
+  the presets, the arrows for the previous and the next one
+- **Oscillator**: the waveform: sine, square, pulse 25%, triangle, sawtooth
+- **LFO** (low frequency oscillator, shared by all the voices): the waveform (triangle, sine, square, sawtooth, random)
+  and three knobs: Rate (0.1-20 Hz, logarithmic), Filter (0-100 %: how much the LFO moves the filter cutoff; 100 % = up
+  and down by half the cutoff range, about 3.5 octaves), Amp (0-100 %: tremolo depth; 100 % = from full level down to
+  silence)
+- **Amp envelope** and **Filter envelope** (ADSR): Attack (0-1000 ms), Decay (0-1000 ms), Sustain (0-100 %), Release
+  (0-2000 ms). Drag the points of the graph, or turn the knobs
+- **Low-pass filter** (4-pole ladder, 24 dB/octave): the frequency response, an on/off switch and three knobs: Cutoff
+  (50-7000 Hz, logarithmic), Resonance (0-100 %; above about 93 % the filter self-oscillates and sings at the cutoff
+  frequency), Envelope (-100..+100 %: how much the filter envelope moves the cutoff; 100 % = the whole range, about 7
+  octaves; negative values move it down). A finger on the graph moves the cutoff (left, right) and the resonance (up, down)
+- **Arpeggiator**: see below
+- **Setup**: volume, Save preset, Factory sound (see Presets)
+- **Piano**: two octaves plus the final C; the arrows at its left move it one octave up and down (from C1 to C6). The
+  keys pressed by a finger, by the PS/2 keyboard and by MIDI are lit. Above it, the MIDI dot is green while a BLE-MIDI
+  device is connected, and eight dots show the voices (green = playing, yellow = releasing)
 
 All the controls change the sound while you play, and the graphs follow them.
 
-Knobs: drag up or down with the mouse button pressed, or use the mouse wheel; double click restores the initial
-value. Master volume, tempo and gate: click or drag on the bar, or use the mouse wheel.
+Knobs: drag up or down (or right and left), or use the mouse wheel; two taps or a double click restore the initial value.
 
 ## Keys
 
@@ -64,8 +62,7 @@ The PS/2 keyboard works like a piano keyboard (two rows of keys, the upper row g
 | `F1` | Arpeggiator on / off |
 | `F2` | Arpeggiator latch on / off |
 
-With the mouse, click a key of the on-screen keyboard; drag with the button pressed to slide between notes
-(glissando).
+With the mouse or with a finger, press a key of the on-screen piano, and slide to the other notes (glissando).
 
 When more than 8 notes are requested, the synth reuses a voice that is releasing, otherwise the oldest one.
 
@@ -81,23 +78,23 @@ The synth is a Bluetooth LE MIDI device named **FabGL Synth**. Any BLE-MIDI cent
 
 Notes are received on any channel: Note On / Note Off (velocity is ignored), All Notes Off and All Sound Off
 (controllers 123 and 120). MIDI notes play like the PS/2 keys: with the arpeggiator on they are arpeggiated. Notes
-inside the two octaves shown light up the on-screen keys. When the device disconnects the notes it was holding are
+inside the two octaves shown light the keys of the on-screen piano. When the device disconnects the notes it was holding are
 released. One device at a time.
 
 ## Arpeggiator
 
-When ARP is on, the held keys are not played together: the arpeggiator plays them one at a time, in a loop, at the
+When the arpeggiator is on, the held keys are not played together: the arpeggiator plays them one at a time, in a loop, at the
 tempo. Keys pressed while others are held are added to the arpeggio, released keys are removed.
 
 | Control | Values |
 |---|---|
-| ARP | On / off (`F1`). Turning it on while keys are held starts the arpeggio from them |
-| LATCH | On / off (`F2`). On: the notes keep playing after the keys are released; the next key pressed after releasing all keys starts a new arpeggio. Turning it off stops the notes whose keys are not held |
-| MODE | UP (low to high), DOWN (high to low), UP/DN (up then down, the top and bottom notes are not repeated), RAND (random), ORDER (in the order the keys were pressed) |
-| OCT | 1-4: the notes are repeated one octave higher for each octave |
-| TEMPO | 30-300 BPM (beats, quarter notes, per minute) |
-| RATE | Length of a step: 1/4, 1/8, 1/8T (triplet), 1/16, 1/16T, 1/32 of a whole note |
-| GATE | 5-100 %: how much of the step the note sounds (100 % = legato) |
+| Arpeggiator | On / off (`F1`). Turning it on while keys are held starts the arpeggio from them |
+| Latch | On / off (`F2`). On: the notes keep playing after the keys are released; the next key pressed after releasing all keys starts a new arpeggio. Turning it off stops the notes whose keys are not held |
+| Mode | Up (low to high), Down (high to low), Up / down (the top and bottom notes are not repeated), Random, As played (in the order the keys were pressed) |
+| Octave | 1-4: the notes are repeated one octave higher for each octave |
+| Tempo | 30-300 BPM (beats, quarter notes, per minute) |
+| Step | Length of a step: 1/4, 1/8, 1/8T (triplet), 1/16, 1/16T, 1/32 of a whole note |
+| Gate | 5-100 %: how much of the step the note sounds (100 % = legato) |
 
 The arpeggio starts as soon as the first key is pressed. Up to 16 notes are arpeggiated. The arpeggiator runs inside
 the sound generator interrupt, so its timing doesn't depend on the user interface.
@@ -105,14 +102,14 @@ the sound generator interrupt, so its timing doesn't depend on the user interfac
 ## Presets
 
 A preset stores all the controls: waveform, both envelopes, filter (switch, cutoff, resonance, envelope amount),
-LFO (waveform, rate, depths) and arpeggiator (all its controls, ARP and LATCH included). Selecting a preset sets the controls; then every control can be changed, and a
-`*` after the preset name shows that the sound differs from the stored one. Changes are lost when another preset is
+LFO (waveform, rate, depths) and arpeggiator (all its controls, on/off and latch included). Selecting a preset sets the controls; then every control can be changed, and a
+dot after the preset name shows that the sound differs from the stored one. Changes are lost when another preset is
 selected, unless they are saved.
 
-- **SAVE** opens a dialog: choose the destination preset with the arrows (by default the current one) and type the
-  name (up to 16 characters, stored in upper case), then press SAVE. The sound is stored in the NVS flash partition
+- **Save preset** (page Setup) opens a dialog: choose the destination preset with - and + (by default the current one),
+  type the name (up to 16 characters, stored in upper case), then touch Save. The sound is stored in the NVS flash partition
   and survives power off.
-- **RESET** loads the factory sound of the current preset into the controls (it is not stored until SAVE: select
+- **Factory sound** loads the factory sound of the current preset into the controls (it is not stored until you save it: select
   the preset again to get back the saved sound).
 
 Presets saved by an older version of the app (without arpeggiator) are loaded with the arpeggiator off.
@@ -143,49 +140,36 @@ sounds use the filter resonance instead of noise.
 - The oversampled DAC output (`SoundGenerator::setOversampling(16)`: 16 KHz x 16 with noise shaping), so the 16
   bit mix of the synth keeps its resolution on the 8 bit DAC (no buzz on quiet sounds and release tails)
 - `fabgl::SynthArpeggiator` (`PolySynth::arpeggiator()`): arpeggiator with latch, timed inside the sound generator
-- The synth controls of the GUI: `uiKnob`, `uiToggleSwitch`, `uiLevelBar`, `uiLedBar`, `uiStepper`,
-  `uiTileSelector` (with tiles painted by the application), `uiGraph` (with overlays painted by the application)
-  and `uiPianoKeyboard`
-- A `uiStyle` that themes all the controls through style class IDs
-- A modal dialog (`uiFrame`, `uiStepper`, `uiTextEdit`, `uiButton`) and data stored in NVS with `fabgl::Preferences`
-- A custom palette on `VGA16Controller` (`setPaletteItem()`)
-- Key down / key up handling with virtual keys: the PS/2 keyboard and the mouse press the same piano keys
-- `fabgl::BLEMIDI`: MIDI input over Bluetooth LE (NimBLE). The Bluetooth task wakes the GUI with a `UIEVT_USER`
-  event (`uiApp::postEvent()`): the frame reads the messages and plays them in the GUI task
-- A viewport smaller than the video mode (`setResolution(VGA_640x480_60Hz, 640, 400)`) and the memory settings for
-  Bluetooth with a VGA frame buffer (`BLEMIDI::releaseClassicBTMemory()` before the display, reduced NimBLE pools in
-  `sdkconfig.defaults`, drawing queue of 1024 primitives): about 18 KB of internal RAM stay free
-- The frame buffer in PSRAM when the board has it (`setFrameBufferCaps()`, `sdkconfig.defaults.esp32`): 640x480 and
-  about 130 KB of internal RAM free
+- [FabTouch](https://www.fabglib.org/guide_touch.html) (`touch/fabtouch.h`), the user interface for touch displays, also with mouse and keyboard: `Piano` played
+  by two fingers, by the keyboard and by MIDI, `Knob`, pages that change with the size of the display, a theme of its own (`Pages::setTheme()`), dialogs with
+  `ListView` and `TextField`
+- Controls made by the application (`views.h`): graphs whose points are moved by the finger, choices with pictures
+- Keys of a real keyboard held as on an instrument: `App::onKey()` and `App::onKeyUp()`
+- A program divided in parts: `player.*` (sound and notes, without a user interface), `pages.*` and `views.*` (user interface, without hardware), `Synth.cpp`
+  (display, sound, Bluetooth, flash)
+- Data stored in NVS with `fabgl::PresetBank`, with the version of the records
+- `fabgl::BLEMIDI`: MIDI input over Bluetooth LE (NimBLE). The Bluetooth task asks the task of the user interface to play the messages with `App::post()`
+- The memory settings for Bluetooth: `BLEMIDI::releaseClassicBTMemory()` before the display, reduced NimBLE pools in `sdkconfig.defaults`
 
 ## Hardware
 
 - VGA output (default pins)
 - Audio output on GPIO25
 - PS/2 keyboard on port 0 and PS/2 mouse on port 1
-- Optional PSRAM (TTGO VGA32 v1.4, ESP32-SBC-FabGL...): full 640x480 screen
+- PSRAM (TTGO VGA32 v1.4, ESP32-SBC-FabGL...) for the 640x480 screen. Without PSRAM the app shows the pages of the 480x320 display in the
+  middle of the screen: Bluetooth doesn't leave enough internal memory for more
 - Optional: a BLE-MIDI central (the ESP32 Bluetooth is used, no extra hardware on the board)
 
 ### ESP32-S3
 
-The app also runs on ESP32-S3 boards (tested on the Freenove ESP32-S3 Display FNK0104S and FNK0115Q, same build): TFT
-with touch screen, sound through the I2S output of the board (ES8311 codec or NS4168 amplifier,
-`sdkconfig.defaults.esp32s3`). On the 800x480 panel of the FNK0115Q the VGA layout (640x480, all the panels) is shown
-centered. On the 480x320 screen of the FNK0104S the panels are split in three pages, chosen by the OSC/ENV, FILTER
-and ARP tabs in the header; the piano stays at the bottom:
+The app also runs on ESP32-S3 boards with a touch display: Freenove ESP32-S3 Display FNK0104S (480x320, tested) and FNK0115Q
+(800x480), same build. The sound comes from the I2S output of the board (ES8311 codec or NS4168 amplifier, `sdkconfig.defaults.esp32s3`).
 
-- OSC/ENV: oscillator (and LFO) and envelope panels
-- FILTER: filter panel, presets (selector, SAVE / RESET), octave and master volume
-- ARP: the arpeggiator
+Two fingers on the piano play two notes, and while one finger holds a note the other one works the controls, for example the cutoff. Knobs follow the
+finger from where it touched: the value never jumps. The touch controller of the FNK0104S can't tell apart two fingers one above the other (same horizontal
+position): hold a note away from the knob you turn.
 
-The touch screen is multitouch (two fingers, the limit of the FT6336U controller): two fingers on the piano play two
-notes, and a finger that slides along the keys changes note. While one finger holds a note, the other one works the
-controls (for example the CUTOFF knob in the FILTER page): there is no pointer, each finger works the control it
-touches. Knobs follow the finger up/right or down/left from where it touched (the value never jumps), a double tap
-restores the default value. Tabs, buttons and selectors react to a tap. The touch controller can't tell apart two
-fingers one above the other (same horizontal position): hold a note away from the knob you turn (for example the
-higher keys while turning a knob on the left). Input is the touch screen and BLE-MIDI: the Bluetooth
-keyboard host can't run together with BLE-MIDI, so there is no keyboard on this board.
+Input is the touch screen and BLE-MIDI: the Bluetooth keyboard host can't run together with BLE-MIDI, so a Bluetooth keyboard can't be used here.
 
 ## Build
 

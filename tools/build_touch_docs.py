@@ -54,7 +54,7 @@ OUT      = os.path.join(DOCDIR, "FabTouch_Reference.pdf")
 HASHFILE = os.path.join(DOCDIR, "sources.sha256")
 WORKDIR  = os.path.join(ROOT, "build_docs", "fabtouch")
 RUNNER   = os.path.join(ROOT, "tools", "fabtouch", "reference_runner.h")
-HEADERS  = ["ftwidget.h", "ftapp.h", "ftvalue.h", "ftcontrols.h", "ftbasic.h", "ftgauges.h", "ftpanels.h", "fttext.h", "ftdata.h", "ftrender.h", "ftscreen.h"]
+HEADERS  = ["ftwidget.h", "ftapp.h", "ftvalue.h", "ftcontrols.h", "ftbasic.h", "ftgauges.h", "ftpanels.h", "fttext.h", "ftdata.h", "ftmusic.h", "ftrender.h", "ftscreen.h"]
 
 
 # descriptions of the members that are the same everywhere

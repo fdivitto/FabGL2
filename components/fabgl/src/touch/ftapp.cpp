@@ -573,6 +573,7 @@ void App::touch(int finger, TouchAction action, int x, int y, uint32_t timeMS)
   if (finger < 0 || finger >= Fingers || !m_page)
     return;
   auto & f = m_fingers[finger];
+  m_finger = finger;
 
   // coordinates of the target
   auto local = [&] (int & lx, int & ly) {
@@ -606,7 +607,7 @@ void App::touch(int finger, TouchAction action, int x, int y, uint32_t timeMS)
         f.longer = nullptr;       // a slider may be held
       // a control works with one finger
       for (auto & o : m_fingers)
-        if (f.target && &o != &f && o.active && o.target == f.target) {
+        if (f.target && &o != &f && o.active && o.target == f.target && !f.target->manyFingers()) {
           if (f.target->nextFinger()) {
             o.target = nullptr;
             auto a = f.target->screenArea();
@@ -964,6 +965,13 @@ bool App::shortcut(KeyPress const & press)
   // the callback may replace itself
   auto callback = m_onKey;
   return callback(press);
+}
+
+
+void App::keyUp(KeyPress const & press)
+{
+  if (auto callback = m_onKeyUp)
+    callback(press);
 }
 
 

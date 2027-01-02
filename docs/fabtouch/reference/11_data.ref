@@ -1,4 +1,4 @@
-= Lists, charts, calendar
+= Lists, charts, calendar, piano
 
 ### ListView
 
@@ -133,3 +133,39 @@ member day: 1..31.
 member operator==: The same day.
 member operator!=: Another day.
 member operator<: An earlier day.
+
+### Piano
+
+picture: w=440 gallery
+example:
+  auto & piano = page.add<Piano>(25, 60);                      // two octaves from C4
+  piano.setSize(0, 90);
+  piano.onNote([] (int note, bool on) { printf("%s %d\n", on ? "start" : "end", note); });
+  piano.setLit(64, true);
+
+Two fingers play two notes, and a finger that slides changes note. A real keyboard can play the same keys:
+
+example:
+  auto & piano = page.add<Piano>();
+  piano.setLabels({ "A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K" });
+  static std::string const KEYS = "awsedftgyhujk";
+  auto note = [] (KeyPress const & k) {
+    size_t i = k.key == Key::Character ? KEYS.find(tolower(k.text[0])) : std::string::npos;
+    return i == std::string::npos ? -1 : 60 + (int) i;
+  };
+  app.onKey([&piano, note] (KeyPress const & k) {
+    if (note(k) < 0)
+      return false;
+    piano.press(note(k), 1);
+    return true;
+  });
+  app.onKeyUp([&piano, note] (KeyPress const & k) { piano.release(note(k), 1); });
+
+- A note held by two sources (a finger and a key) ends when both have left it. The fingers have sources of their own.
+- With narrow keys only the C have a name.
+
+member note: MIDI note of the first key.
+member keys: Number of keys.
+member release: This source leaves the key.
+member isDown: True when somebody holds the key, or when it is shown with `setLit()`.
+see: App, KeyPress

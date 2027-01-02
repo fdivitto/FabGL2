@@ -21,7 +21,7 @@ Which one to choose:
   file dialogs, or boards without PSRAM.
 
 They can't be on the screen together: choose one for each application. All the controls are in the app @ref app_TouchUI
-"TouchUI"; @ref app_ChordFinder "ChordFinder", @ref app_SoundScope "SoundScope" and @ref app_SongPlayer "SongPlayer" are complete applications made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
+"TouchUI"; @ref app_ChordFinder "ChordFinder", @ref app_SoundScope "SoundScope", @ref app_Synth "Synth" and @ref app_SongPlayer "SongPlayer" are complete applications made with them. The <a href="FabGL2_Tutorial.pdf">Tutorial</a> has a chapter that builds a complete application;
 the <a href="FabTouch_Reference.pdf">FabTouch Reference</a> (PDF) describes every class, with an example and its picture.
 
 
@@ -111,6 +111,7 @@ large.add<Label>("Second");
 | Wheels and colors | @ref fabgl::touch::Roller "Roller", @ref fabgl::touch::TimePicker "TimePicker", @ref fabgl::touch::DatePicker "DatePicker", @ref fabgl::touch::ColorPicker "ColorPicker" |
 | Text input | @ref fabgl::touch::TextField "TextField", @ref fabgl::touch::Keyboard "Keyboard" |
 | Data | @ref fabgl::touch::ListView "ListView", @ref fabgl::touch::Chart "Chart", @ref fabgl::touch::Calendar "Calendar" |
+| Music | @ref fabgl::touch::Piano "Piano" |
 | Navigation | @ref fabgl::touch::NavView "NavView", @ref fabgl::touch::Tabs "Tabs", @ref fabgl::touch::Pager "Pager", @ref fabgl::touch::Expander "Expander", @ref fabgl::touch::Accordion "Accordion", @ref fabgl::touch::SettingsList "SettingsList" |
 | Over the page | @ref fabgl::touch::Dialog "Dialog", @ref fabgl::touch::BottomSheet "BottomSheet", @ref fabgl::touch::Drawer "Drawer", @ref fabgl::touch::Menu "Menu", @ref fabgl::touch::Toast "Toast", @ref fabgl::touch::Tooltip "Tooltip" |
 
@@ -317,6 +318,9 @@ app.onKey([] (KeyPress const & k) {
 });
 ```
 
+@ref fabgl::touch::App::onKeyUp "App::onKeyUp()" tells when a key is released, for the ones that do something as long as they are held: the notes of the
+app @ref app_Synth "Synth".
+
 A button calls @ref fabgl::touch::Button::onClick "onClick()" when the finger leaves it. For a command that must be in time, such as play or stop, use
 @ref fabgl::touch::Button::onPress "onPress()".
 
@@ -360,7 +364,8 @@ private:
 `clock.h` in the app @ref app_TouchUI "TouchUI" is a complete one, which follows a Value. `views.h` in the app @ref app_ChordFinder
 "ChordFinder" has bigger ones: a chord chart that grows while it is written, made from fabgl::touch::ListView, and texts in fonts of its own. The ones of
 @ref app_SongPlayer "SongPlayer" are mixer strips moved with more fingers, and notes that scroll with the music, the ones of
-@ref app_SoundScope "SoundScope" spectrum, sonogram, tuner and oscilloscope, calculated when the data arrive and drawn 25 times per second.
+@ref app_SoundScope "SoundScope" spectrum, sonogram, tuner and oscilloscope, calculated when the data arrive and drawn 25 times per second, the ones of
+@ref app_Synth "Synth" graphs whose points are moved by the finger.
 
 
 # How it draws, memory and speed {#touch_speed}
@@ -391,8 +396,8 @@ When nothing moves nothing is drawn and the CPU is free. On the VGA pages and pa
 
 @ref fabgl::touch::App "App::stats()" gives frames, times and delay from the touch to the picture: TouchUI prints them on the serial port.
 
-On an ESP32 board without PSRAM the frame buffer goes in internal RAM: there is only one, the picture has fewer lines,
-little memory is left and scrolling may flicker.
+On an ESP32 board without PSRAM the frame buffer goes in internal RAM: there is only one, of 480x320 pixels (77 KB) in the middle of a
+512x384 video mode, and scrolling may flicker. The program sees a display like the smallest touch one: App::wide() is false.
 
 
 # Without a board {#touch_test}

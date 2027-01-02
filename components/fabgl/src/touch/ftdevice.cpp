@@ -85,7 +85,7 @@ struct Message {
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // VGA: 640x480, 16 colors. The strips are converted and written in the frame buffer. Two frames in PSRAM: what is being drawn is
-// never on the screen. Without PSRAM there is one frame only
+// never on the screen. Without PSRAM there is one frame only, of 480x320 (77 KB, in the middle of 512x384): like the smallest touch display
 
 
 #if FABGL_HAS_VGA
@@ -97,18 +97,26 @@ public:
 
   bool begin()
   {
+    m_display.begin();
+    // in PSRAM when there is one: the internal RAM (150 KB) is left to the application
+    int  psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    bool small = psram < 640 * 480 / 2 + FABGLIB_MINFREELARGESTBLOCK;
+    m_double = psram > 2 * 640 * 480 / 2 + 2 * FABGLIB_MINFREELARGESTBLOCK;
+    if (!small)      // it also needs more line buffers, in internal RAM
+      m_display.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (small)
+      m_display.setResolution(VGA_512x384_60Hz, 480, 320);
+    else
+      m_display.setResolution(VGA_640x480_60Hz, -1, -1, m_double);
+    int lines = small ? 320 : 480;
+    // after the frame buffer, that needs the largest blocks
     m_strip = (RGB565 *) heap_caps_malloc(STRIP_PIXELS * sizeof(RGB565), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
     if (!m_strip)
       return false;
-    m_display.begin();
-    // in PSRAM when there is one: the internal RAM (150 KB) is left to the application
-    m_display.setFrameBufferCaps(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    m_double = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > 2 * 640 * 480 / 2 + 2 * FABGLIB_MINFREELARGESTBLOCK;
-    m_display.setResolution(VGA_640x480_60Hz, -1, -1, m_double);
     m_width  = m_display.getViewPortWidth();
     m_height = m_display.getViewPortHeight();
-    if (m_height < 480)
-      ESP_LOGW(TAG, "not enough memory: %d lines of 480", m_height);
+    if (m_height < lines)
+      ESP_LOGW(TAG, "not enough memory: %d lines of %d", m_height, lines);
     for (int y = 0; y < m_height; ++y)
       m_phase[y] = y & 3;
     if (m_double)
@@ -168,7 +176,7 @@ public:
 
   int width() override           { return m_width; }
   int height() override          { return m_height; }
-  float scale() override         { return 1.3f; }
+  float scale() override         { return m_width >= 640 ? 1.3f : 1; }
   bool isVGA() override          { return true; }
   int64_t micros() override      { return esp_timer_get_time(); }
   void * currentTask() override  { return xTaskGetCurrentTaskHandle(); }
@@ -554,9 +562,11 @@ void App::pollKeyboard()
   VirtualKeyItem item;
   while (keyboard && keyboard->virtualKeyAvailable() > 0 && keyboard->getNextVirtualKey(&item, 0)) {
     KeyPress press { };
-    if (!item.down)
+    if (!item.down) {
       m_lastKey = -1;
-    else if (toKeyPress(item, press)) {
+      if (toKeyPress(item, press))
+        keyUp(press);
+    } else if (toKeyPress(item, press)) {
       press.repeated = m_lastKey == item.vk;
       m_lastKey      = item.vk;
       if (shortcut(press))

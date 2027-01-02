@@ -65,6 +65,19 @@ example:
   row.add<Knob>(0, 100, 70);
   row.add<Knob>(-50, 50, 20);          // from the middle
 
+With a name and a value, as on an instrument:
+
+picture: w=260
+example:
+  auto & row  = page.add<Row>();
+  auto & gain = row.add<Knob>(0, 100, 70);
+  gain.setCaption("Gain");
+  gain.onText([] (int value) { return std::to_string(value) + " %"; });
+  gain.setDefault(50);                 // two taps
+  auto & pan = row.add<Knob>(-50, 50, 20);
+  pan.setCaption("Pan");
+  pan.onText([] (int value) { return value < 0 ? "L" + std::to_string(-value) : "R" + std::to_string(value); });
+
 ### Stepper
 
 picture: w=220 gallery

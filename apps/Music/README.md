@@ -15,9 +15,9 @@ Every folder here is a standalone ESP-IDF project with its own README (usage, ke
 | [Synth](Synth) | 8-voice polyphonic synthesizer with ADSR, resonant ladder filter (with envelope), LFO, arpeggiator with latch and 64 presets, played from the PS/2 keyboard or a Bluetooth MIDI keyboard | Bluetooth |
 
 Synth, DrumMachine and the simpler apps run their audio engine inside the sound interrupt (`SoundGenerator`), so the timing never
-depends on the user interface. Synth and DrumMachine are complete instruments with a themed GUI (`uiKnob`, `uiFader`,
-`uiPad`, `uiStepGrid`, `uiPianoKeyboard`...), played from the PS/2 keyboard and the mouse, with presets and patterns
-stored in NVS.
+depends on the user interface. Synth and DrumMachine are complete instruments, played from the PS/2 keyboard and the mouse or with the
+fingers, with presets and patterns stored in NVS. The user interface of DrumMachine is made with the windows of the library (`uiFader`, `uiPad`, `uiStepGrid`...), the one of
+Synth with FabTouch (`touch/fabtouch.h`).
 
 - Synth (`PolySynth`) receives notes from a Bluetooth LE MIDI keyboard too (`BLEMIDI`, NimBLE enabled in its
   `sdkconfig.defaults`).

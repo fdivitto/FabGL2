@@ -13,7 +13,7 @@ When nothing moves nothing is drawn.
 
 - The user interface works in a task of its own, with 8 KB of stack. Large buffers in a callback must not be local variables.
 - The fonts and the icons take about 112 KB of flash.
-- On an ESP32 without PSRAM the frame buffer goes in internal RAM: there is only one, the picture has
-  fewer lines, little memory is left and scrolling may flicker.
+- On an ESP32 without PSRAM the frame buffer goes in internal RAM: there is only one, of 480x320
+  pixels in the middle of a 512x384 video mode, and scrolling may flicker.
 - On a VGA pages and panels appear at once, without sliding.
 - The RGB panel of the FNK0115Q refreshes about 30 times per second: no more pictures than that can be seen.

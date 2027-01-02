@@ -109,6 +109,12 @@ public:
   /** @brief Value set by two taps */
   void setDefault(int value)     { m_default = value; }
 
+  /** @brief Small text above the knob */
+  void setCaption(char const * value)               { m_caption = value; requestLayout(); invalidate(); }
+
+  /** @brief Shows the value below the knob, with the text given by this function */
+  void onText(std::function<std::string(int)> callback)  { m_onText = std::move(callback); requestLayout(); invalidate(); }
+
 protected:
 
   Size measure(int width) override;
@@ -119,10 +125,14 @@ protected:
   void moved(int x, int y) override;
   void released(int x, int y) override;
   void positionChanged(float, float) override       { invalidate(); }
-  int  focusRadius() const override                 { return m_area.h / 2; }
+  int  focusRadius() const override;
 
 private:
 
+  Area     discArea() const;     // without the texts
+
+  std::string m_caption;
+  std::function<std::string(int)> m_onText;
   int      m_default;
   int      m_startX = 0, m_startY = 0;
   float    m_startPosition = 0;

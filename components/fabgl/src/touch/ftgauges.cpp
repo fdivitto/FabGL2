@@ -218,15 +218,38 @@ bool RangeSlider::keyPressed(Key key)
 
 Size Knob::measure(int width)
 {
-  int s = minOf(width, dp(64));
-  return Size { s, s };
+  int s = minOf(width, dp(64)), text = app().font(TextStyle::Small).lineHeight;
+  return Size { s, s + (m_caption.empty() ? 0 : text) + (m_onText ? text : 0) };
+}
+
+
+Area Knob::discArea() const
+{
+  int text = app().font(TextStyle::Small).lineHeight;
+  int top  = m_caption.empty() ? 0 : text;
+  return Area(0, top, m_area.w, maxOf(m_area.h - top - (m_onText ? text : 0), 1));
+}
+
+
+int Knob::focusRadius() const
+{
+  return m_caption.empty() && !m_onText ? m_area.h / 2 : dp(app().theme().radius * .75f);
 }
 
 
 void Knob::draw(Painter & painter)
 {
-  auto & a   = app();
-  float size = minOf(m_area.w, m_area.h), cx = m_area.w * .5f, cy = m_area.h * .5f;
+  auto & a    = app();
+  Area  disk  = discArea();
+  auto const & font = a.font(TextStyle::Small);
+  // the names may be a little wider than the knob
+  int   more  = dp(4);
+  if (!m_caption.empty())
+    painter.textIn(Area(-more, 0, m_area.w + 2 * more, disk.y), m_caption.c_str(), font, a.color(Role::Dim), Align::Center);
+  if (m_onText)
+    painter.textIn(Area(-more, disk.bottom(), m_area.w + 2 * more, m_area.h - disk.bottom()), m_onText(m_value).c_str(), font,
+                   a.color(active() ? Role::Text : Role::Dim), Align::Center);
+  float size = minOf(disk.w, disk.h), cx = disk.w * .5f, cy = disk.y + disk.h * .5f;
   float t    = maxOf((int) (size * .07f), 2), r = size * .5f - t - dp(1);
   float p    = position();
   auto accent = a.color(active() ? Role::Accent : Role::Dim);

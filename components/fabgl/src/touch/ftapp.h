@@ -387,6 +387,12 @@ public:
    */
   void onKey(std::function<bool(KeyPress const &)> callback)  { m_onKey = std::move(callback); }
 
+  /** @brief Called for every key released, also while a Dialog is open: for the keys that do something as long as they are held */
+  void onKeyUp(std::function<void(KeyPress const &)> callback)  { m_onKeyUp = std::move(callback); }
+
+  /** @brief The finger (0 or 1) that is calling pressed(), moved() or released() of a control. The mouse is 0 */
+  int finger() const                          { return m_finger; }
+
   /** @brief True when the calling task may use the widgets */
   bool inTask() const                         { return !m_output || !m_task || m_output->currentTask() == m_task; }
 
@@ -412,6 +418,9 @@ public:
 
   /** @brief Gives a key to the function of onKey(). True when it has been used: key() and type() must not be called */
   bool shortcut(KeyPress const & press);
+
+  /** @brief Gives a key that has been released to the function of onKeyUp() */
+  void keyUp(KeyPress const & press);
 
   /** @brief Processes the characters (UTF-8) typed with a real keyboard */
   void type(char const * text);
@@ -574,6 +583,8 @@ private:
   uint32_t       m_lastTapTime  = 0;
   std::function<void()> m_onBack;
   std::function<bool(KeyPress const &)> m_onKey;
+  std::function<void(KeyPress const &)> m_onKeyUp;
+  int            m_finger = 0;
   int            m_lastKey = -1;       // real keyboard: the last key pressed, to know when it is held
   std::vector<Open> m_layers;          // open over the page, the last one is on top
   Layer *        m_focusLayer = nullptr;     // the keyboard is in use: the focus goes to its first control

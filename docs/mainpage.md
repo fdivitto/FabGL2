@@ -194,7 +194,7 @@ dark theme and ready-made dialogs (InputBox).<br>
 <b>Touch user interface</b><br>
 FabTouch: antialiased pages that scroll under the finger, six themes, gauges, wheels, dialogs, on-screen keyboard, charts and long lists,
 on touch displays and on VGA monitors.<br>
-@ref guide_touch "FabTouch" &middot; <a href="FabTouch_Reference.pdf">Reference (PDF)</a> &middot; @ref app_TouchUI "Demo app" &middot; @ref app_ChordFinder "Chord finder" &middot; @ref app_SoundScope "Sound analyzer" &middot; @ref app_SongPlayer "Song player"
+@ref guide_touch "FabTouch" &middot; <a href="FabTouch_Reference.pdf">Reference (PDF)</a> &middot; @ref app_TouchUI "Demo app" &middot; @ref app_ChordFinder "Chord finder" &middot; @ref app_SoundScope "Sound analyzer" &middot; @ref app_Synth "Synth" &middot; @ref app_SongPlayer "Song player"
 </div>
 <div class="fabgl-feature">
 <b>Terminal</b><br>

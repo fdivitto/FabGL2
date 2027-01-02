@@ -52,6 +52,7 @@ Rules of `draw()`:
 | `void moved(int x, int y)` | the finger has moved |
 | `void released(int x, int y)` | the finger has left |
 | `void canceled()` | the finger is no longer for this control: the page is scrolling |
+| `bool manyFingers()` | true: every finger works the control, as on a piano. `App::finger()` tells which one is calling `pressed()`, `moved()` or `released()` |
 | `bool wheelTurned(int steps)` | mouse wheel over the control, more than zero towards the user. `false` = the page scrolls |
 | `bool animate(float seconds)` | called at every frame after `startAnimation()`, until it returns false |
 | `bool focusable()` | true: the keyboard can reach the control |

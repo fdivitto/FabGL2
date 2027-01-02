@@ -63,7 +63,7 @@ example:
     return true;
   });
 
-- The function is called only when a key goes down, also many times while it is held: see `repeated`.
+- The function is called only when a key goes down, also many times while it is held: see `repeated`. `App::onKeyUp()` tells when it is released.
 - A letter typed with SHIFT, or with CAPS LOCK, is a capital letter.
 - The pedals for page turning are Bluetooth keyboards that send PAGE UP and PAGE DOWN, or the arrows.
 
